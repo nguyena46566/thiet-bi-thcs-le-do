@@ -97,3 +97,32 @@ Sau khi đăng nhập, mỗi người vào thẳng trang "việc cần làm hôm
 - **Nhân viên thư viện** (`#thu-thu`): sách quá hạn, chờ bồi thường, phiếu nhập chờ kiểm đếm, lớp chưa đủ tiết đọc, sách chưa xếp giá, số liệu trong ngày.
 - **Quản trị hệ thống** (`#quan-tri`): tài khoản chờ duyệt, yêu cầu dữ liệu cá nhân, cấu hình còn thiếu, đăng nhập lỗi, sao lưu, dữ liệu mẫu.
 - **Ban giám hiệu** (`#bgh`) và **tổ trưởng** (`#to-truong`): như các bản trước.
+
+## Dữ liệu mẫu cho Danh mục tối thiểu TT 38 (bản v28)
+
+Khi bấm **Tạo dữ liệu mẫu**, trang **Danh mục tối thiểu (TT 38)** có số liệu thật để xem:
+- Điền số giáo viên, số lớp, số phòng còn thiếu cho các môn (**số thật bạn đã nhập giữ nguyên**, chỉ điền chỗ trống).
+- Liên kết khoảng 99 dòng với thiết bị mẫu, nên có dòng **Đủ**, dòng **Thiếu**.
+- Đánh dấu mẫu: Âm nhạc, Mĩ thuật, 10 dòng đầu Tin học là "trường chưa có"; Hoạt động trải nghiệm là "không áp dụng".
+
+**Xóa dữ liệu mẫu** trả danh mục về đúng như trước (từng dòng, kiểm tra so sánh từng bản ghi). Nếu web đang có dữ liệu mẫu của bản cũ, hãy **Xóa dữ liệu mẫu rồi Tạo lại** để có phần TT 38 này.
+
+## Trước khi chạy thật (bản v29)
+
+- `render.yaml` đã có biến `BACKUP_KEY`; `backend/.env.example` đã viết lại cho đúng (Ban giám hiệu duyệt ngay trên web, không còn nút trong email; thêm `BACKUP_KEY`, `TEST_ACCOUNTS`).
+- Khi chạy thật: `TEST_ACCOUNTS` **để trống**, đã **Xóa dữ liệu mẫu**, có ít nhất 2 quản trị hệ thống, đã đặt và **cất riêng** `BACKUP_KEY`, đã mở thử một bản sao lưu.
+- Nhóm kiểm thử `kiem-thu/s12_golive.py` chạy web ở đúng chế độ thật (tắt tài khoản thử nghiệm) và đi hết các luồng chính bằng tài khoản do quản trị tạo.
+
+## Giao diện mới (bản v30)
+
+- **Menu trái có biểu tượng**; trong khu quản lý, các nhóm **tự thu gọn** (chỉ mở nhóm "Điều hành" và nhóm đang làm; mở, đóng nhóm nào web nhớ), có ô **Tìm chức năng**.
+- **Trang đầu của giáo viên có dải tiết học trong ngày** (5 tiết sáng, 5 tiết chiều): ô màu là tiết đã mượn (theo trạng thái), ô gạch nối là tiết còn trống, bấm vào để đăng ký.
+- Trang đăng nhập có dải nhận diện của trường; tiêu đề bảng viết thường, dễ đọc; đầu trang quản lý hiện đường dẫn vị trí.
+- Sửa lỗi các nút chọn tiết bị rớt dòng ở trang Đăng ký mượn trên máy tính.
+- Thêm thư viện biểu tượng `lucide-react` (ghim đúng phiên bản 0.454.0); Render tự cài khi deploy.
+
+## Chuông thông báo (bản v31)
+
+- **Chuông ở góc trên bên phải** mọi trang (trên điện thoại nằm trên thanh đầu trang), có số thông báo chưa đọc. Bấm vào mở **bảng thông báo trượt từ bên phải**; bấm một thông báo là mở đúng trang cần xử lý và tính là đã đọc; có nút "Đánh dấu đã đọc tất cả"; phím Esc để đóng.
+- **Nhân viên thiết bị, Ban giám hiệu:** thông báo của hệ thống (phiếu mới, báo hỏng, đề nghị thanh lý, đề xuất mua sắm…), trạng thái đã đọc lưu ở máy chủ.
+- **Giáo viên, tổ trưởng, thủ thư, quản trị:** thông báo về phiếu, báo hỏng của chính mình trong 3 tuần gần đây (được duyệt, bị từ chối, quá hạn trả, đã nhận trả, kết quả báo hỏng). Trạng thái đã đọc lưu trên máy đang dùng.

@@ -349,7 +349,7 @@ export function registerCirculationRoutes(app, { requireAuth, wrap }) {
     const shelf = str(req.body?.shelf, 20).toUpperCase();
     const expected = (await copies().all()).filter((c) => c.status === "Trên giá" && (!shelf || c.shelf === shelf)).map((c) => c.code);
     if (!expected.length) return res.status(400).json({ error: "Không có quyển nào trên giá trong phạm vi này" });
-    res.status(201).json(await libaudits().insert({ id: newId(), title: str(req.body?.title, 120) || `Kiểm kê kho sách ${new Date().toLocaleDateString("vi-VN")}`, shelf, expected, found: [], extra: [], status: "Đang kiểm kê", createdBy: req.session.user.name, createdAt: new Date().toISOString() }));
+    res.status(201).json(await libaudits().insert({ id: newId(), title: str(req.body?.title, 120) || `Kiểm kê kho sách ${new Date().toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}`, shelf, expected, found: [], extra: [], status: "Đang kiểm kê", createdBy: req.session.user.name, createdAt: new Date().toISOString() }));
   }));
   app.post("/api/library/stocktakes/:id/scan", requireLibrary, wrap(async (req, res) => {
     const a = await libaudits().get(req.params.id);

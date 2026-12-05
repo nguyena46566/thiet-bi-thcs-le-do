@@ -301,7 +301,7 @@ export function InventoryTab({ subjects }: { subjects: Subject[] }) {
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead><tr className="bg-gray-50 border-b border-gray-100">
-                {["Mã", "Thiết bị", "Môn", "ĐVT", "Tốt", "Hỏng", "Đang sửa", "Mất", "Đơn giá", "Vị trí", ""].map((h) => <th key={h} className="px-3 py-2.5 text-left text-xs font-bold text-gray-500 uppercase whitespace-nowrap">{h}</th>)}
+                {["Mã", "Thiết bị", "Môn", "ĐVT", "Tốt", "Hỏng", "Đang sửa", "Mất", "Đơn giá", "Vị trí", ""].map((h) => <th key={h} className="px-3 py-2.5 text-left text-[13px] font-semibold text-gray-600 bg-gray-50/70 whitespace-nowrap">{h}</th>)}
               </tr></thead>
               <tbody className="divide-y divide-gray-50">
                 {pageItems.map((e) => {
@@ -523,7 +523,7 @@ export function PointsTab() {
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead><tr className="bg-gray-50 border-b border-gray-100">{["Giáo viên", "Số phiếu", "Trễ hạn", "Hỏng", "Mất", "Điểm", ""].map((h) => <th key={h} className="px-3 py-2.5 text-left text-xs font-bold text-gray-500 uppercase whitespace-nowrap">{h}</th>)}</tr></thead>
+            <thead><tr className="bg-gray-50 border-b border-gray-100">{["Giáo viên", "Số phiếu", "Trễ hạn", "Hỏng", "Mất", "Điểm", ""].map((h) => <th key={h} className="px-3 py-2.5 text-left text-[13px] font-semibold text-gray-600 bg-gray-50/70 whitespace-nowrap">{h}</th>)}</tr></thead>
             <tbody className="divide-y divide-gray-50">
               {data.teachers.map((t) => (
                 <tr key={t.userId} className={t.locked ? "bg-rose-50/50" : ""}>

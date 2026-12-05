@@ -58,6 +58,9 @@ c, d = qt.call("POST", "/api/admin/demo-data"); chk("Tạo dữ liệu mẫu đ�
 chk("Tạo lần hai bị chặn (409)", qt.call("POST", "/api/admin/demo-data")[0] == 409)
 chk("Trang đăng nhập liệt kê 16 tài khoản mẫu (12 giáo viên + 4 vai trò)", len(anon.call("GET", "/api/auth/options")[1]["demoAccounts"]) == 16)
 recs = nv.call("GET", "/api/records")[1]; sts = {r["status"] for r in recs}; chk("Phiếu mượn mẫu đủ trạng thái: Chờ duyệt, Mượn, Trả, Từ chối", {"Chờ duyệt", "Mượn", "Trả", "Từ chối"} <= sts and len(recs) > 40, (len(recs), sts))
+from collections import Counter
+_st = Counter(i["status"] for i in nv.call("GET", "/api/minlist")[1]["items"])
+chk("Danh mục TT 38 mẫu (CSDL mới): có dòng Đủ, Đang thiếu, Chưa có, Không áp dụng", _st["Đủ"] >= 1 and _st["Thiếu"] >= 1 and _st["Chưa có"] >= 10 and _st["Không áp dụng"] >= 10, dict(_st))
 al = nv.call("GET", "/api/inventory/alerts")[1]; chk("Cảnh báo hóa chất có hết hạn, sắp hết hạn, dưới tối thiểu", len(al["expired"]) >= 1 and len(al["expiringSoon"]) >= 1 and len(al["lowStock"]) >= 1, {k: len(v) for k, v in al.items()})
 ht = login("hieutruong"); ov = ht.call("GET", "/api/principal/overview")[1]; chk("Trang Ban giám hiệu có việc chờ: báo mất, đề xuất, phiếu giá trị cao", len(ov["losses"]) >= 1 and len(ov["proposals"]) >= 2 and len(ov["special"]) >= 1, (len(ov["losses"]), len(ov["proposals"]), len(ov["special"])))
 tl = login("thuvien").call("GET", "/api/library/stats")[1]; chk("Thư viện mẫu: 96 học sinh, hơn 200 bản, có lượt mượn và quá hạn", tl["readers"]["students"] == 96 and tl["collection"]["copies"] > 200 and tl["loans"]["total"] > 50 and tl["loans"]["overdue"] >= 4, (tl["collection"]["copies"], tl["loans"]["total"], tl["loans"]["overdue"]))

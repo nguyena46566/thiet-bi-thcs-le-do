@@ -95,6 +95,7 @@ export function TeacherHome({ go, onBorrow }: { go: (p: string) => void; onBorro
             <h2 className="font-semibold text-gray-900">{WD[day.getDay()]}, {day.toLocaleDateString("vi-VN")}</h2>
             {day >= firstBookable() && <button onClick={() => onBorrow({ date: iso(day) })} className="text-sm font-semibold text-[#1a3670] hover:underline">＋ Mượn cho ngày này</button>}
           </div>
+          {list !== null && <DayRibbon records={ofDay} canBook={day >= firstBookable()} onBook={() => onBorrow({ date: iso(day) })} />}
           {list === null ? <p className="p-6 text-sm text-gray-500">Đang tải…</p> : ofDay.length === 0 ? <p className="p-8 text-center text-sm text-gray-500">Không có phiếu mượn trong ngày này.</p> : (
             <ul className="divide-y divide-gray-100">{ofDay.map((r) => {
               const [st, cls] = statusOf(r)
@@ -224,7 +225,7 @@ export function BorrowPage({ go, preset, onDone }: { go: (p: string) => void; pr
       setDone(r)
     } catch (e) { setError(e instanceof Error ? e.message : "Có lỗi xảy ra") } finally { setBusy(false) }
   }
-  const SlotBtn = ({ s }: { s: string }) => <button type="button" onClick={() => toggleSlot(s)} aria-pressed={slots.includes(s)} className={`w-11 h-10 rounded-lg text-sm font-semibold border ${slots.includes(s) ? "bg-[#1a3670] text-white border-[#1a3670]" : "bg-white border-gray-200 hover:border-[#1a3670]"}`}>{s.slice(1)}</button>
+  const SlotBtn = ({ s }: { s: string }) => <button type="button" onClick={() => toggleSlot(s)} aria-pressed={slots.includes(s)} className={`w-10 h-10 rounded-lg text-sm font-semibold border ${slots.includes(s) ? "bg-[#1a3670] text-white border-[#1a3670]" : "bg-white border-gray-200 hover:border-[#1a3670]"}`}>{s.slice(1)}</button>
   const recent = mineAll.filter((r) => r.items?.length).slice(0, 8)
 
   return (
@@ -241,8 +242,8 @@ export function BorrowPage({ go, preset, onDone }: { go: (p: string) => void; pr
                 {mode === "long" ? <div><label className={label} htmlFor="b-to">Đến ngày</label><input id="b-to" type="date" className={field} value={longTo} onChange={(e) => setLongTo(e.target.value)} />
                   <div className="flex gap-1.5 mt-1.5">{([["week", "Hết tuần"], ["month", "Hết tháng"], ["term", "Hết học kỳ"]] as const).map(([k, l]) => <button key={k} type="button" onClick={() => preset2(k)} className="px-2 py-1 rounded-md bg-gray-100 text-xs font-medium hover:bg-gray-200">{l}</button>)}</div></div>
                   : <div><span className={label}>Tiết</span>
-                    <div className="space-y-1.5"><div className="flex flex-wrap items-center gap-1.5"><span className="w-12 text-xs text-gray-500">Sáng</span>{MORNING.map((s) => <SlotBtn key={s} s={s} />)}</div>
-                      <div className="flex flex-wrap items-center gap-1.5"><span className="w-12 text-xs text-gray-500">Chiều</span>{AFTERNOON.map((s) => <SlotBtn key={s} s={s} />)}</div></div></div>}
+                    <div className="space-y-1.5"><div className="flex flex-wrap items-center gap-1.5"><span className="w-11 text-xs text-gray-500">Sáng</span>{MORNING.map((s) => <SlotBtn key={s} s={s} />)}</div>
+                      <div className="flex flex-wrap items-center gap-1.5"><span className="w-11 text-xs text-gray-500">Chiều</span>{AFTERNOON.map((s) => <SlotBtn key={s} s={s} />)}</div></div></div>}
                 <div><label className={label} htmlFor="b-subject">Môn</label><select id="b-subject" className={field} value={subjectId} onChange={(e) => setSubjectId(e.target.value)}><option value="">Chọn môn…</option>{SUBJECTS.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></div>
                 <div><label className={label} htmlFor="b-class">Lớp</label><input id="b-class" className={field} value={className} placeholder="VD: 8A1" onChange={(e) => setClassName(e.target.value)} /></div>
                 <div><label className={label} htmlFor="b-ppct">Tiết PPCT (không bắt buộc)</label><input id="b-ppct" className={field} value={periodPPCT} placeholder="VD: Tiết 24" onChange={(e) => setPeriodPPCT(e.target.value)} /></div>
@@ -406,6 +407,43 @@ function RolesMatrix() {
         <li><strong>Quản trị hệ thống không làm nghiệp vụ.</strong> Nếu kiêm nhiệm, quản trị gán thêm vai trò tương ứng cho tài khoản đó.</li>
         <li>Trường chưa có tài khoản Ban giám hiệu thì nhân viên thiết bị tạm thời quyết định thay.</li>
       </ul>
+    </div>
+  )
+}
+
+// ===================================================================
+// DẢI TIẾT HỌC TRONG NGÀY: 5 tiết sáng, 5 tiết chiều; mỗi ô là tiết đã mượn gì (theo trạng thái) hoặc còn trống
+// ===================================================================
+function DayRibbon({ records, canBook, onBook }: { records: BorrowRecord[]; canBook: boolean; onBook: () => void }) {
+  const longLoans = records.filter((r) => r.borrowDate !== r.returnDate || (r.periods?.length || 0) >= 10)
+  const bySlot = (slot: string) => records.filter((r) => !longLoans.includes(r) && (r.periods || []).includes(slot))
+  const tone = (r: BorrowRecord) => statusOf(r)[1]
+  const Row = ({ name, slots }: { name: string; slots: string[] }) => (
+    <div className="grid grid-cols-[3.25rem_repeat(5,minmax(0,1fr))] gap-1.5 items-stretch">
+      <div className="text-xs font-semibold text-gray-500 self-center">{name}</div>
+      {slots.map((s) => {
+        const rs = bySlot(s)
+        return rs.length ? (
+          <div key={s} className={`rounded-lg ring-1 px-2 py-1.5 min-h-[58px] ${tone(rs[0])}`} title={rs.map((r) => `${r.className} · ${r.equipment}`).join("\n")}>
+            <div className="text-[11px] font-semibold">Tiết {s.slice(1)}</div>
+            <div className="text-[13px] font-semibold leading-tight truncate">{rs[0].className}</div>
+            <div className="text-[11px] leading-tight truncate">{rs[0].subjectName}{rs.length > 1 ? ` +${rs.length - 1}` : ""}</div>
+          </div>
+        ) : canBook ? (
+          <button key={s} onClick={onBook} aria-label={`Mượn cho tiết ${s.slice(1)} buổi ${name.toLowerCase()}`} className="rounded-lg border border-dashed border-gray-300 min-h-[58px] text-gray-500 hover:border-[#1a3670] hover:text-[#1a3670] hover:bg-[#1a3670]/[0.03] transition-colors flex flex-col items-center justify-center">
+            <span className="text-[11px] font-medium">Tiết {s.slice(1)}</span><span className="text-base leading-none">+</span>
+          </button>
+        ) : (
+          <div key={s} className="rounded-lg bg-gray-50 min-h-[58px] text-[11px] font-medium text-gray-500 flex items-center justify-center">Tiết {s.slice(1)}</div>
+        )
+      })}
+    </div>
+  )
+  return (
+    <div className="px-5 py-4 border-b border-gray-100 space-y-1.5" aria-label="Các tiết trong ngày">
+      <Row name="Sáng" slots={MORNING} />
+      <Row name="Chiều" slots={AFTERNOON} />
+      {longLoans.length > 0 && <p className="text-xs text-gray-600 pt-1">Mượn dài hạn trong ngày này: {longLoans.map((r) => `${r.equipment} (lớp ${r.className})`).join("; ")}</p>}
     </div>
   )
 }

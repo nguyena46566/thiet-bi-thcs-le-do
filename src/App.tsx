@@ -11,6 +11,9 @@ import { SystemTab, LoginLogTab, CsdlExportTab, EvidenceTab } from "./Ops"
 import { PrivacyPage, ConsentGate, ProfilePage, GuestPage, GuestSlipPage, GuestsTab, DataRequestsTab } from "./Privacy"
 import { CirculationTab, ReadersTab, ReadingPeriodsTab, StocktakeTab, LibraryStatsTab, OpacPage, MyLibraryLoans, LibraryRulesNotice } from "./Circulation"
 import { SUBJECTS, badgeColor } from "./subjects"
+import { NAV_ICON } from "./navIcons"
+import { NotificationBell } from "./NotificationBell"
+import { ChevronDown, Search as SearchIcon } from "lucide-react"
 import { TeacherHome, BorrowPage, SubjectsPage, InfoPage } from "./Teacher"
 import { EquipmentStaffPage, LibrarianPage, SysadminPage } from "./StaffPages"
 import { PointsRulesText } from "./Inventory"
@@ -31,6 +34,7 @@ import {
   type Notification,
   sendRemindersNow,
   fetchAvailable,
+  fold,
   fetchDemoActive,
 } from "@/api"
 
@@ -96,15 +100,25 @@ function Sidebar({ page, setPage }: { page: Page; setPage: (p: Page) => void }) 
 
   const go = (p: Page) => { setPage(p); setOpen(false) }
   const badge = unreadCount > 99 ? "99+" : String(unreadCount)
-  const item = (key: string, label: string, active: boolean, onClick: () => void, dot?: string, extra?: React.ReactNode) => (
-    <button key={key} onClick={onClick} aria-current={active ? "page" : undefined}
-      className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-[15px] text-left transition-colors ${active ? "bg-white text-[#1a3670] font-semibold shadow-sm" : "text-white/80 hover:bg-white/10 hover:text-white"}`}>
-      {dot !== undefined && <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: dot || "#F5B841" }} />}
-      <span className="flex-1 min-w-0 truncate">{label}</span>
-      {extra}
-    </button>
-  )
-  const groupTitle = (t: string) => <div className="px-3 pt-5 pb-1.5 text-xs font-semibold text-white/70">{t}</div>
+  const item = (key: string, label: string, active: boolean, onClick: () => void, dot?: string, extra?: React.ReactNode, hidden?: boolean) => {
+    const Icon = NAV_ICON[key]
+    return (
+      <button key={key} onClick={onClick} aria-current={active ? "page" : undefined} hidden={hidden}
+        className={`relative w-full flex items-center gap-3 pl-3 pr-2.5 py-2 rounded-lg text-[14.5px] text-left transition-colors ${active ? "bg-white text-[#16305f] font-semibold" : "text-white/85 hover:bg-white/10 hover:text-white"}`}>
+        {active && <span aria-hidden="true" className="absolute left-0 top-1.5 bottom-1.5 w-1 rounded-r bg-[#F5B841]" />}
+        {Icon ? <Icon aria-hidden="true" className={`w-[18px] h-[18px] flex-shrink-0 ${active ? "text-[#16305f]" : "text-white/70"}`} strokeWidth={1.9} />
+          : dot !== undefined && <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: dot || "#F5B841" }} />}
+        <span className="flex-1 min-w-0 truncate">{label}</span>
+        {extra}
+      </button>
+    )
+  }
+  const groupTitle = (t: string) => <div className="px-3 pt-5 pb-1.5 text-xs font-semibold text-white/60">{t}</div>
+  // Khu quản lý: nhóm thu gọn được (mở sẵn nhóm đang làm việc), có ô tìm chức năng
+  const [closed, setClosed] = useState<Record<string, boolean>>(() => { try { return JSON.parse(localStorage.getItem("menu-closed") || "{}") } catch { return {} } })
+  const [menuQ, setMenuQ] = useState("")
+  const toggleGroup = (g: string, nowClosed: boolean) => { const next = { ...closed, [g]: !nowClosed }; setClosed(next); try { localStorage.setItem("menu-closed", JSON.stringify(next)) } catch { /* bỏ qua */ } }
+  const qf = fold(menuQ.trim())
 
   const content = (
     <div className="flex flex-col h-full">
@@ -118,14 +132,30 @@ function Sidebar({ page, setPage }: { page: Page; setPage: (p: Page) => void }) 
       <nav className="flex-1 overflow-y-auto px-3 pb-4" aria-label="Điều hướng chính">
         {inAdmin ? (
           <>
-            <div className="pt-4">{item("back", "← Trang giáo viên", false, () => go("home"))}</div>
-            {ADMIN_MENU.filter((g) => g.items.some((it) => menuAllowed(user, g.group, it.id))).map((g) => (
-              <div key={g.group || "chung"}>
-                {groupTitle(g.group || "Điều hành")}
-                {g.items.filter((it) => menuAllowed(user, g.group, it.id)).map((it) => item(it.id, it.label, adminSection === it.id, () => go(`admin/${it.id}`), undefined,
-                  it.id === "thong-bao" && unreadCount > 0 ? <span className="text-[11px] font-bold rounded-full px-1.5 bg-red-500 text-white">{badge}</span> : null))}
-              </div>
-            ))}
+            <div className="pt-4">{item("back", "Trang giáo viên", false, () => go("home"))}</div>
+            <label className="relative block mt-3 mx-0.5">
+              <span className="sr-only">Tìm chức năng</span>
+              <SearchIcon aria-hidden="true" className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-white/50" />
+              <input value={menuQ} onChange={(e) => setMenuQ(e.target.value)} placeholder="Tìm chức năng…" className="w-full rounded-lg bg-white/10 placeholder-white/50 text-white text-sm pl-8 pr-2 py-1.5 focus:bg-white/15 focus:outline-none focus:ring-2 focus:ring-[#F5B841]/60" />
+            </label>
+            {ADMIN_MENU.filter((g) => g.items.some((it) => menuAllowed(user, g.group, it.id))).map((g) => {
+              const name = g.group || "Điều hành"
+              const items = g.items.filter((it) => menuAllowed(user, g.group, it.id))
+              const hasActive = items.some((it) => it.id === adminSection)
+              const match = (label: string) => !qf || fold(label).includes(qf)
+              if (qf && !items.some((it) => match(it.label))) return null
+              // Mặc định chỉ mở nhóm "Điều hành" và nhóm đang làm; người dùng mở, đóng nhóm nào thì web nhớ
+              const isClosed = !qf && !hasActive && (closed[name] ?? name !== "Điều hành")
+              return (
+                <div key={name}>
+                  <button onClick={() => toggleGroup(name, isClosed)} aria-expanded={!isClosed} className="w-full flex items-center justify-between px-3 pt-5 pb-1.5 text-xs font-semibold text-white/60 hover:text-white">
+                    <span>{name}</span><ChevronDown aria-hidden="true" className={`w-3.5 h-3.5 transition-transform ${isClosed ? "-rotate-90" : ""}`} />
+                  </button>
+                  {items.map((it) => item(it.id, it.label, adminSection === it.id, () => { setMenuQ(""); go(`admin/${it.id}`) }, undefined,
+                    it.id === "thong-bao" && unreadCount > 0 ? <span className="text-[11px] font-bold rounded-full px-1.5 bg-red-500 text-white">{badge}</span> : null, isClosed || !match(it.label)))}
+                </div>
+              )
+            })}
           </>
         ) : (
           <>
@@ -761,7 +791,7 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
         <DemoBanner go={go} />
         <div className="mb-5 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
           <div>
-            <div className="text-sm font-semibold text-gray-500 mb-1">Trung tâm điều hành · {ADMIN_MENU.find((g) => g.items.includes(current))?.group || "Tổng quan"}</div>
+            <nav aria-label="Vị trí" className="flex items-center gap-1.5 text-sm text-gray-500 mb-1"><span>Trung tâm điều hành</span><ChevronDown aria-hidden="true" className="w-3.5 h-3.5 -rotate-90" /><span className="font-medium text-gray-600">{ADMIN_MENU.find((g) => g.items.includes(current))?.group || "Tổng quan"}</span></nav>
             <h1 className="text-[28px] sm:text-3xl font-bold text-[#1F2937] tracking-tight">{current.label}</h1>
           </div>
           <select aria-label="Chọn chức năng" className="lg:hidden w-full sm:w-auto border border-gray-200 rounded-xl px-3 py-2 text-sm bg-white" value={current.id} onChange={(e) => go(e.target.value)}>
@@ -829,7 +859,7 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead><tr className="bg-gray-50 border-b border-gray-100">
-                    {["Giáo viên", "Lớp", "Môn", "Tiết", "Đồ dùng", "Mượn", "Trả", "Trạng thái", "Thao tác"].map((h) => <th key={h} className="px-3 py-2.5 text-left text-xs font-bold text-gray-500 uppercase whitespace-nowrap">{h}</th>)}
+                    {["Giáo viên", "Lớp", "Môn", "Tiết", "Đồ dùng", "Mượn", "Trả", "Trạng thái", "Thao tác"].map((h) => <th key={h} className="px-3 py-2.5 text-left text-[13px] font-semibold text-gray-600 bg-gray-50/70 whitespace-nowrap">{h}</th>)}
                   </tr></thead>
                   <tbody className="divide-y divide-gray-50">
                     {records.map((r) => {
@@ -1091,6 +1121,7 @@ function AppContent() {
   return (
     <div className="min-h-screen bg-[#F6F7F9] font-sans lg:pl-64">
       <Sidebar page={page} setPage={setPage} />
+      <NotificationBell go={setPage} />
       {offline && (
         <div role="alert" className="fixed top-14 lg:top-0 inset-x-0 lg:left-64 z-30 bg-amber-50 border-b border-amber-200 text-amber-900 text-sm px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
           <span>Chưa kết nối được máy chủ (có thể đang khởi động hoặc cơ sở dữ liệu đang tạm dừng). Bạn đang xem ở chế độ khách.</span>

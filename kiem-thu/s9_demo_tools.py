@@ -41,7 +41,11 @@ copies = {x["code"]: x for x in tv.call("GET", "/api/library/copies")[1]}
 chk("Sách thật SGK-00001 giữ nguyên; sách mẫu dùng mã riêng SGK-M0001", copies["SGK-00001"]["shelf"] == "K01" and copies["SGK-00001"]["status"] == "Trên giá" and "SGK-M0001" in copies and len(copies) > 150)
 chk("Thẻ bạn đọc thật BD-00001 giữ nguyên; thẻ mẫu BD-M0001", {x["id"] for x in tv.call("GET", "/api/library/readers")[1]} >= {"BD-00001", "BD-M0001"})
 mlr = nv.call("GET", "/api/minlist")[1]; row = [i for i in mlr["items"] if i["id"] == toan["id"]][0]
-chk("Liên kết danh mục TT 38 do trường tự làm được giữ; số giáo viên thật không bị ghi đè", row["linkedEquipmentIds"] == [REAL] and mlr["settings"]["teachers"] == {"Toán": 3}, (row["linkedEquipmentIds"], mlr["settings"]["teachers"]))
+chk("Liên kết TT 38 do trường tự làm được giữ; số giáo viên môn Toán thật (3) không bị ghi đè; các môn chưa khai báo được điền số mẫu", row["linkedEquipmentIds"] == [REAL] and mlr["settings"]["teachers"]["Toán"] == 3 and mlr["settings"]["teachers"].get("Công nghệ") == 2 and mlr["settings"]["classes"]["6"] == 4, (row["linkedEquipmentIds"], mlr["settings"]["teachers"]))
+from collections import Counter
+st = Counter(i["status"] for i in mlr["items"])
+chk("Danh mục TT 38 có đủ các loại trạng thái: Đủ, Đang thiếu, Chưa có, Không áp dụng (không còn 'Chưa khai báo số GV' ở các môn đã liên kết)", st["Đủ"] >= 1 and st["Thiếu"] >= 1 and st["Chưa có"] >= 10 and st["Không áp dụng"] >= 10 and st["Chưa khai báo số GV"] == 0, dict(st))
+chk("Mức đáp ứng TT 38 tính được (có dòng đủ và dòng thiếu trên tổng dòng áp dụng)", sum(st[k] for k in st if k != "Không áp dụng") > 0 and st["Đủ"] / max(1, sum(st[k] for k in st if k != "Không áp dụng")) > 0, dict(st))
 chk("Dữ liệu mẫu có liên kết TT 38 riêng (nhiều dòng liên kết với thiết bị mẫu)", sum(1 for i in mlr["items"] if any(x.startswith("mau-") for x in i["linkedEquipmentIds"])) >= 20)
 aud = [a for a in nv.call("GET", "/api/audits")[1] if a["title"].startswith("[MẪU]")]; full = nv.call("GET", f"/api/audits/{aud[0]['id']}")[1] if aud else {"items": []}
 chk("Đợt kiểm kê mẫu chỉ gồm thiết bị mẫu, không có thiết bị thật", bool(aud) and all(i["equipmentId"].startswith("mau-") or i["name"].endswith("(mẫu)") for i in full["items"]) and REAL not in [i["equipmentId"] for i in full["items"]])

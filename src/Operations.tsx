@@ -18,7 +18,7 @@ const label = "block text-xs font-semibold text-gray-600 mb-1"
 const btnPrimary = "px-4 py-2 rounded-lg bg-[#1a3670] hover:bg-[#132d5e] text-white text-sm font-semibold disabled:opacity-50"
 const btnGhost = "px-4 py-2 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-semibold disabled:opacity-50"
 const card = "bg-white rounded-2xl shadow-sm border border-gray-100"
-const th = "relative px-3 py-2.5 text-left text-xs font-bold text-gray-500 uppercase whitespace-nowrap"
+const th = "relative px-3 py-2.5 text-left text-[13px] font-semibold text-gray-600 bg-gray-50/70 whitespace-nowrap"
 const todayIso = () => new Date().toLocaleDateString("sv-SE")
 const isoToVn = (d: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d); return m ? `${m[3]}/${m[2]}/${m[1]}` : "" }
 const fmtTime = (iso?: string) => (iso ? new Date(iso).toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" }) : "")
@@ -619,9 +619,9 @@ export function Dashboard({ go }: { go: (section: string) => void }) {
           <div className="flex items-center justify-between mb-3"><h2 className="font-bold text-gray-900">Việc cần làm</h2><button onClick={() => go("muon-tra")} className="text-xs font-semibold text-[#1a3670] hover:underline">Mở Mượn – trả</button></div>
           {pending.length + overdue.length + todayOut.length === 0 ? <p className="text-sm text-gray-500 py-6 text-center">Không có việc tồn đọng</p> : (
             <div className="grid md:grid-cols-2 gap-4">
-              <div><div className="text-xs font-bold text-amber-700 uppercase mb-1">Chờ duyệt ({pending.length})</div><ul className="divide-y divide-gray-50">{pending.slice(0, 5).map((r) => task(r, `mượn ${r.borrowDate}`))}</ul></div>
-              <div><div className="text-xs font-bold text-rose-700 uppercase mb-1">Quá hạn trả ({overdue.length})</div><ul className="divide-y divide-gray-50">{overdue.slice(0, 5).map((r) => task(r, `hạn ${r.returnDate}`))}</ul>
-                {todayOut.length > 0 && <><div className="text-xs font-bold text-blue-700 uppercase mt-3 mb-1">Giao trong hôm nay ({todayOut.length})</div><ul className="divide-y divide-gray-50">{todayOut.slice(0, 4).map((r) => task(r, r.period || ""))}</ul></>}
+              <div><div className="text-sm font-semibold text-amber-800 mb-1">Chờ duyệt ({pending.length})</div><ul className="divide-y divide-gray-50">{pending.slice(0, 5).map((r) => task(r, `mượn ${r.borrowDate}`))}</ul></div>
+              <div><div className="text-sm font-semibold text-rose-800 mb-1">Quá hạn trả ({overdue.length})</div><ul className="divide-y divide-gray-50">{overdue.slice(0, 5).map((r) => task(r, `hạn ${r.returnDate}`))}</ul>
+                {todayOut.length > 0 && <><div className="text-sm font-semibold text-blue-800 mt-3 mb-1">Giao trong hôm nay ({todayOut.length})</div><ul className="divide-y divide-gray-50">{todayOut.slice(0, 4).map((r) => task(r, r.period || ""))}</ul></>}
               </div>
             </div>
           )}

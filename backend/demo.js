@@ -255,7 +255,18 @@ export async function seedDemo(opts = {}) {
 
   // 10. Danh mục tối thiểu: khai báo số giáo viên, số lớp, liên kết một phần thiết bị
   const schoolDoc = { teachers: { "Toán": 6, "Ngữ văn": 6, "Ngoại ngữ": 4, "Khoa học tự nhiên": 5, "Lịch sử và Địa lí": 4, "Giáo dục công dân": 2, "Công nghệ": 2, "Tin học": 2, "Giáo dục thể chất": 3, "Âm nhạc": 1, "Mĩ thuật": 1, "Hoạt động trải nghiệm, hướng nghiệp": 16 }, rooms: { "Khoa học tự nhiên": 1, "Công nghệ": 1, "Tin học": 1, "Mĩ thuật": 1, "Ngoại ngữ": 1 }, classes: { 6: 4, 7: 4, 8: 4, 9: 4 }, hsPerRoom: 42 };
-  if (!schoolBefore) await settings().insert({ id: "school", ...schoolDoc }); // đã có số liệu thật thì giữ nguyên
+  // Điền số giáo viên, số lớp, số phòng còn thiếu; số liệu thật đã nhập thì giữ nguyên. Ghi nhớ bản cũ để trả lại khi xóa dữ liệu mẫu
+  const positive = (o) => Object.fromEntries(Object.entries(o || {}).filter(([, v]) => Number(v) > 0));
+  const schoolPrevDoc = await settings().get("school");
+  let schoolPrev = null, schoolSet = null;
+  if (!schoolPrevDoc) await settings().insert({ id: "school", ...schoolDoc });
+  else {
+    schoolPrev = JSON.parse(JSON.stringify(schoolPrevDoc));
+    const merged = { ...schoolPrevDoc, teachers: { ...schoolDoc.teachers, ...positive(schoolPrevDoc.teachers) }, rooms: { ...schoolDoc.rooms, ...positive(schoolPrevDoc.rooms) }, classes: { ...schoolDoc.classes, ...positive(schoolPrevDoc.classes) }, hsPerRoom: schoolPrevDoc.hsPerRoom || schoolDoc.hsPerRoom };
+    await settings().update("school", merged);
+    schoolSet = { teachers: merged.teachers, rooms: merged.rooms, classes: merged.classes, hsPerRoom: merged.hsPerRoom };
+  }
+  const minlistTouched = {};
   inv = await demoInv();
   const fold = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").toLowerCase();
   const ml = db.collection("minlist");
@@ -266,9 +277,19 @@ export async function seedDemo(opts = {}) {
     if (!subs.length || (it.linkedEquipmentIds || []).length) continue; // dòng đã liên kết thật thì không đụng
     const words = fold(it.name).split(/[^a-z0-9]+/).filter((w) => w.length > 3);
     const best = inv.filter((e) => subs.includes(e.subjectId)).map((e) => ({ e, s: words.filter((w) => fold(e.name).includes(w)).length })).sort((a, b) => b.s - a.s)[0];
-    if (best && best.s >= 2) { await ml.update(it.id, { linkedEquipmentIds: [best.e.id] }); links++; }
+    if (best && best.s >= 2) { minlistTouched[it.id] = { prevDoc: JSON.parse(JSON.stringify(it)), setLinks: [best.e.id], setState: it.siteState || "" }; await ml.update(it.id, { linkedEquipmentIds: [best.e.id] }); links++; }
   }
   inc("Dòng danh mục tối thiểu được liên kết", links);
+  // Rà soát nhanh mẫu: Âm nhạc, Mĩ thuật "trường chưa có"; Hoạt động trải nghiệm "không áp dụng"; Tin học: 10 dòng đầu "chưa có"
+  const MARK = { "Âm nhạc": ["none", 99], "Mĩ thuật": ["none", 99], "Hoạt động trải nghiệm, hướng nghiệp": ["na", 99], "Tin học": ["none", 10] };
+  const taken = {}; let marked = 0;
+  for (const it of await ml.all()) {
+    const mk = MARK[it.mon]; if (!mk || (it.linkedEquipmentIds || []).length || it.siteState) continue;
+    if ((taken[it.mon] = (taken[it.mon] || 0) + 1) > mk[1]) continue;
+    minlistTouched[it.id] = { prevDoc: JSON.parse(JSON.stringify(it)), setLinks: [], setState: mk[0] };
+    await ml.update(it.id, { siteState: mk[0], linkedEquipmentIds: [] }); marked++;
+  }
+  inc("Dòng danh mục đánh dấu 'trường chưa có' / 'không áp dụng'", marked);
 
   // 11. Thư viện: kệ, nhập sách theo hóa đơn, biên mục
   const shelves = db.collection("shelves");
@@ -390,7 +411,7 @@ export async function seedDemo(opts = {}) {
   // 16. Bản kê: mọi bản ghi mới thêm từ đầu hàm đến đây chính là dữ liệu mẫu
   const after = await snapshotIds(), ids = {};
   for (const [t, set] of Object.entries(after)) { const add = [...set].filter((x) => !before[t].has(x)); if (add.length) ids[t] = add; }
-  await settings().insert({ id: "demoManifest", at: new Date().toISOString(), summary: count, ids, schoolCreated: !schoolBefore });
+  await settings().insert({ id: "demoManifest", at: new Date().toISOString(), summary: count, ids, schoolCreated: !schoolBefore, schoolPrev, schoolSet, minlistTouched });
   return { value: count, passwords: common ? null : passwords, commonPassword: common ? "Test@2026" : null };
 }
 
@@ -414,9 +435,19 @@ export async function removeDemo() {
   await sweep("penalties", (d) => demoUsers.has(d.userId));
   await sweep("proposals", (d) => demoUsers.has(d.userId));
   await sweep("bookloans", (d) => demoCopies.has(d.copyCode));
-  // Gỡ liên kết danh mục tối thiểu tới thiết bị mẫu
-  for (const it of await db.collection("minlist").all()) { const keep = (it.linkedEquipmentIds || []).filter((x) => !demoEq.has(x)); if (keep.length !== (it.linkedEquipmentIds || []).length) await db.collection("minlist").update(it.id, { linkedEquipmentIds: keep }); }
+  // Danh mục tối thiểu: trả các dòng đã đánh dấu, liên kết mẫu về như cũ (dòng nhân viên đã tự sửa trong lúc bật thì giữ nguyên, chỉ gỡ liên kết thiết bị mẫu)
+  const touched = m.minlistTouched || {};
+  for (const it of await db.collection("minlist").all()) {
+    const t = touched[it.id], links = it.linkedEquipmentIds || [];
+    if (t && JSON.stringify(links) === JSON.stringify(t.setLinks) && (it.siteState || "") === t.setState) { await db.collection("minlist").remove(it.id); await db.collection("minlist").insert(t.prevDoc); continue; } // khôi phục nguyên bản từng dòng
+    const keep = links.filter((x) => !demoEq.has(x)); if (keep.length !== links.length) await db.collection("minlist").update(it.id, { linkedEquipmentIds: keep });
+  }
+  // Số liệu trường: nếu do dữ liệu mẫu tạo ra thì xóa; nếu chỉ được điền thêm thì trả về bản cũ (trừ khi nhân viên đã sửa tiếp)
   if (m.schoolCreated) await settings().remove("school").catch(() => {});
+  else if (m.schoolPrev && m.schoolSet) {
+    const cur = await settings().get("school"), pick = (o) => JSON.stringify({ t: o?.teachers, r: o?.rooms, c: o?.classes, h: o?.hsPerRoom });
+    if (cur && pick(cur) === pick(m.schoolSet)) await settings().update("school", m.schoolPrev);
+  }
   await settings().remove("demoManifest").catch(() => {});
   await reloadUsers(); await refreshCache();
   return { value: { removed } };

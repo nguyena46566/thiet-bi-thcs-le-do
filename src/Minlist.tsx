@@ -8,7 +8,7 @@ const field = "w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:
 const label = "block text-xs font-semibold text-gray-600 mb-1"
 const btnPrimary = "px-4 py-2 rounded-lg bg-[#1a3670] hover:bg-[#132d5e] text-white text-sm font-semibold disabled:opacity-50"
 const btnGhost = "px-4 py-2 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-semibold disabled:opacity-50"
-const th = "relative px-3 py-2.5 text-left text-xs font-bold text-gray-500 uppercase whitespace-nowrap"
+const th = "relative px-3 py-2.5 text-left text-[13px] font-semibold text-gray-600 bg-gray-50/70 whitespace-nowrap"
 const ST_CLS: Record<string, string> = { "Đủ": "bg-green-50 text-green-700", "Thiếu": "bg-amber-50 text-amber-800", "Chưa có": "bg-red-50 text-red-700", "Chưa liên kết": "bg-gray-100 text-gray-600", "Không áp dụng": "bg-slate-100 text-slate-500", "Chưa khai báo số GV": "bg-blue-50 text-blue-700" }
 const normText = (i: MinItem) => i.norm || `${String(i.normQty).padStart(2, "0")}${i.normPer === "trường" ? "" : "/" + i.normPer}`
 const target = (i: MinItem) => [i.forTeacher && "GV", i.forStudent && "HS"].filter(Boolean).join(", ")

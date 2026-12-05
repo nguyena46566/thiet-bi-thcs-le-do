@@ -1,4 +1,5 @@
 // Đăng nhập, chờ duyệt, trang Ban giám hiệu, trang tổ trưởng, quản lý người dùng
+import logoImg from "@/imports/Logo.jpg"
 import { useCallback, useEffect, useMemo, useState } from "react"
 import {
   fetchAuthOptions, loginPassword, registerAccount, changeMyPassword, fetchUsers, approveUser, rejectUser, updateUser, createUser, resetUserPassword,
@@ -13,7 +14,7 @@ const field = "w-full border border-gray-200 rounded-xl px-3.5 py-2.5 text-[15px
 const label = "block text-sm font-semibold text-gray-700 mb-1.5"
 const btnPrimary = "px-4 py-2.5 rounded-xl bg-[#1a3670] hover:bg-[#132d5e] text-white text-sm font-semibold disabled:opacity-50"
 const btnGhost = "px-4 py-2.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-semibold disabled:opacity-50"
-const th = "relative px-3 py-2.5 text-left text-xs font-bold text-gray-500 uppercase whitespace-nowrap"
+const th = "relative px-3 py-2.5 text-left text-[13px] font-semibold text-gray-600 bg-gray-50/70 whitespace-nowrap"
 const Err = ({ msg }: { msg: string }) => (msg ? <div role="alert" className="bg-red-50 border border-red-200 text-red-700 rounded-xl px-4 py-3 text-sm mb-3">{msg}</div> : null)
 const Ok = ({ msg }: { msg: string }) => (msg ? <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl px-4 py-3 text-sm mb-3">{msg}</div> : null)
 const vnTime = (iso?: string) => (iso ? new Date(iso).toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" }) : "")
@@ -50,7 +51,16 @@ export function LoginPage({ go }: { go: (p: string) => void }) {
   }
   return (
     <Main>
-      <Head kicker="Trường THCS Lê Độ" title="Đăng nhập" />
+      <div className="mb-6 rounded-2xl bg-[#16305f] text-white px-6 py-6 sm:px-8 flex flex-wrap items-center gap-5 relative overflow-hidden">
+        <span aria-hidden="true" className="absolute right-0 top-0 h-full w-2 bg-[#F5B841]" />
+        <img src={logoImg} alt="Logo Trường THCS Lê Độ" className="h-16 w-16 rounded-2xl bg-white object-cover" />
+        <div className="min-w-0">
+          <div className="text-sm text-white/70">Trường THCS Lê Độ</div>
+          <h1 className="text-2xl sm:text-[28px] font-bold leading-tight">Thiết bị dạy học và thư viện</h1>
+          <p className="text-sm text-white/75 mt-1 max-w-[60ch]">Đăng ký mượn thiết bị theo tiết, tra cứu sách, quản lý kho và sổ sách của nhà trường.</p>
+        </div>
+      </div>
+      <h2 className="text-xl font-bold text-[#1F2937] mb-4">Đăng nhập</h2>
       <div className="grid lg:grid-cols-5 gap-5 items-start">
         <section className={`lg:col-span-3 ${card} p-6`}>
           <div className="flex gap-2 mb-5" role="tablist">

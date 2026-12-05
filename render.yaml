@@ -33,5 +33,8 @@ services:
         sync: false
       - key: CRON_SECRET
         sync: false
+      # Khóa mã hóa bản sao lưu: chuỗi bí mật dài; GHI RA NƠI AN TOÀN NGOÀI RENDER (mất khóa = không mở được bản sao lưu)
+      - key: BACKUP_KEY
+        sync: false
       - key: PRINCIPAL_EMAILS
         sync: false

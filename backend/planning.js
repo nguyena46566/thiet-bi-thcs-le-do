@@ -97,7 +97,7 @@ export function registerPlanningRoutes(app, { requireAdmin, wrap }) {
     if (!type) return { error: "Loại quyết định không hợp lệ" };
     const members = (Array.isArray(b.members) ? b.members : []).slice(0, 20).map((m) => ({ name: str(m.name, 80), position: str(m.position, 80), duty: str(m.duty, 40) || "Thành viên" })).filter((m) => m.name);
     if (members.length < 2) return { error: "Cần ít nhất 2 thành viên" };
-    return { value: { type, number: str(b.number, 40), date: isoDate(b.date) || new Date().toLocaleDateString("sv-SE"), scope: str(b.scope, 500), from: isoDate(b.from), to: isoDate(b.to), members, duties: str(b.duties, 1500) } };
+    return { value: { type, number: str(b.number, 40), date: isoDate(b.date) || new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Ho_Chi_Minh" }), scope: str(b.scope, 500), from: isoDate(b.from), to: isoDate(b.to), members, duties: str(b.duties, 1500) } };
   };
   app.get("/api/decisions", requireAdmin, wrap(async (req, res) => res.json(await decCol().all())));
   app.post("/api/decisions", requireAdmin, wrap(async (req, res) => {
