@@ -1,4 +1,4 @@
-# Bộ kiểm thử tự động (API) – 621 kiểm tra, 12 nhóm
+# Bộ kiểm thử tự động (API) – 639 kiểm tra, 13 nhóm
 
 | Tệp | Nội dung | Số kiểm tra |
 | --- | --- | --- |
@@ -14,6 +14,7 @@
 | s10_issues_opac.py | giáo viên báo hỏng thiết bị, kiểm kê một phần, sách mới nhập | 32 |
 | s11_role_pages.py | trang riêng của nhân viên thiết bị, thủ thư, quản trị hệ thống | 20 |
 | s12_golive.py | **chế độ chạy thật**: tắt tài khoản thử nghiệm, tài khoản thật theo vai trò, các luồng chính, dịch vụ ngoài chưa cấu hình không làm sập, khởi động lại không mất dữ liệu | 31 |
+| s13_catalog.py | danh mục sách gợi ý THCS (quyền xem, lập phiếu từ danh mục, đánh dấu đã có), hồi quy 2 lỗi máy chủ khi dữ liệu sai | 18 |
 
 ## Cách chạy (cho người có kiến thức lập trình)
 1. Cần PostgreSQL ở `localhost:5432` (user `app`, mật khẩu `app`, quyền tạo cơ sở dữ liệu `thietbi`).

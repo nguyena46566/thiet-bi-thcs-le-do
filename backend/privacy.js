@@ -154,6 +154,9 @@ export function registerPrivacyRoutes(app, { requireAuth, requireAdmin, wrap }) 
     res.json({ code: g.code, name: g.name, checkInAt: g.checkInAt, checkOutAt: g.checkOutAt, purpose: g.purpose, place: g.place });
   }));
   app.get("/api/guests", requireStaff, wrap(async (req, res) => {
+    // Ngày sai định dạng thì báo 400 (trước đây gây lỗi máy chủ 500)
+    const okDay = (v) => !v || (/^\d{4}-\d{2}-\d{2}$/.test(String(v)) && !isNaN(new Date(`${v}T00:00:00+07:00`)));
+    if (!okDay(req.query.from) || !okDay(req.query.to)) return res.status(400).json({ error: "Ngày không hợp lệ, hãy dùng dạng YYYY-MM-DD" });
     const from = req.query.from ? new Date(`${req.query.from}T00:00:00+07:00`).toISOString() : "0";
     const to = req.query.to ? new Date(`${req.query.to}T23:59:59+07:00`).toISOString() : "9";
     res.json({ guests: (await guestCol().all()).filter((g) => g.checkInAt >= from && g.checkInAt <= to), retentionDays: GUEST_RETENTION_DAYS });

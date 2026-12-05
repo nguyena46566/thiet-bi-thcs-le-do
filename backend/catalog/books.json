@@ -1,0 +1,2513 @@
+{
+ "name": "Danh mục sách gợi ý cho thư viện trường THCS",
+ "updated": "2026-12-05",
+ "note": "Danh mục để chọn nhanh khi lập phiếu nhận sách. Không tự tạo sách trong kho: số lượng, đơn giá, năm xuất bản lấy theo hóa đơn và bìa sách thật. Tên nhà xuất bản là bản in phổ biến, có thể khác bản nhà trường mua.",
+ "sources": [
+  {
+   "title": "Quyết định 3588/QĐ-BGDĐT (2025): bộ sách giáo khoa Kết nối tri thức với cuộc sống dùng thống nhất toàn quốc từ năm học 2026–2027",
+   "url": "https://nhandan.vn/post-933311.html"
+  },
+  {
+   "title": "Danh mục sách giáo khoa lớp 6 năm học 2026–2027 (tên sách, tổng chủ biên)",
+   "url": "https://hoatieu.vn/danh-muc-sach-giao-khoa-moi-lop-6-nam-2026-258264"
+  },
+  {
+   "title": "Thông tư 16/2022/TT-BGDĐT – tiêu chuẩn thư viện trường trung học (số bản sách, số tên báo, tạp chí)",
+   "url": "https://vbpl.vn/FileData/TW/Lists/vbpq/Attachments/159082/VanBanGoc_16-2022-TT-BGDĐT..pdf"
+  },
+  {
+   "title": "Nhà xuất bản Giáo dục Việt Nam",
+   "url": "https://www.nxbgd.vn"
+  },
+  {
+   "title": "Nhà xuất bản Kim Đồng",
+   "url": "https://nxbkimdong.com.vn"
+  },
+  {
+   "title": "Nhà xuất bản Trẻ",
+   "url": "https://www.nxbtre.com.vn"
+  }
+ ],
+ "items": [
+  {
+   "kind": "SGK",
+   "group": "Sách giáo khoa lớp 6 – Kết nối tri thức với cuộc sống",
+   "title": "Ngữ văn 6, tập một",
+   "author": "Bùi Mạnh Hùng (Tổng Chủ biên)",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "6",
+   "note": "",
+   "id": "dm-0001"
+  },
+  {
+   "kind": "SGK",
+   "group": "Sách giáo khoa lớp 6 – Kết nối tri thức với cuộc sống",
+   "title": "Ngữ văn 6, tập hai",
+   "author": "Bùi Mạnh Hùng (Tổng Chủ biên)",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "6",
+   "note": "",
+   "id": "dm-0002"
+  },
+  {
+   "kind": "SGK",
+   "group": "Sách giáo khoa lớp 6 – Kết nối tri thức với cuộc sống",
+   "title": "Toán 6, tập một",
+   "author": "Hà Huy Khoái (Tổng Chủ biên)",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "6",
+   "note": "",
+   "id": "dm-0003"
+  },
+  {
+   "kind": "SGK",
+   "group": "Sách giáo khoa lớp 6 – Kết nối tri thức với cuộc sống",
+   "title": "Toán 6, tập hai",
+   "author": "Hà Huy Khoái (Tổng Chủ biên)",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "6",
+   "note": "",
+   "id": "dm-0004"
+  },
+  {
+   "kind": "SGK",
+   "group": "Sách giáo khoa lớp 6 – Kết nối tri thức với cuộc sống",
+   "title": "Tiếng Anh 6 Global Success, tập một",
+   "author": "Hoàng Văn Vân (Tổng Chủ biên)",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "6",
+   "note": "",
+   "id": "dm-0005"
+  },
+  {
+   "kind": "SGK",
+   "group": "Sách giáo khoa lớp 6 – Kết nối tri thức với cuộc sống",
+   "title": "Tiếng Anh 6 Global Success, tập hai",
+   "author": "Hoàng Văn Vân (Tổng Chủ biên)",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "6",
+   "note": "",
+   "id": "dm-0006"
+  },
+  {
+   "kind": "SGK",
+   "group": "Sách giáo khoa lớp 6 – Kết nối tri thức với cuộc sống",
+   "title": "Giáo dục công dân 6",
+   "author": "Nguyễn Thị Toan (Tổng Chủ biên)",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "6",
+   "note": "",
+   "id": "dm-0007"
+  },
+  {
+   "kind": "SGK",
+   "group": "Sách giáo khoa lớp 6 – Kết nối tri thức với cuộc sống",
+   "title": "Lịch sử và Địa lí 6",
+   "author": "Vũ Minh Giang, Đào Ngọc Hùng (Tổng Chủ biên)",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "6",
+   "note": "",
+   "id": "dm-0008"
+  },
+  {
+   "kind": "SGK",
+   "group": "Sách giáo khoa lớp 6 – Kết nối tri thức với cuộc sống",
+   "title": "Khoa học tự nhiên 6",
+   "author": "Vũ Văn Hùng (Tổng Chủ biên)",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "6",
+   "note": "",
+   "id": "dm-0009"
+  },
+  {
+   "kind": "SGK",
+   "group": "Sách giáo khoa lớp 6 – Kết nối tri thức với cuộc sống",
+   "title": "Công nghệ 6",
+   "author": "Lê Huy Hoàng (Tổng Chủ biên)",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "6",
+   "note": "",
+   "id": "dm-0010"
+  },
+  {
+   "kind": "SGK",
+   "group": "Sách giáo khoa lớp 6 – Kết nối tri thức với cuộc sống",
+   "title": "Tin học 6",
+   "author": "Nguyễn Chí Công (Tổng Chủ biên)",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "6",
+   "note": "",
+   "id": "dm-0011"
+  },
+  {
+   "kind": "SGK",
+   "group": "Sách giáo khoa lớp 6 – Kết nối tri thức với cuộc sống",
+   "title": "Giáo dục thể chất 6",
+   "author": "Hồ Đắc Sơn, Nguyễn Duy Quyết (đồng Tổng Chủ biên)",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "6",
+   "note": "",
+   "id": "dm-0012"
+  },
+  {
+   "kind": "SGK",
+   "group": "Sách giáo khoa lớp 6 – Kết nối tri thức với cuộc sống",
+   "title": "Âm nhạc 6",
+   "author": "Hoàng Long, Đỗ Thị Minh Chính (đồng Tổng Chủ biên)",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "6",
+   "note": "",
+   "id": "dm-0013"
+  },
+  {
+   "kind": "SGK",
+   "group": "Sách giáo khoa lớp 6 – Kết nối tri thức với cuộc sống",
+   "title": "Mĩ thuật 6",
+   "author": "Đoàn Thị Mỹ Hương, Đinh Gia Lê (đồng Tổng Chủ biên)",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "6",
+   "note": "",
+   "id": "dm-0014"
+  },
+  {
+   "kind": "SGK",
+   "group": "Sách giáo khoa lớp 6 – Kết nối tri thức với cuộc sống",
+   "title": "Hoạt động trải nghiệm, hướng nghiệp 6",
+   "author": "Bùi Sỹ Tụng, Lưu Thu Thủy (đồng Tổng Chủ biên)",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "6",
+   "note": "",
+   "id": "dm-0015"
+  },
+  {
+   "kind": "SGK",
+   "group": "Sách giáo khoa lớp 7 – Kết nối tri thức với cuộc sống",
+   "title": "Ngữ văn 7, tập một",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "7",
+   "note": "",
+   "id": "dm-0016"
+  },
+  {
+   "kind": "SGK",
+   "group": "Sách giáo khoa lớp 7 – Kết nối tri thức với cuộc sống",
+   "title": "Ngữ văn 7, tập hai",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "7",
+   "note": "",
+   "id": "dm-0017"
+  },
+  {
+   "kind": "SGK",
+   "group": "Sách giáo khoa lớp 7 – Kết nối tri thức với cuộc sống",
+   "title": "Toán 7, tập một",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "7",
+   "note": "",
+   "id": "dm-0018"
+  },
+  {
+   "kind": "SGK",
+   "group": "Sách giáo khoa lớp 7 – Kết nối tri thức với cuộc sống",
+   "title": "Toán 7, tập hai",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "7",
+   "note": "",
+   "id": "dm-0019"
+  },
+  {
+   "kind": "SGK",
+   "group": "Sách giáo khoa lớp 7 – Kết nối tri thức với cuộc sống",
+   "title": "Tiếng Anh 7 Global Success",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "7",
+   "note": "Kiểm tra số tập trên bìa",
+   "id": "dm-0020"
+  },
+  {
+   "kind": "SGK",
+   "group": "Sách giáo khoa lớp 7 – Kết nối tri thức với cuộc sống",
+   "title": "Giáo dục công dân 7",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "7",
+   "note": "",
+   "id": "dm-0021"
+  },
+  {
+   "kind": "SGK",
+   "group": "Sách giáo khoa lớp 7 – Kết nối tri thức với cuộc sống",
+   "title": "Lịch sử và Địa lí 7",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "7",
+   "note": "",
+   "id": "dm-0022"
+  },
+  {
+   "kind": "SGK",
+   "group": "Sách giáo khoa lớp 7 – Kết nối tri thức với cuộc sống",
+   "title": "Khoa học tự nhiên 7",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "7",
+   "note": "",
+   "id": "dm-0023"
+  },
+  {
+   "kind": "SGK",
+   "group": "Sách giáo khoa lớp 7 – Kết nối tri thức với cuộc sống",
+   "title": "Công nghệ 7",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "7",
+   "note": "",
+   "id": "dm-0024"
+  },
+  {
+   "kind": "SGK",
+   "group": "Sách giáo khoa lớp 7 – Kết nối tri thức với cuộc sống",
+   "title": "Tin học 7",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "7",
+   "note": "",
+   "id": "dm-0025"
+  },
+  {
+   "kind": "SGK",
+   "group": "Sách giáo khoa lớp 7 – Kết nối tri thức với cuộc sống",
+   "title": "Giáo dục thể chất 7",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "7",
+   "note": "",
+   "id": "dm-0026"
+  },
+  {
+   "kind": "SGK",
+   "group": "Sách giáo khoa lớp 7 – Kết nối tri thức với cuộc sống",
+   "title": "Âm nhạc 7",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "7",
+   "note": "",
+   "id": "dm-0027"
+  },
+  {
+   "kind": "SGK",
+   "group": "Sách giáo khoa lớp 7 – Kết nối tri thức với cuộc sống",
+   "title": "Mĩ thuật 7",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "7",
+   "note": "",
+   "id": "dm-0028"
+  },
+  {
+   "kind": "SGK",
+   "group": "Sách giáo khoa lớp 7 – Kết nối tri thức với cuộc sống",
+   "title": "Hoạt động trải nghiệm, hướng nghiệp 7",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "7",
+   "note": "",
+   "id": "dm-0029"
+  },
+  {
+   "kind": "SGK",
+   "group": "Sách giáo khoa lớp 8 – Kết nối tri thức với cuộc sống",
+   "title": "Ngữ văn 8, tập một",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "8",
+   "note": "",
+   "id": "dm-0030"
+  },
+  {
+   "kind": "SGK",
+   "group": "Sách giáo khoa lớp 8 – Kết nối tri thức với cuộc sống",
+   "title": "Ngữ văn 8, tập hai",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "8",
+   "note": "",
+   "id": "dm-0031"
+  },
+  {
+   "kind": "SGK",
+   "group": "Sách giáo khoa lớp 8 – Kết nối tri thức với cuộc sống",
+   "title": "Toán 8, tập một",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "8",
+   "note": "",
+   "id": "dm-0032"
+  },
+  {
+   "kind": "SGK",
+   "group": "Sách giáo khoa lớp 8 – Kết nối tri thức với cuộc sống",
+   "title": "Toán 8, tập hai",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "8",
+   "note": "",
+   "id": "dm-0033"
+  },
+  {
+   "kind": "SGK",
+   "group": "Sách giáo khoa lớp 8 – Kết nối tri thức với cuộc sống",
+   "title": "Tiếng Anh 8 Global Success",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "8",
+   "note": "Kiểm tra số tập trên bìa",
+   "id": "dm-0034"
+  },
+  {
+   "kind": "SGK",
+   "group": "Sách giáo khoa lớp 8 – Kết nối tri thức với cuộc sống",
+   "title": "Giáo dục công dân 8",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "8",
+   "note": "",
+   "id": "dm-0035"
+  },
+  {
+   "kind": "SGK",
+   "group": "Sách giáo khoa lớp 8 – Kết nối tri thức với cuộc sống",
+   "title": "Lịch sử và Địa lí 8",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "8",
+   "note": "",
+   "id": "dm-0036"
+  },
+  {
+   "kind": "SGK",
+   "group": "Sách giáo khoa lớp 8 – Kết nối tri thức với cuộc sống",
+   "title": "Khoa học tự nhiên 8",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "8",
+   "note": "",
+   "id": "dm-0037"
+  },
+  {
+   "kind": "SGK",
+   "group": "Sách giáo khoa lớp 8 – Kết nối tri thức với cuộc sống",
+   "title": "Công nghệ 8",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "8",
+   "note": "",
+   "id": "dm-0038"
+  },
+  {
+   "kind": "SGK",
+   "group": "Sách giáo khoa lớp 8 – Kết nối tri thức với cuộc sống",
+   "title": "Tin học 8",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "8",
+   "note": "",
+   "id": "dm-0039"
+  },
+  {
+   "kind": "SGK",
+   "group": "Sách giáo khoa lớp 8 – Kết nối tri thức với cuộc sống",
+   "title": "Giáo dục thể chất 8",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "8",
+   "note": "",
+   "id": "dm-0040"
+  },
+  {
+   "kind": "SGK",
+   "group": "Sách giáo khoa lớp 8 – Kết nối tri thức với cuộc sống",
+   "title": "Âm nhạc 8",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "8",
+   "note": "",
+   "id": "dm-0041"
+  },
+  {
+   "kind": "SGK",
+   "group": "Sách giáo khoa lớp 8 – Kết nối tri thức với cuộc sống",
+   "title": "Mĩ thuật 8",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "8",
+   "note": "",
+   "id": "dm-0042"
+  },
+  {
+   "kind": "SGK",
+   "group": "Sách giáo khoa lớp 8 – Kết nối tri thức với cuộc sống",
+   "title": "Hoạt động trải nghiệm, hướng nghiệp 8",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "8",
+   "note": "",
+   "id": "dm-0043"
+  },
+  {
+   "kind": "SGK",
+   "group": "Sách giáo khoa lớp 9 – Kết nối tri thức với cuộc sống",
+   "title": "Ngữ văn 9, tập một",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "9",
+   "note": "",
+   "id": "dm-0044"
+  },
+  {
+   "kind": "SGK",
+   "group": "Sách giáo khoa lớp 9 – Kết nối tri thức với cuộc sống",
+   "title": "Ngữ văn 9, tập hai",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "9",
+   "note": "",
+   "id": "dm-0045"
+  },
+  {
+   "kind": "SGK",
+   "group": "Sách giáo khoa lớp 9 – Kết nối tri thức với cuộc sống",
+   "title": "Toán 9, tập một",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "9",
+   "note": "",
+   "id": "dm-0046"
+  },
+  {
+   "kind": "SGK",
+   "group": "Sách giáo khoa lớp 9 – Kết nối tri thức với cuộc sống",
+   "title": "Toán 9, tập hai",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "9",
+   "note": "",
+   "id": "dm-0047"
+  },
+  {
+   "kind": "SGK",
+   "group": "Sách giáo khoa lớp 9 – Kết nối tri thức với cuộc sống",
+   "title": "Tiếng Anh 9 Global Success",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "9",
+   "note": "Kiểm tra số tập trên bìa",
+   "id": "dm-0048"
+  },
+  {
+   "kind": "SGK",
+   "group": "Sách giáo khoa lớp 9 – Kết nối tri thức với cuộc sống",
+   "title": "Giáo dục công dân 9",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "9",
+   "note": "",
+   "id": "dm-0049"
+  },
+  {
+   "kind": "SGK",
+   "group": "Sách giáo khoa lớp 9 – Kết nối tri thức với cuộc sống",
+   "title": "Lịch sử và Địa lí 9",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "9",
+   "note": "",
+   "id": "dm-0050"
+  },
+  {
+   "kind": "SGK",
+   "group": "Sách giáo khoa lớp 9 – Kết nối tri thức với cuộc sống",
+   "title": "Khoa học tự nhiên 9",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "9",
+   "note": "",
+   "id": "dm-0051"
+  },
+  {
+   "kind": "SGK",
+   "group": "Sách giáo khoa lớp 9 – Kết nối tri thức với cuộc sống",
+   "title": "Công nghệ 9",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "9",
+   "note": "Lớp 9: môn Công nghệ có nhiều mô đun, nhập đúng tên in trên bìa",
+   "id": "dm-0052"
+  },
+  {
+   "kind": "SGK",
+   "group": "Sách giáo khoa lớp 9 – Kết nối tri thức với cuộc sống",
+   "title": "Tin học 9",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "9",
+   "note": "",
+   "id": "dm-0053"
+  },
+  {
+   "kind": "SGK",
+   "group": "Sách giáo khoa lớp 9 – Kết nối tri thức với cuộc sống",
+   "title": "Giáo dục thể chất 9",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "9",
+   "note": "",
+   "id": "dm-0054"
+  },
+  {
+   "kind": "SGK",
+   "group": "Sách giáo khoa lớp 9 – Kết nối tri thức với cuộc sống",
+   "title": "Âm nhạc 9",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "9",
+   "note": "",
+   "id": "dm-0055"
+  },
+  {
+   "kind": "SGK",
+   "group": "Sách giáo khoa lớp 9 – Kết nối tri thức với cuộc sống",
+   "title": "Mĩ thuật 9",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "9",
+   "note": "",
+   "id": "dm-0056"
+  },
+  {
+   "kind": "SGK",
+   "group": "Sách giáo khoa lớp 9 – Kết nối tri thức với cuộc sống",
+   "title": "Hoạt động trải nghiệm, hướng nghiệp 9",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "9",
+   "note": "",
+   "id": "dm-0057"
+  },
+  {
+   "kind": "SNV",
+   "group": "Sách giáo viên lớp 6",
+   "title": "Ngữ văn 6 – Sách giáo viên",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "6",
+   "note": "Ngữ văn, Toán có thể chia hai tập: nhập theo bìa",
+   "id": "dm-0058"
+  },
+  {
+   "kind": "SNV",
+   "group": "Sách giáo viên lớp 6",
+   "title": "Toán 6 – Sách giáo viên",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "6",
+   "note": "Ngữ văn, Toán có thể chia hai tập: nhập theo bìa",
+   "id": "dm-0059"
+  },
+  {
+   "kind": "SNV",
+   "group": "Sách giáo viên lớp 6",
+   "title": "Tiếng Anh 6 – Sách giáo viên",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "6",
+   "note": "Ngữ văn, Toán có thể chia hai tập: nhập theo bìa",
+   "id": "dm-0060"
+  },
+  {
+   "kind": "SNV",
+   "group": "Sách giáo viên lớp 6",
+   "title": "Giáo dục công dân 6 – Sách giáo viên",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "6",
+   "note": "Ngữ văn, Toán có thể chia hai tập: nhập theo bìa",
+   "id": "dm-0061"
+  },
+  {
+   "kind": "SNV",
+   "group": "Sách giáo viên lớp 6",
+   "title": "Lịch sử và Địa lí 6 – Sách giáo viên",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "6",
+   "note": "Ngữ văn, Toán có thể chia hai tập: nhập theo bìa",
+   "id": "dm-0062"
+  },
+  {
+   "kind": "SNV",
+   "group": "Sách giáo viên lớp 6",
+   "title": "Khoa học tự nhiên 6 – Sách giáo viên",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "6",
+   "note": "Ngữ văn, Toán có thể chia hai tập: nhập theo bìa",
+   "id": "dm-0063"
+  },
+  {
+   "kind": "SNV",
+   "group": "Sách giáo viên lớp 6",
+   "title": "Công nghệ 6 – Sách giáo viên",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "6",
+   "note": "Ngữ văn, Toán có thể chia hai tập: nhập theo bìa",
+   "id": "dm-0064"
+  },
+  {
+   "kind": "SNV",
+   "group": "Sách giáo viên lớp 6",
+   "title": "Tin học 6 – Sách giáo viên",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "6",
+   "note": "Ngữ văn, Toán có thể chia hai tập: nhập theo bìa",
+   "id": "dm-0065"
+  },
+  {
+   "kind": "SNV",
+   "group": "Sách giáo viên lớp 6",
+   "title": "Giáo dục thể chất 6 – Sách giáo viên",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "6",
+   "note": "Ngữ văn, Toán có thể chia hai tập: nhập theo bìa",
+   "id": "dm-0066"
+  },
+  {
+   "kind": "SNV",
+   "group": "Sách giáo viên lớp 6",
+   "title": "Âm nhạc 6 – Sách giáo viên",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "6",
+   "note": "Ngữ văn, Toán có thể chia hai tập: nhập theo bìa",
+   "id": "dm-0067"
+  },
+  {
+   "kind": "SNV",
+   "group": "Sách giáo viên lớp 6",
+   "title": "Mĩ thuật 6 – Sách giáo viên",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "6",
+   "note": "Ngữ văn, Toán có thể chia hai tập: nhập theo bìa",
+   "id": "dm-0068"
+  },
+  {
+   "kind": "SNV",
+   "group": "Sách giáo viên lớp 6",
+   "title": "Hoạt động trải nghiệm, hướng nghiệp 6 – Sách giáo viên",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "6",
+   "note": "Ngữ văn, Toán có thể chia hai tập: nhập theo bìa",
+   "id": "dm-0069"
+  },
+  {
+   "kind": "SNV",
+   "group": "Sách giáo viên lớp 7",
+   "title": "Ngữ văn 7 – Sách giáo viên",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "7",
+   "note": "Ngữ văn, Toán có thể chia hai tập: nhập theo bìa",
+   "id": "dm-0070"
+  },
+  {
+   "kind": "SNV",
+   "group": "Sách giáo viên lớp 7",
+   "title": "Toán 7 – Sách giáo viên",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "7",
+   "note": "Ngữ văn, Toán có thể chia hai tập: nhập theo bìa",
+   "id": "dm-0071"
+  },
+  {
+   "kind": "SNV",
+   "group": "Sách giáo viên lớp 7",
+   "title": "Tiếng Anh 7 – Sách giáo viên",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "7",
+   "note": "Ngữ văn, Toán có thể chia hai tập: nhập theo bìa",
+   "id": "dm-0072"
+  },
+  {
+   "kind": "SNV",
+   "group": "Sách giáo viên lớp 7",
+   "title": "Giáo dục công dân 7 – Sách giáo viên",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "7",
+   "note": "Ngữ văn, Toán có thể chia hai tập: nhập theo bìa",
+   "id": "dm-0073"
+  },
+  {
+   "kind": "SNV",
+   "group": "Sách giáo viên lớp 7",
+   "title": "Lịch sử và Địa lí 7 – Sách giáo viên",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "7",
+   "note": "Ngữ văn, Toán có thể chia hai tập: nhập theo bìa",
+   "id": "dm-0074"
+  },
+  {
+   "kind": "SNV",
+   "group": "Sách giáo viên lớp 7",
+   "title": "Khoa học tự nhiên 7 – Sách giáo viên",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "7",
+   "note": "Ngữ văn, Toán có thể chia hai tập: nhập theo bìa",
+   "id": "dm-0075"
+  },
+  {
+   "kind": "SNV",
+   "group": "Sách giáo viên lớp 7",
+   "title": "Công nghệ 7 – Sách giáo viên",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "7",
+   "note": "Ngữ văn, Toán có thể chia hai tập: nhập theo bìa",
+   "id": "dm-0076"
+  },
+  {
+   "kind": "SNV",
+   "group": "Sách giáo viên lớp 7",
+   "title": "Tin học 7 – Sách giáo viên",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "7",
+   "note": "Ngữ văn, Toán có thể chia hai tập: nhập theo bìa",
+   "id": "dm-0077"
+  },
+  {
+   "kind": "SNV",
+   "group": "Sách giáo viên lớp 7",
+   "title": "Giáo dục thể chất 7 – Sách giáo viên",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "7",
+   "note": "Ngữ văn, Toán có thể chia hai tập: nhập theo bìa",
+   "id": "dm-0078"
+  },
+  {
+   "kind": "SNV",
+   "group": "Sách giáo viên lớp 7",
+   "title": "Âm nhạc 7 – Sách giáo viên",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "7",
+   "note": "Ngữ văn, Toán có thể chia hai tập: nhập theo bìa",
+   "id": "dm-0079"
+  },
+  {
+   "kind": "SNV",
+   "group": "Sách giáo viên lớp 7",
+   "title": "Mĩ thuật 7 – Sách giáo viên",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "7",
+   "note": "Ngữ văn, Toán có thể chia hai tập: nhập theo bìa",
+   "id": "dm-0080"
+  },
+  {
+   "kind": "SNV",
+   "group": "Sách giáo viên lớp 7",
+   "title": "Hoạt động trải nghiệm, hướng nghiệp 7 – Sách giáo viên",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "7",
+   "note": "Ngữ văn, Toán có thể chia hai tập: nhập theo bìa",
+   "id": "dm-0081"
+  },
+  {
+   "kind": "SNV",
+   "group": "Sách giáo viên lớp 8",
+   "title": "Ngữ văn 8 – Sách giáo viên",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "8",
+   "note": "Ngữ văn, Toán có thể chia hai tập: nhập theo bìa",
+   "id": "dm-0082"
+  },
+  {
+   "kind": "SNV",
+   "group": "Sách giáo viên lớp 8",
+   "title": "Toán 8 – Sách giáo viên",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "8",
+   "note": "Ngữ văn, Toán có thể chia hai tập: nhập theo bìa",
+   "id": "dm-0083"
+  },
+  {
+   "kind": "SNV",
+   "group": "Sách giáo viên lớp 8",
+   "title": "Tiếng Anh 8 – Sách giáo viên",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "8",
+   "note": "Ngữ văn, Toán có thể chia hai tập: nhập theo bìa",
+   "id": "dm-0084"
+  },
+  {
+   "kind": "SNV",
+   "group": "Sách giáo viên lớp 8",
+   "title": "Giáo dục công dân 8 – Sách giáo viên",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "8",
+   "note": "Ngữ văn, Toán có thể chia hai tập: nhập theo bìa",
+   "id": "dm-0085"
+  },
+  {
+   "kind": "SNV",
+   "group": "Sách giáo viên lớp 8",
+   "title": "Lịch sử và Địa lí 8 – Sách giáo viên",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "8",
+   "note": "Ngữ văn, Toán có thể chia hai tập: nhập theo bìa",
+   "id": "dm-0086"
+  },
+  {
+   "kind": "SNV",
+   "group": "Sách giáo viên lớp 8",
+   "title": "Khoa học tự nhiên 8 – Sách giáo viên",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "8",
+   "note": "Ngữ văn, Toán có thể chia hai tập: nhập theo bìa",
+   "id": "dm-0087"
+  },
+  {
+   "kind": "SNV",
+   "group": "Sách giáo viên lớp 8",
+   "title": "Công nghệ 8 – Sách giáo viên",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "8",
+   "note": "Ngữ văn, Toán có thể chia hai tập: nhập theo bìa",
+   "id": "dm-0088"
+  },
+  {
+   "kind": "SNV",
+   "group": "Sách giáo viên lớp 8",
+   "title": "Tin học 8 – Sách giáo viên",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "8",
+   "note": "Ngữ văn, Toán có thể chia hai tập: nhập theo bìa",
+   "id": "dm-0089"
+  },
+  {
+   "kind": "SNV",
+   "group": "Sách giáo viên lớp 8",
+   "title": "Giáo dục thể chất 8 – Sách giáo viên",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "8",
+   "note": "Ngữ văn, Toán có thể chia hai tập: nhập theo bìa",
+   "id": "dm-0090"
+  },
+  {
+   "kind": "SNV",
+   "group": "Sách giáo viên lớp 8",
+   "title": "Âm nhạc 8 – Sách giáo viên",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "8",
+   "note": "Ngữ văn, Toán có thể chia hai tập: nhập theo bìa",
+   "id": "dm-0091"
+  },
+  {
+   "kind": "SNV",
+   "group": "Sách giáo viên lớp 8",
+   "title": "Mĩ thuật 8 – Sách giáo viên",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "8",
+   "note": "Ngữ văn, Toán có thể chia hai tập: nhập theo bìa",
+   "id": "dm-0092"
+  },
+  {
+   "kind": "SNV",
+   "group": "Sách giáo viên lớp 8",
+   "title": "Hoạt động trải nghiệm, hướng nghiệp 8 – Sách giáo viên",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "8",
+   "note": "Ngữ văn, Toán có thể chia hai tập: nhập theo bìa",
+   "id": "dm-0093"
+  },
+  {
+   "kind": "SNV",
+   "group": "Sách giáo viên lớp 9",
+   "title": "Ngữ văn 9 – Sách giáo viên",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "9",
+   "note": "Ngữ văn, Toán có thể chia hai tập: nhập theo bìa",
+   "id": "dm-0094"
+  },
+  {
+   "kind": "SNV",
+   "group": "Sách giáo viên lớp 9",
+   "title": "Toán 9 – Sách giáo viên",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "9",
+   "note": "Ngữ văn, Toán có thể chia hai tập: nhập theo bìa",
+   "id": "dm-0095"
+  },
+  {
+   "kind": "SNV",
+   "group": "Sách giáo viên lớp 9",
+   "title": "Tiếng Anh 9 – Sách giáo viên",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "9",
+   "note": "Ngữ văn, Toán có thể chia hai tập: nhập theo bìa",
+   "id": "dm-0096"
+  },
+  {
+   "kind": "SNV",
+   "group": "Sách giáo viên lớp 9",
+   "title": "Giáo dục công dân 9 – Sách giáo viên",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "9",
+   "note": "Ngữ văn, Toán có thể chia hai tập: nhập theo bìa",
+   "id": "dm-0097"
+  },
+  {
+   "kind": "SNV",
+   "group": "Sách giáo viên lớp 9",
+   "title": "Lịch sử và Địa lí 9 – Sách giáo viên",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "9",
+   "note": "Ngữ văn, Toán có thể chia hai tập: nhập theo bìa",
+   "id": "dm-0098"
+  },
+  {
+   "kind": "SNV",
+   "group": "Sách giáo viên lớp 9",
+   "title": "Khoa học tự nhiên 9 – Sách giáo viên",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "9",
+   "note": "Ngữ văn, Toán có thể chia hai tập: nhập theo bìa",
+   "id": "dm-0099"
+  },
+  {
+   "kind": "SNV",
+   "group": "Sách giáo viên lớp 9",
+   "title": "Công nghệ 9 – Sách giáo viên",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "9",
+   "note": "Ngữ văn, Toán có thể chia hai tập: nhập theo bìa",
+   "id": "dm-0100"
+  },
+  {
+   "kind": "SNV",
+   "group": "Sách giáo viên lớp 9",
+   "title": "Tin học 9 – Sách giáo viên",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "9",
+   "note": "Ngữ văn, Toán có thể chia hai tập: nhập theo bìa",
+   "id": "dm-0101"
+  },
+  {
+   "kind": "SNV",
+   "group": "Sách giáo viên lớp 9",
+   "title": "Giáo dục thể chất 9 – Sách giáo viên",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "9",
+   "note": "Ngữ văn, Toán có thể chia hai tập: nhập theo bìa",
+   "id": "dm-0102"
+  },
+  {
+   "kind": "SNV",
+   "group": "Sách giáo viên lớp 9",
+   "title": "Âm nhạc 9 – Sách giáo viên",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "9",
+   "note": "Ngữ văn, Toán có thể chia hai tập: nhập theo bìa",
+   "id": "dm-0103"
+  },
+  {
+   "kind": "SNV",
+   "group": "Sách giáo viên lớp 9",
+   "title": "Mĩ thuật 9 – Sách giáo viên",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "9",
+   "note": "Ngữ văn, Toán có thể chia hai tập: nhập theo bìa",
+   "id": "dm-0104"
+  },
+  {
+   "kind": "SNV",
+   "group": "Sách giáo viên lớp 9",
+   "title": "Hoạt động trải nghiệm, hướng nghiệp 9 – Sách giáo viên",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "9",
+   "note": "Ngữ văn, Toán có thể chia hai tập: nhập theo bìa",
+   "id": "dm-0105"
+  },
+  {
+   "kind": "SNV",
+   "group": "Văn bản, tài liệu quản lý",
+   "title": "Chương trình giáo dục phổ thông 2018 (Thông tư 32/2018/TT-BGDĐT)",
+   "author": "Bộ Giáo dục và Đào tạo",
+   "publisher": "",
+   "grade": "",
+   "note": "In từ văn bản gốc hoặc mua bản in của nhà xuất bản",
+   "id": "dm-0106"
+  },
+  {
+   "kind": "SNV",
+   "group": "Văn bản, tài liệu quản lý",
+   "title": "Điều lệ trường trung học cơ sở, trung học phổ thông (Thông tư 32/2020/TT-BGDĐT)",
+   "author": "Bộ Giáo dục và Đào tạo",
+   "publisher": "",
+   "grade": "",
+   "note": "In từ văn bản gốc hoặc mua bản in của nhà xuất bản",
+   "id": "dm-0107"
+  },
+  {
+   "kind": "SNV",
+   "group": "Văn bản, tài liệu quản lý",
+   "title": "Quy định đánh giá học sinh THCS, THPT (Thông tư 22/2021/TT-BGDĐT)",
+   "author": "Bộ Giáo dục và Đào tạo",
+   "publisher": "",
+   "grade": "",
+   "note": "In từ văn bản gốc hoặc mua bản in của nhà xuất bản",
+   "id": "dm-0108"
+  },
+  {
+   "kind": "SNV",
+   "group": "Văn bản, tài liệu quản lý",
+   "title": "Tiêu chuẩn thư viện cơ sở giáo dục mầm non và phổ thông (Thông tư 16/2022/TT-BGDĐT)",
+   "author": "Bộ Giáo dục và Đào tạo",
+   "publisher": "",
+   "grade": "",
+   "note": "In từ văn bản gốc hoặc mua bản in của nhà xuất bản",
+   "id": "dm-0109"
+  },
+  {
+   "kind": "SNV",
+   "group": "Văn bản, tài liệu quản lý",
+   "title": "Danh mục thiết bị dạy học tối thiểu cấp THCS (Thông tư 38/2021/TT-BGDĐT)",
+   "author": "Bộ Giáo dục và Đào tạo",
+   "publisher": "",
+   "grade": "",
+   "note": "In từ văn bản gốc hoặc mua bản in của nhà xuất bản",
+   "id": "dm-0110"
+  },
+  {
+   "kind": "SNV",
+   "group": "Văn bản, tài liệu quản lý",
+   "title": "Luật Giáo dục 2019",
+   "author": "Quốc hội",
+   "publisher": "",
+   "grade": "",
+   "note": "In từ văn bản gốc hoặc mua bản in của nhà xuất bản",
+   "id": "dm-0111"
+  },
+  {
+   "kind": "SNV",
+   "group": "Văn bản, tài liệu quản lý",
+   "title": "Luật Thư viện 2019",
+   "author": "Quốc hội",
+   "publisher": "",
+   "grade": "",
+   "note": "In từ văn bản gốc hoặc mua bản in của nhà xuất bản",
+   "id": "dm-0112"
+  },
+  {
+   "kind": "SNV",
+   "group": "Văn bản, tài liệu quản lý",
+   "title": "Luật Trẻ em 2016",
+   "author": "Quốc hội",
+   "publisher": "",
+   "grade": "",
+   "note": "In từ văn bản gốc hoặc mua bản in của nhà xuất bản",
+   "id": "dm-0113"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học Việt Nam",
+   "title": "Dế Mèn phiêu lưu ký",
+   "author": "Tô Hoài",
+   "publisher": "NXB Kim Đồng",
+   "grade": "",
+   "note": "",
+   "id": "dm-0114"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học Việt Nam",
+   "title": "Đất rừng phương Nam",
+   "author": "Đoàn Giỏi",
+   "publisher": "NXB Kim Đồng",
+   "grade": "",
+   "note": "",
+   "id": "dm-0115"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học Việt Nam",
+   "title": "Tuổi thơ dữ dội",
+   "author": "Phùng Quán",
+   "publisher": "NXB Kim Đồng",
+   "grade": "",
+   "note": "",
+   "id": "dm-0116"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học Việt Nam",
+   "title": "Quê nội",
+   "author": "Võ Quảng",
+   "publisher": "NXB Kim Đồng",
+   "grade": "",
+   "note": "",
+   "id": "dm-0117"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học Việt Nam",
+   "title": "Tảng sáng",
+   "author": "Võ Quảng",
+   "publisher": "NXB Kim Đồng",
+   "grade": "",
+   "note": "",
+   "id": "dm-0118"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học Việt Nam",
+   "title": "Góc sân và khoảng trời",
+   "author": "Trần Đăng Khoa",
+   "publisher": "NXB Kim Đồng",
+   "grade": "",
+   "note": "",
+   "id": "dm-0119"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học Việt Nam",
+   "title": "Lá cờ thêu sáu chữ vàng",
+   "author": "Nguyễn Huy Tưởng",
+   "publisher": "NXB Kim Đồng",
+   "grade": "",
+   "note": "",
+   "id": "dm-0120"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học Việt Nam",
+   "title": "Đêm hội Long Trì",
+   "author": "Nguyễn Huy Tưởng",
+   "publisher": "NXB Kim Đồng",
+   "grade": "",
+   "note": "",
+   "id": "dm-0121"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học Việt Nam",
+   "title": "Những ngày thơ ấu",
+   "author": "Nguyên Hồng",
+   "publisher": "NXB Kim Đồng",
+   "grade": "",
+   "note": "",
+   "id": "dm-0122"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học Việt Nam",
+   "title": "Bỉ vỏ",
+   "author": "Nguyên Hồng",
+   "publisher": "NXB Văn học",
+   "grade": "",
+   "note": "",
+   "id": "dm-0123"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học Việt Nam",
+   "title": "Tắt đèn",
+   "author": "Ngô Tất Tố",
+   "publisher": "NXB Văn học",
+   "grade": "",
+   "note": "",
+   "id": "dm-0124"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học Việt Nam",
+   "title": "Lão Hạc (tuyển tập truyện ngắn Nam Cao)",
+   "author": "Nam Cao",
+   "publisher": "NXB Văn học",
+   "grade": "",
+   "note": "",
+   "id": "dm-0125"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học Việt Nam",
+   "title": "Truyện ngắn Thạch Lam – Gió lạnh đầu mùa",
+   "author": "Thạch Lam",
+   "publisher": "NXB Văn học",
+   "grade": "",
+   "note": "",
+   "id": "dm-0126"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học Việt Nam",
+   "title": "Truyện Kiều",
+   "author": "Nguyễn Du",
+   "publisher": "NXB Văn học",
+   "grade": "",
+   "note": "",
+   "id": "dm-0127"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học Việt Nam",
+   "title": "Lục Vân Tiên",
+   "author": "Nguyễn Đình Chiểu",
+   "publisher": "NXB Văn học",
+   "grade": "",
+   "note": "",
+   "id": "dm-0128"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học Việt Nam",
+   "title": "Nhật ký trong tù",
+   "author": "Hồ Chí Minh",
+   "publisher": "NXB Chính trị quốc gia Sự thật",
+   "grade": "",
+   "note": "",
+   "id": "dm-0129"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học Việt Nam",
+   "title": "Búp sen xanh",
+   "author": "Sơn Tùng",
+   "publisher": "NXB Kim Đồng",
+   "grade": "",
+   "note": "",
+   "id": "dm-0130"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học Việt Nam",
+   "title": "Kim Đồng",
+   "author": "Tô Hoài",
+   "publisher": "NXB Kim Đồng",
+   "grade": "",
+   "note": "",
+   "id": "dm-0131"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học Việt Nam",
+   "title": "Vừ A Dính",
+   "author": "Tô Hoài",
+   "publisher": "NXB Kim Đồng",
+   "grade": "",
+   "note": "",
+   "id": "dm-0132"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học Việt Nam",
+   "title": "Đội thiếu niên du kích Đình Bảng",
+   "author": "Xuân Sách",
+   "publisher": "NXB Kim Đồng",
+   "grade": "",
+   "note": "",
+   "id": "dm-0133"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học Việt Nam",
+   "title": "Chú bé có tài mở khóa",
+   "author": "Nguyễn Quang Thân",
+   "publisher": "NXB Kim Đồng",
+   "grade": "",
+   "note": "",
+   "id": "dm-0134"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học Việt Nam",
+   "title": "Bầu trời trong quả trứng",
+   "author": "Xuân Quỳnh",
+   "publisher": "NXB Kim Đồng",
+   "grade": "",
+   "note": "",
+   "id": "dm-0135"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học Việt Nam",
+   "title": "Cái Tết của mèo con",
+   "author": "Nguyễn Đình Thi",
+   "publisher": "NXB Kim Đồng",
+   "grade": "",
+   "note": "",
+   "id": "dm-0136"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học Việt Nam",
+   "title": "Truyện cổ tích Việt Nam (tuyển chọn)",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Kim Đồng",
+   "grade": "",
+   "note": "",
+   "id": "dm-0137"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học Việt Nam",
+   "title": "Kho tàng truyện cổ tích Việt Nam",
+   "author": "Nguyễn Đổng Chi",
+   "publisher": "NXB Trẻ",
+   "grade": "",
+   "note": "",
+   "id": "dm-0138"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học Việt Nam",
+   "title": "Truyện ngụ ngôn Việt Nam",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Kim Đồng",
+   "grade": "",
+   "note": "",
+   "id": "dm-0139"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học Việt Nam",
+   "title": "Truyện cười dân gian Việt Nam",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Văn học",
+   "grade": "",
+   "note": "",
+   "id": "dm-0140"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học Việt Nam",
+   "title": "Tục ngữ, ca dao, dân ca Việt Nam",
+   "author": "Vũ Ngọc Phan",
+   "publisher": "NXB Văn học",
+   "grade": "",
+   "note": "",
+   "id": "dm-0141"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học Việt Nam",
+   "title": "Kính vạn hoa (bộ)",
+   "author": "Nguyễn Nhật Ánh",
+   "publisher": "NXB Kim Đồng",
+   "grade": "",
+   "note": "",
+   "id": "dm-0142"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học Việt Nam",
+   "title": "Cho tôi xin một vé đi tuổi thơ",
+   "author": "Nguyễn Nhật Ánh",
+   "publisher": "NXB Trẻ",
+   "grade": "",
+   "note": "",
+   "id": "dm-0143"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học Việt Nam",
+   "title": "Tôi thấy hoa vàng trên cỏ xanh",
+   "author": "Nguyễn Nhật Ánh",
+   "publisher": "NXB Trẻ",
+   "grade": "",
+   "note": "",
+   "id": "dm-0144"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học Việt Nam",
+   "title": "Tôi là Bêtô",
+   "author": "Nguyễn Nhật Ánh",
+   "publisher": "NXB Trẻ",
+   "grade": "",
+   "note": "",
+   "id": "dm-0145"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học Việt Nam",
+   "title": "Cô gái đến từ hôm qua",
+   "author": "Nguyễn Nhật Ánh",
+   "publisher": "NXB Trẻ",
+   "grade": "",
+   "note": "",
+   "id": "dm-0146"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học Việt Nam",
+   "title": "Mắt biếc",
+   "author": "Nguyễn Nhật Ánh",
+   "publisher": "NXB Trẻ",
+   "grade": "",
+   "note": "",
+   "id": "dm-0147"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học Việt Nam",
+   "title": "Chuyện xứ Lang Biang (bộ)",
+   "author": "Nguyễn Nhật Ánh",
+   "publisher": "NXB Kim Đồng",
+   "grade": "",
+   "note": "",
+   "id": "dm-0148"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học Việt Nam",
+   "title": "Hạ đỏ",
+   "author": "Nguyễn Nhật Ánh",
+   "publisher": "NXB Trẻ",
+   "grade": "",
+   "note": "",
+   "id": "dm-0149"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học Việt Nam",
+   "title": "Bồ câu không đưa thư",
+   "author": "Nguyễn Nhật Ánh",
+   "publisher": "NXB Trẻ",
+   "grade": "",
+   "note": "",
+   "id": "dm-0150"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học Việt Nam",
+   "title": "Ngồi khóc trên cây",
+   "author": "Nguyễn Nhật Ánh",
+   "publisher": "NXB Trẻ",
+   "grade": "",
+   "note": "",
+   "id": "dm-0151"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học Việt Nam",
+   "title": "Thằng quỷ nhỏ",
+   "author": "Nguyễn Nhật Ánh",
+   "publisher": "NXB Trẻ",
+   "grade": "",
+   "note": "",
+   "id": "dm-0152"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học Việt Nam",
+   "title": "Miền xanh thẳm",
+   "author": "Trần Hoài Dương",
+   "publisher": "NXB Kim Đồng",
+   "grade": "",
+   "note": "",
+   "id": "dm-0153"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học Việt Nam",
+   "title": "Cuộc phiêu lưu của Văn Ngan tướng công",
+   "author": "Vũ Tú Nam",
+   "publisher": "NXB Kim Đồng",
+   "grade": "",
+   "note": "",
+   "id": "dm-0154"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học Việt Nam",
+   "title": "Chuyện hoa chuyện quả",
+   "author": "Phạm Hổ",
+   "publisher": "NXB Kim Đồng",
+   "grade": "",
+   "note": "",
+   "id": "dm-0155"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học Việt Nam",
+   "title": "Hành trình ngày thơ ấu",
+   "author": "Dương Thu Hương",
+   "publisher": "NXB Kim Đồng",
+   "grade": "",
+   "note": "",
+   "id": "dm-0156"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học Việt Nam",
+   "title": "Thần đồng đất Việt (bộ truyện tranh)",
+   "author": "Lê Linh và nhóm tác giả",
+   "publisher": "Phan Thị",
+   "grade": "",
+   "note": "",
+   "id": "dm-0157"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học Việt Nam",
+   "title": "Lịch sử Việt Nam bằng tranh (bộ)",
+   "author": "Trần Bạch Đằng (chủ biên)",
+   "publisher": "NXB Trẻ",
+   "grade": "",
+   "note": "",
+   "id": "dm-0158"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học nước ngoài",
+   "title": "Không gia đình",
+   "author": "Hector Malot",
+   "publisher": "NXB Kim Đồng",
+   "grade": "",
+   "note": "",
+   "id": "dm-0159"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học nước ngoài",
+   "title": "Trong gia đình",
+   "author": "Hector Malot",
+   "publisher": "NXB Kim Đồng",
+   "grade": "",
+   "note": "",
+   "id": "dm-0160"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học nước ngoài",
+   "title": "Những tấm lòng cao cả",
+   "author": "Edmondo De Amicis",
+   "publisher": "NXB Kim Đồng",
+   "grade": "",
+   "note": "",
+   "id": "dm-0161"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học nước ngoài",
+   "title": "Hoàng tử bé",
+   "author": "Antoine de Saint-Exupéry",
+   "publisher": "NXB Kim Đồng",
+   "grade": "",
+   "note": "",
+   "id": "dm-0162"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học nước ngoài",
+   "title": "Totto-chan bên cửa sổ",
+   "author": "Kuroyanagi Tetsuko",
+   "publisher": "NXB Hội Nhà văn",
+   "grade": "",
+   "note": "",
+   "id": "dm-0163"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học nước ngoài",
+   "title": "Harry Potter (bộ 7 tập)",
+   "author": "J. K. Rowling",
+   "publisher": "NXB Trẻ",
+   "grade": "",
+   "note": "",
+   "id": "dm-0164"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học nước ngoài",
+   "title": "Robinson Crusoe",
+   "author": "Daniel Defoe",
+   "publisher": "NXB Kim Đồng",
+   "grade": "",
+   "note": "",
+   "id": "dm-0165"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học nước ngoài",
+   "title": "Hai vạn dặm dưới biển",
+   "author": "Jules Verne",
+   "publisher": "NXB Kim Đồng",
+   "grade": "",
+   "note": "",
+   "id": "dm-0166"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học nước ngoài",
+   "title": "Tám mươi ngày vòng quanh thế giới",
+   "author": "Jules Verne",
+   "publisher": "NXB Kim Đồng",
+   "grade": "",
+   "note": "",
+   "id": "dm-0167"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học nước ngoài",
+   "title": "Túp lều bác Tôm",
+   "author": "Harriet Beecher Stowe",
+   "publisher": "NXB Kim Đồng",
+   "grade": "",
+   "note": "",
+   "id": "dm-0168"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học nước ngoài",
+   "title": "Những cuộc phiêu lưu của Tom Sawyer",
+   "author": "Mark Twain",
+   "publisher": "NXB Kim Đồng",
+   "grade": "",
+   "note": "",
+   "id": "dm-0169"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học nước ngoài",
+   "title": "Những cuộc phiêu lưu của Huckleberry Finn",
+   "author": "Mark Twain",
+   "publisher": "NXB Kim Đồng",
+   "grade": "",
+   "note": "",
+   "id": "dm-0170"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học nước ngoài",
+   "title": "Đảo giấu vàng",
+   "author": "Robert Louis Stevenson",
+   "publisher": "NXB Kim Đồng",
+   "grade": "",
+   "note": "",
+   "id": "dm-0171"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học nước ngoài",
+   "title": "Oliver Twist",
+   "author": "Charles Dickens",
+   "publisher": "NXB Kim Đồng",
+   "grade": "",
+   "note": "",
+   "id": "dm-0172"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học nước ngoài",
+   "title": "Gulliver du ký",
+   "author": "Jonathan Swift",
+   "publisher": "NXB Kim Đồng",
+   "grade": "",
+   "note": "",
+   "id": "dm-0173"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học nước ngoài",
+   "title": "Pippi tất dài",
+   "author": "Astrid Lindgren",
+   "publisher": "NXB Kim Đồng",
+   "grade": "",
+   "note": "",
+   "id": "dm-0174"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học nước ngoài",
+   "title": "Anne tóc đỏ dưới chái nhà xanh",
+   "author": "Lucy Maud Montgomery",
+   "publisher": "NXB Hội Nhà văn",
+   "grade": "",
+   "note": "",
+   "id": "dm-0175"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học nước ngoài",
+   "title": "Ông già và biển cả",
+   "author": "Ernest Hemingway",
+   "publisher": "NXB Văn học",
+   "grade": "",
+   "note": "",
+   "id": "dm-0176"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học nước ngoài",
+   "title": "Chuyện con mèo dạy hải âu bay",
+   "author": "Luis Sepúlveda",
+   "publisher": "NXB Hội Nhà văn",
+   "grade": "",
+   "note": "",
+   "id": "dm-0177"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học nước ngoài",
+   "title": "Cây cam ngọt của tôi",
+   "author": "José Mauro de Vasconcelos",
+   "publisher": "NXB Hội Nhà văn",
+   "grade": "",
+   "note": "",
+   "id": "dm-0178"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học nước ngoài",
+   "title": "Bố con cá gai",
+   "author": "Cho Chang-in",
+   "publisher": "NXB Văn học",
+   "grade": "",
+   "note": "",
+   "id": "dm-0179"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học nước ngoài",
+   "title": "Tiếng gọi nơi hoang dã",
+   "author": "Jack London",
+   "publisher": "NXB Kim Đồng",
+   "grade": "",
+   "note": "",
+   "id": "dm-0180"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học nước ngoài",
+   "title": "Nanh trắng",
+   "author": "Jack London",
+   "publisher": "NXB Kim Đồng",
+   "grade": "",
+   "note": "",
+   "id": "dm-0181"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học nước ngoài",
+   "title": "Truyện cổ Andersen",
+   "author": "Hans Christian Andersen",
+   "publisher": "NXB Kim Đồng",
+   "grade": "",
+   "note": "",
+   "id": "dm-0182"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học nước ngoài",
+   "title": "Truyện cổ Grimm",
+   "author": "Anh em nhà Grimm",
+   "publisher": "NXB Kim Đồng",
+   "grade": "",
+   "note": "",
+   "id": "dm-0183"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học nước ngoài",
+   "title": "Nghìn lẻ một đêm",
+   "author": "Truyện cổ Ả Rập",
+   "publisher": "NXB Văn học",
+   "grade": "",
+   "note": "",
+   "id": "dm-0184"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học nước ngoài",
+   "title": "Thần thoại Hy Lạp",
+   "author": "Nguyễn Văn Khỏa (biên soạn)",
+   "publisher": "NXB Văn học",
+   "grade": "",
+   "note": "",
+   "id": "dm-0185"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học nước ngoài",
+   "title": "Ngụ ngôn La Fontaine",
+   "author": "Jean de La Fontaine",
+   "publisher": "NXB Kim Đồng",
+   "grade": "",
+   "note": "",
+   "id": "dm-0186"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học nước ngoài",
+   "title": "Ngụ ngôn Aesop",
+   "author": "Aesop",
+   "publisher": "NXB Kim Đồng",
+   "grade": "",
+   "note": "",
+   "id": "dm-0187"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học nước ngoài",
+   "title": "Tây du ký",
+   "author": "Ngô Thừa Ân",
+   "publisher": "NXB Văn học",
+   "grade": "",
+   "note": "",
+   "id": "dm-0188"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học nước ngoài",
+   "title": "Tam quốc diễn nghĩa",
+   "author": "La Quán Trung",
+   "publisher": "NXB Văn học",
+   "grade": "",
+   "note": "",
+   "id": "dm-0189"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học nước ngoài",
+   "title": "Đôn Kihôtê",
+   "author": "Miguel de Cervantes",
+   "publisher": "NXB Văn học",
+   "grade": "",
+   "note": "",
+   "id": "dm-0190"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học nước ngoài",
+   "title": "Những người khốn khổ",
+   "author": "Victor Hugo",
+   "publisher": "NXB Văn học",
+   "grade": "",
+   "note": "",
+   "id": "dm-0191"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học nước ngoài",
+   "title": "Thép đã tôi thế đấy",
+   "author": "Nikolai Ostrovsky",
+   "publisher": "NXB Văn học",
+   "grade": "",
+   "note": "",
+   "id": "dm-0192"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học nước ngoài",
+   "title": "Cuộc đời và những cuộc phiêu lưu của Sherlock Holmes (tuyển tập)",
+   "author": "Arthur Conan Doyle",
+   "publisher": "NXB Văn học",
+   "grade": "",
+   "note": "",
+   "id": "dm-0193"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học nước ngoài",
+   "title": "Bác sĩ Aibôlit",
+   "author": "Korney Chukovsky",
+   "publisher": "NXB Kim Đồng",
+   "grade": "",
+   "note": "",
+   "id": "dm-0194"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học nước ngoài",
+   "title": "Timur và đồng đội",
+   "author": "Arkady Gaidar",
+   "publisher": "NXB Kim Đồng",
+   "grade": "",
+   "note": "",
+   "id": "dm-0195"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học nước ngoài",
+   "title": "Charlie và nhà máy sôcôla",
+   "author": "Roald Dahl",
+   "publisher": "NXB Kim Đồng",
+   "grade": "",
+   "note": "",
+   "id": "dm-0196"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học nước ngoài",
+   "title": "Charlotte và Wilbur",
+   "author": "E. B. White",
+   "publisher": "NXB Kim Đồng",
+   "grade": "",
+   "note": "",
+   "id": "dm-0197"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học nước ngoài",
+   "title": "Cuộc phiêu lưu của Pinocchio",
+   "author": "Carlo Collodi",
+   "publisher": "NXB Kim Đồng",
+   "grade": "",
+   "note": "",
+   "id": "dm-0198"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học nước ngoài",
+   "title": "Alice ở xứ sở diệu kỳ",
+   "author": "Lewis Carroll",
+   "publisher": "NXB Kim Đồng",
+   "grade": "",
+   "note": "",
+   "id": "dm-0199"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học nước ngoài",
+   "title": "Peter Pan",
+   "author": "J. M. Barrie",
+   "publisher": "NXB Kim Đồng",
+   "grade": "",
+   "note": "",
+   "id": "dm-0200"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học nước ngoài",
+   "title": "Heidi",
+   "author": "Johanna Spyri",
+   "publisher": "NXB Kim Đồng",
+   "grade": "",
+   "note": "",
+   "id": "dm-0201"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học nước ngoài",
+   "title": "Khu vườn bí mật",
+   "author": "Frances Hodgson Burnett",
+   "publisher": "NXB Kim Đồng",
+   "grade": "",
+   "note": "",
+   "id": "dm-0202"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học nước ngoài",
+   "title": "Công chúa nhỏ",
+   "author": "Frances Hodgson Burnett",
+   "publisher": "NXB Kim Đồng",
+   "grade": "",
+   "note": "",
+   "id": "dm-0203"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học nước ngoài",
+   "title": "Nhật ký Anne Frank",
+   "author": "Anne Frank",
+   "publisher": "NXB Hội Nhà văn",
+   "grade": "",
+   "note": "",
+   "id": "dm-0204"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học nước ngoài",
+   "title": "Nhật ký chú bé nhút nhát (bộ)",
+   "author": "Jeff Kinney",
+   "publisher": "NXB Văn học",
+   "grade": "",
+   "note": "",
+   "id": "dm-0205"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học nước ngoài",
+   "title": "Doraemon (bộ truyện tranh)",
+   "author": "Fujiko F. Fujio",
+   "publisher": "NXB Kim Đồng",
+   "grade": "",
+   "note": "",
+   "id": "dm-0206"
+  },
+  {
+   "kind": "STN",
+   "group": "Văn học nước ngoài",
+   "title": "Thám tử lừng danh Conan (bộ truyện tranh)",
+   "author": "Aoyama Gosho",
+   "publisher": "NXB Kim Đồng",
+   "grade": "",
+   "note": "",
+   "id": "dm-0207"
+  },
+  {
+   "kind": "STK",
+   "group": "Tra cứu",
+   "title": "Từ điển tiếng Việt",
+   "author": "Hoàng Phê (chủ biên)",
+   "publisher": "NXB Hồng Đức",
+   "grade": "",
+   "note": "",
+   "id": "dm-0208"
+  },
+  {
+   "kind": "STK",
+   "group": "Tra cứu",
+   "title": "Từ điển thành ngữ và tục ngữ Việt Nam",
+   "author": "Nguyễn Lân",
+   "publisher": "NXB Văn học",
+   "grade": "",
+   "note": "",
+   "id": "dm-0209"
+  },
+  {
+   "kind": "STK",
+   "group": "Tra cứu",
+   "title": "Atlat Địa lí Việt Nam",
+   "author": "Bộ Giáo dục và Đào tạo",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "",
+   "note": "",
+   "id": "dm-0210"
+  },
+  {
+   "kind": "STK",
+   "group": "Khoa học",
+   "title": "Mười vạn câu hỏi vì sao (bộ)",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Kim Đồng",
+   "grade": "",
+   "note": "",
+   "id": "dm-0211"
+  },
+  {
+   "kind": "STK",
+   "group": "Khoa học",
+   "title": "Lược sử thời gian",
+   "author": "Stephen Hawking",
+   "publisher": "NXB Trẻ",
+   "grade": "",
+   "note": "",
+   "id": "dm-0212"
+  },
+  {
+   "kind": "STK",
+   "group": "Khoa học",
+   "title": "Vũ trụ trong vỏ hạt dẻ",
+   "author": "Stephen Hawking",
+   "publisher": "NXB Trẻ",
+   "grade": "",
+   "note": "",
+   "id": "dm-0213"
+  },
+  {
+   "kind": "STK",
+   "group": "Khoa học",
+   "title": "Nguồn gốc các loài",
+   "author": "Charles Darwin",
+   "publisher": "NXB Tri thức",
+   "grade": "",
+   "note": "",
+   "id": "dm-0214"
+  },
+  {
+   "kind": "STK",
+   "group": "Khoa học",
+   "title": "Vật lí vui",
+   "author": "Yakov Perelman",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "",
+   "note": "",
+   "id": "dm-0215"
+  },
+  {
+   "kind": "STK",
+   "group": "Lịch sử – Địa lí",
+   "title": "Đại cương lịch sử Việt Nam",
+   "author": "Trương Hữu Quýnh, Đinh Xuân Lâm, Lê Mậu Hãn",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "",
+   "note": "",
+   "id": "dm-0216"
+  },
+  {
+   "kind": "STK",
+   "group": "Lịch sử – Địa lí",
+   "title": "Việt Nam sử lược",
+   "author": "Trần Trọng Kim",
+   "publisher": "NXB Văn học",
+   "grade": "",
+   "note": "",
+   "id": "dm-0217"
+  },
+  {
+   "kind": "STK",
+   "group": "Lịch sử – Địa lí",
+   "title": "Danh nhân đất Việt",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Thanh niên",
+   "grade": "",
+   "note": "",
+   "id": "dm-0218"
+  },
+  {
+   "kind": "STK",
+   "group": "Lịch sử – Địa lí",
+   "title": "Các triều đại Việt Nam",
+   "author": "Quỳnh Cư, Đỗ Đức Hùng",
+   "publisher": "NXB Thanh niên",
+   "grade": "",
+   "note": "",
+   "id": "dm-0219"
+  },
+  {
+   "kind": "STK",
+   "group": "Lịch sử – Địa lí",
+   "title": "Kể chuyện Bác Hồ",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "",
+   "note": "",
+   "id": "dm-0220"
+  },
+  {
+   "kind": "STK",
+   "group": "Lịch sử – Địa lí",
+   "title": "Đại tướng Võ Nguyên Giáp thời trẻ",
+   "author": "Hồng Cư",
+   "publisher": "NXB Kim Đồng",
+   "grade": "",
+   "note": "",
+   "id": "dm-0221"
+  },
+  {
+   "kind": "STK",
+   "group": "Lịch sử – Địa lí",
+   "title": "Điện Biên Phủ – điểm hẹn lịch sử",
+   "author": "Võ Nguyên Giáp",
+   "publisher": "NXB Quân đội nhân dân",
+   "grade": "",
+   "note": "",
+   "id": "dm-0222"
+  },
+  {
+   "kind": "STK",
+   "group": "Kĩ năng sống",
+   "title": "Hạt giống tâm hồn (bộ)",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Tổng hợp TP. Hồ Chí Minh",
+   "grade": "",
+   "note": "",
+   "id": "dm-0223"
+  },
+  {
+   "kind": "STK",
+   "group": "Kĩ năng sống",
+   "title": "7 thói quen của bạn trẻ thành đạt",
+   "author": "Sean Covey",
+   "publisher": "NXB Tổng hợp TP. Hồ Chí Minh",
+   "grade": "",
+   "note": "",
+   "id": "dm-0224"
+  },
+  {
+   "kind": "STK",
+   "group": "Kĩ năng sống",
+   "title": "Tôi tài giỏi, bạn cũng thế!",
+   "author": "Adam Khoo",
+   "publisher": "NXB Phụ nữ Việt Nam",
+   "grade": "",
+   "note": "",
+   "id": "dm-0225"
+  },
+  {
+   "kind": "STK",
+   "group": "Kĩ năng sống",
+   "title": "Đắc nhân tâm",
+   "author": "Dale Carnegie",
+   "publisher": "NXB Tổng hợp TP. Hồ Chí Minh",
+   "grade": "",
+   "note": "",
+   "id": "dm-0226"
+  },
+  {
+   "kind": "STK",
+   "group": "Kĩ năng sống",
+   "title": "Tuổi trẻ đáng giá bao nhiêu",
+   "author": "Rosie Nguyễn",
+   "publisher": "NXB Hội Nhà văn",
+   "grade": "",
+   "note": "",
+   "id": "dm-0227"
+  },
+  {
+   "kind": "STK",
+   "group": "Học tốt các môn",
+   "title": "Nâng cao và phát triển Toán 6 (2 tập)",
+   "author": "Vũ Hữu Bình",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "",
+   "note": "",
+   "id": "dm-0228"
+  },
+  {
+   "kind": "STK",
+   "group": "Học tốt các môn",
+   "title": "Nâng cao và phát triển Toán 7 (2 tập)",
+   "author": "Vũ Hữu Bình",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "",
+   "note": "",
+   "id": "dm-0229"
+  },
+  {
+   "kind": "STK",
+   "group": "Học tốt các môn",
+   "title": "Nâng cao và phát triển Toán 8 (2 tập)",
+   "author": "Vũ Hữu Bình",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "",
+   "note": "",
+   "id": "dm-0230"
+  },
+  {
+   "kind": "STK",
+   "group": "Học tốt các môn",
+   "title": "Nâng cao và phát triển Toán 9 (2 tập)",
+   "author": "Vũ Hữu Bình",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "",
+   "note": "",
+   "id": "dm-0231"
+  },
+  {
+   "kind": "STK",
+   "group": "Học tốt các môn",
+   "title": "Bài tập Toán 6–9 (sách bài tập theo bộ Kết nối tri thức với cuộc sống)",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "",
+   "note": "",
+   "id": "dm-0232"
+  },
+  {
+   "kind": "STK",
+   "group": "Học tốt các môn",
+   "title": "Bài tập Ngữ văn 6–9 (sách bài tập theo bộ Kết nối tri thức với cuộc sống)",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "",
+   "note": "",
+   "id": "dm-0233"
+  },
+  {
+   "kind": "STK",
+   "group": "Học tốt các môn",
+   "title": "Bài tập Khoa học tự nhiên 6–9",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "",
+   "note": "",
+   "id": "dm-0234"
+  },
+  {
+   "kind": "STK",
+   "group": "Học tốt các môn",
+   "title": "Bài tập Tiếng Anh 6–9 Global Success (Sách bài tập)",
+   "author": "Nhiều tác giả",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "",
+   "note": "",
+   "id": "dm-0235"
+  },
+  {
+   "kind": "STK",
+   "group": "Học tốt các môn",
+   "title": "Ngữ pháp tiếng Anh",
+   "author": "Mai Lan Hương, Hà Thanh Uyên",
+   "publisher": "NXB Đà Nẵng",
+   "grade": "",
+   "note": "",
+   "id": "dm-0236"
+  },
+  {
+   "kind": "STK",
+   "group": "Học tốt các môn",
+   "title": "English Grammar in Use",
+   "author": "Raymond Murphy",
+   "publisher": "Cambridge University Press",
+   "grade": "",
+   "note": "",
+   "id": "dm-0237"
+  },
+  {
+   "kind": "STK",
+   "group": "Nghệ thuật – Thể thao",
+   "title": "Câu chuyện nghệ thuật",
+   "author": "E. H. Gombrich",
+   "publisher": "NXB Dân trí",
+   "grade": "",
+   "note": "",
+   "id": "dm-0238"
+  },
+  {
+   "kind": "BTC",
+   "group": "Báo, tạp chí",
+   "title": "Báo Thiếu niên Tiền phong và Nhi đồng",
+   "author": "",
+   "publisher": "Trung ương Đoàn TNCS Hồ Chí Minh",
+   "grade": "",
+   "note": "Mỗi tên nhận ít nhất 3 bản theo Thông tư 16/2022",
+   "id": "dm-0239"
+  },
+  {
+   "kind": "BTC",
+   "group": "Báo, tạp chí",
+   "title": "Báo Hoa học trò",
+   "author": "",
+   "publisher": "Báo Tiền Phong",
+   "grade": "",
+   "note": "Mỗi tên nhận ít nhất 3 bản theo Thông tư 16/2022",
+   "id": "dm-0240"
+  },
+  {
+   "kind": "BTC",
+   "group": "Báo, tạp chí",
+   "title": "Tạp chí Toán học và Tuổi trẻ",
+   "author": "",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "",
+   "note": "Mỗi tên nhận ít nhất 3 bản theo Thông tư 16/2022",
+   "id": "dm-0241"
+  },
+  {
+   "kind": "BTC",
+   "group": "Báo, tạp chí",
+   "title": "Tạp chí Toán tuổi thơ (số dành cho THCS)",
+   "author": "",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "",
+   "note": "Mỗi tên nhận ít nhất 3 bản theo Thông tư 16/2022",
+   "id": "dm-0242"
+  },
+  {
+   "kind": "BTC",
+   "group": "Báo, tạp chí",
+   "title": "Tạp chí Văn học và Tuổi trẻ",
+   "author": "",
+   "publisher": "NXB Giáo dục Việt Nam",
+   "grade": "",
+   "note": "Mỗi tên nhận ít nhất 3 bản theo Thông tư 16/2022",
+   "id": "dm-0243"
+  },
+  {
+   "kind": "BTC",
+   "group": "Báo, tạp chí",
+   "title": "Báo Giáo dục và Thời đại",
+   "author": "",
+   "publisher": "Bộ Giáo dục và Đào tạo",
+   "grade": "",
+   "note": "Mỗi tên nhận ít nhất 3 bản theo Thông tư 16/2022",
+   "id": "dm-0244"
+  },
+  {
+   "kind": "BTC",
+   "group": "Báo, tạp chí",
+   "title": "Tạp chí Giáo dục",
+   "author": "",
+   "publisher": "Bộ Giáo dục và Đào tạo",
+   "grade": "",
+   "note": "Mỗi tên nhận ít nhất 3 bản theo Thông tư 16/2022",
+   "id": "dm-0245"
+  },
+  {
+   "kind": "BTC",
+   "group": "Báo, tạp chí",
+   "title": "Tạp chí Thiết bị giáo dục",
+   "author": "",
+   "publisher": "Hiệp hội Thiết bị giáo dục Việt Nam",
+   "grade": "",
+   "note": "Mỗi tên nhận ít nhất 3 bản theo Thông tư 16/2022",
+   "id": "dm-0246"
+  },
+  {
+   "kind": "BTC",
+   "group": "Báo, tạp chí",
+   "title": "Báo Nhân Dân",
+   "author": "",
+   "publisher": "",
+   "grade": "",
+   "note": "Mỗi tên nhận ít nhất 3 bản theo Thông tư 16/2022",
+   "id": "dm-0247"
+  },
+  {
+   "kind": "BTC",
+   "group": "Báo, tạp chí",
+   "title": "Báo địa phương (tỉnh/thành phố)",
+   "author": "",
+   "publisher": "",
+   "grade": "",
+   "note": "Ghi đúng tên báo của tỉnh",
+   "id": "dm-0248"
+  }
+ ]
+}

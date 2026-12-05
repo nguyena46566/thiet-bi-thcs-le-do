@@ -464,6 +464,8 @@ export interface Shelf { id: string; code: string; name: string; room: string; k
 export const fetchLibraryMeta = () => call<{ kinds: Record<string, string>; statuses: string[]; sources: string[] }>("GET", "/api/library/meta");
 export const fetchReceipts = () => call<BookReceipt[]>("GET", "/api/library/receipts");
 export const fetchReceipt = (id: string) => call<BookReceipt>("GET", `/api/library/receipts/${encodeURIComponent(id)}`);
+export interface CatalogBook { id: string; kind: string; group: string; title: string; author: string; publisher: string; grade: string; note: string; owned: boolean }
+export const fetchBookCatalog = () => call<{ name: string; note: string; updated: string; sources: { title: string; url: string }[]; items: CatalogBook[] }>("GET", "/api/library/catalog");
 export const createReceipt = (b: Partial<BookReceipt>) => call<BookReceipt>("POST", "/api/library/receipts", b);
 export const updateReceipt = (id: string, b: Partial<BookReceipt>) => call<BookReceipt>("PATCH", `/api/library/receipts/${encodeURIComponent(id)}`, b);
 export const deleteReceipt = (id: string) => call<boolean>("DELETE", `/api/library/receipts/${encodeURIComponent(id)}`);

@@ -126,3 +126,16 @@ Khi bấm **Tạo dữ liệu mẫu**, trang **Danh mục tối thiểu (TT 38)*
 - **Chuông ở góc trên bên phải** mọi trang (trên điện thoại nằm trên thanh đầu trang), có số thông báo chưa đọc. Bấm vào mở **bảng thông báo trượt từ bên phải**; bấm một thông báo là mở đúng trang cần xử lý và tính là đã đọc; có nút "Đánh dấu đã đọc tất cả"; phím Esc để đóng.
 - **Nhân viên thiết bị, Ban giám hiệu:** thông báo của hệ thống (phiếu mới, báo hỏng, đề nghị thanh lý, đề xuất mua sắm…), trạng thái đã đọc lưu ở máy chủ.
 - **Giáo viên, tổ trưởng, thủ thư, quản trị:** thông báo về phiếu, báo hỏng của chính mình trong 3 tuần gần đây (được duyệt, bị từ chối, quá hạn trả, đã nhận trả, kết quả báo hỏng). Trạng thái đã đọc lưu trên máy đang dùng.
+
+
+## v32 – Sửa form tạo tài khoản
+- Gõ tên đăng nhập có dấu/khoảng trắng (VD "Trần Mai") trước đây bị máy chủ từ chối và lỗi chỉ hiện ở đầu trang. Nay ô tên đăng nhập tự bỏ dấu, viết liền ("tranmai"); gõ họ tên thì tự gợi ý (Trần Thị Mai -> maitt).
+- Mật khẩu tạo sẵn ngẫu nhiên; có nhãn và gợi ý dưới từng ô; báo lỗi ngay trong form (trùng tên đăng nhập, tổ trưởng chưa chọn tổ, mật khẩu ngắn, email sai).
+- Tạo xong hiện khung tên đăng nhập + mật khẩu để chép gửi cho người dùng.
+
+
+## v33 – Danh mục sách thư viện THCS, sửa 2 lỗi máy chủ
+- Thêm `backend/catalog/books.json`: 248 tên sách gợi ý (SGK lớp 6–9 bộ Kết nối tri thức với cuộc sống, sách giáo viên, truyện, sách tham khảo, báo – tạp chí) kèm nguồn tham khảo.
+- Nhận sách theo hóa đơn: nút "Chọn từ danh mục sách THCS" để điền nhanh dòng hóa đơn. Danh mục không tự tạo sách trong kho; số lượng, đơn giá, năm xuất bản nhập theo hóa đơn thật.
+- Sửa lỗi: `/api/guests?from=` ngày sai định dạng gây lỗi 500 -> nay 400; đường dẫn chứa `%00` gây lỗi 500 -> nay 400.
+- Kiểm thử: 639/639 (thêm nhóm s13).

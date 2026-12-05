@@ -87,6 +87,13 @@ app.use("/api", (req, res, next) => {
   res.status(503).json({ error: "Máy chủ đang kết nối cơ sở dữ liệu, vui lòng thử lại sau ít giây." });
 });
 app.use(express.json({ limit: "100kb" }));
+// Đường dẫn chứa ký tự rỗng (%00) làm PostgreSQL báo lỗi mã hóa: từ chối sớm bằng 400 thay vì lỗi máy chủ 500
+app.use("/api", (req, res, next) => {
+  let p = req.path;
+  try { p = decodeURIComponent(req.path); } catch { return res.status(400).json({ error: "Đường dẫn không hợp lệ" }); }
+  if (p.includes("\0")) return res.status(400).json({ error: "Đường dẫn không hợp lệ" });
+  next();
+});
 // Phiên đăng nhập chỉ cần cho API: trang giao diện vẫn tải được kể cả khi CSDL đang lỗi
 app.use(
   "/api",

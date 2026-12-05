@@ -24,6 +24,30 @@ const Head = ({ kicker, title, right }: { kicker: string; title: string; right?:
   <div className="mb-6 flex flex-wrap items-end justify-between gap-3"><div><div className="text-sm font-semibold text-gray-500 mb-1">{kicker}</div><h1 className="text-[28px] sm:text-3xl font-bold text-[#1F2937] tracking-tight">{title}</h1></div>{right}</div>
 )
 
+
+// ---- Tạo tài khoản: chuẩn hóa tên đăng nhập, kiểm tra ngay trên form ----
+const noMark = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D")
+/** Gõ "Trần Mai" -> "tranmai": bỏ dấu, chữ thường, bỏ khoảng trắng và ký tự lạ */
+export const toUsername = (x: string) => noMark(x).toLowerCase().replace(/\s+/g, "").replace(/[^a-z0-9._]/g, "").slice(0, 30)
+/** Gợi ý từ họ tên: "Trần Thị Mai" -> "maitt" */
+export const suggestUsername = (name: string) => {
+  const w = noMark(name).toLowerCase().replace(/[^a-z0-9\s]/g, "").split(/\s+/).filter(Boolean)
+  if (!w.length) return ""
+  return (w[w.length - 1] + w.slice(0, -1).map((x) => x[0]).join("")).slice(0, 30)
+}
+const randomPassword = () => { const A = "abcdefghjkmnpqrstuvwxyz23456789"; return Array.from(crypto.getRandomValues(new Uint8Array(10)), (b) => A[b % A.length]).join("") }
+function newUserErrors(nu: { name: string; username: string; email: string; password: string; roles: string[]; group: string }, users: AppUser[]) {
+  const e: Record<string, string> = {}
+  if (!nu.name.trim()) e.name = "Nhập họ và tên"
+  if (nu.username.length < 3) e.username = "Tên đăng nhập cần ít nhất 3 ký tự"
+  else if (users.some((u) => u.username === nu.username)) e.username = `Tên đăng nhập “${nu.username}” đã có người dùng, thêm số vào sau, VD: ${nu.username}2`
+  if (nu.password.length < 8) e.password = "Mật khẩu tối thiểu 8 ký tự"
+  if (nu.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(nu.email)) e.email = "Email chưa đúng dạng"
+  if (!nu.roles.length) e.roles = "Chọn ít nhất một vai trò"
+  else if (nu.roles.includes("head") && !nu.group) e.group = "Tổ trưởng chuyên môn cần chọn tổ ở ô “— Tổ —”"
+  return e
+}
+
 // ===================================================================
 // ĐĂNG NHẬP / ĐĂNG KÝ
 // ===================================================================
@@ -296,6 +320,8 @@ export function UsersTab() {
   const [draft, setDraft] = useState<Record<string, { roles: string[]; group: string }>>({})
   const [nu, setNu] = useState<{ name: string; username: string; email: string; password: string; roles: string[]; group: string; test: boolean } | null>(null)
   const [error, setError] = useState(""), [ok, setOk] = useState("")
+  const [nuErr, setNuErr] = useState(""), [nuTried, setNuTried] = useState(false), [nuUserEdited, setNuUserEdited] = useState(false)
+  const [created, setCreated] = useState<{ name: string; username: string; password: string } | null>(null)
   const load = useCallback(() => { fetchUsers().then(setD).catch((e) => setError(e.message)) }, [])
   useEffect(() => { load() }, [load])
   const act = async (fn: () => Promise<unknown>, msg = "") => { setError(""); setOk(""); try { await fn(); setOk(msg); load() } catch (e) { setError(e instanceof Error ? e.message : "Lỗi") } }
@@ -332,19 +358,44 @@ export function UsersTab() {
         <div className="px-5 py-3.5 border-b border-gray-100 flex flex-wrap gap-2 items-center justify-between">
           <h2 className="font-semibold text-gray-900">Người dùng ({others.length})</h2>
           <div className="flex gap-2"><input type="search" className="border border-gray-200 rounded-lg px-3 py-1.5 text-sm" placeholder="Tìm tên, email…" value={q} onChange={(e) => setQ(e.target.value)} />
-            <button onClick={() => setNu({ name: "", username: "", email: "", password: "", roles: ["teacher"], group: "", test: false })} className={btnPrimary}>+ Tạo tài khoản</button></div>
+            <button onClick={() => { setNu({ name: "", username: "", email: "", password: randomPassword(), roles: ["teacher"], group: "", test: false }); setNuUserEdited(false); setNuTried(false); setNuErr(""); setCreated(null) }} className={btnPrimary}>+ Tạo tài khoản</button></div>
         </div>
-        {nu && (
-          <div className="px-5 py-4 border-b border-gray-100 bg-[#F6F7F9] space-y-2">
-            <div className="grid sm:grid-cols-4 gap-2">
-              <input className={field} placeholder="Họ và tên" value={nu.name} onChange={(e) => setNu({ ...nu, name: e.target.value })} />
-              <input className={field} placeholder="Tên đăng nhập" value={nu.username} onChange={(e) => setNu({ ...nu, username: e.target.value.toLowerCase() })} />
-              <input className={field} placeholder="Email (không bắt buộc)" value={nu.email} onChange={(e) => setNu({ ...nu, email: e.target.value })} />
-              <input className={field} placeholder="Mật khẩu (≥ 8 ký tự)" value={nu.password} onChange={(e) => setNu({ ...nu, password: e.target.value })} />
+        {nu && (() => {
+          const errs = newUserErrors(nu, d.users)
+          const firstErr = Object.values(errs)[0] || ""
+          const hint = (k: string, h: string) => <p className={`text-xs mt-1 ${errs[k] && nuTried ? "text-red-600" : "text-gray-500"}`}>{errs[k] && nuTried ? errs[k] : h}</p>
+          const submit = async () => {
+            setNuTried(true); setNuErr("")
+            if (firstErr) return
+            try { await createUser(nu); setCreated({ name: nu.name, username: nu.username, password: nu.password }); setNu(null); setNuTried(false); setOk(""); load() }
+            catch (e) { setNuErr(e instanceof Error ? e.message : "Lỗi") }
+          }
+          return (
+          <div className="px-5 py-4 border-b border-gray-100 bg-[#F6F7F9] space-y-3" role="group" aria-label="Tạo tài khoản mới">
+            <p className="text-sm text-gray-600">Dùng cho người <strong>không đăng nhập bằng Google</strong>. Ai có Gmail thì chỉ cần bảo họ bấm “Đăng nhập bằng Google”, rồi duyệt ở mục “Yêu cầu chờ duyệt” phía trên.</p>
+            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div><label htmlFor="nu-name" className={label}>Họ và tên *</label>
+                <input id="nu-name" className={field} placeholder="VD: Trần Thị Mai" value={nu.name} onChange={(e) => { const name = e.target.value; setNu({ ...nu, name, username: nuUserEdited ? nu.username : suggestUsername(name) }) }} />{hint("name", "Có dấu bình thường")}</div>
+              <div><label htmlFor="nu-user" className={label}>Tên đăng nhập *</label>
+                <input id="nu-user" className={field} placeholder="VD: maitt" autoComplete="off" value={nu.username} onChange={(e) => { setNuUserEdited(true); setNu({ ...nu, username: toUsername(e.target.value) }) }} />{hint("username", "Tự bỏ dấu, viết liền; chỉ chữ thường, số, dấu chấm")}</div>
+              <div><label htmlFor="nu-pass" className={label}>Mật khẩu *</label>
+                <div className="flex gap-1.5"><input id="nu-pass" className={field} value={nu.password} autoComplete="new-password" onChange={(e) => setNu({ ...nu, password: e.target.value })} /><button type="button" onClick={() => setNu({ ...nu, password: randomPassword() })} className="px-2.5 rounded-xl bg-white border border-gray-200 text-xs font-semibold text-[#1a3670] whitespace-nowrap">Tạo ngẫu nhiên</button></div>{hint("password", "Tối thiểu 8 ký tự")}</div>
+              <div><label htmlFor="nu-mail" className={label}>Email</label>
+                <input id="nu-mail" className={field} placeholder="Không bắt buộc" value={nu.email} onChange={(e) => setNu({ ...nu, email: e.target.value.trim() })} />{hint("email", "Để nhận email nhắc hạn trả")}</div>
             </div>
-            <div className="flex flex-wrap items-center gap-2">{roleBoxes(nu.roles, (roles) => setNu({ ...nu, roles }), "tài khoản mới")}{nu.roles.includes("head") && groupSel(nu.group, (group) => setNu({ ...nu, group }))}
-              <label className="text-xs flex items-center gap-1"><input type="checkbox" checked={nu.test} onChange={(e) => setNu({ ...nu, test: e.target.checked })} />Tài khoản thử nghiệm</label></div>
-            <div className="flex gap-2 justify-end"><button onClick={() => setNu(null)} className={btnGhost}>Hủy</button><button onClick={() => act(async () => { await createUser(nu); setNu(null) }, "Đã tạo tài khoản")} className={btnPrimary}>Tạo</button></div>
+            <div><div className={label}>Vai trò *</div>
+              <div className="flex flex-wrap items-center gap-2">{roleBoxes(nu.roles, (roles) => setNu({ ...nu, roles }), "tài khoản mới")}{nu.roles.includes("head") && groupSel(nu.group, (group) => setNu({ ...nu, group }))}
+                <label className="text-xs flex items-center gap-1"><input type="checkbox" checked={nu.test} onChange={(e) => setNu({ ...nu, test: e.target.checked })} />Tài khoản thử nghiệm</label></div>
+              {(errs.roles || errs.group) && nuTried && <p className="text-xs mt-1 text-red-600">{errs.roles || errs.group}</p>}</div>
+            {(nuErr || (nuTried && firstErr)) && <div role="alert" className="bg-red-50 border border-red-200 text-red-700 rounded-xl px-4 py-2.5 text-sm">{nuErr || `Chưa tạo được: ${firstErr}`}</div>}
+            <div className="flex gap-2 justify-end"><button onClick={() => { setNu(null); setNuErr(""); setNuTried(false) }} className={btnGhost}>Hủy</button><button onClick={submit} className={btnPrimary}>Tạo tài khoản</button></div>
+          </div>)
+        })()}
+        {created && (
+          <div className="px-5 py-4 border-b border-gray-100 bg-emerald-50" role="status">
+            <div className="font-semibold text-emerald-900 mb-1">Đã tạo tài khoản cho {created.name}</div>
+            <div className="text-sm text-emerald-900">Gửi cho người dùng: tên đăng nhập <code className="font-mono font-bold">{created.username}</code> · mật khẩu <code className="font-mono font-bold">{created.password}</code>. Họ bấm <strong>Đăng nhập</strong> (góc dưới menu), nhập tên đăng nhập và mật khẩu này, sau đó nên tự đổi mật khẩu ở “Hồ sơ của tôi”.</div>
+            <div className="flex gap-2 mt-2"><button onClick={() => navigator.clipboard?.writeText(`Tên đăng nhập: ${created.username}\nMật khẩu: ${created.password}`)} className={btnGhost}>Chép</button><button onClick={() => setCreated(null)} className={btnGhost}>Đóng</button></div>
           </div>
         )}
         <div className="overflow-x-auto"><table className="w-full text-sm">

@@ -9,6 +9,19 @@
  */
 import db, { newId } from "./database.js";
 import { serial } from "./inventory.js";
+import fs from "fs";
+import path from "path";
+import { fileURLToPath } from "url";
+
+// Danh mục sách gợi ý cho thư viện THCS (chỉ để chọn nhanh khi lập phiếu nhận; không tự tạo sách trong kho)
+let bookCatalog = null;
+const loadBookCatalog = () => {
+  if (!bookCatalog) {
+    try { bookCatalog = JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "catalog", "books.json"), "utf8")); }
+    catch { bookCatalog = { name: "", note: "", sources: [], items: [] }; }
+  }
+  return bookCatalog;
+};
 
 export const BOOK_KINDS = {
   SGK: "Sách giáo khoa",
@@ -154,6 +167,14 @@ export function registerLibraryRoutes(app, { requireAuth, wrap }) {
     });
     if (out.error) return res.status(out.status || 400).json({ error: out.error });
     res.json(out.value);
+  }));
+
+  // ---------- Danh mục sách gợi ý (đánh dấu đầu sách thư viện đã có) ----------
+  app.get("/api/library/catalog", requireLibrary, wrap(async (req, res) => {
+    const c = loadBookCatalog();
+    const norm = (x) => String(x || "").trim().toLowerCase();
+    const have = new Set((await titles().all()).map((t) => `${norm(t.title)}|${t.kind}`));
+    res.json({ name: c.name, note: c.note, updated: c.updated, sources: c.sources, items: c.items.map((i) => ({ ...i, owned: have.has(`${norm(i.title)}|${i.kind}`) })) });
   }));
 
   // ---------- Đầu sách, bản sách ----------

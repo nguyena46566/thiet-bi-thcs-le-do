@@ -1,6 +1,7 @@
 // Thư viện: nhận sách theo hóa đơn → kiểm đếm → phụ lục + số ĐKCB từng quyển → nhãn QR → xếp giá theo QR kệ
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
+  fetchBookCatalog, type CatalogBook,
   fetchLibraryMeta, fetchReceipts, fetchReceipt, createReceipt, updateReceipt, deleteReceipt, receiveReceipt, fetchTitles, fetchCopies, fetchCopy, updateCopy,
   shelveCopies, fetchShelves, createShelf, deleteShelf, fold, catalogTitle,
   type BookReceipt, type ReceiptLine, type BookTitle, type BookCopy, type Shelf,
@@ -82,6 +83,54 @@ function printHandover(r: BookReceipt) {
 // ===================================================================
 const emptyLine = (): ReceiptLine => ({ id: `n${Math.random().toString(36).slice(2, 9)}`, title: "", author: "", publisher: "", year: "", kind: "SGK", grade: "", isbn: "", invoiceQty: 1, price: 0, receivedQty: null, note: "" })
 
+// ---- Chọn sách từ danh mục gợi ý cho thư viện THCS (điền nhanh dòng hóa đơn; số lượng, đơn giá vẫn theo hóa đơn thật) ----
+function CatalogPicker({ kinds, onClose, onAdd }: { kinds: Record<string, string>; onClose: () => void; onAdd: (p: { b: CatalogBook; qty: number }[]) => void }) {
+  const [d, setD] = useState<Awaited<ReturnType<typeof fetchBookCatalog>> | null>(null)
+  const [err, setErr] = useState(""), [kind, setKind] = useState(""), [group, setGroup] = useState(""), [q, setQ] = useState(""), [hideOwned, setHideOwned] = useState(false)
+  const [sel, setSel] = useState<Record<string, number>>({})
+  useEffect(() => { fetchBookCatalog().then(setD).catch((e) => setErr(e.message)) }, [])
+  useEffect(() => { const h = (e: KeyboardEvent) => { if (e.key === "Escape") onClose() }; window.addEventListener("keydown", h); return () => window.removeEventListener("keydown", h) }, [onClose])
+  const groups = useMemo(() => [...new Set((d?.items || []).filter((i) => !kind || i.kind === kind).map((i) => i.group))], [d, kind])
+  const list = useMemo(() => (d?.items || []).filter((i) => (!kind || i.kind === kind) && (!group || i.group === group) && (!hideOwned || !i.owned) && (!q || fold(`${i.title} ${i.author} ${i.publisher}`).includes(fold(q)))), [d, kind, group, q, hideOwned])
+  const n = Object.keys(sel).length
+  const toggle = (id: string) => setSel((s) => { const x = { ...s }; if (x[id]) delete x[id]; else x[id] = 1; return x })
+  const allOn = list.length > 0 && list.every((i) => sel[i.id])
+  return (
+    <div className="fixed inset-0 z-50 bg-black/40 flex items-start sm:items-center justify-center p-3" onClick={onClose}>
+      <div role="dialog" aria-modal="true" aria-label="Danh mục sách gợi ý cho thư viện THCS" className="bg-white rounded-2xl w-full max-w-4xl max-h-[92vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
+        <div className="px-5 py-4 border-b border-gray-100">
+          <div className="flex items-start justify-between gap-3"><h2 className="font-bold text-gray-900 text-lg">Danh mục sách gợi ý cho thư viện THCS{d ? ` (${d.items.length} tên sách)` : ""}</h2><button onClick={onClose} aria-label="Đóng" className="text-gray-500 hover:text-gray-900 text-xl leading-none">✕</button></div>
+          <p className="text-sm text-gray-600 mt-1">Tích các sách có trên hóa đơn để điền nhanh tên, tác giả, nhà xuất bản. <strong>Số lượng, đơn giá, năm xuất bản nhập theo hóa đơn và bìa sách thật.</strong> Sách chỉ vào kho sau bước kiểm đếm.</p>
+          <div className="flex flex-wrap gap-2 mt-3">
+            <select aria-label="Loại tài liệu" className="border border-gray-200 rounded-xl px-3 py-2 text-sm" value={kind} onChange={(e) => { setKind(e.target.value); setGroup("") }}><option value="">Mọi loại</option>{Object.entries(kinds).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+            <select aria-label="Nhóm sách" className="border border-gray-200 rounded-xl px-3 py-2 text-sm max-w-[280px]" value={group} onChange={(e) => setGroup(e.target.value)}><option value="">Mọi nhóm</option>{groups.map((g) => <option key={g}>{g}</option>)}</select>
+            <input aria-label="Tìm trong danh mục" className="border border-gray-200 rounded-xl px-3 py-2 text-sm flex-1 min-w-[160px]" placeholder="Tìm tên sách, tác giả…" value={q} onChange={(e) => setQ(e.target.value)} />
+            <label className="text-sm flex items-center gap-1.5"><input type="checkbox" checked={hideOwned} onChange={(e) => setHideOwned(e.target.checked)} />Ẩn sách thư viện đã có</label>
+          </div>
+        </div>
+        <div className="overflow-auto flex-1">
+          {err ? <p role="alert" className="p-5 text-sm text-red-700">{err}</p> : !d ? <p className="p-5 text-sm text-gray-500">Đang tải…</p> : list.length === 0 ? <p className="p-5 text-sm text-gray-500">Không có sách phù hợp</p> : (
+            <table className="w-full text-sm"><thead className="sticky top-0 bg-gray-50"><tr>
+              <th className="px-3 py-2 w-10"><input type="checkbox" aria-label="Chọn tất cả đang hiện" checked={allOn} onChange={() => setSel((s) => { const x = { ...s }; list.forEach((i) => { if (allOn) delete x[i.id]; else if (!x[i.id]) x[i.id] = 1 }); return x })} /></th>
+              {["Tên sách", "Tác giả", "Nhà xuất bản", "Loại", "Số lượng"].map((h) => <th key={h} className="px-3 py-2 text-left text-[13px] font-semibold text-gray-600">{h}</th>)}</tr></thead>
+              <tbody className="divide-y divide-gray-50">{list.map((i) => (
+                <tr key={i.id} className={sel[i.id] ? "bg-[#1a3670]/5" : ""}>
+                  <td className="px-3 py-2"><input type="checkbox" aria-label={`Chọn ${i.title}`} checked={!!sel[i.id]} onChange={() => toggle(i.id)} /></td>
+                  <td className="px-3 py-2"><div className="font-medium text-gray-900">{i.title}{i.owned && <span className="ml-2 text-[11px] font-semibold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 whitespace-nowrap">đã có</span>}</div>{i.note && <div className="text-xs text-gray-500">{i.note}</div>}
+                    <a className="text-xs text-[#1a3670] hover:underline" target="_blank" rel="noreferrer" href={`https://www.google.com/search?q=${encodeURIComponent(`${i.title} ${i.author} ${i.publisher}`)}`}>Tra cứu trên mạng</a></td>
+                  <td className="px-3 py-2 text-gray-700">{i.author}</td><td className="px-3 py-2 text-gray-700">{i.publisher}</td><td className="px-3 py-2 text-gray-700 whitespace-nowrap">{i.kind}{i.grade ? ` · K${i.grade}` : ""}</td>
+                  <td className="px-3 py-2">{sel[i.id] ? <input type="number" min={1} max={10000} aria-label={`Số lượng ${i.title}`} className="w-20 border border-gray-200 rounded-lg px-2 py-1" value={sel[i.id]} onChange={(e) => setSel({ ...sel, [i.id]: Math.max(1, Math.min(10000, Math.floor(Number(e.target.value)) || 1)) })} /> : <span className="text-gray-400">—</span>}</td>
+                </tr>))}</tbody></table>)}
+        </div>
+        <div className="px-5 py-3 border-t border-gray-100 flex flex-wrap items-center justify-between gap-2">
+          <details className="text-xs text-gray-600"><summary className="cursor-pointer">Nguồn tham khảo của danh mục</summary><ul className="mt-1 space-y-0.5">{d?.sources.map((s) => <li key={s.url}><a className="text-[#1a3670] hover:underline" href={s.url} target="_blank" rel="noreferrer">{s.title}</a></li>)}</ul></details>
+          <div className="flex items-center gap-2"><span className="text-sm text-gray-600">Đã chọn {n}</span><button onClick={onClose} className={btnGhost}>Hủy</button><button disabled={!n} onClick={() => onAdd((d?.items || []).filter((i) => sel[i.id]).map((b) => ({ b, qty: sel[b.id] })))} className={btnPrimary}>Thêm {n || ""} sách vào phiếu</button></div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export function ReceiptsTab() {
   const meta = useMeta()
   const [list, setList] = useState<BookReceipt[] | null>(null)
@@ -93,6 +142,7 @@ export function ReceiptsTab() {
   const [countNote, setCountNote] = useState("")
   const [shelf, setShelf] = useState("")
   const excelRef = useRef<HTMLInputElement>(null)
+  const [catOpen, setCatOpen] = useState(false)
   const [error, setError] = useState(""), [ok, setOk] = useState("")
   const load = useCallback(() => { fetchReceipts().then(setList).catch((e) => setError(e.message)); fetchTitles().then(setTitles).catch(() => {}); fetchShelves().then(setShelves).catch(() => {}) }, [])
   useEffect(() => { load() }, [load])
@@ -131,6 +181,7 @@ export function ReceiptsTab() {
     return (
       <div className="space-y-4">
         <Err msg={error} />
+        {catOpen && <CatalogPicker kinds={kinds} onClose={() => setCatOpen(false)} onAdd={(picked) => { setEdit({ ...edit, lines: [...lines.filter((l) => l.title.trim()), ...picked.map(({ b, qty }) => ({ ...emptyLine(), title: b.title, author: b.author, publisher: b.publisher, kind: b.kind, grade: b.grade, invoiceQty: qty }))] }); setCatOpen(false) }} />}
         <div className={`${card} p-5`}>
           <h2 className="font-bold text-gray-900 mb-1">{edit.id ? "Sửa phiếu nhận" : "Bước 1 – Lập phiếu nhận theo hóa đơn"}</h2>
           <p className="text-xs text-gray-500 mb-4">Chép các dòng trên hóa đơn (hoặc phiếu cấp phát): tên tài liệu, số lượng, đơn giá. Số thực nhận sẽ nhập ở bước kiểm đếm.</p>
@@ -163,7 +214,7 @@ export function ReceiptsTab() {
           </table></div>
           <div className="px-5 py-3 border-t border-gray-100 flex flex-wrap items-center justify-between gap-2">
             <button onClick={() => setEdit({ ...edit, lines: [...lines, emptyLine()] })} className="text-sm font-semibold text-[#1a3670] hover:underline">+ Thêm dòng</button>
-            <div className="flex flex-wrap items-center gap-2"><button onClick={excelTemplate} className="text-sm font-semibold text-[#1a3670] hover:underline">Tải file mẫu</button><button onClick={() => excelRef.current?.click()} className="text-sm font-semibold text-[#1a3670] hover:underline">Nhập dòng từ Excel</button><input ref={excelRef} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) importLines(f); e.target.value = "" }} /></div>
+            <div className="flex flex-wrap items-center gap-2"><button onClick={() => setCatOpen(true)} className="text-sm font-semibold text-[#1a3670] hover:underline">Chọn từ danh mục sách THCS</button><button onClick={excelTemplate} className="text-sm font-semibold text-[#1a3670] hover:underline">Tải file mẫu</button><button onClick={() => excelRef.current?.click()} className="text-sm font-semibold text-[#1a3670] hover:underline">Nhập dòng từ Excel</button><input ref={excelRef} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) importLines(f); e.target.value = "" }} /></div>
           <div className="flex items-center gap-3"><span className="text-sm">Tổng hóa đơn: <strong>{money(sum)}</strong> · {lines.reduce((a, l) => a + l.invoiceQty, 0)} bản</span>
               <button onClick={() => setEdit(null)} className={btnGhost}>Hủy</button>
               <button onClick={() => act(async () => { const r = edit.id ? await updateReceipt(edit.id, edit) : await createReceipt(edit); setEdit(null); await openReceipt(r.id) }, "Đã lưu phiếu. Bước tiếp theo: kiểm đếm.")} className={btnPrimary}>Lưu phiếu</button></div>

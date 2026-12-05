@@ -1,0 +1,30 @@
+from common import *
+lib = login("thuvien"); gv = login("giaovien"); bgh = login("hieutruong"); qt = login("quantri")
+st, c = lib.call("GET", "/api/library/catalog")
+chk("thủ thư xem được danh mục sách gợi ý", st == 200 and len(c["items"]) >= 200, st)
+chk("đủ 5 loại tài liệu", {i["kind"] for i in c["items"]} == {"SGK", "STK", "STN", "SNV", "BTC"})
+chk("mọi dòng có tên, loại, nhóm; không trùng", all(i["title"] and i["group"] for i in c["items"]) and len({(i["title"], i["kind"]) for i in c["items"]}) == len(c["items"]))
+chk("có nguồn tham khảo (link)", len(c["sources"]) >= 3 and all(s["url"].startswith("http") for s in c["sources"]))
+chk("SGK đủ 4 khối 6-9", {i["grade"] for i in c["items"] if i["kind"] == "SGK"} == {"6", "7", "8", "9"})
+chk("ít nhất 6 tên báo, tạp chí (TT 16/2022)", sum(1 for i in c["items"] if i["kind"] == "BTC") >= 6)
+chk("ban đầu chưa sách nào 'đã có'", not any(i["owned"] for i in c["items"]))
+chk("giáo viên không xem được danh mục nghiệp vụ", gv.call("GET", "/api/library/catalog")[0] == 403)
+chk("quản trị hệ thống không làm nghiệp vụ thư viện", qt.call("GET", "/api/library/catalog")[0] == 403)
+chk("Ban giám hiệu chỉ xem", bgh.call("GET", "/api/library/catalog")[0] == 200)
+chk("chưa đăng nhập bị chặn", C().call("GET", "/api/library/catalog")[0] == 401)
+titles0 = len(lib.call("GET", "/api/library/titles")[1])
+chk("xem danh mục không tạo sách trong kho", titles0 == len(lib.call("GET", "/api/library/titles")[1]))
+pick = [i for i in c["items"] if i["title"] in ("Dế Mèn phiêu lưu ký", "Toán 6, tập một")]
+st, r = lib.call("POST", "/api/library/receipts", {"invoiceNo": "HD-DM-01", "supplier": "Công ty sách", "invoiceDate": datetime.date.today().isoformat(), "source": "Mua sắm",
+    "lines": [{"title": p["title"], "author": p["author"], "publisher": p["publisher"], "kind": p["kind"], "grade": p["grade"], "invoiceQty": 3, "price": 20000} for p in pick]})
+chk("lập phiếu nhận từ sách chọn trong danh mục", st == 201 and len(r["lines"]) == 2, r)
+st, r2 = lib.call("POST", f"/api/library/receipts/{r['id']}/receive", {"lines": [{"id": l["id"], "receivedQty": 3} for l in r["lines"]]})
+chk("kiểm đếm xong: 6 bản vào kho", st == 200 and r2["receivedCopies"] == 6, r2)
+c2 = lib.call("GET", "/api/library/catalog")[1]
+chk("danh mục đánh dấu 'đã có' đúng 2 sách", sorted(i["title"] for i in c2["items"] if i["owned"]) == sorted(p["title"] for p in pick))
+# hồi quy 2 lỗi máy chủ tìm thấy khi gửi dữ liệu sai
+tb = login("nhanvientb")
+chk("sổ khách: ngày sai định dạng -> 400, không lỗi máy chủ", tb.call("GET", "/api/guests?from=abc&to=x")[0] == 400)
+chk("sổ khách: ngày đúng vẫn chạy", tb.call("GET", "/api/guests?from=2026-01-01&to=2026-12-31")[0] == 200)
+chk("mã chứa ký tự rỗng (%00) -> 400, không lỗi máy chủ", tb.call("PATCH", "/api/rooms/%00", {})[0] == 400 and lib.call("POST", "/api/library/loans/%00/renew", {})[0] == 400)
+done()
