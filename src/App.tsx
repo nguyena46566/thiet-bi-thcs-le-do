@@ -129,7 +129,7 @@ function Sidebar({ page, setPage }: { page: Page; setPage: (p: Page) => void }) 
           <span className="block text-base font-bold text-white">Lê Độ</span>
         </span>
       </button>
-      <nav className="flex-1 overflow-y-auto px-3 pb-4" aria-label="Điều hướng chính">
+      <nav className="flex-1 overflow-y-auto px-3 pb-4 sidebar-scroll" aria-label="Điều hướng chính">
         {inAdmin ? (
           <>
             <div className="pt-4">{item("back", "Trang giáo viên", false, () => go("home"))}</div>
