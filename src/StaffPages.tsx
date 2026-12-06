@@ -1,7 +1,8 @@
 // Trang riêng của từng người quản lý: nhân viên thiết bị, thủ thư, quản trị hệ thống
 // (Ban giám hiệu và tổ trưởng có trang riêng ở Roles.tsx). Mỗi trang là "việc cần làm hôm nay" kèm lối tắt.
-import { useCallback, useEffect, useState, type ReactNode } from "react"
-import { fetchStaffOverview, fetchLibraryOverview, fetchAdminOverview, resolveIssue, updateRecordStatus, type StaffOverview, type LibraryOverview, type AdminOverview, type StaffRecord } from "@/api"
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react"
+import { fetchStaffOverview, fetchLibraryOverview, fetchAdminOverview, fetchLoginLog, fetchUsers, fetchBackups, downloadBackup, resolveIssue, updateRecordStatus, type StaffOverview, type LibraryOverview, type AdminOverview, type StaffRecord, type LoginEntry, type AppUser, type BackupEntry } from "@/api"
+import { DashboardGrid, StatCard, Panel, PendingSummary, MiniBars } from "@/Dashboard"
 
 const card = "bg-white rounded-2xl border border-gray-200/80"
 const btnPrimary = "px-3.5 py-2 rounded-lg bg-[#1a3670] hover:bg-[#132d5e] text-white text-xs font-semibold"
@@ -123,33 +124,205 @@ export function LibrarianPage({ go }: { go: (p: string) => void }) {
 // ===================================================================
 export function SysadminPage({ go }: { go: (p: string) => void }) {
   const [d, setD] = useState<AdminOverview | null>(null)
+  const [logins, setLogins] = useState<LoginEntry[]>([])
+  const [users, setUsers] = useState<AppUser[]>([])
+  const [backups, setBackups] = useState<BackupEntry[]>([])
   const [error, setError] = useState("")
-  useEffect(() => { fetchAdminOverview().then(setD).catch((e) => setError(e.message)) }, [])
-  const todo = d ? d.pendingUsers.length + d.dataRequests.length + d.failedChecks.length : 0
+  const [backingUp, setBackingUp] = useState(false)
+
+  useEffect(() => {
+    Promise.all([
+      fetchAdminOverview(),
+      fetchLoginLog().catch(() => [] as LoginEntry[]),
+      fetchUsers().then((r) => r.users).catch(() => [] as AppUser[]),
+      fetchBackups().catch(() => [] as BackupEntry[]),
+    ])
+      .then(([ov, lg, us, bk]) => {
+        setD(ov)
+        setLogins(lg)
+        setUsers(us)
+        setBackups(bk)
+      })
+      .catch((e) => setError(e.message))
+  }, [])
+
+  const login7Days = useMemo(() => {
+    const days: { key: string; label: string; ok: number; fail: number }[] = []
+    for (let i = 6; i >= 0; i--) {
+      const dt = new Date(Date.now() - i * 86400e3)
+      const key = dt.toISOString().slice(0, 10)
+      const label = `${String(dt.getDate()).padStart(2, "0")}/${String(dt.getMonth() + 1).padStart(2, "0")}`
+      days.push({ key, label, ok: 0, fail: 0 })
+    }
+    const map = new Map(days.map((x) => [x.key, x]))
+    for (const l of logins) {
+      const k = (l.at || "").slice(0, 10)
+      const row = map.get(k)
+      if (!row) continue
+      if (l.result === "Thành công") row.ok++
+      else row.fail++
+    }
+    return days
+  }, [logins])
+
+  const roleCounts = useMemo(() => {
+    const labels: [string, string][] = [
+      ["teacher", "Giáo viên"],
+      ["head", "Tổ trưởng"],
+      ["equipment", "NV thiết bị"],
+      ["librarian", "Thủ thư"],
+      ["principal", "Ban giám hiệu"],
+      ["sysadmin", "Quản trị"],
+    ]
+    const total = Math.max(1, users.length)
+    return labels.map(([k, name]) => {
+      const count = users.filter((u) => (u.roles || []).includes(k)).length
+      return { key: k, name, count, pct: Math.round((count / total) * 100) }
+    })
+  }, [users])
+
+  const backupAgeDays = d?.lastBackup?.at ? (Date.now() - new Date(d.lastBackup.at).getTime()) / 86400e3 : Infinity
+  const backupTone = !d?.lastBackup ? "danger" : backupAgeDays < 2 ? "ok" : "danger"
+  const title = !d
+    ? "Đang tải tổng quan hệ thống…"
+    : d.logins24h.failed > 0
+      ? `Có ${d.logins24h.failed} lần đăng nhập lỗi cần xem`
+      : d.pendingUsers.length + d.dataRequests.length + d.failedChecks.length > 0
+        ? `${d.pendingUsers.length + d.dataRequests.length + d.failedChecks.length} việc cần xử lý`
+        : "Hệ thống ổn định"
+
   return (
-    <Shell kicker="Trang quản trị hệ thống" title={d ? (todo ? `${todo} việc cần xử lý` : "Hệ thống ổn định, không có việc tồn đọng") : "Việc của tôi"}>
+    <Shell kicker="Trang quản trị hệ thống" title={title}>
       <Err msg={error} />
-      {d && <>
-        {d.demoActive && <div role="status" className="mb-4 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 px-4 py-2.5 text-sm">Đang bật dữ liệu mẫu. <button onClick={() => go("admin/he-thong")} className="font-semibold underline">Quản lý dữ liệu mẫu</button></div>}
-        <Stats items={[["Tài khoản chờ duyệt", d.pendingUsers.length, "text-amber-700"], ["Yêu cầu dữ liệu cá nhân", d.dataRequests.length, "text-amber-700"], ["Đăng nhập lỗi (24 giờ)", d.logins24h.failed, d.logins24h.failed ? "text-red-700" : ""], ["Cấu hình còn thiếu", d.failedChecks.length, d.failedChecks.length ? "text-red-700" : ""]]} />
-        <div className="grid lg:grid-cols-2 gap-5">
-          <Box title="Tài khoản chờ duyệt" n={d.pendingUsers.length}>{d.pendingUsers.map((u) => <Row key={u.id} main={u.name} sub={`${u.email || u.username || ""} · xin vai trò: ${(u.requestedRoles || []).join(", ") || "chưa chọn"}`}><button onClick={() => go("admin/nguoi-dung")} className={btnPrimary}>Duyệt</button></Row>)}</Box>
-          <Box title="Yêu cầu về dữ liệu cá nhân" n={d.dataRequests.length}>{d.dataRequests.map((x) => <Row key={x.id} main={`${x.userName || ""} · ${x.type}`} sub={`${vnTime(x.createdAt)} · ${x.content}`}><button onClick={() => go("admin/du-lieu-ca-nhan")} className={btnPrimary}>Xử lý</button></Row>)}</Box>
-          <Box title="Cấu hình còn thiếu" n={d.failedChecks.length} tone="red" empty="Mọi mục kiểm tra đều đạt">{d.failedChecks.map((c) => <Row key={c.label} main={c.label}><button onClick={() => go("admin/he-thong")} className={btnGhost}>Xem hướng dẫn</button></Row>)}</Box>
-          <section className={`${card} p-5`}>
-            <h2 className="font-semibold text-gray-900 mb-3">Tình trạng hệ thống</h2>
-            <ul className="text-sm space-y-1.5">
-              <li className="flex justify-between"><span>Lưu trữ</span><strong>{d.storage}</strong></li>
-              <li className="flex justify-between"><span>Sao lưu gần nhất</span><strong>{d.lastBackup ? vnTime(d.lastBackup.at) : "Chưa có"}</strong></li>
-              <li className="flex justify-between"><span>Sao lưu mã hóa</span><strong>{d.backupEncrypted ? "Có" : "Chưa (đặt BACKUP_KEY)"}</strong></li>
-              <li className="flex justify-between"><span>Đăng nhập 24 giờ</span><strong>{d.logins24h.ok} thành công · {d.logins24h.failed} lỗi</strong></li>
-              <li className="flex justify-between"><span>Máy chủ đã chạy</span><strong>{d.uptimeMinutes} phút</strong></li>
-              <li className="flex justify-between"><span>Tài khoản: hoạt động · khóa · chờ duyệt</span><strong className="whitespace-nowrap ml-2">{d.users.active} · {d.users.locked} · {d.users.pending}</strong></li>
-            </ul>
-          </section>
+      {!d && !error && (
+        <DashboardGrid>
+          {[1, 2, 3, 4].map((i) => (
+            <div key={i} className="xl:col-span-3 h-24 rounded-2xl bg-gray-100 animate-pulse" />
+          ))}
+          <div className="xl:col-span-8 h-52 rounded-2xl bg-gray-100 animate-pulse" />
+          <div className="xl:col-span-4 h-52 rounded-2xl bg-gray-100 animate-pulse" />
+        </DashboardGrid>
+      )}
+      {d && (
+        <div className="space-y-4">
+          {d.demoActive && (
+            <div role="status" className="rounded-xl bg-amber-50 border border-amber-300 text-amber-900 px-4 py-2.5 text-sm">
+              Đang bật dữ liệu mẫu. <button onClick={() => go("admin/he-thong")} className="font-semibold underline">Quản lý dữ liệu mẫu</button>
+            </div>
+          )}
+
+          {/* Hàng 1: 4 StatCard bấm được */}
+          <DashboardGrid>
+            <div className="xl:col-span-3">
+              <StatCard label="Người dùng hoạt động" value={d.users.active} tone="neutral" sub={`${d.users.locked} đã khóa`} onClick={() => go("admin/nguoi-dung")} />
+            </div>
+            <div className="xl:col-span-3">
+              <StatCard label="Chờ duyệt" value={d.pendingUsers.length} tone={d.pendingUsers.length > 0 ? "warn" : "ok"} sub="Tài khoản mới" onClick={() => go("admin/nguoi-dung")} />
+            </div>
+            <div className="xl:col-span-3">
+              <StatCard label="Đăng nhập lỗi (24 giờ)" value={d.logins24h.failed} tone={d.logins24h.failed > 0 ? "danger" : "ok"} sub={`${d.logins24h.ok} thành công`} onClick={() => go("admin/nhat-ky-dang-nhap")} />
+            </div>
+            <div className="xl:col-span-3">
+              <StatCard label="Sao lưu gần nhất" value={d.lastBackup ? vnTime(d.lastBackup.at).split(" ")[0] : "Chưa có"} tone={backupTone} sub={d.backupEncrypted ? "Đã mã hóa" : "Chưa mã hóa"} onClick={() => go("admin/he-thong")} />
+            </div>
+          </DashboardGrid>
+
+          {/* Hàng 2: Đăng nhập 7 ngày (8 cột) + Người dùng theo vai trò (4 cột) */}
+          <DashboardGrid>
+            <Panel title="Đăng nhập 7 ngày" count={logins.length} onMore={() => go("admin/nhat-ky-dang-nhap")} className="xl:col-span-8">
+              <MiniBars data={login7Days} />
+            </Panel>
+            <Panel title="Người dùng theo vai trò" count={users.length} onMore={() => go("admin/nguoi-dung")} className="xl:col-span-4">
+              <ul className="space-y-2.5">
+                {roleCounts.map((r) => (
+                  <li key={r.key} className="space-y-1">
+                    <div className="flex justify-between text-xs">
+                      <span className="text-gray-700 font-medium">{r.name}</span>
+                      <span className="text-gray-600 font-semibold">{r.count}</span>
+                    </div>
+                    <div className="h-1.5 rounded-full bg-gray-100 overflow-hidden">
+                      <div className="h-full rounded-full bg-[#1a3670]" style={{ width: `${r.pct}%` }} />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </Panel>
+          </DashboardGrid>
+
+          {/* Hàng 3: Việc cần xử lý (gộp) + Đăng nhập gần đây (5 dòng) */}
+          <DashboardGrid>
+            <div className="xl:col-span-5">
+              <PendingSummary
+                items={[
+                  { label: "Tài khoản chờ duyệt", count: d.pendingUsers.length, onClick: () => go("admin/nguoi-dung") },
+                  { label: "Yêu cầu dữ liệu cá nhân", count: d.dataRequests.length, onClick: () => go("admin/du-lieu-ca-nhan") },
+                  { label: "Cấu hình hệ thống còn thiếu", count: d.failedChecks.length, onClick: () => go("admin/he-thong") },
+                ]}
+              />
+            </div>
+            <Panel title="Đăng nhập gần đây" count={logins.length} onMore={() => go("admin/nhat-ky-dang-nhap")} emptyText="Chưa có nhật ký đăng nhập" className="xl:col-span-7">
+              {logins.length > 0 && (
+                <ul className="divide-y divide-gray-100 -my-2">
+                  {logins.slice(0, 5).map((l, idx) => {
+                    const isErr = l.result !== "Thành công"
+                    return (
+                      <li key={`${l.at}-${idx}`} className={`py-2 px-2 rounded-lg flex items-center justify-between gap-2 text-xs ${isErr ? "bg-red-50 text-red-800" : ""}`}>
+                        <div className="min-w-0">
+                          <span className="font-semibold">{l.name || l.username || l.email || "(ẩn)"}</span>
+                          <span className="text-gray-500 ml-2">{l.method}</span>
+                        </div>
+                        <div className="shrink-0 text-right">
+                          <span className={`font-semibold ${isErr ? "text-red-700" : "text-emerald-700"}`}>{l.result}</span>
+                          <span className="text-gray-500 ml-2">{vnTime(l.at)}</span>
+                        </div>
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
+            </Panel>
+          </DashboardGrid>
+
+          {/* Hàng 4: Tình trạng hệ thống + Tải bản sao lưu + 3 lần sao lưu gần nhất */}
+          <DashboardGrid>
+            <section className="xl:col-span-12 bg-white rounded-2xl border border-gray-100 shadow-sm p-4 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-semibold text-gray-900 text-sm">Tình trạng hệ thống</h2>
+                <button
+                  type="button"
+                  disabled={backingUp}
+                  onClick={async () => {
+                    setBackingUp(true)
+                    try { await downloadBackup() } catch (e) { setError(e instanceof Error ? e.message : "Lỗi tải sao lưu") } finally { setBackingUp(false) }
+                  }}
+                  className={btnPrimary}
+                >
+                  {backingUp ? "Đang tải…" : "Tải bản sao lưu ngay"}
+                </button>
+              </div>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+                <div className="rounded-xl bg-gray-50 p-3"><span className="text-gray-500 block">Lưu trữ</span><strong className="text-gray-900">✓ {d.storage}</strong></div>
+                <div className="rounded-xl bg-gray-50 p-3"><span className="text-gray-500 block">Sao lưu mã hóa</span><strong className="text-gray-900">{d.backupEncrypted ? "✓ Có" : "Chưa (BACKUP_KEY)"}</strong></div>
+                <div className="rounded-xl bg-gray-50 p-3"><span className="text-gray-500 block">Máy chủ đã chạy</span><strong className="text-gray-900">✓ {d.uptimeMinutes} phút</strong></div>
+                <div className="rounded-xl bg-gray-50 p-3"><span className="text-gray-500 block">Tài khoản</span><strong className="text-gray-900 whitespace-nowrap">{d.users.active} · {d.users.locked} · {d.users.pending}</strong></div>
+              </div>
+              {backups.length > 0 && (
+                <div>
+                  <div className="text-xs font-semibold text-gray-500 mb-1.5">3 lần sao lưu gần nhất</div>
+                  <ul className="divide-y divide-gray-100 text-xs">
+                    {backups.slice(0, 3).map((b, i) => (
+                      <li key={b.id || i} className="py-1.5 flex justify-between gap-2">
+                        <span className="text-gray-700">{vnTime(b.at)} · {b.by || "Hệ thống"}</span>
+                        <span className="text-gray-500">{b.size ? `${Math.round(b.size / 1024)} KB` : ""}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </section>
+          </DashboardGrid>
         </div>
-        <Shortcuts go={go} items={[["Người dùng và phân quyền", "admin/nguoi-dung"], ["Yêu cầu dữ liệu cá nhân", "admin/du-lieu-ca-nhan"], ["Nhật ký đăng nhập", "admin/nhat-ky-dang-nhap"], ["Sao lưu, trạng thái hệ thống", "admin/he-thong"]]} />
-      </>}
+      )}
     </Shell>
   )
 }
