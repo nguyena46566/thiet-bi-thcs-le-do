@@ -156,25 +156,67 @@ export function LibrarianPage({ go }: { go: (p: string) => void }) {
   useEffect(() => { fetchLibraryOverview().then(setD).catch((e) => setError(e.message)) }, [])
   const todo = d ? d.overdue.length + d.compensation.length + d.receiptsWaiting.length + d.readingLacking.length : 0
   return (
-    <Shell kicker="Trang nhân viên thư viện" title={d ? (todo ? `${todo} việc cần làm hôm nay` : "Hôm nay không có việc tồn đọng") : "Việc của tôi"}>
+    <Shell kicker="Trang nhân viên thư viện" title={d ? (todo ? `${todo} việc cần làm hôm nay` : "Hôm nay không có việc tồn đọng") : "Đang tải…"} wide>
       <Err msg={error} />
-      {d && <>
-        <Stats items={[["Đang mượn về nhà", d.stats.borrowing], ["Sách quá hạn", d.overdue.length, "text-red-700"], ["Chờ bồi thường", d.compensation.length, "text-amber-700"], ["Phiếu nhập chờ kiểm đếm", d.receiptsWaiting.length, "text-amber-700"]]} />
-        <div className="grid lg:grid-cols-2 gap-5">
-          <Box title="Sách quá hạn" n={d.overdue.length} tone="red" empty="Không có sách quá hạn">{d.overdue.slice(0, 12).map((l) => <Row key={l.id} main={`${l.readerName}${l.className ? ` · lớp ${l.className}` : ` · ${l.readerType}`}`} sub={`${l.title || l.copyCode} · hạn ${vnDay(l.dueDate)} · quá ${l.overdueDays} ngày`}><button onClick={() => go("admin/muon-tra-sach")} className={btnGhost}>Mở mượn – trả</button></Row>)}</Box>
-          <Box title="Sách mất, hỏng chờ bồi thường" n={d.compensation.length} empty="Không có khoản chờ xử lý">{d.compensation.slice(0, 12).map((l) => <Row key={l.id} main={`${l.readerName}${l.className ? ` · lớp ${l.className}` : ""}`} sub={`${l.title || l.copyCode} · ${l.condition} · ${(l.compensation?.amount || 0).toLocaleString("vi-VN")} đ`}><button onClick={() => go("admin/muon-tra-sach")} className={btnGhost}>Ghi nhận</button></Row>)}</Box>
-          <Box title="Phiếu nhập sách chờ kiểm đếm" n={d.receiptsWaiting.length} empty="Không có phiếu chờ">{d.receiptsWaiting.map((x) => <Row key={x.id} main={`Hóa đơn ${x.invoiceNo}`} sub={`${x.supplier} · ${x.lineCount} dòng`}><button onClick={() => go("admin/nhan-sach")} className={btnGhost}>Kiểm đếm</button></Row>)}</Box>
-          <Box title={`Lớp chưa đủ ${d.minReading} tiết đọc ${d.term}`} n={d.readingLacking.length} empty="Mọi lớp đã đủ tiết đọc">{d.readingLacking.map((x) => <Row key={x.className} main={`Lớp ${x.className}`} sub={`Đã dạy ${x.done}/${d.minReading} tiết`}><button onClick={() => go("admin/tiet-doc")} className={btnGhost}>Xếp tiết</button></Row>)}</Box>
+      {!d && !error && (
+        <DashboardGrid className="!grid-cols-2 md:!grid-cols-2 xl:!grid-cols-12">
+          {[1, 2, 3, 4].map((i) => <div key={i} className="xl:col-span-3 h-24 rounded-2xl bg-gray-100 animate-pulse" />)}
+        </DashboardGrid>
+      )}
+      {d && (
+        <div className="space-y-4">
+          <DashboardGrid className="!grid-cols-2 md:!grid-cols-2 xl:!grid-cols-12">
+            <div className="xl:col-span-3"><StatCard label="Đang mượn về nhà" value={d.stats.borrowing} tone="neutral" onClick={() => go("admin/muon-tra-sach")} /></div>
+            <div className="xl:col-span-3"><StatCard label="Sách quá hạn" value={d.overdue.length} tone={d.overdue.length > 0 ? "danger" : "ok"} onClick={() => go("admin/muon-tra-sach")} /></div>
+            <div className="xl:col-span-3"><StatCard label="Chờ bồi thường" value={d.compensation.length} tone={d.compensation.length > 0 ? "warn" : "ok"} onClick={() => go("admin/muon-tra-sach")} /></div>
+            <div className="xl:col-span-3"><StatCard label="Phiếu nhập chờ kiểm đếm" value={d.receiptsWaiting.length} tone={d.receiptsWaiting.length > 0 ? "warn" : "ok"} onClick={() => go("admin/nhan-sach")} /></div>
+          </DashboardGrid>
+
+          <DashboardGrid>
+            <Panel title="Sách quá hạn" count={d.overdue.length} onMore={() => go("admin/muon-tra-sach")} emptyText="Không có sách quá hạn" className="md:col-span-2 xl:col-span-6">
+              {d.overdue.length > 0 && (
+                <ul className="divide-y divide-gray-50 -my-2">
+                  {d.overdue.slice(0, 5).map((l) => (
+                    <Row key={l.id} main={`${l.readerName}${l.className ? ` · lớp ${l.className}` : ` · ${l.readerType}`}`} sub={`${l.title || l.copyCode} · hạn ${vnDay(l.dueDate)} · quá ${l.overdueDays} ngày`}>
+                      <button onClick={() => go("admin/muon-tra-sach")} className={btnGhost}>Mở mượn – trả</button>
+                    </Row>
+                  ))}
+                </ul>
+              )}
+            </Panel>
+            <Panel title={`Lớp chưa đủ ${d.minReading} tiết đọc ${d.term}`} count={d.readingLacking.length} onMore={() => go("admin/tiet-doc")} emptyText="Mọi lớp đã đủ tiết đọc" className="md:col-span-2 xl:col-span-6">
+              {d.readingLacking.length > 0 && (
+                <ul className="divide-y divide-gray-50 -my-2">
+                  {d.readingLacking.slice(0, 5).map((x) => (
+                    <Row key={x.className} main={`Lớp ${x.className}`} sub={`Đã dạy ${x.done}/${d.minReading} tiết`}>
+                      <button onClick={() => go("admin/tiet-doc")} className={btnGhost}>Xếp tiết</button>
+                    </Row>
+                  ))}
+                </ul>
+              )}
+            </Panel>
+          </DashboardGrid>
+
+          <DashboardGrid>
+            <div className="xl:col-span-5">
+              <PendingSummary
+                items={[
+                  { label: "Phiếu nhập sách chờ kiểm đếm", count: d.receiptsWaiting.length, onClick: () => go("admin/nhan-sach") },
+                  { label: "Sách mất, hỏng chờ bồi thường", count: d.compensation.length, onClick: () => go("admin/muon-tra-sach") },
+                ]}
+              />
+            </div>
+            <Panel title={`Kho sách & hôm nay (${vnDay(d.today)})`} onMore={() => go("admin/thong-ke-thu-vien")} className="xl:col-span-7">
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-sm">
+                {([["Lượt mượn", d.stats.loansToday], ["Lượt trả", d.stats.returnsToday], ["Tiết đọc", d.readingToday], ["Sách trên giá", `${d.stats.onShelf}/${d.stats.copies}`], ["Chưa xếp giá", d.stats.unshelved]] as const).map(([l, v]) => (
+                  <div key={l}><div className="text-xl font-bold tabular-nums">{v}</div><div className="text-xs text-gray-500">{l}</div></div>
+                ))}
+              </div>
+              <p className="text-xs text-gray-500 mt-3">{d.stats.titles} đầu sách · {d.stats.copies} bản · {d.stats.readers} bạn đọc</p>
+            </Panel>
+          </DashboardGrid>
         </div>
-        <section className={`${card} p-5 mt-5`}>
-          <h2 className="font-semibold text-gray-900 mb-3">Hôm nay ({vnDay(d.today)})</h2>
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-3 text-sm">
-            {([["Lượt mượn", d.stats.loansToday], ["Lượt trả", d.stats.returnsToday], ["Tiết đọc trong ngày", d.readingToday], ["Sách trên giá", `${d.stats.onShelf}/${d.stats.copies}`], ["Chưa xếp giá", d.stats.unshelved]] as const).map(([l, v]) => <div key={l}><div className="text-xl font-bold tabular-nums">{v}</div><div className="text-xs text-gray-500">{l}</div></div>)}
-          </div>
-          <p className="text-xs text-gray-500 mt-3">{d.stats.titles} đầu sách · {d.stats.copies} bản · {d.stats.readers} bạn đọc</p>
-        </section>
-        <Shortcuts go={go} items={[["Mượn – trả sách", "admin/muon-tra-sach"], ["Bạn đọc, thẻ thư viện", "admin/ban-doc"], ["Nhận sách theo hóa đơn", "admin/nhan-sach"], ["Kệ sách, xếp giá", "admin/ke-sach"], ["Tiết đọc", "admin/tiet-doc"], ["Kiểm kê – thanh lọc", "admin/kiem-ke-sach"], ["Thống kê thư viện", "admin/thong-ke-thu-vien"], ["Sổ khách", "admin/khach-vang-lai"]]} />
-      </>}
+      )}
     </Shell>
   )
 }
