@@ -1,7 +1,7 @@
 // Trang riêng của từng người quản lý: nhân viên thiết bị, thủ thư, quản trị hệ thống
 // (Ban giám hiệu và tổ trưởng có trang riêng ở Roles.tsx). Mỗi trang là "việc cần làm hôm nay" kèm lối tắt.
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react"
-import { fetchStaffOverview, fetchLibraryOverview, fetchAdminOverview, fetchLoginLog, fetchUsers, fetchBackups, downloadBackup, resolveIssue, updateRecordStatus, type StaffOverview, type LibraryOverview, type AdminOverview, type StaffRecord, type LoginEntry, type AppUser, type BackupEntry } from "@/api"
+import { fetchStaffOverview, fetchLibraryOverview, fetchAdminOverview, fetchLoginLog, fetchUsers, fetchBackups, downloadBackup, fetchRecords, resolveIssue, updateRecordStatus, type StaffOverview, type LibraryOverview, type AdminOverview, type StaffRecord, type LoginEntry, type AppUser, type BackupEntry, type BorrowRecord } from "@/api"
 import { DashboardGrid, StatCard, Panel, PendingSummary, MiniBars } from "@/Dashboard"
 
 const card = "bg-white rounded-2xl border border-gray-200/80"
@@ -41,48 +41,108 @@ const slotOf = (r: StaffRecord) => (r.periods?.length ? r.periods.join(", ") : r
 // ===================================================================
 export function EquipmentStaffPage({ go }: { go: (p: string) => void }) {
   const [d, setD] = useState<StaffOverview | null>(null)
+  const [recs, setRecs] = useState<BorrowRecord[]>([])
   const [error, setError] = useState("")
-  const load = useCallback(() => { fetchStaffOverview().then(setD).catch((e) => setError(e.message)) }, [])
+  const load = useCallback(() => {
+    Promise.all([fetchStaffOverview(), fetchRecords().catch(() => [] as BorrowRecord[])])
+      .then(([ov, r]) => { setD(ov); setRecs(r) })
+      .catch((e) => setError(e.message))
+  }, [])
   useEffect(() => { load() }, [load])
   const act = async (fn: () => Promise<unknown>) => { setError(""); try { await fn(); load() } catch (e) { setError(e instanceof Error ? e.message : "Lỗi") } }
+
+  const bars14 = useMemo(() => {
+    const days: { key: string; label: string; ok: number }[] = []
+    for (let i = 13; i >= 0; i--) {
+      const dt = new Date(Date.now() - i * 86400e3)
+      const key = dt.toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" })
+      const [, m, day] = key.split("-")
+      days.push({ key, label: `${day}/${m}`, ok: 0 })
+    }
+    const map = new Map(days.map((x) => [x.key, x]))
+    for (const r of recs) {
+      if (!r.createdAt) continue
+      const k = new Date(r.createdAt).toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" })
+      const row = map.get(k)
+      if (row) row.ok++
+    }
+    return days
+  }, [recs])
+
   const todo = d ? d.pending.length + d.overdue.length + d.dueToday.length + d.issues.length + d.toBuy.length : 0
   return (
-    <Shell kicker="Trang nhân viên thiết bị" title={d ? (todo ? `${todo} việc cần làm hôm nay` : "Hôm nay không có việc tồn đọng") : "Việc của tôi"}>
+    <Shell kicker="Trang nhân viên thiết bị" title={d ? (todo ? `${todo} việc cần làm hôm nay` : "Hôm nay không có việc tồn đọng") : "Đang tải…"} wide>
       <Err msg={error} />
-      {d && <>
-        <Stats items={[["Phiếu chờ duyệt", d.pending.length, "text-amber-700"], ["Đến hạn trả hôm nay", d.dueToday.length], ["Quá hạn trả", d.overdue.length, "text-red-700"], ["Báo hỏng chờ xử lý", d.issues.length, "text-amber-700"]]} />
-        <div className="grid lg:grid-cols-2 gap-5">
-          <Box title="Phiếu mượn chờ duyệt" n={d.pending.length}>{d.pending.map((r) => (
-            <Row key={r.id} main={`${r.teacherName} · lớp ${r.className} · ${r.subjectName}`} sub={`${r.equipment} · ${r.borrowDate}${r.returnDate !== r.borrowDate ? ` → ${r.returnDate}` : ""} · ${slotOf(r)}${r.needsSpecialApproval ? " · cần Ban giám hiệu duyệt" : ""}`}>
-              <button onClick={() => { const n = prompt("Lý do từ chối:", ""); if (n) act(() => updateRecordStatus(r.id, "Từ chối", n)) }} className={btnGhost}>Từ chối</button>
-              {!r.needsSpecialApproval && <button onClick={() => act(() => updateRecordStatus(r.id, "Mượn"))} className={btnPrimary}>Duyệt</button>}
-            </Row>))}</Box>
-          <Box title="Quá hạn trả" n={d.overdue.length} tone="red" empty="Không có phiếu quá hạn">{d.overdue.map((r) => <Row key={r.id} main={`${r.teacherName} · lớp ${r.className}`} sub={`${r.equipment} · hạn ${r.returnDate}`}><button onClick={() => go("admin/muon-tra")} className={btnGhost}>Mở nhận trả</button></Row>)}</Box>
-          <Box title="Đến hạn trả hôm nay" n={d.dueToday.length} empty="Không có phiếu đến hạn hôm nay">{d.dueToday.map((r) => <Row key={r.id} main={`${r.teacherName} · lớp ${r.className}`} sub={`${r.equipment} · ${slotOf(r)}`}><button onClick={() => go("admin/muon-tra")} className={btnGhost}>Mở nhận trả</button></Row>)}</Box>
-          <Box title="Giáo viên báo hỏng thiết bị" n={d.issues.length}>{d.issues.map((i) => (
-            <Row key={i.id} main={`${i.name} × ${i.quantity}`} sub={`${i.reporterName} · ${vnTime(i.createdAt)} · ${i.note}`}>
-              <button onClick={() => { const n = prompt("Lý do không xác nhận:", ""); if (n) act(() => resolveIssue(i.id, false, n)) }} className={btnGhost}>Không xác nhận</button>
-              <button onClick={() => act(() => resolveIssue(i.id, true))} className={btnPrimary}>Xác nhận hỏng</button>
-            </Row>))}</Box>
-          <Box title="Đề xuất đã duyệt, chờ mua" n={d.toBuy.length} empty="Không có đề xuất nào chờ mua">{d.toBuy.map((p) => <Row key={p.id} main={`${p.userName}: ${p.items.map((i) => `${i.name} ×${i.quantity}`).join(", ")}`} sub={`Dự kiến ${p.total.toLocaleString("vi-VN")} đ`}><button onClick={() => go("admin/de-xuat")} className={btnGhost}>Mở đề xuất</button></Row>)}</Box>
-          <section className={`${card} p-5`}>
-            <h2 className="font-semibold text-gray-900 mb-3">Đang chờ người khác</h2>
-            <ul className="text-sm space-y-1.5">
-              <li className="flex justify-between"><span>Báo mất chờ Ban giám hiệu xác nhận</span><strong>{d.lossesWaiting.length}</strong></li>
-              <li className="flex justify-between"><span>Đề nghị thanh lý chờ Ban giám hiệu duyệt</span><strong>{d.disposalsWaiting.length}</strong></li>
-            </ul>
-            <h2 className="font-semibold text-gray-900 mt-4 mb-3">Kho thiết bị</h2>
-            <ul className="text-sm space-y-1.5">
-              <li className="flex justify-between"><span>Hóa chất hết hạn / sắp hết hạn (30 ngày)</span><strong className={d.alerts.expired ? "text-red-700" : ""}>{d.alerts.expired} / {d.alerts.expiringSoon}</strong></li>
-              <li className="flex justify-between"><span>Dưới mức tồn tối thiểu</span><strong>{d.alerts.lowStock}</strong></li>
-              <li className="flex justify-between"><span>Đợt kiểm kê đang làm / lượt bảo trì đang sửa</span><strong>{d.auditsRunning} / {d.maintenanceRunning}</strong></li>
-              <li className="flex justify-between"><span>Thiết bị chưa có đơn giá</span><strong>{d.stats.noPrice} / {d.stats.types}</strong></li>
-              <li className="flex justify-between"><span>Tốt · hỏng · đang sửa</span><strong>{d.stats.good} · {d.stats.broken} · {d.stats.repair}</strong></li>
-            </ul>
-          </section>
+      {!d && !error && (
+        <DashboardGrid className="!grid-cols-2 md:!grid-cols-2 xl:!grid-cols-12">
+          {[1, 2, 3, 4].map((i) => <div key={i} className="xl:col-span-3 h-24 rounded-2xl bg-gray-100 animate-pulse" />)}
+        </DashboardGrid>
+      )}
+      {d && (
+        <div className="space-y-4">
+          <DashboardGrid className="!grid-cols-2 md:!grid-cols-2 xl:!grid-cols-12">
+            <div className="xl:col-span-3"><StatCard label="Phiếu chờ duyệt" value={d.pending.length} tone={d.pending.length > 0 ? "warn" : "ok"} onClick={() => go("admin/muon-tra")} /></div>
+            <div className="xl:col-span-3"><StatCard label="Đến hạn trả hôm nay" value={d.dueToday.length} tone="neutral" onClick={() => go("admin/muon-tra")} /></div>
+            <div className="xl:col-span-3"><StatCard label="Quá hạn trả" value={d.overdue.length} tone={d.overdue.length > 0 ? "danger" : "ok"} onClick={() => go("admin/muon-tra")} /></div>
+            <div className="xl:col-span-3"><StatCard label="Báo hỏng chờ xử lý" value={d.issues.length} tone={d.issues.length > 0 ? "warn" : "ok"} onClick={() => go("admin/bao-tri")} /></div>
+          </DashboardGrid>
+
+          <DashboardGrid>
+            <Panel title="Phiếu mượn chờ duyệt" count={d.pending.length} onMore={() => go("admin/muon-tra")} emptyText="Không có phiếu chờ duyệt" className="md:col-span-2 xl:col-span-8">
+              {d.pending.length > 0 && (
+                <ul className="divide-y divide-gray-50 -my-2">
+                  {d.pending.slice(0, 5).map((r) => (
+                    <Row key={r.id} main={`${r.teacherName} · lớp ${r.className} · ${r.subjectName}`} sub={`${r.equipment} · ${r.borrowDate}${r.returnDate !== r.borrowDate ? ` → ${r.returnDate}` : ""} · ${slotOf(r)}${r.needsSpecialApproval ? " · cần Ban giám hiệu duyệt" : ""}`}>
+                      <button onClick={() => { const n = prompt("Lý do từ chối:", ""); if (n) act(() => updateRecordStatus(r.id, "Từ chối", n)) }} className={btnGhost}>Từ chối</button>
+                      {!r.needsSpecialApproval && <button onClick={() => act(() => updateRecordStatus(r.id, "Mượn"))} className={btnPrimary}>Duyệt</button>}
+                    </Row>
+                  ))}
+                </ul>
+              )}
+            </Panel>
+            <Panel title="Quá hạn trả" count={d.overdue.length} onMore={() => go("admin/muon-tra")} emptyText="Không có phiếu quá hạn" className="md:col-span-2 xl:col-span-4">
+              {d.overdue.length > 0 && (
+                <ul className="divide-y divide-gray-50 -my-2">
+                  {d.overdue.slice(0, 5).map((r) => (
+                    <Row key={r.id} main={`${r.teacherName} · lớp ${r.className}`} sub={`${r.equipment} · hạn ${r.returnDate}`}>
+                      <button onClick={() => go("admin/muon-tra")} className={btnGhost}>Mở nhận trả</button>
+                    </Row>
+                  ))}
+                </ul>
+              )}
+            </Panel>
+          </DashboardGrid>
+
+          <DashboardGrid>
+            <div className="xl:col-span-5">
+              <PendingSummary
+                items={[
+                  { label: "Đến hạn trả hôm nay", count: d.dueToday.length, onClick: () => go("admin/muon-tra") },
+                  { label: "Giáo viên báo hỏng chờ xử lý", count: d.issues.length, onClick: () => go("admin/bao-tri") },
+                  { label: "Đề xuất đã duyệt, chờ mua", count: d.toBuy.length, onClick: () => go("admin/de-xuat") },
+                  { label: "Báo mất chờ Ban giám hiệu xác nhận", count: d.lossesWaiting.length, onClick: () => go("admin/xac-nhan-mat") },
+                  { label: "Đề nghị thanh lý chờ Ban giám hiệu duyệt", count: d.disposalsWaiting.length, onClick: () => go("admin/ghi-giam") },
+                ]}
+              />
+            </div>
+            <Panel title="Kho thiết bị" onMore={() => go("admin/danh-muc")} className="xl:col-span-7">
+              <ul className="text-sm space-y-2">
+                <li className="flex justify-between"><span>Hóa chất hết hạn / sắp hết hạn (30 ngày)</span><strong className={d.alerts.expired ? "text-red-700" : ""}>{d.alerts.expired} / {d.alerts.expiringSoon}</strong></li>
+                <li className="flex justify-between"><span>Dưới mức tồn tối thiểu</span><strong>{d.alerts.lowStock}</strong></li>
+                <li className="flex justify-between"><span>Đợt kiểm kê đang làm / lượt bảo trì đang sửa</span><strong>{d.auditsRunning} / {d.maintenanceRunning}</strong></li>
+                <li className="flex justify-between"><span>Thiết bị chưa có đơn giá</span><strong>{d.stats.noPrice} / {d.stats.types}</strong></li>
+                <li className="flex justify-between"><span>Tốt · hỏng · đang sửa</span><strong>{d.stats.good} · {d.stats.broken} · {d.stats.repair}</strong></li>
+              </ul>
+            </Panel>
+          </DashboardGrid>
+
+          <DashboardGrid>
+            <Panel title="Lượt mượn 14 ngày" count={bars14.reduce((s, x) => s + x.ok, 0)} onMore={() => go("admin/muon-tra")} className="md:col-span-2 xl:col-span-12">
+              <MiniBars data={bars14} />
+            </Panel>
+          </DashboardGrid>
         </div>
-        <Shortcuts go={go} items={[["Mượn – trả thiết bị", "admin/muon-tra"], ["Ghi tăng (nhập kho)", "admin/ghi-tang"], ["Kiểm kê", "admin/kiem-ke"], ["Hóa chất – vật tư", "admin/hoa-chat"], ["Danh mục tối thiểu TT 38", "admin/toi-thieu"], ["Báo cáo tổng hợp", "admin/bao-cao"], ["Tổng quan chi tiết", "admin/tong-quan"]]} />
-      </>}
+      )}
     </Shell>
   )
 }
