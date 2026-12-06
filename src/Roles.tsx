@@ -325,38 +325,60 @@ export function HeadPage({ WeekGrid }: { WeekGrid: (p: { records: BorrowRecord[]
   const printBook = () => printDoc(`SỔ MƯỢN TRẢ THIẾT BỊ – ${(d?.group || "").toUpperCase()}`, `${subject ? d?.subjects.find((s) => s.id === subject)?.name : "Tất cả môn của tổ"}`,
     ["STT", "Giáo viên", "Môn", "Lớp", "Ngày mượn", "Tiết", "Thiết bị", "Bài dạy", "Loại tiết", "Trạng thái", "Ký"],
     recs.filter((r) => r.status !== "Từ chối").map((r, i) => [i + 1, r.teacherName, r.subjectName || "", r.className, r.borrowDate, r.period || "", r.equipment, r.lessonName || "", r.usageType || "", r.status, ""]), true)
-  if (!d) return <Main><p className="text-sm text-gray-500">{error || "Đang tải…"}</p></Main>
   const pending = recs.filter((r) => r.status === "Chờ duyệt")
+  const todayIso = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" })
+  const overdueCount = recs.filter((r) => r.status === "Mượn" && r.returnDate && r.returnDate.split("/").reverse().join("-") < todayIso).length
   return (
-    <Main>
-      <Head kicker={`Trang tổ trưởng · ${user?.name}`} title={d.group || "Chưa được gán tổ"} right={<button onClick={printBook} className={btnGhost}>In sổ mượn trả của tổ</button>} />
+    <main className="pt-20 lg:pt-10 pb-24 px-4 lg:px-10"><div className="max-w-[1600px] mx-auto">
+      <Head kicker={`Trang tổ trưởng · ${user?.name}`} title={d ? (d.group || "Chưa được gán tổ") : "Đang tải…"} right={d ? <button onClick={printBook} className={btnGhost}>In sổ mượn trả của tổ</button> : undefined} />
       <Err msg={error} />
-      <div className="flex flex-wrap gap-2 mb-5">
-        <button onClick={() => setSubject("")} aria-pressed={!subject} className={`px-3 py-1.5 rounded-lg text-sm font-medium ${!subject ? "bg-[#1a3670] text-white" : "bg-gray-100 text-gray-700"}`}>Cả tổ</button>
-        {d.subjects.map((s) => <button key={s.id} onClick={() => setSubject(s.id)} aria-pressed={subject === s.id} className={`px-3 py-1.5 rounded-lg text-sm font-medium ${subject === s.id ? "bg-[#1a3670] text-white" : "bg-gray-100 text-gray-700"}`}>{s.name}</button>)}
-      </div>
-      <WeekGrid records={recs} />
-      <div className="grid lg:grid-cols-2 gap-5">
-        <section className={`${card} overflow-hidden`}>
-          <div className="px-5 py-3.5 border-b border-gray-100"><h2 className="font-semibold text-gray-900">Sử dụng thiết bị theo giáo viên</h2></div>
-          {byTeacher.length === 0 ? <p className="px-5 py-6 text-sm text-gray-500">Chưa có lượt mượn</p> : (
-            <table className="w-full text-sm"><thead><tr className="bg-gray-50">{["Giáo viên", "Lượt mượn", "Tiết thực hành"].map((h) => <th key={h} className={th}>{h || <span className="sr-only">Thao tác</span>}</th>)}</tr></thead>
-              <tbody className="divide-y divide-gray-50">{byTeacher.map(([n, x]) => <tr key={n}><td className="px-3 py-2">{n}</td><td className="px-3 py-2 font-semibold">{x.n}</td><td className="px-3 py-2">{x.practice}</td></tr>)}</tbody></table>
-          )}
-        </section>
-        <section className={`${card} overflow-hidden`}>
-          <div className="px-5 py-3.5 border-b border-gray-100"><h2 className="font-semibold text-gray-900">Phiếu của tổ đang chờ duyệt ({pending.length})</h2></div>
-          {pending.length === 0 ? <p className="px-5 py-6 text-sm text-gray-500">Không có</p> : <ul className="divide-y divide-gray-50">{pending.map((r) => <li key={r.id} className="px-5 py-2.5 text-sm"><span className="font-medium">{r.teacherName}</span> · {r.className} · {r.borrowDate} {r.period}<div className="text-xs text-gray-500 truncate">{r.equipment}</div></li>)}</ul>}
-        </section>
-        <section className={`${card} overflow-hidden lg:col-span-2`}>
-          <div className="px-5 py-3.5 border-b border-gray-100"><h2 className="font-semibold text-gray-900">Đề xuất mua sắm của tổ</h2></div>
-          {d.proposals.length === 0 ? <p className="px-5 py-6 text-sm text-gray-500">Chưa có đề xuất</p> : (
-            <table className="w-full text-sm"><thead><tr className="bg-gray-50">{["Người đề xuất", "Thiết bị", "Dự kiến", "Trạng thái", "Ý kiến của tổ"].map((h) => <th key={h} className={th}>{h || <span className="sr-only">Thao tác</span>}</th>)}</tr></thead>
-              <tbody className="divide-y divide-gray-50">{d.proposals.map((p) => <tr key={p.id}><td className="px-3 py-2">{p.userName}</td><td className="px-3 py-2">{p.items.map((i) => `${i.name} ×${i.quantity}`).join(", ")}</td><td className="px-3 py-2 whitespace-nowrap">{p.total.toLocaleString("vi-VN")} đ</td><td className="px-3 py-2 text-xs font-semibold">{p.status}</td><td className="px-3 py-2 text-xs">{(() => { const mine = (p.headReviews || []).find((x) => x.group === d.group); return mine ? <span><strong className={mine.opinion === "Đồng ý" ? "text-green-700" : "text-red-700"}>{mine.opinion}</strong>{mine.note ? ` – ${mine.note}` : ""}</span> : p.status === "Chờ duyệt" ? <span className="flex gap-1.5"><button onClick={() => review(p.id, "Đồng ý")} className="px-2 py-1 rounded-md bg-[#1a3670] text-white font-semibold">Đồng ý</button><button onClick={() => review(p.id, "Không đồng ý")} className="px-2 py-1 rounded-md bg-gray-100 font-semibold">Không đồng ý</button></span> : "—" })()}</td></tr>)}</tbody></table>
-          )}
-        </section>
-      </div>
-    </Main>
+      {!d && !error && (
+        <DashboardGrid className="!grid-cols-2 md:!grid-cols-2 xl:!grid-cols-12">
+          {[1, 2, 3, 4].map((i) => <div key={i} className="xl:col-span-3 h-24 rounded-2xl bg-gray-100 animate-pulse" />)}
+        </DashboardGrid>
+      )}
+      {d && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap gap-2">
+            <button onClick={() => setSubject("")} aria-pressed={!subject} className={`px-3 py-1.5 rounded-lg text-sm font-medium ${!subject ? "bg-[#1a3670] text-white" : "bg-gray-100 text-gray-700"}`}>Cả tổ</button>
+            {d.subjects.map((s) => <button key={s.id} onClick={() => setSubject(s.id)} aria-pressed={subject === s.id} className={`px-3 py-1.5 rounded-lg text-sm font-medium ${subject === s.id ? "bg-[#1a3670] text-white" : "bg-gray-100 text-gray-700"}`}>{s.name}</button>)}
+          </div>
+
+          <DashboardGrid className="!grid-cols-2 md:!grid-cols-2 xl:!grid-cols-12">
+            <div className="xl:col-span-3"><StatCard label="Lượt mượn của tổ" value={recs.filter((r) => r.status !== "Từ chối").length} tone="neutral" onClick={() => document.getElementById("head-teachers")?.scrollIntoView({ behavior: "smooth" })} /></div>
+            <div className="xl:col-span-3"><StatCard label="Chờ duyệt" value={pending.length} tone={pending.length > 0 ? "warn" : "ok"} onClick={() => document.getElementById("head-pending")?.scrollIntoView({ behavior: "smooth" })} /></div>
+            <div className="xl:col-span-3"><StatCard label="Quá hạn" value={overdueCount} tone={overdueCount > 0 ? "danger" : "ok"} onClick={() => document.getElementById("head-week")?.scrollIntoView({ behavior: "smooth" })} /></div>
+            <div className="xl:col-span-3"><StatCard label="Số GV đã mượn" value={byTeacher.length} tone="neutral" onClick={() => document.getElementById("head-teachers")?.scrollIntoView({ behavior: "smooth" })} /></div>
+          </DashboardGrid>
+
+          <div id="head-week"><WeekGrid records={recs} /></div>
+
+          <DashboardGrid>
+            <div id="head-teachers" className="xl:col-span-6">
+              <Panel title="Sử dụng thiết bị theo giáo viên" count={byTeacher.length} emptyText="Chưa có lượt mượn">
+                {byTeacher.length > 0 && (
+                  <table className="w-full text-sm"><thead><tr className="bg-gray-50">{["Giáo viên", "Lượt mượn", "Tiết thực hành"].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
+                    <tbody className="divide-y divide-gray-50">{byTeacher.slice(0, 5).map(([n, x]) => <tr key={n}><td className="px-3 py-2">{n}</td><td className="px-3 py-2 font-semibold">{x.n}</td><td className="px-3 py-2">{x.practice}</td></tr>)}</tbody></table>
+                )}
+              </Panel>
+            </div>
+            <div id="head-pending" className="xl:col-span-6">
+              <Panel title="Phiếu của tổ đang chờ duyệt" count={pending.length} emptyText="Không có">
+                {pending.length > 0 && (
+                  <ul className="divide-y divide-gray-50 -my-2">{pending.slice(0, 5).map((r) => <li key={r.id} className="py-2 text-sm"><span className="font-medium">{r.teacherName}</span> · {r.className} · {r.borrowDate} {r.period}<div className="text-xs text-gray-500 truncate">{r.equipment}</div></li>)}</ul>
+                )}
+              </Panel>
+            </div>
+            <Panel title="Đề xuất mua sắm của tổ" count={d.proposals.length} emptyText="Chưa có đề xuất" className="md:col-span-2 xl:col-span-12">
+              {d.proposals.length > 0 && (
+                <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="bg-gray-50">{["Người đề xuất", "Thiết bị", "Dự kiến", "Trạng thái", "Ý kiến của tổ"].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
+                  <tbody className="divide-y divide-gray-50">{d.proposals.map((p) => <tr key={p.id}><td className="px-3 py-2">{p.userName}</td><td className="px-3 py-2">{p.items.map((i) => `${i.name} ×${i.quantity}`).join(", ")}</td><td className="px-3 py-2 whitespace-nowrap">{p.total.toLocaleString("vi-VN")} đ</td><td className="px-3 py-2 text-xs font-semibold">{p.status}</td><td className="px-3 py-2 text-xs">{(() => { const mine = (p.headReviews || []).find((x) => x.group === d.group); return mine ? <span><strong className={mine.opinion === "Đồng ý" ? "text-green-700" : "text-red-700"}>{mine.opinion}</strong>{mine.note ? ` – ${mine.note}` : ""}</span> : p.status === "Chờ duyệt" ? <span className="flex gap-1.5"><button onClick={() => review(p.id, "Đồng ý")} className="px-2 py-1 rounded-md bg-[#1a3670] text-white font-semibold">Đồng ý</button><button onClick={() => review(p.id, "Không đồng ý")} className="px-2 py-1 rounded-md bg-gray-100 font-semibold">Không đồng ý</button></span> : "—" })()}</td></tr>)}</tbody></table></div>
+              )}
+            </Panel>
+          </DashboardGrid>
+        </div>
+      )}
+    </div></main>
   )
 }
 
