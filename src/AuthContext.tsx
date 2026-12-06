@@ -67,6 +67,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const setLoggedIn = (u: User) => { setUser(u); setPending(null); };
 
   const logout = async () => {
+    for (const store of [sessionStorage, localStorage]) {
+      try {
+        for (let i = store.length - 1; i >= 0; i--) {
+          const k = store.key(i);
+          if (k && (k.startsWith("chat-history") || k.startsWith("chatwidget_"))) store.removeItem(k);
+        }
+      } catch { /* bỏ qua */ }
+    }
     await apiLogout();
     setUser(null);
   };

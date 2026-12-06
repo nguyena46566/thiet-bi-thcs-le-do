@@ -11,20 +11,26 @@ interface UiMessage extends ChatMessage {
   draftError?: string
 }
 
-const STORAGE_KEY = "chatwidget_messages"
 const OPEN_KEY = "chatwidget_open"
 
-function saveMessages(msgs: UiMessage[]) {
+function chatKey(user: { id?: string; username?: string } | null) {
+  const id = user?.id || user?.username
+  return id ? `chat-history:${id}` : ""
+}
+
+function saveMessages(key: string, msgs: UiMessage[]) {
+  if (!key) return
   try {
     // Chỉ lưu role + content, bỏ draft (không serialize được sạch)
     const slim = msgs.map(({ id, role, content }) => ({ id, role, content }))
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(slim))
+    sessionStorage.setItem(key, JSON.stringify(slim))
   } catch {}
 }
 
-function loadMessages(): UiMessage[] {
+function loadMessages(key: string): UiMessage[] {
+  if (!key) return []
   try {
-    const raw = sessionStorage.getItem(STORAGE_KEY)
+    const raw = sessionStorage.getItem(key)
     return raw ? JSON.parse(raw) : []
   } catch { return [] }
 }
@@ -134,8 +140,9 @@ export default function ChatWidget({
   onFillForm?: (draft: BorrowDraft) => void
 }) {
   const { user, login } = useAuth()
-  const [open, setOpen] = useState(() => sessionStorage.getItem(OPEN_KEY) === "1")
-  const [messages, setMessages] = useState<UiMessage[]>(() => loadMessages())
+  const userKey = chatKey(user)
+  const [open, setOpen] = useState(() => (user ? sessionStorage.getItem(OPEN_KEY) === "1" : false))
+  const [messages, setMessages] = useState<UiMessage[]>(() => loadMessages(userKey))
   const [input, setInput] = useState("")
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
@@ -144,10 +151,14 @@ export default function ChatWidget({
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const toggleRef = useRef<HTMLButtonElement>(null)
 
+  useEffect(() => {
+    setMessages(loadMessages(userKey))
+    if (!userKey) setOpen(false)
+  }, [userKey])
   useEffect(() => { endRef.current?.scrollIntoView({ block: "end" }) }, [messages, loading, error, open])
   useEffect(() => { if (open && user) inputRef.current?.focus() }, [open, user])
-  useEffect(() => { saveMessages(messages) }, [messages])
-  useEffect(() => { sessionStorage.setItem(OPEN_KEY, open ? "1" : "0") }, [open])
+  useEffect(() => { saveMessages(userKey, messages) }, [userKey, messages])
+  useEffect(() => { sessionStorage.setItem(OPEN_KEY, open && user ? "1" : "0") }, [open, user])
 
   const patch = (id: number, changes: Partial<UiMessage>) =>
     setMessages((list) => list.map((m) => (m.id === id ? { ...m, ...changes } : m)))

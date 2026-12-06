@@ -1196,6 +1196,7 @@ function AppContent() {
       </>}
       <ConsentGate />
       <ChatWidget
+        key={user?.id || "anon"}
         subjectId={currentSubjectId}
         onFillForm={fillFormFromChat}
         onRecordCreated={() => setRefreshKey((k) => k + 1)}
