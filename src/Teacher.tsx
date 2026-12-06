@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react"
 import { fetchMyRecords, createRecord, deleteRecord, fetchAvailable, fetchRoomsAvailability, fold, type BorrowRecord, type AvailableItem, type Room, type BorrowItem, type BorrowDraft } from "@/api"
 import { useAuth } from "./AuthContext"
 import { SUBJECTS } from "./subjects"
+import { DashboardGrid, StatCard } from "@/Dashboard"
 
 const card = "bg-white rounded-2xl border border-gray-200/80"
 const field = "w-full border border-gray-200 rounded-xl px-3.5 py-2.5 text-[15px] focus:outline-none focus:ring-2 focus:ring-[#1a3670]/50 focus:border-[#1a3670] bg-white"
@@ -42,8 +43,9 @@ const covers = (r: BorrowRecord, d: Date) => { const a = fromVn(r.borrowDate), b
 export function TeacherHome({ go, onBorrow }: { go: (p: string) => void; onBorrow: (o: { date?: string; clone?: BorrowRecord }) => void }) {
   const { user } = useAuth()
   const [list, setList] = useState<BorrowRecord[] | null>(null)
-  const [week, setWeek] = useState(() => mondayOf(new Date()))
-  const [day, setDay] = useState(() => { const t = atStart(new Date()); return t.getDay() === 0 ? addDays(t, 1) : t })
+  const initialDay = () => { const t = atStart(new Date()); return t.getDay() === 0 ? addDays(t, 1) : t }
+  const [day, setDay] = useState(initialDay)
+  const [week, setWeek] = useState(() => mondayOf(initialDay()))
   const [msg, setMsg] = useState("")
   const load = useCallback(() => { fetchMyRecords().then(setList).catch(() => setList([])) }, [])
   useEffect(() => { load() }, [load])
@@ -52,14 +54,23 @@ export function TeacherHome({ go, onBorrow }: { go: (p: string) => void; onBorro
   const ofDay = mine.filter((r) => covers(r, day)).sort((a, b) => (a.periods?.[0] || "").localeCompare(b.periods?.[0] || ""))
   const overdue = mine.filter((r) => statusOf(r)[0] === "Quá hạn trả")
   const pending = mine.filter((r) => r.status === "Chờ duyệt").length
+  const borrowingCount = mine.filter((r) => r.status === "Mượn").length
   const today = atStart(new Date())
+  const in3Days = addDays(today, 3)
+  const dueSoonCount = mine.filter((r) => {
+    if (r.status !== "Mượn" || !r.returnDate) return false
+    const rd = fromVn(r.returnDate)
+    return rd ? rd >= today && rd <= in3Days : false
+  }).length
+  const thisMonthPrefix = `/${String(today.getMonth() + 1).padStart(2, "0")}/${today.getFullYear()}`
+  const returnedMonthCount = mine.filter((r) => r.status === "Trả" && (r.returnDate || "").includes(thisMonthPrefix)).length
   const cancel = async (r: BorrowRecord) => {
     if (!confirm(`Hủy phiếu mượn ngày ${r.borrowDate} (${r.equipment})?`)) return
     try { await deleteRecord(r.id); setMsg("Đã hủy phiếu"); load() } catch (e) { alert(e instanceof Error ? e.message : "Lỗi") }
   }
   return (
     <main className="pt-20 lg:pt-10 pb-24 px-4 lg:px-10">
-      <div className="max-w-4xl">
+      <div className="max-w-[1600px] mx-auto">
         <div className="flex flex-wrap items-end justify-between gap-3 mb-5">
           <div><div className="text-sm text-gray-500">Xin chào, {user?.name}</div><h1 className="text-[28px] font-bold text-[#1F2937] tracking-tight">Lịch mượn của tôi</h1></div>
           <button onClick={() => onBorrow({})} className={`${btnPrimary} text-base px-6 py-3`}>＋ Đăng ký mượn</button>
@@ -67,12 +78,19 @@ export function TeacherHome({ go, onBorrow }: { go: (p: string) => void; onBorro
         {overdue.length > 0 && <div role="alert" className="mb-4 rounded-xl bg-red-50 border border-red-200 text-red-800 px-4 py-3 text-sm">Thầy/cô có <strong>{overdue.length} phiếu quá hạn trả</strong>: {overdue.map((r) => r.equipment).join("; ")}. Vui lòng mang trả phòng thiết bị.</div>}
         {msg && <div className="mb-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 text-sm">{msg}</div>}
 
+        <DashboardGrid className="!grid-cols-2 md:!grid-cols-2 xl:!grid-cols-12 mb-4">
+          <div className="xl:col-span-3"><StatCard label="Đang mượn" value={borrowingCount} tone="neutral" onClick={() => go("mine")} /></div>
+          <div className="xl:col-span-3"><StatCard label="Chờ duyệt" value={pending} tone={pending > 0 ? "warn" : "ok"} onClick={() => go("mine")} /></div>
+          <div className="xl:col-span-3"><StatCard label="Sắp đến hạn (3 ngày)" value={dueSoonCount} tone={dueSoonCount > 0 ? "warn" : "ok"} onClick={() => go("mine")} /></div>
+          <div className="xl:col-span-3"><StatCard label="Đã trả tháng này" value={returnedMonthCount} tone="ok" onClick={() => go("mine")} /></div>
+        </DashboardGrid>
+
         <section className={`${card} p-4 mb-4`}>
           <div className="flex items-center justify-between mb-3">
             <button onClick={() => setWeek(addDays(week, -7))} aria-label="Tuần trước" className="w-9 h-9 rounded-lg hover:bg-gray-100 text-lg">‹</button>
             <div className="text-sm font-semibold text-gray-700">Tuần {ddmm(days[0])} – {ddmm(days[5])}{pending ? <span className="ml-2 text-xs font-normal text-amber-700">· {pending} phiếu chờ duyệt</span> : null}</div>
             <div className="flex items-center gap-1">
-              <button onClick={() => { setWeek(mondayOf(today)); setDay(today.getDay() === 0 ? addDays(today, 1) : today) }} className="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[#1a3670] hover:bg-gray-100">Hôm nay</button>
+              <button onClick={() => { const d = initialDay(); setDay(d); setWeek(mondayOf(d)) }} className="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[#1a3670] hover:bg-gray-100">Hôm nay</button>
               <button onClick={() => setWeek(addDays(week, 7))} aria-label="Tuần sau" className="w-9 h-9 rounded-lg hover:bg-gray-100 text-lg">›</button>
             </div>
           </div>
@@ -95,8 +113,13 @@ export function TeacherHome({ go, onBorrow }: { go: (p: string) => void; onBorro
             <h2 className="font-semibold text-gray-900">{WD[day.getDay()]}, {day.toLocaleDateString("vi-VN")}</h2>
             {day >= firstBookable() && <button onClick={() => onBorrow({ date: iso(day) })} className="text-sm font-semibold text-[#1a3670] hover:underline">＋ Mượn cho ngày này</button>}
           </div>
-          {list !== null && <DayRibbon records={ofDay} canBook={day >= firstBookable()} onBook={() => onBorrow({ date: iso(day) })} />}
-          {list === null ? <p className="p-6 text-sm text-gray-500">Đang tải…</p> : ofDay.length === 0 ? <p className="p-8 text-center text-sm text-gray-500">Không có phiếu mượn trong ngày này.</p> : (
+          {list !== null && ofDay.length > 0 && <DayRibbon records={ofDay} canBook={day >= firstBookable()} onBook={() => onBorrow({ date: iso(day) })} />}
+          {list === null ? <p className="p-6 text-sm text-gray-500">Đang tải…</p> : ofDay.length === 0 ? (
+            <div className="p-6 flex flex-wrap items-center justify-between gap-3">
+              <p className="text-sm text-gray-500">Không có phiếu mượn trong ngày này.</p>
+              <button onClick={() => onBorrow({ date: iso(day) })} className={btnPrimary}>Đăng ký mượn</button>
+            </div>
+          ) : (
             <ul className="divide-y divide-gray-100">{ofDay.map((r) => {
               const [st, cls] = statusOf(r)
               return (
