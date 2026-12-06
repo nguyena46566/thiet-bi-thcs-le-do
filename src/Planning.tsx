@@ -52,7 +52,7 @@ export function ChemicalsTab({ go }: { go: (s: string) => void }) {
         </div>
       )}
       <div className="grid lg:grid-cols-5 gap-5 items-start">
-        <div className={`lg:col-span-2 ${card} p-5`}>
+        <div className={`min-w-0 lg:col-span-2 ${card} p-5`}>
           <h2 className="font-bold text-gray-900 mb-1">Phiếu xuất dùng</h2>
           <p className="text-xs text-gray-500 mb-4">Xuất hóa chất, vật tư cho tiết thực hành mà không phải trả lại. Khi giáo viên mượn qua phiếu, phần đã dùng được ghi lúc xác nhận trả.</p>
           <Err msg={error} />

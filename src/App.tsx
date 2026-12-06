@@ -1001,7 +1001,7 @@ function MyRecordsPage({ setPage }: { setPage: (p: Page) => void }) {
 
   return (
     <main className="pt-20 lg:pt-10 pb-24 px-4 lg:px-10">
-      <div className="max-w-4xl mx-auto">
+      <div className="max-w-4xl">
         <div className="mb-6">
           <h1 className="text-[28px] sm:text-3xl font-bold text-[#1F2937] tracking-tight">Phiếu của tôi</h1>
           <p className="text-gray-500 text-sm mt-1">Theo dõi các yêu cầu mượn thiết bị bạn đã gửi.</p>

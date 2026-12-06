@@ -29,3 +29,9 @@ aside :focus-visible { outline-color: #F5B841; }
 /* Bảng thông báo trượt nhẹ từ bên phải khi mở (tắt nếu người dùng chọn giảm chuyển động) */
 @keyframes notif-in { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
 .notif-panel { animation: notif-in 0.18s ease-out; }
+
+
+/* Ô lưới không được giãn theo dòng chữ dài (nowrap/truncate) làm tràn ngang trên điện thoại */
+@layer base {
+  .grid > * { min-width: 0; }
+}

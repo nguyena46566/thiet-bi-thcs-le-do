@@ -276,7 +276,7 @@ export function InventoryTab({ subjects }: { subjects: Subject[] }) {
           ["Hỏng / đang sửa", `${sum("qtyBroken")} / ${sum("qtyRepair")}`, "bg-amber-50 border-amber-200 text-amber-800"],
           ["Mất", String(sum("qtyLost")), "bg-rose-50 border-rose-200 text-rose-800"],
           ["Giá trị tài sản", money(value), "bg-blue-50 border-blue-200 text-blue-800"],
-        ].map(([l, v, c]) => <div key={l} className={`border rounded-xl px-4 py-3 ${c}`}><div className="text-xl font-bold truncate">{v}</div><div className="text-xs opacity-80">{l}</div></div>)}
+        ].map(([l, v, c]) => <div key={l} className={`border rounded-xl px-4 py-3 ${c}`}><div className="text-xl font-bold truncate">{v}</div><div className="text-xs">{l}</div></div>)}
       </div>
       {noPrice > 0 && <p className="text-xs text-gray-500 mb-3">{noPrice} thiết bị chưa có đơn giá, nên giá trị tài sản và tiền bồi thường chưa đầy đủ. Bấm “Sửa” từng dòng, hoặc <button onClick={priceTemplate} className="font-semibold text-[#1a3670] hover:underline">tải danh sách (Excel)</button>, điền cột đơn giá rồi <button onClick={() => priceFile.current?.click()} className="font-semibold text-[#1a3670] hover:underline">nhập lại</button>.{priceMsg && <span className="block mt-1 text-gray-700">{priceMsg}</span>}</p>}
       <input ref={priceFile} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) importPriceFile(f); e.target.value = "" }} />
@@ -320,7 +320,7 @@ export function InventoryTab({ subjects }: { subjects: Subject[] }) {
                       <td className={`px-3 py-2.5 ${e.qtyBroken ? "text-amber-700 font-semibold" : "text-gray-500"}`}>{e.qtyBroken}</td>
                       <td className={`px-3 py-2.5 ${e.qtyRepair ? "text-amber-700 font-semibold" : "text-gray-500"}`}>{e.qtyRepair}</td>
                       <td className={`px-3 py-2.5 ${e.qtyLost ? "text-rose-700 font-semibold" : "text-gray-500"}`}>{e.qtyLost}{e.qtyLostPending ? <span className="block text-[10px] text-amber-700 font-semibold whitespace-nowrap">+{e.qtyLostPending} chờ xác nhận</span> : null}</td>
-                      <td className="px-3 py-2.5 whitespace-nowrap text-gray-600">{e.unitPrice ? money(e.unitPrice) : <span className="text-gray-300">chưa có</span>}</td>
+                      <td className="px-3 py-2.5 whitespace-nowrap text-gray-600">{e.unitPrice ? money(e.unitPrice) : <span className="text-gray-500 italic">chưa có</span>}</td>
                       <td className="px-3 py-2.5 text-xs text-gray-500 min-w-[140px]">{e.location}</td>
                       <td className="px-3 py-2.5 whitespace-nowrap">
                         <button onClick={() => setHistoryId(e.id)} className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-gray-100 hover:bg-gray-200 text-gray-700 mr-1">Lịch sử</button>
@@ -388,7 +388,7 @@ export function PurchasesTab({ subjects }: { subjects: Subject[] }) {
 
   return (
     <div className="grid lg:grid-cols-5 gap-5 items-start">
-      <div className="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-gray-100 p-5">
+      <div className="min-w-0 lg:col-span-2 bg-white rounded-2xl shadow-sm border border-gray-100 p-5">
         <h2 className="font-bold text-gray-900 mb-1">Lập phiếu nhập kho</h2>
         <p className="text-xs text-gray-500 mb-4">Dùng khi mua mới hoặc được cấp thêm thiết bị. Số lượng được cộng vào mục “Tốt”, đơn giá của thiết bị được cập nhật.</p>
         <ErrorBox msg={error} />

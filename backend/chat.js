@@ -1,5 +1,6 @@
 /**
- * POST /api/chat  - chatbot tư vấn thiết bị (Google Gemini Interactions API)
+ * POST /api/chat  - chatbot tư vấn thiết bị
+ * Nhà cung cấp: DeepSeek (khi có DEEPSEEK_API_KEY) hoặc Google Gemini (GEMINI_API_KEY)
  */
 import { Router } from "express";
 import { TOOLS, SUBJECTS, runTool } from "./chatTools.js";
@@ -22,6 +23,77 @@ const getFallbackModels = () =>
 const RETRYABLE = new Set([429, 500, 503, 504]);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const getApiKey = () => process.env.GEMINI_API_KEY || "";
+
+// ---------- DeepSeek (API dạng OpenAI: /chat/completions) ----------
+// Ưu tiên DeepSeek khi có khóa: Google chặn Gemini theo vị trí IP máy chủ (VD Render vùng Singapore)
+const getDeepSeekKey = () => process.env.DEEPSEEK_API_KEY || "";
+const getDeepSeekModel = () => process.env.DEEPSEEK_MODEL || "deepseek-flash";
+const DEEPSEEK_URL = () => (process.env.DEEPSEEK_BASE_URL || "https://api.deepseek.com").replace(/\/$/, "") + "/chat/completions";
+export const chatProvider = () => (getDeepSeekKey() ? "deepseek" : getApiKey() ? "gemini" : "");
+
+async function callDeepSeekOnce({ apiKey, model, messages, tools, timeoutMs }) {
+  const res = await fetch(DEEPSEEK_URL(), {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
+    body: JSON.stringify({
+      model, messages, tools, tool_choice: "auto",
+      max_tokens: 1024, temperature: 0.3, stream: false,
+      // Tắt chế độ suy nghĩ: tra cứu thiết bị không cần, nhanh và rẻ hơn nhiều
+      thinking: { type: "disabled" },
+    }),
+    signal: AbortSignal.timeout(timeoutMs || REQUEST_TIMEOUT_MS),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) { const e = new Error(data?.error?.message || res.statusText); e.status = res.status; throw e; }
+  return data;
+}
+
+async function callDeepSeek(args, deadline) {
+  let lastErr;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const left = deadline - Date.now();
+    if (left < 2000) break;
+    try { return await callDeepSeekOnce({ ...args, timeoutMs: Math.min(REQUEST_TIMEOUT_MS * 2, left) }); }
+    catch (err) {
+      lastErr = err;
+      if (!RETRYABLE.has(err.status) && err.name !== "TimeoutError") throw err;
+      await sleep(800 * (attempt + 1));
+    }
+  }
+  throw lastErr || Object.assign(new Error("Hết thời gian"), { name: "TimeoutError" });
+}
+
+export async function runConversationDeepSeek({ apiKey, model, system, messages, ctx }) {
+  const tools = TOOLS.map((t) => ({ type: "function", function: { name: t.name, description: t.description, parameters: t.input_schema } }));
+  const msgs = [{ role: "system", content: system }, ...messages.map((m) => ({ role: m.role, content: m.content }))];
+  const deadline = Date.now() + TOTAL_BUDGET_MS;
+  for (let step = 0; step < MAX_STEPS; step++) {
+    const data = await callDeepSeek({ apiKey, model, messages: msgs, tools }, deadline);
+    const msg = data.choices?.[0]?.message;
+    if (!msg) return "Mình chưa có câu trả lời phù hợp. Bạn thử hỏi cụ thể hơn nhé.";
+    const calls = msg.tool_calls || [];
+    // Giữ nguyên reasoning_content (nếu có) khi gửi lại: API yêu cầu khi có tools
+    msgs.push({ role: "assistant", content: msg.content || "", ...(calls.length && { tool_calls: calls }), ...(msg.reasoning_content && { reasoning_content: msg.reasoning_content }) });
+    if (!calls.length) {
+      const text = (msg.content || "").trim();
+      if (text.includes(OUT_OF_SCOPE_TOKEN) || text.includes("NGOAI_PHAM_VI")) { ctx.draft = null; return OUT_OF_SCOPE_MESSAGE; }
+      return text || "Mình chưa có câu trả lời phù hợp. Bạn thử hỏi cụ thể hơn nhé.";
+    }
+    for (const c of calls) {
+      let output;
+      try {
+        let args = {};
+        try { args = JSON.parse(c.function?.arguments || "{}"); } catch { args = {}; }
+        output = await runTool(c.function?.name, args, ctx);
+      } catch (err) {
+        console.error(`Tool ${c.function?.name} lỗi:`, err);
+        output = { error: "Công cụ gặp lỗi, hãy thử lại." };
+      }
+      msgs.push({ role: "tool", tool_call_id: c.id, content: JSON.stringify(output ?? null) });
+    }
+  }
+  return "Mình xử lý chưa xong. Bạn thử hỏi cụ thể hơn nhé.";
+}
 
 // ---------- Rate limit ----------
 const hits = new Map();
@@ -232,8 +304,8 @@ export function createChatRouter({ requireAuth } = {}) {
 
   router.post("/", requireAuth, async (req, res) => {
     const user = req.session.user;
-    const apiKey = getApiKey();
-    if (!apiKey) return res.status(503).json({ error: "Chatbot chưa được cấu hình (thiếu GEMINI_API_KEY)." });
+    const provider = chatProvider();
+    if (!provider) return res.status(503).json({ error: "Trợ lý AI chưa được cấu hình (thiếu DEEPSEEK_API_KEY hoặc GEMINI_API_KEY)." });
 
     const rawMessages = req.body?.messages;
     if (!Array.isArray(rawMessages)) return res.status(400).json({ error: "Tin nhắn không hợp lệ." });
@@ -254,18 +326,24 @@ export function createChatRouter({ requireAuth } = {}) {
 
     const ctx = { user, draft: null };
     try {
-      const reply = await runConversation({
-        apiKey, model: getModel(),
+      const reply = provider === "deepseek"
+        ? await runConversationDeepSeek({ apiKey: getDeepSeekKey(), model: getDeepSeekModel(), system: buildSystem(user, subjectId), messages, ctx })
+        : await runConversation({
+        apiKey: getApiKey(), model: getModel(),
         system: buildSystem(user, subjectId),
         messages, ctx,
       });
       res.json({ reply, draft: ctx.draft });
     } catch (err) {
       console.error("Chat error:", err?.status || err?.name, err?.message);
+      // Google chặn Gemini theo vị trí IP của máy chủ (hay gặp với Render vùng Singapore)
+      if (err?.status === 400 && /location is not supported/i.test(err?.message || "")) return res.status(503).json({ error: "Trợ lý AI tạm không dùng được: Google không nhận yêu cầu từ vị trí máy chủ hiện tại. Các chức năng khác vẫn hoạt động bình thường." });
+      if (err?.status === 401) return res.status(503).json({ error: "Khóa API của trợ lý AI không hợp lệ. Báo quản trị hệ thống kiểm tra lại." });
+      if (err?.status === 402) return res.status(503).json({ error: "Tài khoản DeepSeek đã hết tiền. Báo quản trị hệ thống nạp thêm." });
       if (err?.status === 429) return res.status(429).json({ error: "Trợ lý đang bận, vui lòng thử lại sau 1 phút." });
       if (err?.status === 503) return res.status(503).json({ error: "Model đang quá tải, vui lòng thử lại sau ít phút." });
       if (err?.name === "TimeoutError") return res.status(504).json({ error: "Trợ lý phản hồi quá lâu, vui lòng thử lại." });
-      // Không trả nguyên văn lỗi của Google cho người dùng (có thể lộ cấu hình)
+      // Không trả nguyên văn lỗi của nhà cung cấp AI cho người dùng (có thể lộ cấu hình)
       res.status(502).json({ error: "Trợ lý đang gặp sự cố, vui lòng thử lại sau." });
     }
   });

@@ -52,7 +52,7 @@ export function RoomsTab({ subjects }: { subjects: Subject[] }) {
   }
   return (
     <div className="grid lg:grid-cols-5 gap-5 items-start">
-      <div className={`lg:col-span-2 ${card} p-5`}>
+      <div className={`min-w-0 lg:col-span-2 ${card} p-5`}>
         <h2 className="font-bold text-gray-900 mb-1">{f.id ? "Sửa phòng" : "Thêm phòng bộ môn"}</h2>
         <p className="text-xs text-gray-500 mb-4">Giáo viên chọn phòng khi đăng ký mượn; hệ thống không cho hai lớp dùng cùng phòng ở cùng tiết.</p>
         <Err msg={error} />

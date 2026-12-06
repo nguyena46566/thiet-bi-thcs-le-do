@@ -86,7 +86,7 @@ export function LoginPage({ go }: { go: (p: string) => void }) {
       </div>
       <h2 className="text-xl font-bold text-[#1F2937] mb-4">Đăng nhập</h2>
       <div className="grid lg:grid-cols-5 gap-5 items-start">
-        <section className={`lg:col-span-3 ${card} p-6`}>
+        <section className={`min-w-0 lg:col-span-3 ${card} p-6`}>
           <div className="flex gap-2 mb-5" role="tablist">
             {([["login", "Đăng nhập"], ["register", "Đăng ký tài khoản"]] as const).map(([k, l]) => (
               <button key={k} role="tab" aria-selected={tab === k} onClick={() => { setTab(k); setError("") }} className={`px-4 py-2 rounded-xl text-sm font-semibold ${tab === k ? "bg-[#1a3670] text-white" : "bg-gray-100 text-gray-700"}`}>{l}</button>
@@ -126,7 +126,7 @@ export function LoginPage({ go }: { go: (p: string) => void }) {
           )}
         </section>
         {opt && opt.testAccounts.length > 0 && (
-          <aside aria-label="Tài khoản thử nghiệm" className={`lg:col-span-2 ${card} p-5 border-amber-200 bg-amber-50/40`}>
+          <aside aria-label="Tài khoản thử nghiệm" className={`min-w-0 lg:col-span-2 ${card} p-5 border-amber-200 bg-amber-50/40`}>
             <h2 className="font-semibold text-gray-900 mb-1">Tài khoản thử nghiệm</h2>
             <p className="text-xs text-gray-600 mb-3">Đang bật chế độ thử nghiệm (TEST_ACCOUNTS=1). Mật khẩu chung: <code className="font-mono font-bold">{opt.testPassword}</code>. Tắt biến này trên máy chủ khi đưa vào sử dụng thật.</p>
             <ul className="space-y-2">{opt.testAccounts.map((t) => (
@@ -399,18 +399,18 @@ export function UsersTab() {
           </div>
         )}
         <div className="overflow-x-auto"><table className="w-full text-sm">
-          <thead><tr className="bg-gray-50">{["Người dùng", "Đăng nhập", "Vai trò", "Tổ", "Trạng thái", ""].map((h) => <th key={h} className={th}>{h || <span className="sr-only">Thao tác</span>}</th>)}</tr></thead>
+          <thead><tr className="bg-gray-50">{["Người dùng", "Đăng nhập", "Vai trò", "Tổ", "Trạng thái"].map((h) => <th key={h} className={th}>{h || <span className="sr-only">Thao tác</span>}</th>)}</tr></thead>
           <tbody className="divide-y divide-gray-50">{others.map((u) => (
-            <tr key={u.id} className={u.status === "locked" ? "opacity-60" : ""}>
+            <tr key={u.id} className={u.status === "locked" ? "bg-gray-50 [&_.font-medium]:text-gray-500" : ""}>
               <td className="px-3 py-2.5 min-w-[180px]"><div className="font-medium text-gray-900">{u.name}{u.test && <span className="ml-1 text-[10px] font-bold text-amber-700">THỬ NGHIỆM</span>}{u.id === me?.id && <span className="ml-1 text-[10px] text-gray-500">(bạn)</span>}</div><div className="text-xs text-gray-500">{u.email}</div></td>
-              <td className="px-3 py-2.5 text-xs">{u.authType === "google" ? "Google" : `Mật khẩu · ${u.username}`}<div className="text-gray-500">{u.lastLoginAt ? `lần cuối ${vnTime(u.lastLoginAt)}` : "chưa đăng nhập"}</div></td>
-              <td className="px-3 py-2.5 min-w-[440px]">{roleBoxes(u.roles, (roles) => act(() => updateUser(u.id, { roles }), "Đã cập nhật vai trò"), u.name)}</td>
+              <td className="px-3 py-2.5 text-xs whitespace-nowrap">{u.authType === "google" ? "Google" : <>Mật khẩu · <span className="font-mono">{u.username}</span></>}<div className="text-gray-500">{u.lastLoginAt ? `lần cuối ${vnTime(u.lastLoginAt)}` : "chưa đăng nhập"}</div></td>
+              <td className="px-3 py-2.5 min-w-[330px]">{roleBoxes(u.roles, (roles) => act(() => updateUser(u.id, { roles }), "Đã cập nhật vai trò"), u.name)}</td>
               <td className="px-3 py-2.5">{u.roles.includes("head") ? groupSel(u.group || "", (group) => act(() => updateUser(u.id, { group }), "Đã cập nhật tổ")) : <span className="text-xs text-gray-300">—</span>}</td>
-              <td className="px-3 py-2.5"><span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${u.status === "active" ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700"}`}>{u.status === "active" ? "Hoạt động" : "Đã khóa"}</span></td>
-              <td className="px-3 py-2.5 whitespace-nowrap text-right">
-                {u.authType === "password" && <button onClick={() => { const p = prompt(`Mật khẩu mới cho ${u.name} (≥ 8 ký tự):`, ""); if (p) act(() => resetUserPassword(u.id, p), "Đã đặt lại mật khẩu") }} className="text-xs font-semibold text-[#1a3670] hover:underline mr-3">Đặt lại mật khẩu</button>}
+
+              <td className="px-3 py-2.5 whitespace-nowrap"><div className="flex flex-col items-start gap-1"><span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${u.status === "active" ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700"}`}>{u.status === "active" ? "Hoạt động" : "Đã khóa"}</span>
+                {u.authType === "password" && <button onClick={() => { const p = prompt(`Mật khẩu mới cho ${u.name} (≥ 8 ký tự):`, ""); if (p) act(() => resetUserPassword(u.id, p), "Đã đặt lại mật khẩu") }} className="text-xs font-semibold text-[#1a3670] hover:underline">Đặt lại mật khẩu</button>}
                 <button onClick={() => act(() => updateUser(u.id, { status: u.status === "active" ? "locked" : "active" }), u.status === "active" ? "Đã khóa tài khoản" : "Đã mở khóa")} className="text-xs font-semibold text-gray-500 hover:text-red-600">{u.status === "active" ? "Khóa" : "Mở khóa"}</button>
-              </td>
+              </div></td>
             </tr>
           ))}</tbody>
         </table></div>

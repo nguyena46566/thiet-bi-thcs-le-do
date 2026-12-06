@@ -260,7 +260,7 @@ export function MaintenanceTab({ subjects }: { subjects: Subject[] }) {
       </section>
     )}
     <div className="grid lg:grid-cols-5 gap-5 items-start">
-      <div className={`lg:col-span-2 ${card} p-5`}>
+      <div className={`min-w-0 lg:col-span-2 ${card} p-5`}>
         <h2 className="font-bold text-gray-900 mb-1">Gửi bảo trì / bảo dưỡng</h2>
         <p className="text-xs text-gray-500 mb-4">Thiết bị gửi đi chuyển sang trạng thái “đang sửa”, không cho mượn được cho đến khi hoàn thành.</p>
         <Err msg={error} />
@@ -293,7 +293,7 @@ export function MaintenanceTab({ subjects }: { subjects: Subject[] }) {
         <div className="flex justify-end mt-4"><button onClick={create} disabled={busy || !f.equipmentId || f.quantity > maxQty} className={btnPrimary}>Gửi bảo trì</button></div>
       </div>
 
-      <div className="lg:col-span-3 space-y-4">
+      <div className="min-w-0 lg:col-span-3 space-y-4">
         <div className={`${card} overflow-hidden`}>
           <div className="px-5 py-4 border-b border-gray-100"><h2 className="font-bold text-gray-900">Đang thực hiện ({running.length})</h2></div>
           {running.length === 0 ? <p className="p-6 text-center text-sm text-gray-500">Không có thiết bị nào đang bảo trì</p> : (
@@ -310,11 +310,11 @@ export function MaintenanceTab({ subjects }: { subjects: Subject[] }) {
         <div className={`${card} overflow-hidden`}>
           <div className="px-5 py-4 border-b border-gray-100 flex justify-between"><h2 className="font-bold text-gray-900">Đã hoàn thành</h2><span className="text-sm text-gray-500">Tổng chi phí: <strong className="text-gray-800">{money(totalCost)}</strong></span></div>
           {finished.length === 0 ? <p className="p-6 text-center text-sm text-gray-500">Chưa có</p> : (
-            <div className="overflow-x-auto"><table className="w-full text-sm">
-              <thead><tr className="bg-gray-50">{["Thiết bị", "Loại", "Gửi", "Xong", "Sửa được", "Thanh lý", "Chi phí", ""].map((h) => <th key={h} className={th}>{h || <span className="sr-only">Thao tác</span>}</th>)}</tr></thead>
+            <div className="overflow-x-auto"><table className="w-full text-sm min-w-[520px]">
+              <thead><tr className="bg-gray-50">{["Thiết bị", "Thời gian", "Kết quả", "Chi phí", ""].map((h) => <th key={h} className={th}>{h || <span className="sr-only">Thao tác</span>}</th>)}</tr></thead>
               <tbody className="divide-y divide-gray-50">{finished.map((m) => (
-                <tr key={m.id}><td className="px-3 py-2 font-medium">{m.name}{m.resultNote && <div className="text-[11px] text-gray-500">{m.resultNote}</div>}</td><td className="px-3 py-2 text-gray-600">{m.kind}</td><td className="px-3 py-2 text-xs text-gray-600">{m.date}</td><td className="px-3 py-2 text-xs text-gray-600">{m.finishedOn}</td>
-                  <td className="px-3 py-2 text-green-700 font-semibold">{m.repaired}</td><td className={`px-3 py-2 ${m.disposed ? "text-rose-600 font-semibold" : "text-gray-500"}`}>{m.disposed}</td><td className="px-3 py-2 whitespace-nowrap">{money(m.cost)}</td><td className="px-3 py-2"><button onClick={() => printDamageMinutes(m, inventory.find((e) => e.id === m.equipmentId))} className="text-xs font-semibold text-[#1a3670] hover:underline whitespace-nowrap">In biên bản</button></td></tr>
+                <tr key={m.id}><td className="px-3 py-2 font-medium min-w-[200px]">{m.name}{m.resultNote && <div className="text-[11px] text-gray-500">{m.resultNote}</div>}</td><td className="px-3 py-2 text-xs text-gray-600 whitespace-nowrap"><div className="font-medium text-gray-700">{m.kind}</div>{m.date} → {m.finishedOn}</td>
+                  <td className="px-3 py-2 text-xs whitespace-nowrap"><div className="text-green-700 font-semibold">{m.repaired} sửa được</div><div className={m.disposed ? "text-rose-600 font-semibold" : "text-gray-500"}>{m.disposed} thanh lý</div></td><td className="px-3 py-2 whitespace-nowrap">{money(m.cost)}</td><td className="px-3 py-2 whitespace-nowrap"><button onClick={() => printDamageMinutes(m, inventory.find((e) => e.id === m.equipmentId))} className="text-xs font-semibold text-[#1a3670] hover:underline whitespace-nowrap">In biên bản</button></td></tr>
               ))}</tbody>
             </table></div>
           )}
@@ -610,12 +610,12 @@ export function Dashboard({ go }: { go: (section: string) => void }) {
       <div className="grid grid-cols-2 md:grid-cols-4 2xl:grid-cols-8 gap-3">
         {kpis.map(([l, v, c, s]) => (
           <button key={l} onClick={() => go(s)} className={`text-left border rounded-xl px-4 py-3 hover:shadow-md transition-shadow ${c}`}>
-            <div className="text-2xl font-bold truncate">{v}</div><div className="text-xs opacity-80">{l}</div>
+            <div className="text-lg sm:text-2xl font-bold truncate" title={String(v)}>{v}</div><div className="text-xs font-medium">{l}</div>
           </button>
         ))}
       </div>
       <div className="grid lg:grid-cols-3 gap-4">
-        <div className={`${card} p-5 lg:col-span-2`}>
+        <div className={`${card} p-5 min-w-0 lg:col-span-2`}>
           <div className="flex items-center justify-between mb-3"><h2 className="font-bold text-gray-900">Việc cần làm</h2><button onClick={() => go("muon-tra")} className="text-xs font-semibold text-[#1a3670] hover:underline">Mở Mượn – trả</button></div>
           {pending.length + overdue.length + todayOut.length === 0 ? <p className="text-sm text-gray-500 py-6 text-center">Không có việc tồn đọng</p> : (
             <div className="grid md:grid-cols-2 gap-4">
@@ -634,7 +634,7 @@ export function Dashboard({ go }: { go: (section: string) => void }) {
         </div>
       </div>
       <div className="grid lg:grid-cols-3 gap-4">
-        <div className={`${card} p-5 lg:col-span-2`}>
+        <div className={`${card} p-5 min-w-0 lg:col-span-2`}>
           <h2 className="font-bold text-gray-900 mb-3">Lượt mượn theo tháng – năm học {rep?.schoolYear || ""}</h2>
           {months.length === 0 ? <p className="text-sm text-gray-500">Chưa có dữ liệu</p> : (
             <div className="flex items-end gap-3 h-40">{months.map((m: Report) => (
@@ -687,7 +687,7 @@ export function DisposalTab({ subjects }: { subjects: Subject[] }) {
   const total = (list || []).reduce((s, d) => s + d.value, 0)
   return (
     <div className="grid lg:grid-cols-5 gap-5 items-start">
-      <div className={`lg:col-span-2 ${card} p-5`}>
+      <div className={`min-w-0 lg:col-span-2 ${card} p-5`}>
         <h2 className="font-bold text-gray-900 mb-1">{proposeOnly ? "Lập đề nghị thanh lý" : "Lập chứng từ ghi giảm"}</h2>
         <p className="text-xs text-gray-500 mb-4">{proposeOnly ? "Đề nghị được gửi Ban giám hiệu. Ban giám hiệu duyệt và ghi số quyết định thì thiết bị mới rời khỏi số liệu kho." : "Dùng khi thanh lý, xác nhận mất, điều chuyển sang đơn vị khác. Thiết bị ghi giảm rời khỏi số liệu kho."}</p>
         <Err msg={error} />
@@ -718,9 +718,9 @@ export function DisposalTab({ subjects }: { subjects: Subject[] }) {
             <button disabled={!list?.length} onClick={() => exportExcel("Ghi-giam-thiet-bi.xlsx", [{ name: "Ghi giảm", rows: (list || []).map((d) => ({ "Ngày": d.date, "Thiết bị": d.name, "Số lượng": d.quantity, "Lý do": d.reason, "Số QĐ/BB": d.decisionNo, "Đơn giá (đ)": d.unitPrice, "Giá trị (đ)": d.value, "Ghi chú": d.note, "Người lập": d.createdBy })) }])} className={btnGhost}>Xuất Excel</button></div>
         </div>
         {list === null ? <p className="p-6 text-sm text-gray-500">Đang tải…</p> : list.length === 0 ? <p className="p-8 text-center text-sm text-gray-500">Chưa có chứng từ ghi giảm</p> : (
-          <div className="overflow-x-auto"><table className="w-full text-sm">
-            <thead><tr className="bg-gray-50">{["Ngày", "Thiết bị", "SL", "Lý do", "Trạng thái", "Số QĐ/BB", "Giá trị", ""].map((h) => <th key={h} className={th}>{h || <span className="sr-only">Thao tác</span>}</th>)}</tr></thead>
-            <tbody className="divide-y divide-gray-50">{list.map((d) => <tr key={d.id}><td className="px-3 py-2 text-xs whitespace-nowrap">{d.date}</td><td className="px-3 py-2">{d.name}{d.note && <div className="text-[11px] text-gray-500">{d.note}</div>}</td><td className="px-3 py-2 font-semibold">{d.quantity}</td><td className="px-3 py-2">{d.reason}</td><td className="px-3 py-2 text-xs whitespace-nowrap">{d.status === "Chờ duyệt" ? (caps?.canDecide ? <span className="flex gap-1.5"><button onClick={() => { const no = prompt("Số quyết định thanh lý của Hiệu trưởng:", ""); if (no) decideDisposal(d.id, true, no, "").then(load).catch((e) => setError(e.message)) }} className="px-2 py-1 rounded-md bg-[#1a3670] text-white font-semibold">Duyệt</button><button onClick={() => { const n = prompt("Lý do không duyệt:", ""); if (n) decideDisposal(d.id, false, "", n).then(load).catch((e) => setError(e.message)) }} className="px-2 py-1 rounded-md bg-gray-100 font-semibold">Từ chối</button></span> : <span className="text-amber-700 font-semibold">Chờ Ban giám hiệu duyệt</span>) : d.status === "Từ chối" ? <span className="text-red-700 font-semibold" title={d.decisionNote}>Không duyệt</span> : <span className="text-green-700 font-semibold">Đã ghi giảm</span>}</td><td className="px-3 py-2 text-xs">{d.decisionNo}</td><td className="px-3 py-2 whitespace-nowrap text-xs">{money(d.value)}</td><td className="px-3 py-2"><button disabled={d.status === "Chờ duyệt" || d.status === "Từ chối"} onClick={() => printDisposalMinutes(d, inventory.find((e) => e.id === d.equipmentId))} className="text-xs font-semibold text-[#1a3670] hover:underline whitespace-nowrap">In biên bản</button></td></tr>)}</tbody>
+          <div className="overflow-x-auto"><table className="w-full text-sm min-w-[560px]">
+            <thead><tr className="bg-gray-50">{["Ngày", "Thiết bị", "SL", "Lý do · trạng thái", "Số QĐ · giá trị", ""].map((h) => <th key={h} className={th}>{h || <span className="sr-only">Thao tác</span>}</th>)}</tr></thead>
+            <tbody className="divide-y divide-gray-50">{list.map((d) => <tr key={d.id}><td className="px-3 py-2 text-xs whitespace-nowrap">{d.date}</td><td className="px-3 py-2 min-w-[170px]">{d.name}{d.note && <div className="text-[11px] text-gray-500">{d.note}</div>}</td><td className="px-3 py-2 font-semibold">{d.quantity}</td><td className="px-3 py-2 min-w-[150px]"><div>{d.reason}</div><div className="text-xs mt-1">{d.status === "Chờ duyệt" ? (caps?.canDecide ? <span className="flex gap-1.5"><button onClick={() => { const no = prompt("Số quyết định thanh lý của Hiệu trưởng:", ""); if (no) decideDisposal(d.id, true, no, "").then(load).catch((e) => setError(e.message)) }} className="px-2 py-1 rounded-md bg-[#1a3670] text-white font-semibold">Duyệt</button><button onClick={() => { const n = prompt("Lý do không duyệt:", ""); if (n) decideDisposal(d.id, false, "", n).then(load).catch((e) => setError(e.message)) }} className="px-2 py-1 rounded-md bg-gray-100 font-semibold">Từ chối</button></span> : <span className="text-amber-700 font-semibold">Chờ Ban giám hiệu duyệt</span>) : d.status === "Từ chối" ? <span className="text-red-700 font-semibold" title={d.decisionNote}>Không duyệt</span> : <span className="text-green-700 font-semibold">Đã ghi giảm</span>}</div></td><td className="px-3 py-2 text-xs whitespace-nowrap"><div>{d.decisionNo || <span className="text-gray-400">—</span>}</div><div className="font-semibold text-gray-800 mt-0.5">{money(d.value)}</div></td><td className="px-3 py-2"><button disabled={d.status === "Chờ duyệt" || d.status === "Từ chối"} onClick={() => printDisposalMinutes(d, inventory.find((e) => e.id === d.equipmentId))} className="text-xs font-semibold text-[#1a3670] hover:underline whitespace-nowrap">In biên bản</button></td></tr>)}</tbody>
           </table></div>
         )}
       </div>

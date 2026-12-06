@@ -124,7 +124,7 @@ export function ProfilePage({ go }: { go: (p: string) => void }) {
       <Head kicker="Tài khoản" title="Hồ sơ của tôi" />
       <Err msg={error} /><Ok msg={ok} />
       <div className="grid lg:grid-cols-5 gap-5 items-start">
-        <section className={`lg:col-span-3 ${card} p-6`}>
+        <section className={`min-w-0 lg:col-span-3 ${card} p-6`}>
           <h2 className="font-semibold text-gray-900 mb-4">Thông tin cá nhân</h2>
           <div className="grid sm:grid-cols-2 gap-3">
             <div className="sm:col-span-2"><label className={label} htmlFor="pf-name">Họ và tên</label><input id="pf-name" className={field} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></div>
@@ -141,7 +141,7 @@ export function ProfilePage({ go }: { go: (p: string) => void }) {
           </dl>
           <div className="flex justify-end mt-4"><button onClick={() => act(() => updateMyProfile(f), "Đã lưu thông tin")} className={btnPrimary}>Lưu thông tin</button></div>
         </section>
-        <aside aria-label="Hoạt động và quyền riêng tư" className="lg:col-span-2 space-y-5">
+        <aside aria-label="Hoạt động và quyền riêng tư" className="min-w-0 lg:col-span-2 space-y-5">
           <section className={`${card} p-5`}>
             <h2 className="font-semibold text-gray-900 mb-3">Hoạt động</h2>
             <div className="grid grid-cols-2 gap-3 text-center">

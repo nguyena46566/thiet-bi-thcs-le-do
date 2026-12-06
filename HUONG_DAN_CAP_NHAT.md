@@ -139,3 +139,19 @@ Khi bấm **Tạo dữ liệu mẫu**, trang **Danh mục tối thiểu (TT 38)*
 - Nhận sách theo hóa đơn: nút "Chọn từ danh mục sách THCS" để điền nhanh dòng hóa đơn. Danh mục không tự tạo sách trong kho; số lượng, đơn giá, năm xuất bản nhập theo hóa đơn thật.
 - Sửa lỗi: `/api/guests?from=` ngày sai định dạng gây lỗi 500 -> nay 400; đường dẫn chứa `%00` gây lỗi 500 -> nay 400.
 - Kiểm thử: 639/639 (thêm nhóm s13).
+
+
+## v34 – Chỉnh giao diện
+- Bảng Lịch sử ghi giảm, Bảo trì đã hoàn thành, Người dùng: gộp cột (Lý do · trạng thái, Số QĐ · giá trị, Thời gian, Kết quả, Trạng thái + thao tác) để vừa khung, không còn chữ rơi từng dòng hay nút bị cắt.
+- Trang Tổng quan (Ban giám hiệu) tràn ngang 583px trên điện thoại: thêm quy tắc chung `.grid > * { min-width: 0 }` cho mọi lưới; ô số liệu thu chữ ở khổ nhỏ.
+- Trang Phiếu của tôi canh trái như các trang khác.
+- Sửa 4 chỗ chữ quá nhạt (tài khoản bị khóa, nhãn ô số liệu, "chưa có" đơn giá): axe 0 lỗi WCAG 2 AA trên 12 trang.
+- Quét 46 trang × 3 khổ (390, 820, 1440px): 0 trang tràn ngang, 0 lỗi JavaScript. Kiểm thử API 639/639.
+
+
+## v35 – Trợ lý AI dùng được DeepSeek
+- Khi Google từ chối Gemini vì vị trí máy chủ ("User location is not supported"), trợ lý báo rõ lý do thay vì "đang gặp sự cố". Cách khắc phục: chạy dịch vụ Render ở vùng Oregon (xem hướng dẫn trong chat).
+- Thêm DeepSeek: đặt biến `DEEPSEEK_API_KEY` trên Render là trợ lý dùng DeepSeek (model mặc định `deepseek-flash`, đổi bằng `DEEPSEEK_MODEL`). Không có biến này thì vẫn dùng Gemini.
+- Tắt chế độ suy nghĩ của DeepSeek cho nhanh; vẫn dùng đủ các công cụ tra thiết bị, gợi ý theo bài, soạn phiếu.
+- Báo lỗi rõ: khóa sai, tài khoản DeepSeek hết tiền.
+- Kiểm thử: 647/647 (thêm s14_deepseek, dùng máy chủ DeepSeek giả trong kiem-thu/mock).
