@@ -10,8 +10,8 @@ const btnGhost = "px-3.5 py-2 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray
 const vnTime = (s: string | null | undefined) => (s ? new Date(s).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric" }) : "")
 const vnDay = (iso: string) => { const [y, m, d] = (iso || "").split("-"); return d ? `${d}/${m}/${y}` : iso }
 
-const Shell = ({ kicker, title, children }: { kicker: string; title: string; children: ReactNode }) => (
-  <main className="pt-20 lg:pt-10 pb-24 px-4 lg:px-10"><div className="max-w-[1200px]">
+const Shell = ({ kicker, title, wide = false, children }: { kicker: string; title: string; wide?: boolean; children: ReactNode }) => (
+  <main className="pt-20 lg:pt-10 pb-24 px-4 lg:px-10"><div className={wide ? "max-w-[1600px] mx-auto" : "max-w-[1200px]"}>
     <div className="text-sm font-semibold text-gray-500 mb-1">{kicker}</div>
     <h1 className="text-[28px] sm:text-3xl font-bold text-[#1F2937] tracking-tight mb-5">{title}</h1>
     {children}
@@ -146,24 +146,40 @@ export function SysadminPage({ go }: { go: (p: string) => void }) {
       .catch((e) => setError(e.message))
   }, [])
 
+  const vnDateKey = (dt: Date | string) =>
+    new Date(dt).toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" })
+  const vnTimeHm = (dt: Date | string) =>
+    new Date(dt).toLocaleTimeString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", hour12: false })
+  const formatBackupShort = (iso?: string | null) => {
+    if (!iso) return "Chưa có"
+    const key = vnDateKey(iso)
+    const today = vnDateKey(new Date())
+    const yesterday = vnDateKey(new Date(Date.now() - 86400e3))
+    if (key === today) return `Hôm nay ${vnTimeHm(iso)}`
+    if (key === yesterday) return `Hôm qua ${vnTimeHm(iso)}`
+    const [, m, d] = key.split("-")
+    return `${d}/${m}`
+  }
+
   const login7Days = useMemo(() => {
     const days: { key: string; label: string; ok: number; fail: number }[] = []
     for (let i = 6; i >= 0; i--) {
       const dt = new Date(Date.now() - i * 86400e3)
-      const key = dt.toISOString().slice(0, 10)
-      const label = `${String(dt.getDate()).padStart(2, "0")}/${String(dt.getMonth() + 1).padStart(2, "0")}`
-      days.push({ key, label, ok: 0, fail: 0 })
+      const key = vnDateKey(dt)
+      const [, m, d] = key.split("-")
+      days.push({ key, label: `${d}/${m}`, ok: 0, fail: 0 })
     }
     const map = new Map(days.map((x) => [x.key, x]))
     for (const l of logins) {
-      const k = (l.at || "").slice(0, 10)
-      const row = map.get(k)
+      if (!l.at) continue
+      const row = map.get(vnDateKey(l.at))
       if (!row) continue
       if (l.result === "Thành công") row.ok++
       else row.fail++
     }
     return days
   }, [logins])
+  const login7Total = useMemo(() => login7Days.reduce((s, d) => s + d.ok + d.fail, 0), [login7Days])
 
   const roleCounts = useMemo(() => {
     const labels: [string, string][] = [
@@ -192,7 +208,7 @@ export function SysadminPage({ go }: { go: (p: string) => void }) {
         : "Hệ thống ổn định"
 
   return (
-    <Shell kicker="Trang quản trị hệ thống" title={title}>
+    <Shell kicker="Trang quản trị hệ thống" title={title} wide>
       <Err msg={error} />
       {!d && !error && (
         <DashboardGrid>
@@ -212,7 +228,7 @@ export function SysadminPage({ go }: { go: (p: string) => void }) {
           )}
 
           {/* Hàng 1: 4 StatCard bấm được */}
-          <DashboardGrid>
+          <DashboardGrid className="!grid-cols-2 md:!grid-cols-2 xl:!grid-cols-12">
             <div className="xl:col-span-3">
               <StatCard label="Người dùng hoạt động" value={d.users.active} tone="neutral" sub={`${d.users.locked} đã khóa`} onClick={() => go("admin/nguoi-dung")} />
             </div>
@@ -223,16 +239,16 @@ export function SysadminPage({ go }: { go: (p: string) => void }) {
               <StatCard label="Đăng nhập lỗi (24 giờ)" value={d.logins24h.failed} tone={d.logins24h.failed > 0 ? "danger" : "ok"} sub={`${d.logins24h.ok} thành công`} onClick={() => go("admin/nhat-ky-dang-nhap")} />
             </div>
             <div className="xl:col-span-3">
-              <StatCard label="Sao lưu gần nhất" value={d.lastBackup ? vnTime(d.lastBackup.at).split(" ")[0] : "Chưa có"} tone={backupTone} sub={d.backupEncrypted ? "Đã mã hóa" : "Chưa mã hóa"} onClick={() => go("admin/he-thong")} />
+              <StatCard label="Sao lưu gần nhất" value={formatBackupShort(d.lastBackup?.at)} tone={backupTone} sub={d.backupEncrypted ? "Đã mã hóa" : "Chưa mã hóa"} onClick={() => go("admin/he-thong")} />
             </div>
           </DashboardGrid>
 
           {/* Hàng 2: Đăng nhập 7 ngày (8 cột) + Người dùng theo vai trò (4 cột) */}
           <DashboardGrid>
-            <Panel title="Đăng nhập 7 ngày" count={logins.length} onMore={() => go("admin/nhat-ky-dang-nhap")} className="xl:col-span-8">
+            <Panel title="Đăng nhập 7 ngày" count={login7Total} onMore={() => go("admin/nhat-ky-dang-nhap")} className="md:col-span-2 xl:col-span-8">
               <MiniBars data={login7Days} />
             </Panel>
-            <Panel title="Người dùng theo vai trò" count={users.length} onMore={() => go("admin/nguoi-dung")} className="xl:col-span-4">
+            <Panel title="Người dùng theo vai trò" count={users.length} onMore={() => go("admin/nguoi-dung")} className="md:col-span-2 xl:col-span-4">
               <ul className="space-y-2.5">
                 {roleCounts.map((r) => (
                   <li key={r.key} className="space-y-1">
@@ -260,7 +276,7 @@ export function SysadminPage({ go }: { go: (p: string) => void }) {
                 ]}
               />
             </div>
-            <Panel title="Đăng nhập gần đây" count={logins.length} onMore={() => go("admin/nhat-ky-dang-nhap")} emptyText="Chưa có nhật ký đăng nhập" className="xl:col-span-7">
+            <Panel title="Đăng nhập gần đây" onMore={() => go("admin/nhat-ky-dang-nhap")} emptyText="Chưa có nhật ký đăng nhập" className="xl:col-span-7">
               {logins.length > 0 && (
                 <ul className="divide-y divide-gray-100 -my-2">
                   {logins.slice(0, 5).map((l, idx) => {
@@ -285,7 +301,7 @@ export function SysadminPage({ go }: { go: (p: string) => void }) {
 
           {/* Hàng 4: Tình trạng hệ thống + Tải bản sao lưu + 3 lần sao lưu gần nhất */}
           <DashboardGrid>
-            <section className="xl:col-span-12 bg-white rounded-2xl border border-gray-100 shadow-sm p-4 space-y-4">
+            <section className="md:col-span-2 xl:col-span-12 bg-white rounded-2xl border border-gray-100 shadow-sm p-4 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="font-semibold text-gray-900 text-sm">Tình trạng hệ thống</h2>
                 <button
@@ -293,7 +309,12 @@ export function SysadminPage({ go }: { go: (p: string) => void }) {
                   disabled={backingUp}
                   onClick={async () => {
                     setBackingUp(true)
-                    try { await downloadBackup() } catch (e) { setError(e instanceof Error ? e.message : "Lỗi tải sao lưu") } finally { setBackingUp(false) }
+                    try {
+                      await downloadBackup()
+                      const [ov, bk] = await Promise.all([fetchAdminOverview(), fetchBackups().catch(() => backups)])
+                      setD(ov)
+                      setBackups(bk)
+                    } catch (e) { setError(e instanceof Error ? e.message : "Lỗi tải sao lưu") } finally { setBackingUp(false) }
                   }}
                   className={btnPrimary}
                 >
@@ -304,7 +325,7 @@ export function SysadminPage({ go }: { go: (p: string) => void }) {
                 <div className="rounded-xl bg-gray-50 p-3"><span className="text-gray-500 block">Lưu trữ</span><strong className="text-gray-900">✓ {d.storage}</strong></div>
                 <div className="rounded-xl bg-gray-50 p-3"><span className="text-gray-500 block">Sao lưu mã hóa</span><strong className="text-gray-900">{d.backupEncrypted ? "✓ Có" : "Chưa (BACKUP_KEY)"}</strong></div>
                 <div className="rounded-xl bg-gray-50 p-3"><span className="text-gray-500 block">Máy chủ đã chạy</span><strong className="text-gray-900">✓ {d.uptimeMinutes} phút</strong></div>
-                <div className="rounded-xl bg-gray-50 p-3"><span className="text-gray-500 block">Tài khoản</span><strong className="text-gray-900 whitespace-nowrap">{d.users.active} · {d.users.locked} · {d.users.pending}</strong></div>
+                <div className="rounded-xl bg-gray-50 p-3"><span className="text-gray-500 block">Tài khoản</span><strong className="text-gray-900">{d.users.active} hoạt động · {d.users.locked} khóa · {d.users.pending} chờ duyệt</strong></div>
               </div>
               {backups.length > 0 && (
                 <div>

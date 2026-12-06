@@ -153,7 +153,12 @@ function Sidebar({ page, setPage }: { page: Page; setPage: (p: Page) => void }) 
               const hasActive = inAdmin && items.some((it) => it.id === adminSection)
               const match = (label: string) => !qf || fold(label).includes(qf)
               if (qf && !items.some((it) => match(it.label))) return null
-              const isClosed = !qf && !hasActive && (closed[name] ?? (name !== "Điều hành" && name !== "Hệ thống" && name !== "Thư viện"))
+              const defaultOpen =
+                (user?.isSysadmin && name === "Hệ thống") ||
+                (user?.isEquipment && ["Điều hành", "Nghiệp vụ", "Danh mục"].includes(name)) ||
+                (user?.isLibrarian && !user?.isEquipment && name === "Thư viện") ||
+                (user?.isPrincipal && !user?.isEquipment && name === "Điều hành")
+              const isClosed = !qf && !hasActive && (closed[name] ?? !defaultOpen)
               return (
                 <div key={name}>
                   <button onClick={() => toggleGroup(name, isClosed)} aria-expanded={!isClosed} className="w-full flex items-center justify-between px-3 pt-5 pb-1.5 text-xs font-semibold text-white/60 hover:text-white">
@@ -165,16 +170,22 @@ function Sidebar({ page, setPage }: { page: Page; setPage: (p: Page) => void }) 
               )
             })}
 
-            <div>
-              <button onClick={togglePersonal} aria-expanded={personalOpen} className="w-full flex items-center justify-between px-3 pt-5 pb-1.5 text-xs font-semibold text-white/60 hover:text-white">
-                <span>Cá nhân</span><ChevronDown aria-hidden="true" className={`w-3.5 h-3.5 transition-transform ${personalOpen ? "" : "-rotate-90"}`} />
-              </button>
-              {item("home", "Lịch mượn của tôi", page === "home", () => go("home"), "", null, !personalOpen && !["home", "muon", "mine", "mon-hoc", "tra-cuu-sach"].includes(page))}
-              {item("muon", "Đăng ký mượn", page === "muon", () => go("muon"), "#F5B841", null, !personalOpen && !["home", "muon", "mine", "mon-hoc", "tra-cuu-sach"].includes(page))}
-              {item("mine", "Phiếu của tôi", page === "mine", () => go("mine"), "#9FD3B5", null, !personalOpen && !["home", "muon", "mine", "mon-hoc", "tra-cuu-sach"].includes(page))}
-              {item("mon-hoc", "Thiết bị theo môn", page === "mon-hoc" || SUBJECTS.some((s) => s.id === page), () => go("mon-hoc"), "#93C5FD", null, !personalOpen && !["home", "muon", "mine", "mon-hoc", "tra-cuu-sach"].includes(page))}
-              {item("tra-cuu-sach", "Tra cứu sách", page === "tra-cuu-sach", () => go("tra-cuu-sach"), "#7DD3FC", null, !personalOpen && !["home", "muon", "mine", "mon-hoc", "tra-cuu-sach"].includes(page))}
-            </div>
+            {(() => {
+              const inPersonal = ["home", "muon", "mine", "mon-hoc", "tra-cuu-sach"].includes(page) || SUBJECTS.some((s) => s.id === page)
+              const personalShown = personalOpen || inPersonal
+              return (
+                <div>
+                  <button onClick={togglePersonal} aria-expanded={personalShown} className="w-full flex items-center justify-between px-3 pt-5 pb-1.5 text-xs font-semibold text-white/60 hover:text-white">
+                    <span>Cá nhân</span><ChevronDown aria-hidden="true" className={`w-3.5 h-3.5 transition-transform ${personalShown ? "" : "-rotate-90"}`} />
+                  </button>
+                  {item("home", "Lịch mượn của tôi", page === "home", () => go("home"), "", null, !personalShown)}
+                  {item("muon", "Đăng ký mượn", page === "muon", () => go("muon"), "#F5B841", null, !personalShown)}
+                  {item("mine", "Phiếu của tôi", page === "mine", () => go("mine"), "#9FD3B5", null, !personalShown)}
+                  {item("mon-hoc", "Thiết bị theo môn", page === "mon-hoc" || SUBJECTS.some((s) => s.id === page), () => go("mon-hoc"), "#93C5FD", null, !personalShown)}
+                  {item("tra-cuu-sach", "Tra cứu sách", page === "tra-cuu-sach", () => go("tra-cuu-sach"), "#7DD3FC", null, !personalShown)}
+                </div>
+              )
+            })()}
             {groupTitle("Khác")}
             {item("thong-tin", "Thông tin thêm", page === "thong-tin" || page === "noiquy", () => go("thong-tin"), "#CBD5E1")}
           </>
