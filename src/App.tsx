@@ -116,7 +116,9 @@ function Sidebar({ page, setPage }: { page: Page; setPage: (p: Page) => void }) 
   const groupTitle = (t: string) => <div className="px-3 pt-5 pb-1.5 text-xs font-semibold text-white/60">{t}</div>
   // Khu quản lý: nhóm thu gọn được (mở sẵn nhóm đang làm việc), có ô tìm chức năng
   const [closed, setClosed] = useState<Record<string, boolean>>(() => { try { return JSON.parse(localStorage.getItem("menu-closed") || "{}") } catch { return {} } })
+  const [personalOpen, setPersonalOpen] = useState(() => { try { return sessionStorage.getItem("menu-personal-open") === "1" } catch { return false } })
   const [menuQ, setMenuQ] = useState("")
+  const togglePersonal = () => { const next = !personalOpen; setPersonalOpen(next); try { sessionStorage.setItem("menu-personal-open", next ? "1" : "0") } catch { /* bỏ qua */ } }
   const toggleGroup = (g: string, nowClosed: boolean) => { const next = { ...closed, [g]: !nowClosed }; setClosed(next); try { localStorage.setItem("menu-closed", JSON.stringify(next)) } catch { /* bỏ qua */ } }
   const qf = fold(menuQ.trim())
 
@@ -130,42 +132,57 @@ function Sidebar({ page, setPage }: { page: Page; setPage: (p: Page) => void }) 
         </span>
       </button>
       <nav className="flex-1 overflow-y-auto px-3 pb-4 sidebar-scroll" aria-label="Điều hướng chính">
-        {inAdmin ? (
+        {(user?.isSysadmin || user?.isEquipment || user?.isLibrarian || user?.isPrincipal) ? (
           <>
-            <div className="pt-4">{item("back", "Trang giáo viên", false, () => go("home"))}</div>
+            {groupTitle("Trang của tôi")}
+            {user?.isEquipment && item("nv-thiet-bi", "Nhân viên thiết bị", page === "nv-thiet-bi", () => go("nv-thiet-bi"), "#7DD3FC")}
+            {user?.isLibrarian && item("thu-thu", "Nhân viên thư viện", page === "thu-thu", () => go("thu-thu"), "#7DD3FC")}
+            {user?.isPrincipal && item("bgh", "Ban giám hiệu", page === "bgh", () => go("bgh"), "#F5B841")}
+            {user?.isHead && item("to-truong", `Tổ trưởng – ${user.group?.replace(/^Tổ /, "") || "tổ"}`, page === "to-truong", () => go("to-truong"), "#9FD3B5")}
+            {user?.isSysadmin && item("quan-tri", "Quản trị hệ thống", page === "quan-tri", () => go("quan-tri"), "#C4B5FD")}
+
             <label className="relative block mt-3 mx-0.5">
               <span className="sr-only">Tìm chức năng</span>
               <SearchIcon aria-hidden="true" className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-white/50" />
               <input value={menuQ} onChange={(e) => setMenuQ(e.target.value)} placeholder="Tìm chức năng…" className="w-full rounded-lg bg-white/10 placeholder-white/50 text-white text-sm pl-8 pr-2 py-1.5 focus:bg-white/15 focus:outline-none focus:ring-2 focus:ring-[#F5B841]/60" />
             </label>
+
             {ADMIN_MENU.filter((g) => g.items.some((it) => menuAllowed(user, g.group, it.id))).map((g) => {
               const name = g.group || "Điều hành"
               const items = g.items.filter((it) => menuAllowed(user, g.group, it.id))
-              const hasActive = items.some((it) => it.id === adminSection)
+              const hasActive = inAdmin && items.some((it) => it.id === adminSection)
               const match = (label: string) => !qf || fold(label).includes(qf)
               if (qf && !items.some((it) => match(it.label))) return null
-              // Mặc định chỉ mở nhóm "Điều hành" và nhóm đang làm; người dùng mở, đóng nhóm nào thì web nhớ
-              const isClosed = !qf && !hasActive && (closed[name] ?? name !== "Điều hành")
+              const isClosed = !qf && !hasActive && (closed[name] ?? (name !== "Điều hành" && name !== "Hệ thống" && name !== "Thư viện"))
               return (
                 <div key={name}>
                   <button onClick={() => toggleGroup(name, isClosed)} aria-expanded={!isClosed} className="w-full flex items-center justify-between px-3 pt-5 pb-1.5 text-xs font-semibold text-white/60 hover:text-white">
                     <span>{name}</span><ChevronDown aria-hidden="true" className={`w-3.5 h-3.5 transition-transform ${isClosed ? "-rotate-90" : ""}`} />
                   </button>
-                  {items.map((it) => item(it.id, it.label, adminSection === it.id, () => { setMenuQ(""); go(`admin/${it.id}`) }, undefined,
+                  {items.map((it) => item(it.id, it.label, inAdmin && adminSection === it.id, () => { setMenuQ(""); go(`admin/${it.id}`) }, undefined,
                     it.id === "thong-bao" && unreadCount > 0 ? <span className="text-[11px] font-bold rounded-full px-1.5 bg-red-500 text-white">{badge}</span> : null, isClosed || !match(it.label)))}
                 </div>
               )
             })}
+
+            <div>
+              <button onClick={togglePersonal} aria-expanded={personalOpen} className="w-full flex items-center justify-between px-3 pt-5 pb-1.5 text-xs font-semibold text-white/60 hover:text-white">
+                <span>Cá nhân</span><ChevronDown aria-hidden="true" className={`w-3.5 h-3.5 transition-transform ${personalOpen ? "" : "-rotate-90"}`} />
+              </button>
+              {item("home", "Lịch mượn của tôi", page === "home", () => go("home"), "", null, !personalOpen && !["home", "muon", "mine", "mon-hoc", "tra-cuu-sach"].includes(page))}
+              {item("muon", "Đăng ký mượn", page === "muon", () => go("muon"), "#F5B841", null, !personalOpen && !["home", "muon", "mine", "mon-hoc", "tra-cuu-sach"].includes(page))}
+              {item("mine", "Phiếu của tôi", page === "mine", () => go("mine"), "#9FD3B5", null, !personalOpen && !["home", "muon", "mine", "mon-hoc", "tra-cuu-sach"].includes(page))}
+              {item("mon-hoc", "Thiết bị theo môn", page === "mon-hoc" || SUBJECTS.some((s) => s.id === page), () => go("mon-hoc"), "#93C5FD", null, !personalOpen && !["home", "muon", "mine", "mon-hoc", "tra-cuu-sach"].includes(page))}
+              {item("tra-cuu-sach", "Tra cứu sách", page === "tra-cuu-sach", () => go("tra-cuu-sach"), "#7DD3FC", null, !personalOpen && !["home", "muon", "mine", "mon-hoc", "tra-cuu-sach"].includes(page))}
+            </div>
+            {groupTitle("Khác")}
+            {item("thong-tin", "Thông tin thêm", page === "thong-tin" || page === "noiquy", () => go("thong-tin"), "#CBD5E1")}
           </>
         ) : (
           <>
-            {(user?.isHead || user?.isPrincipal || user?.isSysadmin || user?.isEquipment || user?.isLibrarian) && <>
+            {user?.isHead && <>
               {groupTitle("Trang của tôi")}
-              {user?.isEquipment && item("nv-thiet-bi", "Nhân viên thiết bị", page === "nv-thiet-bi", () => go("nv-thiet-bi"), "#7DD3FC")}
-              {user?.isLibrarian && item("thu-thu", "Nhân viên thư viện", page === "thu-thu", () => go("thu-thu"), "#7DD3FC")}
-              {user?.isPrincipal && item("bgh", "Ban giám hiệu", page === "bgh", () => go("bgh"), "#F5B841")}
-              {user?.isHead && item("to-truong", `Tổ trưởng – ${user.group?.replace(/^Tổ /, "") || "tổ"}`, page === "to-truong", () => go("to-truong"), "#9FD3B5")}
-              {user?.isSysadmin && item("quan-tri", "Quản trị hệ thống", page === "quan-tri", () => go("quan-tri"), "#C4B5FD")}
+              {item("to-truong", `Tổ trưởng – ${user.group?.replace(/^Tổ /, "") || "tổ"}`, page === "to-truong", () => go("to-truong"), "#9FD3B5")}
             </>}
             {groupTitle(user ? "Thiết bị" : "Tra cứu")}
             {item("home", user ? "Lịch mượn của tôi" : "Trang chủ", page === "home", () => go("home"), "")}
@@ -181,16 +198,6 @@ function Sidebar({ page, setPage }: { page: Page; setPage: (p: Page) => void }) 
         )}
       </nav>
       <div className="p-3 border-t border-white/10 space-y-2">
-        {user?.isLibrarian && !user.isEquipment && !inAdmin && (
-          <button onClick={() => go("admin/nhan-sach")} className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-[#F5B841] text-[#1a2b55] font-semibold text-sm hover:bg-[#f7c463]">Thư viện</button>
-        )}
-        {(user?.isEquipment || user?.isPrincipal) && !inAdmin && (
-          <button onClick={() => go("admin")} className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-[#F5B841] text-[#1a2b55] font-semibold text-sm hover:bg-[#f7c463]">
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" /></svg>
-            <span className="flex-1 text-left">Quản lý đăng ký</span>
-            {unreadCount > 0 && <span className="text-[11px] font-bold rounded-full px-1.5 bg-[#1a2b55] text-white">{badge}</span>}
-          </button>
-        )}
         {user ? (() => {
           const roleLabel = user.isSysadmin ? "Quản trị hệ thống" : user.isPrincipal ? "Ban giám hiệu" : user.isEquipment ? "Nhân viên thiết bị" : user.isLibrarian ? "Nhân viên thư viện" : user.isHead ? "Tổ trưởng" : "Giáo viên"
           return (

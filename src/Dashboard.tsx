@@ -1,0 +1,185 @@
+import type { ReactNode } from "react"
+
+export type StatTone = "neutral" | "warn" | "danger" | "ok"
+
+const TONE_CLS: Record<StatTone, string> = {
+  neutral: "text-[#1a3670]",
+  warn: "text-amber-600",
+  danger: "text-red-600",
+  ok: "text-emerald-700",
+}
+
+export function DashboardGrid({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return (
+    <div className={`max-w-[1600px] mx-auto grid grid-cols-1 md:grid-cols-2 xl:grid-cols-12 gap-4 ${className}`}>
+      {children}
+    </div>
+  )
+}
+
+export function StatCard({
+  label,
+  value,
+  tone = "neutral",
+  icon,
+  href,
+  sub,
+  onClick,
+}: {
+  label: string
+  value: string | number
+  tone?: StatTone
+  icon?: ReactNode
+  href?: string
+  sub?: string
+  onClick?: () => void
+}) {
+  const cls =
+    "group block w-full text-left bg-white rounded-2xl border border-gray-100 shadow-sm p-4 hover:border-[#1a3670]/35 hover:shadow transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1a3670]"
+  const inner = (
+    <div className="flex items-start justify-between gap-3">
+      <div className="min-w-0">
+        <div className="text-xs font-medium text-gray-500">{label}</div>
+        <div className={`mt-1 text-2xl font-bold tracking-tight ${TONE_CLS[tone]}`}>{value}</div>
+        {sub && <div className="mt-1 text-xs text-gray-500 truncate">{sub}</div>}
+      </div>
+      {icon && (
+        <div className="shrink-0 w-9 h-9 rounded-xl bg-gray-50 text-gray-500 group-hover:bg-[#1a3670]/10 group-hover:text-[#1a3670] flex items-center justify-center">
+          {icon}
+        </div>
+      )}
+    </div>
+  )
+  if (href && !onClick) {
+    return (
+      <a href={href} className={cls}>
+        {inner}
+      </a>
+    )
+  }
+  return (
+    <button type="button" onClick={onClick} className={cls}>
+      {inner}
+    </button>
+  )
+}
+
+export function Panel({
+  title,
+  count,
+  href,
+  onMore,
+  emptyText = "Không có dữ liệu",
+  children,
+  className = "",
+}: {
+  title: string
+  count?: number
+  href?: string
+  onMore?: () => void
+  emptyText?: string
+  children?: ReactNode
+  className?: string
+}) {
+  const hasChildren = Array.isArray(children) ? children.length > 0 : Boolean(children)
+  return (
+    <section className={`bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden flex flex-col ${className}`}>
+      <div className="px-4 py-3 border-b border-gray-100 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <h2 className="font-semibold text-gray-900 text-sm truncate">{title}</h2>
+          {typeof count === "number" && (
+            <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-gray-100 text-gray-700">{count}</span>
+          )}
+        </div>
+        {(href || onMore) && (
+          onMore ? (
+            <button type="button" onClick={onMore} className="text-xs font-semibold text-[#1a3670] hover:underline shrink-0">
+              Xem tất cả{typeof count === "number" && count > 5 ? ` (${count})` : ""}
+            </button>
+          ) : (
+            <a href={href} className="text-xs font-semibold text-[#1a3670] hover:underline shrink-0">
+              Xem tất cả{typeof count === "number" && count > 5 ? ` (${count})` : ""}
+            </a>
+          )
+        )}
+      </div>
+      <div className="p-4 flex-1">
+        {hasChildren ? children : <p className="text-sm text-gray-500">{emptyText}</p>}
+      </div>
+    </section>
+  )
+}
+
+export function PendingSummary({
+  items,
+  title = "Việc cần xử lý",
+}: {
+  items: { label: string; count: number; href?: string; onClick?: () => void }[]
+  title?: string
+}) {
+  const active = items.filter((i) => i.count > 0)
+  const total = active.reduce((s, i) => s + i.count, 0)
+  return (
+    <Panel title={title} count={total}>
+      {active.length === 0 ? (
+        <p className="text-sm font-medium text-emerald-700">✓ Không có việc tồn đọng</p>
+      ) : (
+        <ul className="divide-y divide-gray-100 -my-2">
+          {active.map((it) => (
+            <li key={it.label} className="py-2.5 flex items-center justify-between gap-2">
+              <span className="text-sm text-gray-700">{it.label}</span>
+              {it.onClick ? (
+                <button
+                  type="button"
+                  onClick={it.onClick}
+                  className="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 hover:bg-amber-100 text-xs font-bold shrink-0"
+                >
+                  {it.count} →
+                </button>
+              ) : (
+                <a
+                  href={it.href || "#"}
+                  className="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 hover:bg-amber-100 text-xs font-bold shrink-0"
+                >
+                  {it.count} →
+                </a>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Panel>
+  )
+}
+
+export function MiniBars({
+  data,
+}: {
+  data: { label: string; ok: number; fail?: number }[]
+}) {
+  const max = Math.max(1, ...data.map((d) => d.ok + (d.fail || 0)))
+  return (
+    <div className="space-y-2">
+      <div className="h-32 flex items-end gap-2 pt-2">
+        {data.map((d) => {
+          const okH = Math.round((d.ok / max) * 100)
+          const failH = Math.round(((d.fail || 0) / max) * 100)
+          return (
+            <div key={d.label} className="flex-1 flex flex-col items-center gap-1 min-w-0" title={`${d.label}: ${d.ok} thành công${d.fail ? `, ${d.fail} lỗi` : ""}`}>
+              <div className="w-full max-w-[28px] h-24 flex flex-col justify-end gap-0.5">
+                {failH > 0 && <div className="w-full rounded-t bg-red-500" style={{ height: `${Math.max(4, failH)}%` }} />}
+                {okH > 0 && <div className={`w-full bg-[#1a3670] ${failH > 0 ? "rounded-b" : "rounded"}`} style={{ height: `${Math.max(4, okH)}%` }} />}
+                {okH === 0 && failH === 0 && <div className="w-full h-0.5 bg-gray-200 rounded" />}
+              </div>
+              <span className="text-[11px] text-gray-500 truncate">{d.label}</span>
+            </div>
+          )
+        })}
+      </div>
+      <div className="flex items-center gap-4 text-xs text-gray-500">
+        <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-[#1a3670]" /> Thành công</span>
+        <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-red-500" /> Lỗi</span>
+      </div>
+    </div>
+  )
+}
