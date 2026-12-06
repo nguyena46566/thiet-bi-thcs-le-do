@@ -113,15 +113,34 @@ export function Panel({
 export function PendingSummary({
   items,
   title = "Việc cần xử lý",
+  showZero = false,
 }: {
   items: { label: string; count: number; href?: string; onClick?: () => void }[]
   title?: string
+  showZero?: boolean
 }) {
   const active = items.filter((i) => i.count > 0)
   const total = active.reduce((s, i) => s + i.count, 0)
   return (
     <Panel title={title} count={total}>
-      {active.length === 0 ? (
+      {showZero ? (
+        <ul className="divide-y divide-gray-100 -my-2">
+          {items.map((it) => (
+            <li key={it.label} className="py-2 flex items-center justify-between gap-2 text-sm">
+              <span className={it.count === 0 ? "text-emerald-700" : "text-gray-700"}>
+                {it.count === 0 ? `✓ ${it.label}: không có` : it.label}
+              </span>
+              {it.count > 0 && (
+                it.onClick ? (
+                  <button type="button" onClick={it.onClick} className="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 hover:bg-amber-100 text-xs font-bold shrink-0">{it.count} →</button>
+                ) : (
+                  <a href={it.href || "#"} className="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 hover:bg-amber-100 text-xs font-bold shrink-0">{it.count} →</a>
+                )
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : active.length === 0 ? (
         <p className="text-sm font-medium text-emerald-700">✓ Không có việc tồn đọng</p>
       ) : (
         <ul className="divide-y divide-gray-100 -my-2">

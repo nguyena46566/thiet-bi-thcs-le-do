@@ -113,6 +113,36 @@ export function EquipmentStaffPage({ go }: { go: (p: string) => void }) {
             </Panel>
           </DashboardGrid>
 
+          {d.issues.length > 0 && (
+            <DashboardGrid>
+              <Panel title="Giáo viên báo hỏng thiết bị" count={d.issues.length} onMore={() => go("admin/bao-tri")} className="md:col-span-2 xl:col-span-12">
+                <ul className="divide-y divide-gray-50 -my-2">
+                  {d.issues.slice(0, 5).map((i) => (
+                    <Row key={i.id} main={`${i.name} × ${i.quantity}`} sub={`${i.reporterName} · ${vnTime(i.createdAt)} · ${i.note}`}>
+                      <button onClick={() => { const n = prompt("Lý do không xác nhận:", ""); if (n) act(() => resolveIssue(i.id, false, n)) }} className={btnGhost}>Không xác nhận</button>
+                      <button onClick={() => act(() => resolveIssue(i.id, true))} className={btnPrimary}>Xác nhận hỏng</button>
+                    </Row>
+                  ))}
+                </ul>
+              </Panel>
+            </DashboardGrid>
+          )}
+
+          {d.issues.length > 0 && (
+            <DashboardGrid>
+              <Panel title="Giáo viên báo hỏng thiết bị" count={d.issues.length} onMore={() => go("admin/bao-tri")} className="md:col-span-2 xl:col-span-12">
+                <ul className="divide-y divide-gray-50 -my-2">
+                  {d.issues.slice(0, 5).map((i) => (
+                    <Row key={i.id} main={`${i.name} × ${i.quantity}`} sub={`${i.reporterName} · ${vnTime(i.createdAt)} · ${i.note}`}>
+                      <button onClick={() => { const n = prompt("Lý do không xác nhận:", ""); if (n) act(() => resolveIssue(i.id, false, n)) }} className={btnGhost}>Không xác nhận</button>
+                      <button onClick={() => act(() => resolveIssue(i.id, true))} className={btnPrimary}>Xác nhận hỏng</button>
+                    </Row>
+                  ))}
+                </ul>
+              </Panel>
+            </DashboardGrid>
+          )}
+
           <DashboardGrid>
             <div className="xl:col-span-5">
               <PendingSummary

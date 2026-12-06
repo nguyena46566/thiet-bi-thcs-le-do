@@ -62,8 +62,13 @@ export function TeacherHome({ go, onBorrow }: { go: (p: string) => void; onBorro
     const rd = fromVn(r.returnDate)
     return rd ? rd >= today && rd <= in3Days : false
   }).length
+  const thisMonthYm = today.toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).slice(0, 7)
   const thisMonthPrefix = `/${String(today.getMonth() + 1).padStart(2, "0")}/${today.getFullYear()}`
-  const returnedMonthCount = mine.filter((r) => r.status === "Trả" && (r.returnDate || "").includes(thisMonthPrefix)).length
+  const returnedMonthCount = mine.filter((r) => {
+    if (r.status !== "Trả") return false
+    if (r.returnedAt) return new Date(r.returnedAt).toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).slice(0, 7) === thisMonthYm
+    return (r.returnDate || "").includes(thisMonthPrefix)
+  }).length
   const cancel = async (r: BorrowRecord) => {
     if (!confirm(`Hủy phiếu mượn ngày ${r.borrowDate} (${r.equipment})?`)) return
     try { await deleteRecord(r.id); setMsg("Đã hủy phiếu"); load() } catch (e) { alert(e instanceof Error ? e.message : "Lỗi") }
