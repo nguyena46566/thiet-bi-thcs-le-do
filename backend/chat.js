@@ -27,7 +27,7 @@ const getApiKey = () => process.env.GEMINI_API_KEY || "";
 // ---------- DeepSeek (API dạng OpenAI: /chat/completions) ----------
 // Ưu tiên DeepSeek khi có khóa: Google chặn Gemini theo vị trí IP máy chủ (VD Render vùng Singapore)
 const getDeepSeekKey = () => process.env.DEEPSEEK_API_KEY || "";
-const getDeepSeekModel = () => process.env.DEEPSEEK_MODEL || "deepseek-flash";
+const getDeepSeekModel = () => (process.env.DEEPSEEK_MODEL || "").trim().toLowerCase() || "deepseek-flash";
 const DEEPSEEK_URL = () => (process.env.DEEPSEEK_BASE_URL || "https://api.deepseek.com").replace(/\/$/, "") + "/chat/completions";
 export const chatProvider = () => (getDeepSeekKey() ? "deepseek" : getApiKey() ? "gemini" : "");
 
@@ -56,6 +56,10 @@ async function callDeepSeek(args, deadline) {
     try { return await callDeepSeekOnce({ ...args, timeoutMs: Math.min(REQUEST_TIMEOUT_MS * 2, left) }); }
     catch (err) {
       lastErr = err;
+      if (err.status === 400 && /model/i.test(err.message) && args.model !== "deepseek-flash") {
+        console.warn(`[chat] DEEPSEEK_MODEL không hợp lệ: ${args.model}, chuyển sang deepseek-flash`);
+        return await callDeepSeekOnce({ ...args, model: "deepseek-flash", timeoutMs: Math.min(REQUEST_TIMEOUT_MS * 2, Math.max(2000, deadline - Date.now())) });
+      }
       if (!RETRYABLE.has(err.status) && err.name !== "TimeoutError") throw err;
       await sleep(800 * (attempt + 1));
     }
