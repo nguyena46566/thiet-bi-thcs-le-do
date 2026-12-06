@@ -317,6 +317,7 @@ export function UsersTab() {
   const { user: me } = useAuth()
   const [d, setD] = useState<{ users: AppUser[]; roles: Record<string, string>; groups: string[]; logs: RoleLog[]; testAccounts: boolean } | null>(null)
   const [q, setQ] = useState("")
+  const [limit, setLimit] = useState(20)
   const [draft, setDraft] = useState<Record<string, { roles: string[]; group: string }>>({})
   const [nu, setNu] = useState<{ name: string; username: string; email: string; password: string; roles: string[]; group: string; test: boolean } | null>(null)
   const [error, setError] = useState(""), [ok, setOk] = useState("")
@@ -357,7 +358,7 @@ export function UsersTab() {
       <section className={`${card} overflow-hidden`}>
         <div className="px-5 py-3.5 border-b border-gray-100 flex flex-wrap gap-2 items-center justify-between">
           <h2 className="font-semibold text-gray-900">Người dùng ({others.length})</h2>
-          <div className="flex gap-2"><input type="search" className="border border-gray-200 rounded-lg px-3 py-1.5 text-sm" placeholder="Tìm tên, email…" value={q} onChange={(e) => setQ(e.target.value)} />
+          <div className="flex gap-2"><input type="search" className="border border-gray-200 rounded-lg px-3 py-1.5 text-sm" placeholder="Tìm tên, email…" value={q} onChange={(e) => { setQ(e.target.value); setLimit(20) }} />
             <button onClick={() => { setNu({ name: "", username: "", email: "", password: randomPassword(), roles: ["teacher"], group: "", test: false }); setNuUserEdited(false); setNuTried(false); setNuErr(""); setCreated(null) }} className={btnPrimary}>+ Tạo tài khoản</button></div>
         </div>
         {nu && (() => {
@@ -400,7 +401,7 @@ export function UsersTab() {
         )}
         <div className="overflow-x-auto"><table className="w-full text-sm">
           <thead><tr className="bg-gray-50">{["Người dùng", "Đăng nhập", "Vai trò", "Tổ", "Trạng thái"].map((h) => <th key={h} className={th}>{h || <span className="sr-only">Thao tác</span>}</th>)}</tr></thead>
-          <tbody className="divide-y divide-gray-50">{others.map((u) => (
+          <tbody className="divide-y divide-gray-50">{others.slice(0, limit).map((u) => (
             <tr key={u.id} className={u.status === "locked" ? "bg-gray-50 [&_.font-medium]:text-gray-500" : ""}>
               <td className="px-3 py-2.5 min-w-[180px]"><div className="font-medium text-gray-900">{u.name}{u.test && <span className="ml-1 text-[10px] font-bold text-amber-700">THỬ NGHIỆM</span>}{u.id === me?.id && <span className="ml-1 text-[10px] text-gray-500">(bạn)</span>}</div><div className="text-xs text-gray-500">{u.email}</div></td>
               <td className="px-3 py-2.5 text-xs whitespace-nowrap">{u.authType === "google" ? "Google" : <>Mật khẩu · <span className="font-mono">{u.username}</span></>}<div className="text-gray-500">{u.lastLoginAt ? `lần cuối ${vnTime(u.lastLoginAt)}` : "chưa đăng nhập"}</div></td>
@@ -414,6 +415,13 @@ export function UsersTab() {
             </tr>
           ))}</tbody>
         </table></div>
+        {others.length > limit && (
+          <div className="px-5 py-3 border-t border-gray-100 text-center">
+            <button onClick={() => setLimit((n) => n + 20)} className="px-4 py-2 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-xs font-semibold text-[#1a3670]">
+              Xem thêm {Math.min(20, others.length - limit)} người (còn {others.length - limit})
+            </button>
+          </div>
+        )}
       </section>
       <section className={`${card} overflow-hidden`}>
         <div className="px-5 py-3.5 border-b border-gray-100"><h2 className="font-semibold text-gray-900">Nhật ký phân quyền</h2></div>

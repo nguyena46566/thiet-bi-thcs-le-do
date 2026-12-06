@@ -259,7 +259,19 @@ function createFileDriver() {
     const file = path.join(dataDir, `${name}.json`);
     const tmp = `${file}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify(cache.get(name), null, 2), "utf-8");
-    fs.renameSync(tmp, file); // ghi nguyên tử: không hỏng file nếu tắt máy giữa chừng
+    renameWithRetry(tmp, file); // ghi nguyên tử: không hỏng file nếu tắt máy giữa chừng
+  }
+
+  // Trên Windows, diệt virus / Windows Search hay giữ tệp vừa ghi khiến rename báo EPERM.
+  // Thử lại vài lần, cuối cùng chép đè (an toàn vì tệp tạm đã ghi đủ).
+  function renameWithRetry(tmp, file) {
+    const wait = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+    for (let i = 0; i < 8; i++) {
+      try { fs.renameSync(tmp, file); return; }
+      catch (e) { if (!["EPERM", "EBUSY", "EACCES"].includes(e.code)) throw e; wait(15 * (i + 1)); }
+    }
+    fs.copyFileSync(tmp, file);
+    try { fs.unlinkSync(tmp); } catch { /* bỏ qua */ }
   }
 
   const records = {

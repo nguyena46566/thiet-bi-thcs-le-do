@@ -174,7 +174,7 @@ function Sidebar({ page, setPage }: { page: Page; setPage: (p: Page) => void }) 
             {item("mon-hoc", "Thiết bị theo môn", page === "mon-hoc" || SUBJECTS.some((s) => s.id === page), () => go("mon-hoc"), "#93C5FD")}
             {groupTitle("Thư viện")}
             {item("tra-cuu-sach", "Tra cứu sách", page === "tra-cuu-sach", () => go("tra-cuu-sach"), "#7DD3FC")}
-            {!user && item("khach", "Đăng ký khách đến trường", page === "khach", () => go("khach"), "#F5B841")}
+            {!user && item("khach", "Khách đến trường", page === "khach", () => go("khach"), "#F5B841")}
             {groupTitle("Khác")}
             {item("thong-tin", "Thông tin thêm", page === "thong-tin" || page === "noiquy", () => go("thong-tin"), "#CBD5E1")}
           </>
@@ -191,13 +191,16 @@ function Sidebar({ page, setPage }: { page: Page; setPage: (p: Page) => void }) 
             {unreadCount > 0 && <span className="text-[11px] font-bold rounded-full px-1.5 bg-[#1a2b55] text-white">{badge}</span>}
           </button>
         )}
-        {user ? (
+        {user ? (() => {
+          const roleLabel = user.isSysadmin ? "Quản trị hệ thống" : user.isPrincipal ? "Ban giám hiệu" : user.isEquipment ? "Nhân viên thiết bị" : user.isLibrarian ? "Nhân viên thư viện" : user.isHead ? "Tổ trưởng" : "Giáo viên"
+          return (
           <div className="flex items-center gap-2.5 px-2 py-1.5">
             {user.avatar ? <img src={user.avatar} alt="" className="w-8 h-8 rounded-full" /> : <span className="w-8 h-8 rounded-full bg-white/15 text-white text-sm font-bold flex items-center justify-center">{user.name.trim().split(/\s+/).pop()?.[0]?.toUpperCase()}</span>}
-            <button onClick={() => go("ho-so")} title="Hồ sơ của tôi" className="flex-1 min-w-0 text-left"><span className="block text-sm text-white font-medium truncate">{user.name}</span><span className="block text-xs text-white/70 truncate">{user.isSysadmin ? "Quản trị hệ thống" : user.isPrincipal ? "Ban giám hiệu" : user.isEquipment ? "Nhân viên thiết bị" : user.isLibrarian ? "Nhân viên thư viện" : user.isHead ? "Tổ trưởng" : "Giáo viên"}{user.test ? " · thử nghiệm" : ""} · Hồ sơ</span></button>
+            <button onClick={() => go("ho-so")} title={`${user.name} · ${roleLabel}${user.test ? " · thử nghiệm" : ""}`} className="flex-1 min-w-0 text-left"><span className="block text-sm text-white font-medium truncate">{user.name}</span><span className="block text-xs text-white/70 truncate">{roleLabel}{user.test ? " · thử nghiệm" : ""} · Hồ sơ</span></button>
             <button onClick={logout} className="text-xs text-white/70 hover:text-white px-2 py-1 rounded-lg hover:bg-white/10">Đăng xuất</button>
           </div>
-        ) : (
+          )
+        })() : (
           <button onClick={login} className="w-full px-3 py-2.5 rounded-xl bg-white text-[#1a3670] font-semibold text-sm hover:bg-white/90">Đăng nhập</button>
         )}
       </div>
@@ -740,6 +743,8 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
     fetchUnreadCount().then((n) => { setUnreadCount(n); notifyNotifsChanged() }).catch(() => {})
   }, [isAdmin])
 
+  const [recordLimit, setRecordLimit] = useState(20)
+  useEffect(() => { setRecordLimit(20) }, [filterSubject, filterStatus, search])
   useEffect(() => { loadData() }, [loadData])
   useEffect(() => { loadNotifs() }, [loadNotifs])
   loadNotifsRef.current = loadNotifs
@@ -855,51 +860,80 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
             </div>
             {records.length === 0 ? (
               <div className="text-center py-16 text-gray-500"><div className="text-5xl mb-3">📋</div><p className="text-sm">Trống</p></div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead><tr className="bg-gray-50 border-b border-gray-100">
-                    {["Giáo viên", "Lớp", "Môn", "Tiết", "Đồ dùng", "Mượn", "Trả", "Trạng thái", "Thao tác"].map((h) => <th key={h} className="px-3 py-2.5 text-left text-[13px] font-semibold text-gray-600 bg-gray-50/70 whitespace-nowrap">{h}</th>)}
-                  </tr></thead>
-                  <tbody className="divide-y divide-gray-50">
-                    {records.map((r) => {
-                      const sub = SUBJECTS.find((s) => s.id === r.subjectId)
-                      const btn = "px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap"
-                      return (
-                        <tr key={r.id} className={isOverdue(r) ? "bg-rose-50/50" : "hover:bg-gray-50/60"}>
-                          <td className="px-3 py-3 font-medium text-gray-900 whitespace-nowrap">{r.teacherName}{(r.code || r.roomName) && <div className="text-[10px] text-gray-500 font-normal">{[r.code, r.roomName].filter(Boolean).join(" · ")}</div>}{r.needsSpecialApproval && <div className="text-[10px] font-bold text-violet-700" title={r.specialReason}>{r.specialApproval ? "Đã duyệt đặc biệt" : "Cần duyệt đặc biệt"}</div>}</td>
-                          <td className="px-3 py-3 text-gray-600">{r.className}</td>
-                          <td className="px-3 py-3"><span className="px-2 py-0.5 rounded-full text-[10px] font-bold text-white whitespace-nowrap" style={{ backgroundColor: badgeColor(sub?.color) }}>{r.subjectName}</span></td>
-                          <td className="px-3 py-3 text-gray-600 text-xs whitespace-nowrap">{r.period || "-"}</td>
-                          <td className="px-3 py-3 text-gray-700 min-w-[180px] max-w-[280px]">
-                            <div className="line-clamp-2" title={r.equipment}>{r.equipment}</div>
-                            {r.notes && <div className="text-[11px] text-gray-500 truncate" title={r.notes}>Ghi chú: {r.notes}</div>}
-                          </td>
-                          <td className="px-3 py-3 text-gray-600 whitespace-nowrap text-xs">{r.borrowDate}</td>
-                          <td className="px-3 py-3 text-gray-600 whitespace-nowrap text-xs">{r.returnDate}</td>
-                          <td className="px-3 py-3"><StatusBadge r={r} small />
-                            {r.returnReport && (r.returnReport.items.length > 0 || r.returnReport.lateDays > 0) && (
-                              <div className="text-[10px] text-rose-600 mt-1 whitespace-nowrap" title={r.returnReport.note || undefined}>
-                                {[r.returnReport.lateDays > 0 && `trễ ${r.returnReport.lateDays} ngày`, r.returnReport.items.some((x) => x.damaged) && `hỏng ${r.returnReport.items.reduce((a, x) => a + x.damaged, 0)}`, r.returnReport.items.some((x) => x.lost) && `mất ${r.returnReport.items.reduce((a, x) => a + x.lost, 0)}`].filter(Boolean).join(" · ")}
-                              </div>
-                            )}
-                          </td>
-                          <td className="px-3 py-3">
-                            <div className="flex gap-1.5">
-                              {r.status === "Chờ duyệt" && <button onClick={() => handleStatusChange(r.id, "Mượn")} className={`${btn} bg-green-700 hover:bg-green-800 text-white`}>Duyệt</button>}
-                              {r.status === "Chờ duyệt" && <button onClick={() => handleStatusChange(r.id, "Từ chối")} className={`${btn} bg-red-50 hover:bg-red-100 text-red-700`}>Từ chối</button>}
-                              {r.status === "Mượn" && <button onClick={() => setReturning(r)} className={`${btn} bg-[#1a3670] hover:bg-[#132d5e] text-white`}>Đã trả</button>}
-                              {r.status === "Trả" && <button onClick={() => handleStatusChange(r.id, "Mượn")} className={`${btn} bg-gray-100 hover:bg-gray-200 text-gray-700`}>Hoàn tác</button>}
-                              <button onClick={() => handleDelete(r.id)} className={`${btn} text-gray-500 hover:text-red-600 hover:bg-red-50`} aria-label="Xóa phiếu" title="Xóa phiếu">Xóa</button>
-                            </div>
-                          </td>
-                        </tr>
-                      )
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
+            ) : (() => {
+              const btn = "px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap"
+              const renderActions = (r: (typeof records)[number]) => (
+                <>
+                  {r.status === "Chờ duyệt" && <button onClick={() => handleStatusChange(r.id, "Mượn")} className={`${btn} bg-green-700 hover:bg-green-800 text-white`}>Duyệt</button>}
+                  {r.status === "Chờ duyệt" && <button onClick={() => handleStatusChange(r.id, "Từ chối")} className={`${btn} bg-red-50 hover:bg-red-100 text-red-700`}>Từ chối</button>}
+                  {r.status === "Mượn" && <button onClick={() => setReturning(r)} className={`${btn} bg-[#1a3670] hover:bg-[#132d5e] text-white`}>Đã trả</button>}
+                  {r.status === "Trả" && <button onClick={() => handleStatusChange(r.id, "Mượn")} className={`${btn} bg-gray-100 hover:bg-gray-200 text-gray-700`}>Hoàn tác</button>}
+                  <button onClick={() => handleDelete(r.id)} className={`${btn} text-gray-500 hover:text-red-600 hover:bg-red-50`} aria-label="Xóa phiếu" title="Xóa phiếu">Xóa</button>
+                </>
+              )
+              const shownRecords = records.slice(0, recordLimit)
+              return (
+                <>
+                  <div className="hidden sm:block overflow-x-auto">
+                    <table className="w-full text-sm">
+                      <thead><tr className="bg-gray-50 border-b border-gray-100">
+                        {["Giáo viên", "Lớp", "Môn", "Tiết", "Đồ dùng", "Mượn", "Trả", "Trạng thái", "Thao tác"].map((h) => <th key={h} className="px-3 py-2.5 text-left text-[13px] font-semibold text-gray-600 bg-gray-50/70 whitespace-nowrap">{h}</th>)}
+                      </tr></thead>
+                      <tbody className="divide-y divide-gray-50">
+                        {shownRecords.map((r) => {
+                          const sub = SUBJECTS.find((s) => s.id === r.subjectId)
+                          return (
+                            <tr key={r.id} className={isOverdue(r) ? "bg-rose-50/50" : "hover:bg-gray-50/60"}>
+                              <td className="px-3 py-3 font-medium text-gray-900 whitespace-nowrap">{r.teacherName}{(r.code || r.roomName) && <div className="text-[10px] text-gray-500 font-normal">{[r.code, r.roomName].filter(Boolean).join(" · ")}</div>}{r.needsSpecialApproval && <div className="text-[10px] font-bold text-violet-700" title={r.specialReason}>{r.specialApproval ? "Đã duyệt đặc biệt" : "Cần duyệt đặc biệt"}</div>}</td>
+                              <td className="px-3 py-3 text-gray-600">{r.className}</td>
+                              <td className="px-3 py-3"><span className="px-2 py-0.5 rounded-full text-[10px] font-bold text-white whitespace-nowrap" style={{ backgroundColor: badgeColor(sub?.color) }}>{r.subjectName}</span></td>
+                              <td className="px-3 py-3 text-gray-600 text-xs whitespace-nowrap">{r.period || "-"}</td>
+                              <td className="px-3 py-3 text-gray-700 min-w-[180px] max-w-[280px]">
+                                <div className="line-clamp-2" title={r.equipment}>{r.equipment}</div>
+                                {r.notes && <div className="text-[11px] text-gray-500 truncate" title={r.notes}>Ghi chú: {r.notes}</div>}
+                              </td>
+                              <td className="px-3 py-3 text-gray-600 whitespace-nowrap text-xs">{r.borrowDate}</td>
+                              <td className="px-3 py-3 text-gray-600 whitespace-nowrap text-xs">{r.returnDate}</td>
+                              <td className="px-3 py-3"><StatusBadge r={r} small />
+                                {r.returnReport && (r.returnReport.items.length > 0 || r.returnReport.lateDays > 0) && (
+                                  <div className="text-[10px] text-rose-600 mt-1 whitespace-nowrap" title={r.returnReport.note || undefined}>
+                                    {[r.returnReport.lateDays > 0 && `trễ ${r.returnReport.lateDays} ngày`, r.returnReport.items.some((x) => x.damaged) && `hỏng ${r.returnReport.items.reduce((a, x) => a + x.damaged, 0)}`, r.returnReport.items.some((x) => x.lost) && `mất ${r.returnReport.items.reduce((a, x) => a + x.lost, 0)}`].filter(Boolean).join(" · ")}
+                                  </div>
+                                )}
+                              </td>
+                              <td className="px-3 py-3">
+                                <div className="flex gap-1.5">{renderActions(r)}</div>
+                              </td>
+                            </tr>
+                          )
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                  <div className="sm:hidden p-3 space-y-2">
+                    {shownRecords.map((r) => (
+                      <div key={r.id} className={`rounded-xl border border-gray-200 p-3 space-y-1.5 ${isOverdue(r) ? "bg-rose-50/50" : "bg-white"}`}>
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="font-bold text-gray-900 text-sm">{r.teacherName}</div>
+                          <StatusBadge r={r} small />
+                        </div>
+                        <div className="text-xs text-gray-600">{[r.className, r.subjectName, r.code].filter(Boolean).join(" · ")}</div>
+                        <div className="text-xs text-gray-500">Mượn: {r.borrowDate}{r.period ? ` · ${r.period}` : ""} · Trả: {r.returnDate}</div>
+                        <div className="text-xs text-gray-700">{r.equipment}{r.notes && <span className="block text-[11px] text-gray-500">Ghi chú: {r.notes}</span>}</div>
+                        <div className="flex flex-wrap gap-1.5 pt-1">{renderActions(r)}</div>
+                      </div>
+                    ))}
+                  </div>
+                  {records.length > recordLimit && (
+                    <div className="p-3 border-t border-gray-100 text-center">
+                      <button onClick={() => setRecordLimit((n) => n + 20)} className="px-4 py-2 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-xs font-semibold text-[#1a3670]">
+                        Xem thêm {Math.min(20, records.length - recordLimit)} phiếu (còn {records.length - recordLimit})
+                      </button>
+                    </div>
+                  )}
+                </>
+              )
+            })()}
           </div>
         )}
 

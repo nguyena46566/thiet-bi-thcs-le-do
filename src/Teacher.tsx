@@ -182,6 +182,7 @@ export function BorrowPage({ go, preset, onDone }: { go: (p: string) => void; pr
     return () => clearTimeout(t)
   }, [user, from, to, useSlots.join(",")]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  const [errField, setErrField] = useState<"" | "subject" | "class" | "slots" | "picked">("")
   const shown = useMemo(() => {
     const f = fold(q.trim())
     return (avail || []).filter((e) => (filter === "all" || f || e.subjectId === subjectId) && (!f || fold(`${e.name} ${e.topic || ""}`).includes(f)))
@@ -208,13 +209,23 @@ export function BorrowPage({ go, preset, onDone }: { go: (p: string) => void; pr
     </div></main>
   )
 
+  const focusErr = (f: "subject" | "class" | "slots" | "picked", msg: string, id: string) => {
+    setErrField(f)
+    setError(msg)
+    const el = document.getElementById(id)
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "center" })
+      el.focus({ preventScroll: true })
+    }
+  }
   const submit = async () => {
     setError("")
-    if (!subjectId) return setError("Chọn môn học")
-    if (!className.trim()) return setError("Nhập lớp")
-    if (mode === "day" && !slots.length) return setError("Chọn ít nhất một tiết")
+    setErrField("")
+    if (!subjectId) return focusErr("subject", "Chọn môn học", "b-subject")
+    if (!className.trim()) return focusErr("class", "Nhập lớp", "b-class")
+    if (mode === "day" && !slots.length) return focusErr("slots", "Chọn ít nhất một tiết", "b-slots")
     if (mode === "long" && (!longTo || longTo < date)) return setError("Chọn ngày trả sau ngày mượn")
-    if (!picked.length) return setError("Chọn ít nhất một thiết bị")
+    if (!picked.length) return focusErr("picked", "Chọn ít nhất một thiết bị", "b-equip")
     const over = picked.find(([id, n]) => { const a = avail?.find((x) => x.id === id); return a && n > a.available })
     if (over) return setError(`“${nameOf(over[0])}” chỉ còn ${avail?.find((x) => x.id === over[0])?.available} trong thời gian này`)
     const items: BorrowItem[] = picked.map(([equipmentId, quantity]) => ({ equipmentId, quantity }))
@@ -225,7 +236,7 @@ export function BorrowPage({ go, preset, onDone }: { go: (p: string) => void; pr
       setDone(r)
     } catch (e) { setError(e instanceof Error ? e.message : "Có lỗi xảy ra") } finally { setBusy(false) }
   }
-  const SlotBtn = ({ s }: { s: string }) => <button type="button" onClick={() => toggleSlot(s)} aria-pressed={slots.includes(s)} className={`w-10 h-10 rounded-lg text-sm font-semibold border ${slots.includes(s) ? "bg-[#1a3670] text-white border-[#1a3670]" : "bg-white border-gray-200 hover:border-[#1a3670]"}`}>{s.slice(1)}</button>
+  const SlotBtn = ({ s }: { s: string }) => <button type="button" onClick={() => { toggleSlot(s); if (errField === "slots") setErrField("") }} aria-pressed={slots.includes(s)} className={`w-10 h-10 rounded-lg text-sm font-semibold border ${slots.includes(s) ? "bg-[#1a3670] text-white border-[#1a3670]" : "bg-white border-gray-200 hover:border-[#1a3670]"}`}>{s.slice(1)}</button>
   const recent = mineAll.filter((r) => r.items?.length).slice(0, 8)
 
   return (
@@ -242,10 +253,10 @@ export function BorrowPage({ go, preset, onDone }: { go: (p: string) => void; pr
                 {mode === "long" ? <div><label className={label} htmlFor="b-to">Đến ngày</label><input id="b-to" type="date" className={field} value={longTo} onChange={(e) => setLongTo(e.target.value)} />
                   <div className="flex gap-1.5 mt-1.5">{([["week", "Hết tuần"], ["month", "Hết tháng"], ["term", "Hết học kỳ"]] as const).map(([k, l]) => <button key={k} type="button" onClick={() => preset2(k)} className="px-2 py-1 rounded-md bg-gray-100 text-xs font-medium hover:bg-gray-200">{l}</button>)}</div></div>
                   : <div><span className={label}>Tiết</span>
-                    <div className="space-y-1.5"><div className="flex flex-wrap items-center gap-1.5"><span className="w-11 text-xs text-gray-500">Sáng</span>{MORNING.map((s) => <SlotBtn key={s} s={s} />)}</div>
+                    <div id="b-slots" tabIndex={-1} aria-invalid={errField === "slots" ? "true" : undefined} className={`space-y-1.5 rounded-xl p-1 -m-1 border ${errField === "slots" ? "border-red-400" : "border-transparent"}`}><div className="flex flex-wrap items-center gap-1.5"><span className="w-11 text-xs text-gray-500">Sáng</span>{MORNING.map((s) => <SlotBtn key={s} s={s} />)}</div>
                       <div className="flex flex-wrap items-center gap-1.5"><span className="w-11 text-xs text-gray-500">Chiều</span>{AFTERNOON.map((s) => <SlotBtn key={s} s={s} />)}</div></div></div>}
-                <div><label className={label} htmlFor="b-subject">Môn</label><select id="b-subject" className={field} value={subjectId} onChange={(e) => setSubjectId(e.target.value)}><option value="">Chọn môn…</option>{SUBJECTS.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></div>
-                <div><label className={label} htmlFor="b-class">Lớp</label><input id="b-class" className={field} value={className} placeholder="VD: 8A1" onChange={(e) => setClassName(e.target.value)} /></div>
+                <div><label className={label} htmlFor="b-subject">Môn</label><select id="b-subject" aria-invalid={errField === "subject" ? "true" : undefined} className={`${field} ${errField === "subject" ? "border-red-400" : ""}`} value={subjectId} onChange={(e) => { setSubjectId(e.target.value); if (errField === "subject") setErrField("") }}><option value="">Chọn môn…</option>{SUBJECTS.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></div>
+                <div><label className={label} htmlFor="b-class">Lớp</label><input id="b-class" aria-invalid={errField === "class" ? "true" : undefined} className={`${field} ${errField === "class" ? "border-red-400" : ""}`} value={className} placeholder="VD: 8A1" onChange={(e) => { setClassName(e.target.value); if (errField === "class") setErrField("") }} /></div>
                 <div><label className={label} htmlFor="b-ppct">Tiết PPCT (không bắt buộc)</label><input id="b-ppct" className={field} value={periodPPCT} placeholder="VD: Tiết 24" onChange={(e) => setPeriodPPCT(e.target.value)} /></div>
                 <div><label className={label} htmlFor="b-lesson">Tên bài (không bắt buộc)</label><input id="b-lesson" className={field} value={lessonName} onChange={(e) => setLessonName(e.target.value)} /></div>
                 <div><span className={label}>Mục đích</span><div className="flex gap-2">{["Thực hành", "Biểu diễn"].map((u) => <button key={u} type="button" onClick={() => setUsageType(u)} aria-pressed={usageType === u} className={`flex-1 py-2.5 rounded-xl text-sm font-medium border ${usageType === u ? "border-[#1a3670] bg-[#1a3670]/5 text-[#1a3670]" : "border-gray-200"}`}>{u}</button>)}</div></div>
@@ -253,7 +264,7 @@ export function BorrowPage({ go, preset, onDone }: { go: (p: string) => void; pr
               </div>
             </section>
 
-            <section className={card}>
+            <section id="b-equip" tabIndex={-1} aria-invalid={errField === "picked" ? "true" : undefined} className={`${card} ${errField === "picked" ? "border-red-400" : ""}`}>
               <div className="px-5 pt-4 pb-3 border-b border-gray-100 space-y-2">
                 <h2 className="font-semibold text-gray-900">Chọn thiết bị</h2>
                 <div className="flex flex-wrap gap-2">
@@ -270,7 +281,7 @@ export function BorrowPage({ go, preset, onDone }: { go: (p: string) => void; pr
                       <div className="flex-1 min-w-0"><div className="text-sm font-medium text-gray-900">{e.name}</div><div className="text-xs text-gray-500">{filter === "all" || q ? `${SUBJECTS.find((s) => s.id === e.subjectId)?.name || ""} · ` : ""}{out ? (e.kind === "Hóa chất" ? "Hết hoặc quá hạn" : "Đã hết trong thời gian này") : `Còn ${e.available}${e.unit ? ` ${e.unit.toLowerCase()}` : ""}`}</div></div>
                       <div className="flex items-center gap-1.5">
                         {n > 0 && <><button onClick={() => setN(e.id, n - 1)} aria-label={`Bớt ${e.name}`} className="w-8 h-8 rounded-lg border border-gray-200 text-lg leading-none">−</button><span className="w-6 text-center text-sm font-semibold">{n}</span></>}
-                        <button disabled={out || n >= e.available} onClick={() => setN(e.id, n + 1)} aria-label={`Thêm ${e.name}`} className="w-8 h-8 rounded-lg bg-[#1a3670] text-white text-lg leading-none disabled:bg-gray-300">+</button>
+                        <button disabled={out || n >= e.available} onClick={() => { setN(e.id, n + 1); if (errField === "picked") setErrField("") }} aria-label={`Thêm ${e.name}`} className="w-8 h-8 rounded-lg bg-[#1a3670] text-white text-lg leading-none disabled:bg-gray-300">+</button>
                       </div>
                     </li>
                   )

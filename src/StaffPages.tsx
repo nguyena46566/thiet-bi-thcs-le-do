@@ -144,7 +144,7 @@ export function SysadminPage({ go }: { go: (p: string) => void }) {
               <li className="flex justify-between"><span>Sao lưu mã hóa</span><strong>{d.backupEncrypted ? "Có" : "Chưa (đặt BACKUP_KEY)"}</strong></li>
               <li className="flex justify-between"><span>Đăng nhập 24 giờ</span><strong>{d.logins24h.ok} thành công · {d.logins24h.failed} lỗi</strong></li>
               <li className="flex justify-between"><span>Máy chủ đã chạy</span><strong>{d.uptimeMinutes} phút</strong></li>
-              <li className="flex justify-between"><span>Tài khoản: hoạt động · khóa · chờ duyệt</span><strong>{d.users.active} · {d.users.locked} · {d.users.pending}</strong></li>
+              <li className="flex justify-between"><span>Tài khoản: hoạt động · khóa · chờ duyệt</span><strong className="whitespace-nowrap ml-2">{d.users.active} · {d.users.locked} · {d.users.pending}</strong></li>
             </ul>
           </section>
         </div>
