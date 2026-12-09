@@ -6,6 +6,7 @@ import { fetchMyRecords, createRecord, deleteRecord, fetchAvailable, fetchRoomsA
 import { useAuth } from "./AuthContext"
 import { SUBJECTS } from "./subjects"
 import { DashboardGrid, StatCard } from "@/Dashboard"
+import { EqImg } from "@/EqImage"
 
 const card = "bg-white rounded-2xl border border-gray-200/80"
 const field = "w-full border border-gray-200 rounded-xl px-3.5 py-2.5 text-[15px] focus:outline-none focus:ring-2 focus:ring-[#1a3670]/50 focus:border-[#1a3670] bg-white"
@@ -306,6 +307,7 @@ export function BorrowPage({ go, preset, onDone }: { go: (p: string) => void; pr
                   const n = qty[e.id] || 0, out = e.available <= 0
                   return (
                     <li key={e.id} className={`px-5 py-2.5 flex items-center gap-3 ${out ? "opacity-50" : ""}`}>
+                      <EqImg name={e.name} imageUrl={(e as { imageUrl?: string }).imageUrl} size={40} />
                       <div className="flex-1 min-w-0"><div className="text-sm font-medium text-gray-900">{e.name}</div><div className="text-xs text-gray-500">{filter === "all" || q ? `${SUBJECTS.find((s) => s.id === e.subjectId)?.name || ""} · ` : ""}{out ? (e.kind === "Hóa chất" ? "Hết hoặc quá hạn" : "Đã hết trong thời gian này") : `Còn ${e.available}${e.unit ? ` ${e.unit.toLowerCase()}` : ""}`}</div></div>
                       <div className="flex items-center gap-1.5">
                         {n > 0 && <><button onClick={() => setN(e.id, n - 1)} aria-label={`Bớt ${e.name}`} className="w-8 h-8 rounded-lg border border-gray-200 text-lg leading-none">−</button><span className="w-6 text-center text-sm font-semibold">{n}</span></>}

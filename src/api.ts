@@ -274,6 +274,7 @@ export async function sendChat(
 export interface Equipment {
   id: string;
   name: string;
+  imageUrl?: string;
   subjectId: string;
   grades: number[];
   keywords: string[];

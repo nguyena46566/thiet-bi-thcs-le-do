@@ -1,5 +1,6 @@
 // Đối chiếu danh mục thiết bị dạy học tối thiểu (Thông tư 38/2021, sửa đổi bởi Thông tư 26/2023) với kho của trường
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { EqImg } from "@/EqImage"
 import { fetchMinlist, saveMinSettings, linkMinItem, deleteMinItem, importMinlist, reseedMinlist, fetchInventory, fold, setMinSiteState, bulkMinlist, autoLinkMinlist, type MinItem, type MinSettings, type Equipment } from "@/api"
 import { exportExcel, printDoc } from "./Operations"
 
@@ -161,7 +162,7 @@ export function MinlistTab({ subjects: siteSubjects }: { subjects: { id: string;
                 <td className="px-3 py-2 min-w-[220px]"><div className="font-medium text-gray-900">{i.name}</div>
                   <div className="text-[11px] text-gray-500">{[i.grades.length ? `Lớp ${i.grades.join(", ")}` : "", i.note].filter(Boolean).join(" · ")}</div>
                   {i.amendedBy && <div className="text-[11px] font-semibold text-amber-800 bg-amber-50 rounded px-1.5 py-0.5 mt-0.5 inline-block" title={i.amendedBy}>Sửa đổi theo TT 26/2023</div>}
-                  {i.linkedEquipmentIds.length > 0 && <div className="text-[11px] text-[#1a3670]">↳ {i.linkedEquipmentIds.map((id) => inv.find((e) => e.id === id)?.name || id).join("; ")}</div>}</td>
+                  {i.linkedEquipmentIds.length > 0 && <div className="mt-1 space-y-1">{i.linkedEquipmentIds.map((id) => { const eq = inv.find((e) => e.id === id); return <div key={id} className="flex items-center gap-2 text-[11px] text-[#1a3670]"><EqImg name={eq?.name || id} imageUrl={eq?.imageUrl} size={40} /><span>↳ {eq?.name || id}</span></div> })}</div>}</td>
                 <td className="px-3 py-2 text-xs">{target(i)}</td>
                 <td className="px-3 py-2 text-xs">{i.unit}</td>
                 <td className="px-3 py-2 text-xs whitespace-nowrap">{normText(i)}</td>

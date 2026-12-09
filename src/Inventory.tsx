@@ -1,4 +1,5 @@
 // Phân hệ kho thiết bị (đợt 1): kho, nhập kho, trả thiết bị (hỏng/mất), điểm thi đua
+import { EqImg, EQ_IMAGES } from "@/EqImage"
 import { badgeColor } from "./subjects"
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import {
@@ -188,6 +189,20 @@ function EquipmentForm({ initial, subjects, onClose, onSaved }: { initial: Parti
           <div><label className={label}>Đơn giá (đồng)</label>{num("unitPrice")}</div>
         </div>
         <div>
+          <label className={label}>Ảnh minh họa</label>
+          <div className="grid grid-cols-9 gap-1.5 max-h-36 overflow-y-auto p-1.5 border border-gray-200 rounded-xl bg-gray-50/50">
+            {EQ_IMAGES.map((url) => {
+              const active = (f.imageUrl || "/thiet-bi/mac-dinh.webp") === url
+              return (
+                <button key={url} type="button" onClick={() => setF({ ...f, imageUrl: url })} title={url.replace("/thiet-bi/", "").replace(".webp", "")}
+                  className={`p-0.5 rounded-lg border-2 transition ${active ? "border-blue-600 bg-blue-50" : "border-transparent hover:border-gray-300"}`}>
+                  <img src={url} alt="" loading="lazy" className="w-8 h-8 rounded object-cover" />
+                </button>
+              )
+            })}
+          </div>
+        </div>
+        <div>
           <span className={label}>Khối lớp sử dụng</span>
           <div className="flex gap-3">{[6, 7, 8, 9].map((g) => (
             <label key={g} className="flex items-center gap-1.5 text-sm"><input type="checkbox" checked={(f.grades || []).includes(g)} onChange={(e) => setF({ ...f, grades: e.target.checked ? [...(f.grades || []), g].sort() : (f.grades || []).filter((x) => x !== g) })} />Lớp {g}</label>
@@ -309,11 +324,14 @@ export function InventoryTab({ subjects }: { subjects: Subject[] }) {
                   return (
                     <tr key={e.id} className="hover:bg-gray-50/60">
                       <td className="px-3 py-2.5 text-[11px] text-gray-500 font-mono whitespace-nowrap">{e.id}</td>
-                      <td className="px-3 py-2.5 font-medium text-gray-900 min-w-[200px]">{e.name}
+                      <td className="px-3 py-2.5 font-medium text-gray-900 min-w-[200px]">
+                        <div className="flex items-center gap-2.5">
+                          <EqImg name={e.name} imageUrl={e.imageUrl} size={40} />
+                          <div>{e.name}
                         {e.kind && e.kind !== "Thiết bị" && <span className="ml-1.5 px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 align-middle">{e.kind}</span>}
                         {e.expired && <span className="ml-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-red-100 text-red-700 align-middle">Hết hạn</span>}
                         {e.highValue && <span className="ml-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-violet-100 text-violet-700 align-middle">Giá trị cao</span>}
-                        {(e.grades?.length || e.expiry) ? <span className="block text-[11px] text-gray-500">{[e.grades?.length ? `Lớp ${e.grades.join(", ")}` : "", e.expiry ? `hạn ${e.expiry}` : ""].filter(Boolean).join(" · ")}</span> : null}</td>
+                        {(e.grades?.length || e.expiry) ? <span className="block text-[11px] text-gray-500">{[e.grades?.length ? `Lớp ${e.grades.join(", ")}` : "", e.expiry ? `hạn ${e.expiry}` : ""].filter(Boolean).join(" · ")}</span> : null}</div></div></td>
                       <td className="px-3 py-2.5"><span className="px-2 py-0.5 rounded-full text-[10px] font-bold text-white whitespace-nowrap" style={{ backgroundColor: badgeColor(s?.color) }}>{s?.name}</span></td>
                       <td className="px-3 py-2.5 text-xs text-gray-500">{e.unit || ""}</td>
                       <td className="px-3 py-2.5 font-semibold text-green-700">{e.qtyGood}</td>

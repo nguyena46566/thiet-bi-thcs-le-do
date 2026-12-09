@@ -1,5 +1,6 @@
 // Kiểm kê, bảo trì, báo cáo tổng hợp, nhãn QR và trang chi tiết thiết bị
 import { useCallback, useEffect, useMemo, useState } from "react"
+import { EqImg } from "@/EqImage"
 import {
   fetchAudits, startAudit, fetchAudit, saveAudit, finishAudit, cancelAudit,
   fetchInventory, fetchMaintenance, createMaintenance, completeMaintenance, fetchReport, fetchEquipmentDetail,
@@ -517,9 +518,14 @@ export function EquipmentPage({ id, isAdmin, loggedIn, login, onBorrow, goHome }
   return wrap(
     <>
       <div className={`${card} p-5 mb-4`}>
-        <div className="text-xs text-gray-500 mb-1">{d.subjectName}{e.grades?.length ? ` · lớp ${e.grades.join(", ")}` : ""}</div>
-        <h1 className="text-xl font-extrabold text-[#1a3670] mb-2">{e.name}</h1>
-        <p className="text-sm text-gray-600 mb-4">Vị trí: {e.location || "chưa ghi"}</p>
+        <div className="flex items-start gap-4 mb-4">
+          <EqImg name={e.name} imageUrl={e.imageUrl} size={96} className="rounded-2xl" />
+          <div className="min-w-0 flex-1">
+            <div className="text-xs text-gray-500 mb-1">{d.subjectName}{e.grades?.length ? ` · lớp ${e.grades.join(", ")}` : ""}</div>
+            <h1 className="text-xl font-extrabold text-[#1a3670] mb-1">{e.name}</h1>
+            <p className="text-sm text-gray-600">Vị trí: {e.location || "chưa ghi"}</p>
+          </div>
+        </div>
         <div className="grid grid-cols-4 gap-2 text-center mb-4">
           {[["Tốt", e.qtyGood, "text-green-700"], ["Hỏng", e.qtyBroken, "text-amber-700"], ["Đang sửa", e.qtyRepair, "text-amber-700"], ["Mất", e.qtyLost, "text-rose-700"]].map(([l, v, c]) => (
             <div key={String(l)} className="bg-gray-50 rounded-xl py-2"><div className={`text-xl font-bold ${c}`}>{v}</div><div className="text-[11px] text-gray-500">{l}</div></div>

@@ -127,6 +127,10 @@ function validateEquipment(b, partial = false) {
   }
   if (b.shared !== undefined || !partial) out.shared = !!b.shared; // thiết bị dùng chung nhiều môn
   if (b.note !== undefined || !partial) out.note = str(b.note, 300);
+  if (b.imageUrl !== undefined || !partial) {
+    const u = str(b.imageUrl, 300);
+    out.imageUrl = u && u.startsWith("/thiet-bi/") ? u : "";
+  }
   if (b.grades !== undefined || !partial) out.grades = (Array.isArray(b.grades) ? b.grades : []).map(Number).filter((g) => g >= 6 && g <= 9);
   if (b.keywords !== undefined || !partial) {
     const kw = Array.isArray(b.keywords) ? b.keywords : String(b.keywords || "").split(",");
