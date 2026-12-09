@@ -79,7 +79,11 @@ export function landingOf(su) {
   if (su.isHead) return "to-truong";
   return "";
 }
-const publicUser = ({ passwordHash, ...u }) => u;
+const publicUser = ({ passwordHash, avatarData, avatarMime, ...u }) => ({
+  ...u,
+  avatar: avatarData ? `/api/users/${u.id}/avatar?v=${u.avatarAt || 1}` : (u.avatar || null),
+  hasAvatar: !!avatarData,
+});
 const refreshPrincipal = () => setPrincipalActive([...cache.values()].some((u) => u.status === "active" && (u.roles || []).includes("principal") && !(u.test && !testAccountsEnabled())));
 
 async function save(u) {
