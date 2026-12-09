@@ -68,7 +68,7 @@ export function registerPrivacyRoutes(app, { requireAuth, requireAdmin, wrap }) 
     const proposals = (await db.collection("proposals").all()).filter((p) => p.userId === s.id);
     const requests = (await reqCol().all()).filter((r) => r.userId === s.id);
     res.json({
-      user: { id: s.id, name: s.name, email: s.email, username: u?.username || "", phone: u?.phone || "", position: u?.position || "", roles: s.roles || [], roleNames: (s.roles || []).map((r) => ROLES[r] || r),
+      user: { id: s.id, name: s.name, email: s.email, avatar: s.avatar || null, username: u?.username || "", phone: u?.phone || "", position: u?.position || "", roles: s.roles || [], roleNames: (s.roles || []).map((r) => ROLES[r] || r),
         group: s.group || "", authType: s.authType || "google", createdAt: u?.createdAt || null, lastLoginAt: u?.lastLoginAt || null, approvedBy: u?.approvedBy || "" },
       consent: u?.consent || null, privacyVersion: PRIVACY_VERSION,
       stats: { records: records.length, borrowing: records.filter((r) => r.status === "Mượn").length, pending: records.filter((r) => r.status === "Chờ duyệt").length, proposals: proposals.length },

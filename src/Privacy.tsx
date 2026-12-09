@@ -1,6 +1,7 @@
 // Dữ liệu cá nhân: thông báo xử lý dữ liệu, đồng ý, hồ sơ của tôi, khách vãng lai, yêu cầu về dữ liệu
 import { useCallback, useEffect, useState } from "react"
 import { Avatar } from "@/Avatar"
+import { fetchCurrentUser } from "@/api"
 import {
   fetchPrivacyMeta, giveConsent, fetchMyProfile, updateMyProfile, sendDataRequest, fetchDataRequests, handleDataRequest,
   guestSelfCheckIn, fetchGuestSlip, fetchMyLogins, type LoginEntry, fetchGuests, addGuest, checkoutGuest, anonymizeGuest,
@@ -103,6 +104,7 @@ export function ConsentGate() {
 // HỒ SƠ CỦA TÔI
 // ===================================================================
 export function ProfilePage({ go }: { go: (p: string) => void }) {
+  const { setLoggedIn } = useAuth()
   const { user, login } = useAuth()
   const meta = useMeta()
   const [p, setP] = useState<MyProfile | null>(null)
@@ -161,12 +163,13 @@ export function ProfilePage({ go }: { go: (p: string) => void }) {
                     await act(async () => {
                       const r = await fetch("/api/me/avatar", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ dataUrl }) })
                       if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "Lỗi tải ảnh")
+                      const u = await fetchCurrentUser(); if (u) setLoggedIn(u)
                     }, "Đã cập nhật ảnh đại diện")
                   }
                   img.src = url
                 }} />
               </label>
-              {(p.user as { avatar?: string | null }).avatar && <button type="button" onClick={() => act(async () => { const r = await fetch("/api/me/avatar", { method: "DELETE" }); if (!r.ok) throw new Error("Lỗi xóa ảnh") }, "Đã xóa ảnh đại diện")} className={btnGhost}>Xóa ảnh</button>}
+              {(p.user as { avatar?: string | null }).avatar && <button type="button" onClick={() => act(async () => { const r = await fetch("/api/me/avatar", { method: "DELETE" }); if (!r.ok) throw new Error("Lỗi xóa ảnh"); const u = await fetchCurrentUser(); if (u) setLoggedIn(u) }, "Đã xóa ảnh đại diện")} className={btnGhost}>Xóa ảnh</button>}
             </div>
           </div>
           <div className="flex justify-end mt-4"><button onClick={() => act(() => updateMyProfile(f), "Đã lưu thông tin")} className={btnPrimary}>Lưu thông tin</button></div>
