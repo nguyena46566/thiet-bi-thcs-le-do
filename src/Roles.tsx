@@ -1,6 +1,7 @@
 // Đăng nhập, chờ duyệt, trang Ban giám hiệu, trang tổ trưởng, quản lý người dùng
 import logoImg from "@/imports/Logo.jpg"
 import { useCallback, useEffect, useMemo, useState } from "react"
+import { Avatar } from "@/Avatar"
 import {
   fetchAuthOptions, loginPassword, registerAccount, changeMyPassword, fetchUsers, approveUser, rejectUser, updateUser, createUser, resetUserPassword,
   fetchPrincipalOverview, fetchHeadOverview, confirmLoss, rejectLoss, decideProposal, updateRecordStatus, fold, decideDisposal, reviewProposal,
@@ -475,13 +476,14 @@ export function UsersTab() {
           <thead><tr className="bg-gray-50">{["Người dùng", "Đăng nhập", "Vai trò", "Tổ", "Trạng thái"].map((h) => <th key={h} className={th}>{h || <span className="sr-only">Thao tác</span>}</th>)}</tr></thead>
           <tbody className="divide-y divide-gray-50">{others.slice(0, limit).map((u) => (
             <tr key={u.id} className={u.status === "locked" ? "bg-gray-50 [&_.font-medium]:text-gray-500" : ""}>
-              <td className="px-3 py-2.5 min-w-[180px]"><div className="font-medium text-gray-900">{u.name}{u.test && <span className="ml-1 text-[10px] font-bold text-amber-700">THỬ NGHIỆM</span>}{u.id === me?.id && <span className="ml-1 text-[10px] text-gray-500">(bạn)</span>}</div><div className="text-xs text-gray-500">{u.email}</div></td>
+              <td className="px-3 py-2.5 min-w-[180px]"><div className="flex items-center gap-2.5"><Avatar user={u} size={32} /><div><div className="font-medium text-gray-900">{u.name}{u.test && <span className="ml-1 text-[10px] font-bold text-amber-700">THỬ NGHIỆM</span>}{u.id === me?.id && <span className="ml-1 text-[10px] text-gray-500">(bạn)</span>}</div><div className="text-xs text-gray-500">{u.email}</div></div></div></td>
               <td className="px-3 py-2.5 text-xs whitespace-nowrap">{u.authType === "google" ? "Google" : <>Mật khẩu · <span className="font-mono">{u.username}</span></>}<div className="text-gray-500">{u.lastLoginAt ? `lần cuối ${vnTime(u.lastLoginAt)}` : "chưa đăng nhập"}</div></td>
               <td className="px-3 py-2.5 min-w-[330px]">{roleBoxes(u.roles, (roles) => act(() => updateUser(u.id, { roles }), "Đã cập nhật vai trò"), u.name)}</td>
               <td className="px-3 py-2.5">{u.roles.includes("head") ? groupSel(u.group || "", (group) => act(() => updateUser(u.id, { group }), "Đã cập nhật tổ")) : <span className="text-xs text-gray-300">—</span>}</td>
 
               <td className="px-3 py-2.5 whitespace-nowrap"><div className="flex flex-col items-start gap-1"><span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${u.status === "active" ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700"}`}>{u.status === "active" ? "Hoạt động" : "Đã khóa"}</span>
                 {u.authType === "password" && <button onClick={() => { const p = prompt(`Mật khẩu mới cho ${u.name} (≥ 8 ký tự):`, ""); if (p) act(() => resetUserPassword(u.id, p), "Đã đặt lại mật khẩu") }} className="text-xs font-semibold text-[#1a3670] hover:underline">Đặt lại mật khẩu</button>}
+                {u.avatar && <button onClick={() => act(async () => { const r = await fetch(`/api/users/${encodeURIComponent(u.id)}/avatar`, { method: "DELETE" }); if (!r.ok) throw new Error("Lỗi xóa ảnh") }, "Đã xóa ảnh đại diện")} className="text-xs font-semibold text-gray-500 hover:text-red-600">Xóa ảnh</button>}
                 <button onClick={() => act(() => updateUser(u.id, { status: u.status === "active" ? "locked" : "active" }), u.status === "active" ? "Đã khóa tài khoản" : "Đã mở khóa")} className="text-xs font-semibold text-gray-500 hover:text-red-600">{u.status === "active" ? "Khóa" : "Mở khóa"}</button>
               </div></td>
             </tr>

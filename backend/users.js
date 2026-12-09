@@ -57,7 +57,7 @@ export function sessionUser(u) {
   const roles = [...new Set([...(u.roles || []), ...(envAdmin ? ["sysadmin", "equipment"] : []), ...(envPrincipal ? ["principal"] : [])])];
   const isPrincipal = roles.includes("principal"), isSysadmin = roles.includes("sysadmin"), isEquipment = roles.includes("equipment"), isLibrarian = roles.includes("librarian");
   return {
-    id: u.id, email: u.email || "", name: u.name, avatar: u.avatar || null, roles, group: u.group || "",
+    id: u.id, email: u.email || "", name: u.name, avatar: u.avatarData ? `/api/users/${u.id}/avatar?v=${u.avatarAt || 1}` : (u.avatar || null), roles, group: u.group || "",
     // isAdmin = quyền vào nghiệp vụ thiết bị: nhân viên thiết bị (làm) và Ban giám hiệu (xem, quyết định).
     // Quản trị hệ thống chỉ lo tài khoản, sao lưu, nhật ký; thủ thư chỉ làm thư viện: cả hai vào khu quản trị (isStaff) nhưng không có isAdmin.
     isAdmin: isEquipment || isPrincipal, isStaff: isSysadmin || isEquipment || isPrincipal || isLibrarian, isPrincipal, isSysadmin, isEquipment, isLibrarian, isHead: roles.includes("head"),
@@ -295,6 +295,51 @@ export function registerUserRoutes(app, { requireAuth, requireAdmin, wrap }) {
     if (!validPassword(req.body?.password)) return res.status(400).json({ error: "Mật khẩu mới tối thiểu 8 ký tự" });
     await save({ ...u, passwordHash: hashPassword(req.body.password) });
     res.json({ ok: true });
+  }));
+  // Ảnh đại diện (lưu trong DB, chỉ nhận webp/jpeg/png <= 100 KB)
+  const detectImageMime = (buf) => {
+    if (!Buffer.isBuffer(buf) || buf.length < 12) return null;
+    if (buf.subarray(0, 4).toString("ascii") === "RIFF" && buf.subarray(8, 12).toString("ascii") === "WEBP") return "image/webp";
+    if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return "image/jpeg";
+    if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) return "image/png";
+    return null;
+  };
+  app.put("/api/me/avatar", requireAuth, wrap(async (req, res) => {
+    const raw = String(req.body?.dataUrl || "");
+    const m = /^data:image\/(?:webp|jpeg|png);base64,([A-Za-z0-9+/=]+)$/.exec(raw);
+    if (!m) return res.status(400).json({ error: "Định dạng ảnh không hợp lệ (chỉ nhận WebP, JPEG, PNG)" });
+    const buf = Buffer.from(m[1], "base64");
+    if (buf.length > 100 * 1024) return res.status(400).json({ error: "Ảnh vượt quá 100 KB" });
+    const mime = detectImageMime(buf);
+    if (!mime) return res.status(400).json({ error: "Không giải mã được tệp ảnh" });
+    const u = cache.get(req.session.user.id);
+    if (!u) return res.status(404).json({ error: "Không tìm thấy tài khoản" });
+    const avatarAt = Date.now();
+    await save({ ...u, avatarData: buf.toString("base64"), avatarMime: mime, avatarAt });
+    res.json({ ok: true, avatar: `/api/users/${u.id}/avatar?v=${avatarAt}` });
+  }));
+  app.delete("/api/me/avatar", requireAuth, wrap(async (req, res) => {
+    const u = cache.get(req.session.user.id);
+    if (!u) return res.status(404).json({ error: "Không tìm thấy tài khoản" });
+    const { avatarData: _a, avatarMime: _m, avatarAt: _t, ...rest } = u;
+    await save({ ...rest, avatar: null });
+    res.json({ ok: true });
+  }));
+  app.delete("/api/users/:id/avatar", requireSysadmin, wrap(async (req, res) => {
+    const u = cache.get(req.params.id);
+    if (!u) return res.status(404).json({ error: "Không tìm thấy tài khoản" });
+    const { avatarData: _a, avatarMime: _m, avatarAt: _t, ...rest } = u;
+    await save({ ...rest, avatar: null });
+    await log("Xóa ảnh đại diện", u, req.session.user);
+    res.json({ ok: true });
+  }));
+  app.get("/api/users/:id/avatar", requireAuth, wrap(async (req, res) => {
+    const u = cache.get(req.params.id);
+    if (!u || !u.avatarData) return res.status(404).end();
+    const buf = Buffer.from(u.avatarData, "base64");
+    res.setHeader("Content-Type", u.avatarMime || "image/webp");
+    res.setHeader("Cache-Control", "private, max-age=300");
+    res.send(buf);
   }));
 }
 

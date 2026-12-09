@@ -1,5 +1,6 @@
 // Dữ liệu cá nhân: thông báo xử lý dữ liệu, đồng ý, hồ sơ của tôi, khách vãng lai, yêu cầu về dữ liệu
 import { useCallback, useEffect, useState } from "react"
+import { Avatar } from "@/Avatar"
 import {
   fetchPrivacyMeta, giveConsent, fetchMyProfile, updateMyProfile, sendDataRequest, fetchDataRequests, handleDataRequest,
   guestSelfCheckIn, fetchGuestSlip, fetchMyLogins, type LoginEntry, fetchGuests, addGuest, checkoutGuest, anonymizeGuest,
@@ -33,7 +34,7 @@ function NoticeBody({ retention }: { retention: number }) {
         <p>Trường THCS Lê Độ quản lý website này và chịu trách nhiệm về dữ liệu cá nhân thu thập qua website. Người được nhà trường giao quản trị hệ thống là đầu mối tiếp nhận các yêu cầu về dữ liệu.</p>
       </S>
       <S t="2. Dữ liệu được thu thập">
-        <p><strong>Tài khoản:</strong> họ tên, email, ảnh đại diện (khi đăng nhập Google), tên đăng nhập, mật khẩu (chỉ lưu dạng mã hóa một chiều), số điện thoại và chức vụ nếu bạn tự khai, vai trò và tổ chuyên môn.</p>
+        <p><strong>Tài khoản:</strong> họ tên, email, ảnh đại diện (tùy chọn, chỉ người đã đăng nhập thấy), tên đăng nhập, mật khẩu (chỉ lưu dạng mã hóa một chiều), số điện thoại và chức vụ nếu bạn tự khai, vai trò và tổ chuyên môn.</p>
         <p><strong>Hoạt động:</strong> phiếu mượn – trả (lớp, tiết, bài dạy, thiết bị, tình trạng khi trả), điểm thi đua, đề xuất mua sắm, các thao tác nghiệp vụ và thời điểm đăng nhập.</p>
         <p><strong>Khách vãng lai:</strong> họ tên, đối tượng, đơn vị, số điện thoại (không bắt buộc), mục đích, nơi đến, giờ vào và giờ ra.</p>
         <p><strong>Trợ lý AI:</strong> nội dung câu hỏi bạn gõ vào khung trò chuyện. Không nhập thông tin cá nhân của học sinh vào trợ lý.</p>
@@ -139,6 +140,35 @@ export function ProfilePage({ go }: { go: (p: string) => void }) {
             <div><dt className="text-gray-500">Được duyệt bởi</dt><dd className="font-medium">{p.user.approvedBy || "—"}</dd></div>
             <div><dt className="text-gray-500">Đăng nhập gần nhất</dt><dd className="font-medium">{vnTime(p.user.lastLoginAt) || "—"}</dd></div>
           </dl>
+          <div className="flex items-center gap-3 mt-4 pt-4 border-t border-gray-100">
+            <Avatar user={p.user} size={56} />
+            <div className="flex flex-wrap gap-2">
+              <label className={`${btnGhost} cursor-pointer`}>
+                Đổi ảnh
+                <input type="file" accept="image/webp,image/jpeg,image/png" className="hidden" onChange={async (ev) => {
+                  const file = ev.target.files?.[0]; ev.target.value = ""
+                  if (!file) return
+                  const img = new Image()
+                  const url = URL.createObjectURL(file)
+                  img.onload = async () => {
+                    URL.revokeObjectURL(url)
+                    const s = Math.min(img.width, img.height)
+                    const c = document.createElement("canvas"); c.width = 256; c.height = 256
+                    const ctx = c.getContext("2d")!
+                    ctx.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, 256, 256)
+                    let q = 0.85, dataUrl = c.toDataURL("image/webp", q)
+                    while (dataUrl.length * 0.75 > 60 * 1024 && q > 0.3) { q -= 0.15; dataUrl = c.toDataURL("image/webp", q) }
+                    await act(async () => {
+                      const r = await fetch("/api/me/avatar", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ dataUrl }) })
+                      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "Lỗi tải ảnh")
+                    }, "Đã cập nhật ảnh đại diện")
+                  }
+                  img.src = url
+                }} />
+              </label>
+              {(p.user as { avatar?: string | null }).avatar && <button type="button" onClick={() => act(async () => { const r = await fetch("/api/me/avatar", { method: "DELETE" }); if (!r.ok) throw new Error("Lỗi xóa ảnh") }, "Đã xóa ảnh đại diện")} className={btnGhost}>Xóa ảnh</button>}
+            </div>
+          </div>
           <div className="flex justify-end mt-4"><button onClick={() => act(() => updateMyProfile(f), "Đã lưu thông tin")} className={btnPrimary}>Lưu thông tin</button></div>
         </section>
         <aside aria-label="Hoạt động và quyền riêng tư" className="min-w-0 lg:col-span-2 space-y-5">
