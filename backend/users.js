@@ -325,15 +325,13 @@ export function registerUserRoutes(app, { requireAuth, requireAdmin, wrap }) {
   app.delete("/api/me/avatar", requireAuth, wrap(async (req, res) => {
     const u = cache.get(req.session.user.id);
     if (!u) return res.status(404).json({ error: "Không tìm thấy tài khoản" });
-    const { avatarData: _a, avatarMime: _m, avatarAt: _t, ...rest } = u;
-    await save({ ...rest, avatar: null });
+    await save({ ...u, avatarData: "", avatarMime: "", avatarAt: 0, avatar: null });
     res.json({ ok: true });
   }));
   app.delete("/api/users/:id/avatar", requireSysadmin, wrap(async (req, res) => {
     const u = cache.get(req.params.id);
     if (!u) return res.status(404).json({ error: "Không tìm thấy tài khoản" });
-    const { avatarData: _a, avatarMime: _m, avatarAt: _t, ...rest } = u;
-    await save({ ...rest, avatar: null });
+    await save({ ...u, avatarData: "", avatarMime: "", avatarAt: 0, avatar: null });
     await log("Xóa ảnh đại diện", u, req.session.user);
     res.json({ ok: true });
   }));
