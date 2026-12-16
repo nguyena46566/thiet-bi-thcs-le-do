@@ -20,6 +20,7 @@ export function DashboardGrid({ children, className = "" }: { children: ReactNod
 export function StatCard({
   label,
   value,
+  loading = false,
   tone = "neutral",
   icon,
   href,
@@ -27,21 +28,27 @@ export function StatCard({
   onClick,
 }: {
   label: string
-  value: string | number
+  value?: string | number | null
+  loading?: boolean
   tone?: StatTone
   icon?: ReactNode
   href?: string
   sub?: string
   onClick?: () => void
 }) {
+  const isLoading = loading || value === undefined || value === null
   const cls =
     "group block w-full text-left bg-white rounded-2xl border border-gray-100 shadow-sm p-4 hover:border-[#1a3670]/35 hover:shadow transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1a3670]"
   const inner = (
     <div className="flex items-start justify-between gap-3">
       <div className="min-w-0">
         <div className="text-xs font-medium text-gray-500">{label}</div>
-        <div className={`mt-1 text-2xl font-bold tracking-tight ${TONE_CLS[tone]}`}>{value}</div>
-        {sub && <div className="mt-1 text-xs text-gray-500 truncate">{sub}</div>}
+        {isLoading ? (
+          <div className="mt-2 h-7 w-16 rounded-lg bg-gray-200 animate-pulse" aria-label="Đang tải" />
+        ) : (
+          <div className={`mt-1 text-2xl font-bold tracking-tight ${TONE_CLS[tone]}`}>{value}</div>
+        )}
+        {sub && !isLoading && <div className="mt-1 text-xs text-gray-500 truncate">{sub}</div>}
       </div>
       {icon && (
         <div className="shrink-0 w-9 h-9 rounded-xl bg-gray-50 text-gray-500 group-hover:bg-[#1a3670]/10 group-hover:text-[#1a3670] flex items-center justify-center">
