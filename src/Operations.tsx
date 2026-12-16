@@ -573,6 +573,12 @@ const moneyShort = (v: number) => {
   return money(v)
 }
 const parseVnDate = (d: string) => { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(d || ""); return m ? new Date(+m[3], +m[2] - 1, +m[1]) : null }
+export const isOverduePending = (r: BorrowRecord, t0?: Date) => {
+  if (r.status !== "Chờ duyệt") return false
+  const base = t0 || (() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d })()
+  const bd = parseVnDate(r.borrowDate)
+  return !!bd && bd.getTime() < base.getTime()
+}
 
 export function Dashboard({ go }: { go: (section: string) => void }) {
   const [rep, setRep] = useState<Report | null>(null)
@@ -600,8 +606,8 @@ export function Dashboard({ go }: { go: (section: string) => void }) {
   useEffect(() => { load() }, [load])
   const t0 = new Date(); t0.setHours(0, 0, 0, 0)
   const pendingAll = records.filter((r) => r.status === "Chờ duyệt").sort((a, b) => (parseVnDate(a.borrowDate)?.getTime() || 0) - (parseVnDate(b.borrowDate)?.getTime() || 0))
-  const pending = pendingAll.filter((r) => { const d = parseVnDate(r.borrowDate); return !d || d.getTime() >= t0.getTime() })
-  const pendingExpired = pendingAll.filter((r) => { const d = parseVnDate(r.borrowDate); return !!d && d.getTime() < t0.getTime() })
+  const pending = pendingAll.filter((r) => !isOverduePending(r, t0))
+  const pendingExpired = pendingAll.filter((r) => isOverduePending(r, t0))
   const overdue = records.filter((r) => r.status === "Mượn" && (parseVnDate(r.returnDate)?.getTime() ?? Infinity) < t0.getTime())
   const todayOut = records.filter((r) => r.status === "Mượn" && parseVnDate(r.borrowDate)?.getTime() === t0.getTime())
   const broken = inv.reduce((s, e) => s + e.qtyBroken, 0)

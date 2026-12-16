@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef } from "react"
 import logoImg from "@/imports/Logo.jpg"
 import { AuthProvider, useAuth } from "@/AuthContext"
 import { InventoryTab, PurchasesTab, PointsTab, ReturnDialog, MyPointsCard } from "./Inventory"
-import { AuditTab, MaintenanceTab, ReportsTab, EquipmentPage, Dashboard, DisposalTab, BooksTab, LossTab } from "./Operations"
+import { AuditTab, MaintenanceTab, ReportsTab, EquipmentPage, Dashboard, DisposalTab, BooksTab, LossTab, isOverduePending } from "./Operations"
 import { RoomsTab, ProposalsTab, MyProposals } from "./School"
 import { MinlistTab } from "./Minlist"
 import { ChemicalsTab, PlansTab, DecisionsTab } from "./Planning"
@@ -749,9 +749,9 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
     const ctrl = new AbortController()
     latestRequest.current = ctrl
     setLoading(true)
-    const status = filterStatus === "overdue" ? "Mượn" : filterStatus
+    const status = filterStatus === "overdue" ? "Mượn" : filterStatus === "stale_pending" ? "Chờ duyệt" : filterStatus
     fetchRecords({ subjectId: filterSubject || undefined, status: status || undefined, search: debouncedSearch || undefined }, ctrl.signal)
-      .then((list) => setRecords(filterStatus === "overdue" ? list.filter(isOverdue) : list))
+      .then((list) => setRecords(filterStatus === "overdue" ? list.filter(isOverdue) : filterStatus === "stale_pending" ? list.filter((r) => isOverduePending(r)) : list))
       .catch((err) => { if (err?.name !== "AbortError") console.error(err) })
       .finally(() => { if (latestRequest.current === ctrl) setLoading(false) })
   }, [isAdmin, filterSubject, filterStatus, debouncedSearch])
@@ -890,7 +890,11 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
                   <button onClick={() => handleDelete(r.id)} className={`${btn} text-gray-500 hover:text-red-600 hover:bg-red-50`} aria-label="Xóa phiếu" title="Xóa phiếu">Xóa</button>
                 </>
               )
-              const shownRecords = records.slice(0, recordLimit)
+              const stalePendingCount = records.filter((r) => isOverduePending(r)).length
+              const groupStale = filterStatus === "" || filterStatus === "Chờ duyệt"
+              const orderedRecords = groupStale ? [...records.filter((r) => !isOverduePending(r)), ...records.filter((r) => isOverduePending(r))] : records
+              const shownRecords = orderedRecords.slice(0, recordLimit)
+              const firstStaleIdx = groupStale ? shownRecords.findIndex((r) => isOverduePending(r)) : -1
               return (
                 <>
                   <div className="hidden sm:block overflow-x-auto">
@@ -899,10 +903,16 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
                         {["Giáo viên", "Lớp", "Môn", "Tiết", "Đồ dùng", "Mượn", "Trả", "Trạng thái", "Thao tác"].map((h) => <th key={h} className="px-3 py-2.5 text-left text-[13px] font-semibold text-gray-600 bg-gray-50/70 whitespace-nowrap">{h}</th>)}
                       </tr></thead>
                       <tbody className="divide-y divide-gray-50">
-                        {shownRecords.map((r) => {
+                        {shownRecords.map((r, idx) => {
                           const sub = SUBJECTS.find((s) => s.id === r.subjectId)
                           return (
-                            <tr key={r.id} className={isOverdue(r) ? "bg-rose-50/50" : "hover:bg-gray-50/60"}>
+                            <>
+                              {idx === firstStaleIdx && (
+                                <tr key="stale-header" className="bg-amber-50/70">
+                                  <td colSpan={9} className="px-3 py-2 text-xs font-bold text-amber-900">Quá ngày, chưa duyệt ({stalePendingCount})</td>
+                                </tr>
+                              )}
+                              <tr key={r.id} className={isOverdue(r) ? "bg-rose-50/50" : "hover:bg-gray-50/60"}>
                               <td className="px-3 py-3 font-medium text-gray-900 whitespace-nowrap">{r.teacherName}{(r.code || r.roomName) && <div className="text-[10px] text-gray-500 font-normal">{[r.code, r.roomName].filter(Boolean).join(" · ")}</div>}{r.needsSpecialApproval && <div className="text-[10px] font-bold text-violet-700" title={r.specialReason}>{r.specialApproval ? "Đã duyệt đặc biệt" : "Cần duyệt đặc biệt"}</div>}</td>
                               <td className="px-3 py-3 text-gray-600">{r.className}</td>
                               <td className="px-3 py-3"><span className="px-2 py-0.5 rounded-full text-[10px] font-bold text-white whitespace-nowrap" style={{ backgroundColor: badgeColor(sub?.color) }}>{r.subjectName}</span></td>
@@ -924,6 +934,7 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
                                 <div className="flex gap-1.5">{renderActions(r)}</div>
                               </td>
                             </tr>
+                            </>
                           )
                         })}
                       </tbody>
