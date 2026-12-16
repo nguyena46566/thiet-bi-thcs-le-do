@@ -47,6 +47,7 @@ export function registerRolePageRoutes(app, { requireAuth, wrap }) {
     res.json({
       today: today.toISOString().slice(0, 10),
       pendingTotal: allPending.length,
+      pendingStale: allPending.filter((r) => { const bd = parseDate(r.borrowDate); return !!bd && bd < today; }).length,
       pending: allPending.sort((a, b) => (parseDate(a.borrowDate) - parseDate(b.borrowDate))).slice(0, 15).map((r) => light(strip(r))),
       dueToday: records.filter((r) => r.status === "Mượn" && due(r) && due(r).getTime() === today.getTime()).map((r) => light(strip(r))),
       overdue: records.filter((r) => r.status === "Mượn" && due(r) && due(r) < today).map((r) => light(strip(r))),

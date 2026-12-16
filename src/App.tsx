@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from "react"
+import { Fragment, useState, useEffect, useCallback, useRef } from "react"
 import logoImg from "@/imports/Logo.jpg"
 import { AuthProvider, useAuth } from "@/AuthContext"
 import { InventoryTab, PurchasesTab, PointsTab, ReturnDialog, MyPointsCard } from "./Inventory"
@@ -892,7 +892,11 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
               )
               const stalePendingCount = records.filter((r) => isOverduePending(r)).length
               const groupStale = filterStatus === "" || filterStatus === "Chờ duyệt"
-              const orderedRecords = groupStale ? [...records.filter((r) => !isOverduePending(r)), ...records.filter((r) => isOverduePending(r))] : records
+              const orderedRecords = groupStale ? [
+                ...records.filter((r) => r.status === "Chờ duyệt" && !isOverduePending(r)),
+                ...records.filter((r) => isOverduePending(r)),
+                ...records.filter((r) => r.status !== "Chờ duyệt"),
+              ] : records
               const shownRecords = orderedRecords.slice(0, recordLimit)
               const firstStaleIdx = groupStale ? shownRecords.findIndex((r) => isOverduePending(r)) : -1
               return (
@@ -906,13 +910,13 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
                         {shownRecords.map((r, idx) => {
                           const sub = SUBJECTS.find((s) => s.id === r.subjectId)
                           return (
-                            <>
+                            <Fragment key={r.id}>
                               {idx === firstStaleIdx && (
-                                <tr key="stale-header" className="bg-amber-50/70">
+                                <tr className="bg-amber-50/70">
                                   <td colSpan={9} className="px-3 py-2 text-xs font-bold text-amber-900">Quá ngày, chưa duyệt ({stalePendingCount})</td>
                                 </tr>
                               )}
-                              <tr key={r.id} className={isOverdue(r) ? "bg-rose-50/50" : "hover:bg-gray-50/60"}>
+                              <tr className={isOverdue(r) ? "bg-rose-50/50" : "hover:bg-gray-50/60"}>
                               <td className="px-3 py-3 font-medium text-gray-900 whitespace-nowrap">{r.teacherName}{(r.code || r.roomName) && <div className="text-[10px] text-gray-500 font-normal">{[r.code, r.roomName].filter(Boolean).join(" · ")}</div>}{r.needsSpecialApproval && <div className="text-[10px] font-bold text-violet-700" title={r.specialReason}>{r.specialApproval ? "Đã duyệt đặc biệt" : "Cần duyệt đặc biệt"}</div>}</td>
                               <td className="px-3 py-3 text-gray-600">{r.className}</td>
                               <td className="px-3 py-3"><span className="px-2 py-0.5 rounded-full text-[10px] font-bold text-white whitespace-nowrap" style={{ backgroundColor: badgeColor(sub?.color) }}>{r.subjectName}</span></td>
@@ -934,15 +938,19 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
                                 <div className="flex gap-1.5">{renderActions(r)}</div>
                               </td>
                             </tr>
-                            </>
+                            </Fragment>
                           )
                         })}
                       </tbody>
                     </table>
                   </div>
                   <div className="sm:hidden p-3 space-y-2">
-                    {shownRecords.map((r) => (
-                      <div key={r.id} className={`rounded-xl border border-gray-200 p-3 space-y-1.5 ${isOverdue(r) ? "bg-rose-50/50" : "bg-white"}`}>
+                    {shownRecords.map((r, idx) => (
+                      <Fragment key={r.id}>
+                        {idx === firstStaleIdx && (
+                          <div className="rounded-lg bg-amber-50/70 px-3 py-1.5 text-xs font-bold text-amber-900">Quá ngày, chưa duyệt ({stalePendingCount})</div>
+                        )}
+                        <div className={`rounded-xl border border-gray-200 p-3 space-y-1.5 ${isOverdue(r) ? "bg-rose-50/50" : "bg-white"}`}>
                         <div className="flex items-start justify-between gap-2">
                           <div className="font-bold text-gray-900 text-sm">{r.teacherName}</div>
                           <StatusBadge r={r} small />
@@ -952,6 +960,7 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
                         <div className="text-xs text-gray-700">{r.equipment}{r.notes && <span className="block text-[11px] text-gray-500">Ghi chú: {r.notes}</span>}</div>
                         <div className="flex flex-wrap gap-1.5 pt-1">{renderActions(r)}</div>
                       </div>
+                      </Fragment>
                     ))}
                   </div>
                   {records.length > recordLimit && (
