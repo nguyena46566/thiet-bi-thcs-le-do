@@ -873,7 +873,7 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
                 <option value="Mượn">Đang mượn</option>
                 <option value="Trả">Đã trả</option>
                 <option value="Từ chối">Từ chối</option>
-                <option value="overdue">Quá hạn trả</option>
+                <option value="overdue">Quá hạn trả</option><option value="stale_pending">Quá ngày, chưa duyệt</option>
               </select>
               <span className="text-sm text-gray-500 ml-auto">{loading ? "..." : `${records.length} kết quả`}</span>
             </div>
@@ -1022,8 +1022,9 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
 function AdminSummary({ onPick, active, refreshKey }: { onPick: (status: string) => void; active: string; refreshKey: unknown }) {
   const [all, setAll] = useState<BorrowRecord[]>([])
   useEffect(() => { fetchRecords().then(setAll).catch(() => {}) }, [refreshKey])
-  const items = [
-    { key: "Chờ duyệt", label: "Chờ duyệt", value: all.filter((r) => r.status === "Chờ duyệt").length, cls: "border-amber-200 bg-amber-50 text-amber-800" },
+  const stalePending = all.filter((r) => isOverduePending(r)).length
+  const items: { key: string; label: string; value: number; cls: string; sub?: string }[] = [
+    { key: "Chờ duyệt", label: "Chờ duyệt", value: all.filter((r) => r.status === "Chờ duyệt" && !isOverduePending(r)).length, cls: "border-amber-200 bg-amber-50 text-amber-800", sub: stalePending > 0 ? `+${stalePending} quá ngày` : undefined },
     { key: "overdue", label: "Quá hạn trả", value: all.filter(isOverdue).length, cls: "border-rose-200 bg-rose-50 text-rose-800" },
     { key: "Mượn", label: "Đang mượn", value: all.filter((r) => r.status === "Mượn").length, cls: "border-blue-200 bg-blue-50 text-blue-800" },
     { key: "", label: "Tất cả phiếu", value: all.length, cls: "border-gray-200 bg-white text-gray-700" },
@@ -1035,6 +1036,7 @@ function AdminSummary({ onPick, active, refreshKey }: { onPick: (status: string)
           className={`text-left border rounded-xl px-4 py-3 transition-shadow hover:shadow-md ${it.cls} ${active === it.key ? "ring-2 ring-[#1a3670]/40" : ""}`}>
           <div className="text-2xl font-bold">{it.value}</div>
           <div className="text-xs font-medium">{it.label}</div>
+          {it.sub && <div className="text-[11px] opacity-80">{it.sub}</div>}
         </button>
       ))}
     </div>
