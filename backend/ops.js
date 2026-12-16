@@ -165,7 +165,7 @@ export function registerOpsRoutes(app, { requireAuth, wrap, express }) {
       ["Có bản sao lưu trong 2 ngày gần nhất", !!backups[0] && Date.now() - new Date(backups[0].at) < 2 * 864e5],
       ["Đăng nhập Google (GOOGLE_CLIENT_ID)", env("GOOGLE_CLIENT_ID")],
       ["Gửi email (SMTP_USER)", env("SMTP_USER")],
-      [`Trợ lý AI (${env("ANTHROPIC_API_KEY") ? "Claude" : env("DEEPSEEK_API_KEY") ? "DeepSeek" : env("GEMINI_API_KEY") ? "Gemini" : "chưa cấu hình"})`, env("ANTHROPIC_API_KEY") || env("DEEPSEEK_API_KEY") || env("GEMINI_API_KEY")],
+      [`Trợ lý AI (${(() => { const p = (process.env.AI_PROVIDER || "auto").trim().toLowerCase(); if (p === "gemini" && env("GEMINI_API_KEY")) return "Gemini"; if (p === "claude" && env("ANTHROPIC_API_KEY")) return "Claude"; if (p === "deepseek" && env("DEEPSEEK_API_KEY")) return "DeepSeek"; return env("ANTHROPIC_API_KEY") ? "Claude" : env("DEEPSEEK_API_KEY") ? "DeepSeek" : env("GEMINI_API_KEY") ? "Gemini" : "chưa cấu hình"; })()})`, env("ANTHROPIC_API_KEY") || env("DEEPSEEK_API_KEY") || env("GEMINI_API_KEY")],
       ["Đã tắt tài khoản thử nghiệm (TEST_ACCOUNTS)", process.env.TEST_ACCOUNTS !== "1"],
       ["Có ít nhất 2 quản trị hệ thống thật", users.filter((u) => u.status === "active" && !u.test && (u.roles || []).includes("sysadmin")).length + String(process.env.ADMIN_EMAILS || "").split(",").filter((x) => x.trim()).length >= 2],
       ["Có tài khoản Ban giám hiệu", users.some((u) => u.status === "active" && !u.test && (u.roles || []).includes("principal")) || env("PRINCIPAL_EMAILS")],

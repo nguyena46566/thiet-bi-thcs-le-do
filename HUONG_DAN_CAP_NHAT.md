@@ -159,3 +159,4 @@ Khi bấm **Tạo dữ liệu mẫu**, trang **Danh mục tối thiểu (TT 38)*
 ## Trợ lý AI Claude
 - `ANTHROPIC_API_KEY`: khóa API Anthropic (ưu tiên chính; nếu thiếu sẽ tự chuyển sang `DEEPSEEK_API_KEY` hoặc `GEMINI_API_KEY`).
 - `CLAUDE_MODEL`: mặc định `claude-haiku-5-5`.
+- `AI_PROVIDER`: `auto` | `gemini` | `claude` | `deepseek` (mặc định `auto`: `claude` → `deepseek` → `gemini`).

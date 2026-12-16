@@ -37,7 +37,16 @@ const CLAUDE_RETRYABLE = new Set([429, 500, 502, 503, 504, 529]);
 const getDeepSeekKey = () => process.env.DEEPSEEK_API_KEY || "";
 const getDeepSeekModel = () => (process.env.DEEPSEEK_MODEL || "").trim().toLowerCase() || "deepseek-flash";
 const DEEPSEEK_URL = () => (process.env.DEEPSEEK_BASE_URL || "https://api.deepseek.com").replace(/\/$/, "") + "/chat/completions";
-export const chatProvider = () => (getClaudeKey() ? "claude" : getDeepSeekKey() ? "deepseek" : getApiKey() ? "gemini" : "");
+const hasProviderKey = (p) => (p === "claude" ? !!getClaudeKey() : p === "deepseek" ? !!getDeepSeekKey() : p === "gemini" ? !!getApiKey() : false);
+export function getProviderOrder() {
+  const auto = ["claude", "deepseek", "gemini"].filter(hasProviderKey);
+  const pref = (process.env.AI_PROVIDER || "auto").trim().toLowerCase();
+  if (["claude", "deepseek", "gemini"].includes(pref) && hasProviderKey(pref)) {
+    return [pref, ...auto.filter((p) => p !== pref)];
+  }
+  return auto;
+}
+export const chatProvider = () => getProviderOrder()[0] || "";
 
 async function callClaudeOnce({ apiKey, model, system, messages, tools, timeoutMs }) {
   const res = await fetch(CLAUDE_URL(), {
@@ -398,8 +407,8 @@ export function createChatRouter({ requireAuth } = {}) {
 
   router.post("/", requireAuth, async (req, res) => {
     const user = req.session.user;
-    const provider = chatProvider();
-    if (!provider) return res.status(503).json({ error: "Trợ lý AI chưa được cấu hình (thiếu DEEPSEEK_API_KEY hoặc GEMINI_API_KEY)." });
+    const order = getProviderOrder();
+    if (!order.length) return res.status(503).json({ error: "Trợ lý AI chưa được cấu hình (thiếu ANTHROPIC_API_KEY, DEEPSEEK_API_KEY hoặc GEMINI_API_KEY)." });
 
     const rawMessages = req.body?.messages;
     if (!Array.isArray(rawMessages)) return res.status(400).json({ error: "Tin nhắn không hợp lệ." });
@@ -421,28 +430,23 @@ export function createChatRouter({ requireAuth } = {}) {
 
     const ctx = { user, draft: null };
     const system = buildSystem(user, subjectId);
+    const LABELS = { claude: "Claude", deepseek: "DeepSeek", gemini: "Gemini" };
     try {
-      let reply;
-      if (provider === "claude") {
+      let reply, lastErr;
+      for (const p of order) {
+        ctx.draft = null;
         try {
-          reply = await runConversationClaude({ apiKey: getClaudeKey(), model: getClaudeModel(), system, messages, ctx });
+          if (p === "claude") reply = await runConversationClaude({ apiKey: getClaudeKey(), model: getClaudeModel(), system, messages, ctx });
+          else if (p === "deepseek") reply = await runConversationDeepSeek({ apiKey: getDeepSeekKey(), model: getDeepSeekModel(), system, messages, ctx });
+          else reply = await runConversation({ apiKey: getApiKey(), model: getModel(), system, messages, ctx });
+          lastErr = null;
+          break;
         } catch (err) {
-          console.warn(`[chat] Claude lỗi ${err?.status || err?.name}: ${String(err?.message).slice(0, 200)} → chuyển dự phòng`);
-          if (getDeepSeekKey()) {
-            ctx.draft = null;
-            reply = await runConversationDeepSeek({ apiKey: getDeepSeekKey(), model: getDeepSeekModel(), system, messages, ctx });
-          } else if (getApiKey()) {
-            ctx.draft = null;
-            reply = await runConversation({ apiKey: getApiKey(), model: getModel(), system, messages, ctx });
-          } else {
-            throw err;
-          }
+          lastErr = err;
+          console.warn(`[chat] ${LABELS[p]} lỗi ${err?.status || err?.name}: ${String(err?.message).slice(0, 200)} → chuyển dự phòng`);
         }
-      } else if (provider === "deepseek") {
-        reply = await runConversationDeepSeek({ apiKey: getDeepSeekKey(), model: getDeepSeekModel(), system, messages, ctx });
-      } else {
-        reply = await runConversation({ apiKey: getApiKey(), model: getModel(), system, messages, ctx });
       }
+      if (lastErr) throw lastErr;
       res.json({ reply, draft: ctx.draft });
     } catch (err) {
       console.error("Chat error:", err?.status || err?.name, err?.message);
