@@ -11,7 +11,6 @@ interface UiMessage extends ChatMessage {
   draftError?: string
 }
 
-const openKey = (k: string) => `chatwidget_open:${k}`
 
 function chatKey(user: { id?: string; username?: string } | null) {
   const id = user?.id || user?.username
@@ -158,7 +157,6 @@ export default function ChatWidget({
   useEffect(() => { endRef.current?.scrollIntoView({ block: "end" }) }, [messages, loading, error, open])
   useEffect(() => { if (open && user) inputRef.current?.focus() }, [open, user])
   useEffect(() => { saveMessages(userKey, messages) }, [userKey, messages])
-  useEffect(() => { if (userKey) sessionStorage.setItem(openKey(userKey), open ? "1" : "0") }, [open, userKey])
 
   const patch = (id: number, changes: Partial<UiMessage>) =>
     setMessages((list) => list.map((m) => (m.id === id ? { ...m, ...changes } : m)))
