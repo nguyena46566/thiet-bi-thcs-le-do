@@ -9,7 +9,9 @@ import { todayVN, formatDate } from "./equipment.js";
 const MAX_TURNS = 12;
 const MAX_CHARS = 2000;
 const MAX_STEPS = 6;
+const MAX_CLAUDE_STEPS = 5;
 const RATE_LIMIT = 10;
+const DAILY_LIMIT = 50;
 const REQUEST_TIMEOUT_MS = 15_000; // tối đa cho một lần gọi Gemini
 const TOTAL_BUDGET_MS = 45_000;    // tối đa cho cả một câu hỏi (kể cả thử lại, gọi công cụ)
 
@@ -24,12 +26,90 @@ const RETRYABLE = new Set([429, 500, 503, 504]);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const getApiKey = () => process.env.GEMINI_API_KEY || "";
 
+// ---------- Claude (Anthropic Messages API) ----------
+const getClaudeKey = () => process.env.ANTHROPIC_API_KEY || "";
+const getClaudeModel = () => (process.env.CLAUDE_MODEL || "").trim() || "claude-haiku-5-5";
+const CLAUDE_URL = () => (process.env.ANTHROPIC_BASE_URL || "https://api.anthropic.com").replace(/\/$/, "") + "/v1/messages";
+const CLAUDE_RETRYABLE = new Set([429, 500, 502, 503, 504, 529]);
+
 // ---------- DeepSeek (API dạng OpenAI: /chat/completions) ----------
 // Ưu tiên DeepSeek khi có khóa: Google chặn Gemini theo vị trí IP máy chủ (VD Render vùng Singapore)
 const getDeepSeekKey = () => process.env.DEEPSEEK_API_KEY || "";
 const getDeepSeekModel = () => (process.env.DEEPSEEK_MODEL || "").trim().toLowerCase() || "deepseek-flash";
 const DEEPSEEK_URL = () => (process.env.DEEPSEEK_BASE_URL || "https://api.deepseek.com").replace(/\/$/, "") + "/chat/completions";
-export const chatProvider = () => (getDeepSeekKey() ? "deepseek" : getApiKey() ? "gemini" : "");
+export const chatProvider = () => (getClaudeKey() ? "claude" : getDeepSeekKey() ? "deepseek" : getApiKey() ? "gemini" : "");
+
+async function callClaudeOnce({ apiKey, model, system, messages, tools, timeoutMs }) {
+  const res = await fetch(CLAUDE_URL(), {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-api-key": apiKey,
+      "anthropic-version": "2023-06-01",
+    },
+    body: JSON.stringify({
+      model,
+      max_tokens: 800,
+      system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
+      tools,
+      messages,
+    }),
+    signal: AbortSignal.timeout(timeoutMs || REQUEST_TIMEOUT_MS),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) { const e = new Error(data?.error?.message || res.statusText); e.status = res.status; throw e; }
+  return data;
+}
+
+async function callClaude(args, deadline) {
+  let lastErr;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const left = deadline - Date.now();
+    if (left < 2000) break;
+    try { return await callClaudeOnce({ ...args, timeoutMs: Math.min(REQUEST_TIMEOUT_MS, left) }); }
+    catch (err) {
+      lastErr = err;
+      if ([401, 402, 403].includes(err.status)) throw err;
+      if (!CLAUDE_RETRYABLE.has(err.status) && err.name !== "TimeoutError") throw err;
+      if (attempt === 0) await sleep(800);
+    }
+  }
+  throw lastErr || Object.assign(new Error("Hết thời gian"), { name: "TimeoutError" });
+}
+
+export async function runConversationClaude({ apiKey, model, system, messages, ctx }) {
+  const tools = TOOLS.map((t, i) => ({
+    name: t.name,
+    description: t.description,
+    input_schema: t.input_schema,
+    ...(i === TOOLS.length - 1 ? { cache_control: { type: "ephemeral" } } : {}),
+  }));
+  const msgs = messages.map((m) => ({ role: m.role, content: m.content }));
+  const deadline = Date.now() + TOTAL_BUDGET_MS;
+  for (let step = 0; step < MAX_CLAUDE_STEPS; step++) {
+    const data = await callClaude({ apiKey, model, system, messages: msgs, tools }, deadline);
+    const content = Array.isArray(data.content) ? data.content : [];
+    msgs.push({ role: "assistant", content });
+    if (data.stop_reason !== "tool_use") {
+      const text = content.filter((b) => b.type === "text" && b.text).map((b) => b.text).join("\n").trim();
+      if (text.includes(OUT_OF_SCOPE_TOKEN) || text.includes("NGOAI_PHAM_VI")) { ctx.draft = null; return OUT_OF_SCOPE_MESSAGE; }
+      return text || "Mình chưa có câu trả lời phù hợp. Bạn thử hỏi cụ thể hơn nhé.";
+    }
+    const toolUses = content.filter((b) => b.type === "tool_use");
+    const toolResults = await Promise.all(toolUses.map(async (b) => {
+      let output;
+      try {
+        output = await runTool(b.name, b.input || {}, ctx);
+      } catch (err) {
+        console.error(`Tool ${b.name} lỗi:`, err);
+        output = { error: "Công cụ gặp lỗi, hãy thử lại." };
+      }
+      return { type: "tool_result", tool_use_id: b.id, content: JSON.stringify(output ?? null) };
+    }));
+    msgs.push({ role: "user", content: toolResults });
+  }
+  return "Mình xử lý chưa xong. Bạn thử hỏi cụ thể hơn nhé.";
+}
 
 async function callDeepSeekOnce({ apiKey, model, messages, tools, timeoutMs }) {
   const res = await fetch(DEEPSEEK_URL(), {
@@ -97,6 +177,16 @@ export async function runConversationDeepSeek({ apiKey, model, system, messages,
     }
   }
   return "Mình xử lý chưa xong. Bạn thử hỏi cụ thể hơn nhé.";
+}
+
+const dailyHits = new Map();
+function dailyLimited(userId) {
+  const day = formatDate(todayVN());
+  const rec = dailyHits.get(userId);
+  if (!rec || rec.day !== day) { dailyHits.set(userId, { day, count: 1 }); return false; }
+  if (rec.count >= DAILY_LIMIT) return true;
+  rec.count++;
+  return false;
 }
 
 // ---------- Rate limit ----------
@@ -324,19 +414,35 @@ export function createChatRouter({ requireAuth } = {}) {
     if (!messages.length) return res.status(400).json({ error: "Tin nhắn không hợp lệ." });
 
     if (rateLimited(user.id)) return res.status(429).json({ error: "Bạn gửi hơi nhanh, vui lòng thử lại sau ít phút." });
+    if (dailyLimited(user.id)) return res.status(429).json({ error: "Bạn đã dùng hết lượt hỏi hôm nay" });
 
     const subjectId = SUBJECTS.some((s) => s.id === req.body?.context?.subjectId)
       ? req.body.context.subjectId : undefined;
 
     const ctx = { user, draft: null };
+    const system = buildSystem(user, subjectId);
     try {
-      const reply = provider === "deepseek"
-        ? await runConversationDeepSeek({ apiKey: getDeepSeekKey(), model: getDeepSeekModel(), system: buildSystem(user, subjectId), messages, ctx })
-        : await runConversation({
-        apiKey: getApiKey(), model: getModel(),
-        system: buildSystem(user, subjectId),
-        messages, ctx,
-      });
+      let reply;
+      if (provider === "claude") {
+        try {
+          reply = await runConversationClaude({ apiKey: getClaudeKey(), model: getClaudeModel(), system, messages, ctx });
+        } catch (err) {
+          if ([401, 402, 403].includes(err?.status)) console.warn(`[chat] Claude: ${err.status}`);
+          if (getDeepSeekKey()) {
+            ctx.draft = null;
+            reply = await runConversationDeepSeek({ apiKey: getDeepSeekKey(), model: getDeepSeekModel(), system, messages, ctx });
+          } else if (getApiKey()) {
+            ctx.draft = null;
+            reply = await runConversation({ apiKey: getApiKey(), model: getModel(), system, messages, ctx });
+          } else {
+            throw err;
+          }
+        }
+      } else if (provider === "deepseek") {
+        reply = await runConversationDeepSeek({ apiKey: getDeepSeekKey(), model: getDeepSeekModel(), system, messages, ctx });
+      } else {
+        reply = await runConversation({ apiKey: getApiKey(), model: getModel(), system, messages, ctx });
+      }
       res.json({ reply, draft: ctx.draft });
     } catch (err) {
       console.error("Chat error:", err?.status || err?.name, err?.message);

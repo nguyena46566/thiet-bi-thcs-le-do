@@ -155,3 +155,8 @@ Khi bấm **Tạo dữ liệu mẫu**, trang **Danh mục tối thiểu (TT 38)*
 - Tắt chế độ suy nghĩ của DeepSeek cho nhanh; vẫn dùng đủ các công cụ tra thiết bị, gợi ý theo bài, soạn phiếu.
 - Báo lỗi rõ: khóa sai, tài khoản DeepSeek hết tiền.
 - Kiểm thử: 647/647 (thêm s14_deepseek, dùng máy chủ DeepSeek giả trong kiem-thu/mock).
+
+## Tr? l� AI Claude
+- \ANTHROPIC_API_KEY\: kh�a API Anthropic (uu ti�n ch�nh; n?u thi?u s? t? chuy?n sang \DEEPSEEK_API_KEY\ ho?c \GEMINI_API_KEY\).
+- \CLAUDE_MODEL\: m?c d?nh \claude-haiku-5-5\.
+
