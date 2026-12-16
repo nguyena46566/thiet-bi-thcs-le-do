@@ -367,7 +367,7 @@ export function LibraryStatsTab() {
     <div className="space-y-4">
       <div className="flex justify-between items-center"><p className="text-sm text-gray-600">Năm học {s.schoolYear}. Tỉ lệ bạn đọc = số người đã mượn ít nhất một lần / tổng số bạn đọc.</p><button onClick={printReport} className={btnPrimary}>In báo cáo thống kê</button></div>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        {k("Đầu tài liệu", s.collection.titles)}{k("Bản đang lưu hành", s.collection.copies, s.readers.copiesPerStudent != null ? `${s.readers.copiesPerStudent} bản/học sinh` : "")}
+        {k("Đầu tài liệu", s.collection.titles)}{k("Bản đang lưu hành", s.collection.copies, s.readers.copiesPerStudent != null ? `${s.readers.copiesPerStudent} bản/học sinh` : "Chưa đủ dữ liệu – hãy nhập danh sách học sinh")}
         {k("Học sinh đã mượn sách", `${s.readers.studentPct}%`, `${s.readers.studentsActive}/${s.readers.students}`)}{k("Giáo viên đã mượn sách", `${s.readers.teacherPct}%`, `${s.readers.teachersActive}/${s.readers.teachers}`)}
         {k("Lượt lưu thông", s.loans.total, `về nhà ${s.loans.home} · tại chỗ ${s.loans.inLibrary}`)}{k("Đang mượn", s.loans.open)}{k("Quá hạn", s.loans.overdue)}{k("Tiết đọc đã tổ chức", s.readingPeriods.done, `kế hoạch còn ${s.readingPeriods.planned}`)}
       </div>

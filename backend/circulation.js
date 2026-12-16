@@ -411,7 +411,7 @@ export function registerCirculationRoutes(app, { requireAuth, wrap }) {
       collection: { titles: ts.length, copies: live.length, byKind: Object.fromEntries(Object.keys(BOOK_KINDS).map((k) => [k, live.filter((c) => c.code.startsWith(`${k}-`)).length])),
         onLoan: cs.filter((c) => c.status === "Đang mượn").length, damaged: cs.filter((c) => c.status === "Hỏng").length, lost: cs.filter((c) => c.status === "Mất").length, weeded: cs.filter((c) => c.status === "Thanh lý").length },
       readers: { students: st.length, teachers: gv.length, studentsActive: actSt.size, teachersActive: activeOf("Giáo viên").size,
-        studentPct: pct(actSt.size, st.length), teacherPct: pct(activeOf("Giáo viên").size, gv.length), copiesPerStudent: st.length ? Math.round((live.length / st.length) * 10) / 10 : null },
+        studentPct: pct(actSt.size, st.length), teacherPct: pct(activeOf("Giáo viên").size, gv.length), copiesPerStudent: st.length >= 10 ? Math.round((live.length / st.length) * 10) / 10 : null },
       loans: { total: yl.length, home: yl.filter((l) => l.mode !== "Đọc tại chỗ").length, inLibrary: yl.filter((l) => l.mode === "Đọc tại chỗ").length, open: ls.filter((l) => !l.returnedAt).length,
         overdue: ls.filter((l) => !l.returnedAt && l.dueDate < t).length, byMonth: months,
         topTitles: Object.entries(tCount).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([id, n]) => ({ title: tMap.get(id) || id, loans: n })) },
