@@ -81,14 +81,14 @@ export function EquipmentStaffPage({ go }: { go: (p: string) => void }) {
       {d && (
         <div className="space-y-4">
           <DashboardGrid className="!grid-cols-2 md:!grid-cols-2 xl:!grid-cols-12">
-            <div className="xl:col-span-3"><StatCard label="Phiếu chờ duyệt" value={d.pending.length} tone={d.pending.length > 0 ? "warn" : "ok"} onClick={() => go("admin/muon-tra")} /></div>
+            <div className="xl:col-span-3"><StatCard label="Phiếu mượn thiết bị chờ duyệt" value={d.stats?.pending ?? d.pending.length} tone={(d.stats?.pending ?? d.pending.length) > 0 ? "warn" : "ok"} onClick={() => go("admin/muon-tra")} /></div>
             <div className="xl:col-span-3"><StatCard label="Đến hạn trả hôm nay" value={d.dueToday.length} tone="neutral" onClick={() => go("admin/muon-tra")} /></div>
             <div className="xl:col-span-3"><StatCard label="Quá hạn trả" value={d.overdue.length} tone={d.overdue.length > 0 ? "danger" : "ok"} onClick={() => go("admin/muon-tra")} /></div>
             <div className="xl:col-span-3"><StatCard label="Báo hỏng chờ xử lý" value={d.issues.length} tone={d.issues.length > 0 ? "warn" : "ok"} onClick={() => go("admin/bao-tri")} /></div>
           </DashboardGrid>
 
           <DashboardGrid>
-            <Panel title="Phiếu mượn chờ duyệt" count={d.pending.length} onMore={() => go("admin/muon-tra")} emptyText="Không có phiếu chờ duyệt" className="md:col-span-2 xl:col-span-8">
+            <Panel title="Phiếu mượn chờ duyệt" count={d.stats?.pending ?? d.pending.length} onMore={() => go("admin/muon-tra")} emptyText="Không có phiếu chờ duyệt" className="md:col-span-2 xl:col-span-8">
               {d.pending.length > 0 && (
                 <ul className="divide-y divide-gray-50 -my-2">
                   {d.pending.slice(0, 5).map((r) => (
