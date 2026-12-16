@@ -577,16 +577,22 @@ export function Dashboard({ go }: { go: (section: string) => void }) {
   const [running, setRunning] = useState(0)
   const [lossPending, setLossPending] = useState(0)
   const [chemAlerts, setChemAlerts] = useState(0)
-  useEffect(() => {
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(false)
+  const load = useCallback(() => {
+    setLoading(true); setError(false)
     const p = presets()[3]
-    fetchReport(isoToVn(p.from), isoToVn(p.to)).then(setRep).catch(() => {})
-    fetchRecords().then(setRecords).catch(() => {})
-    fetchInventory().then(setInv).catch(() => {})
-    fetchNotifications({ limit: 8 }).then(setNotifs).catch(() => {})
-    fetchMaintenance().then((l) => setRunning(l.filter((m) => m.status === "Đang thực hiện").length)).catch(() => {})
-    fetchAlerts().then((a) => setChemAlerts(a.expired.length + a.expiringSoon.length + a.lowStock.length)).catch(() => {})
-    fetchLossReports().then((r) => setLossPending(r.reports.filter((x) => x.status === "Chờ xác nhận").reduce((a, x) => a + x.quantity, 0))).catch(() => {})
+    Promise.all([
+      fetchReport(isoToVn(p.from), isoToVn(p.to)).then(setRep),
+      fetchRecords().then(setRecords),
+      fetchInventory().then(setInv),
+      fetchNotifications({ limit: 8 }).then(setNotifs),
+      fetchMaintenance().then((l) => setRunning(l.filter((m) => m.status === "Đang thực hiện").length)),
+      fetchAlerts().then((a) => setChemAlerts(a.expired.length + a.expiringSoon.length + a.lowStock.length)),
+      fetchLossReports().then((r) => setLossPending(r.reports.filter((x) => x.status === "Chờ xác nhận").reduce((a, x) => a + x.quantity, 0))),
+    ]).catch(() => setError(true)).finally(() => setLoading(false))
   }, [])
+  useEffect(() => { load() }, [load])
   const t0 = new Date(); t0.setHours(0, 0, 0, 0)
   const pending = records.filter((r) => r.status === "Chờ duyệt").sort((a, b) => (parseVnDate(a.borrowDate)?.getTime() || 0) - (parseVnDate(b.borrowDate)?.getTime() || 0))
   const overdue = records.filter((r) => r.status === "Mượn" && (parseVnDate(r.returnDate)?.getTime() ?? Infinity) < t0.getTime())
@@ -613,17 +619,25 @@ export function Dashboard({ go }: { go: (section: string) => void }) {
   )
   return (
     <div className="space-y-4">
+      {error && !loading && (
+        <div role="alert" className="rounded-xl bg-red-50 border border-red-200 text-red-800 px-4 py-3 text-sm flex items-center justify-between gap-3">
+          <span>Không tải được dữ liệu</span>
+          <button onClick={load} className="px-3 py-1 rounded-lg bg-white border border-red-200 font-semibold hover:bg-red-100">Thử lại</button>
+        </div>
+      )}
       <div className="grid grid-cols-2 md:grid-cols-4 2xl:grid-cols-8 gap-3">
         {kpis.map(([l, v, c, s]) => (
           <button key={l} onClick={() => go(s)} className={`text-left border rounded-xl px-4 py-3 hover:shadow-md transition-shadow ${c}`}>
-            <div className="text-lg sm:text-2xl font-bold truncate" title={String(v)}>{v}</div><div className="text-xs font-medium">{l}</div>
+            {loading ? <div className="h-7 w-14 rounded-lg bg-black/10 animate-pulse my-0.5" aria-label="Đang tải" /> : <div className="text-lg sm:text-2xl font-bold truncate" title={String(v)}>{v}</div>}<div className="text-xs font-medium">{l}</div>
           </button>
         ))}
       </div>
       <div className="grid lg:grid-cols-3 gap-4">
         <div className={`${card} p-5 min-w-0 lg:col-span-2`}>
           <div className="flex items-center justify-between mb-3"><h2 className="font-bold text-gray-900">Việc cần làm</h2><button onClick={() => go("muon-tra")} className="text-xs font-semibold text-[#1a3670] hover:underline">Mở Mượn – trả</button></div>
-          {pending.length + overdue.length + todayOut.length === 0 ? <p className="text-sm text-gray-500 py-6 text-center">Không có việc tồn đọng</p> : (
+          {loading ? (
+            <div className="space-y-2.5 py-2">{[1, 2, 3].map((i) => <div key={i} className="h-5 rounded bg-gray-100 animate-pulse" />)}</div>
+          ) : pending.length + overdue.length + todayOut.length === 0 ? <p className="text-sm text-gray-500 py-6 text-center">Không có việc tồn đọng</p> : (
             <div className="grid md:grid-cols-2 gap-4">
               <div><div className="text-sm font-semibold text-amber-800 mb-1">Chờ duyệt ({pending.length})</div><ul className="divide-y divide-gray-50">{pending.slice(0, 5).map((r) => task(r, `mượn ${r.borrowDate}`))}</ul></div>
               <div><div className="text-sm font-semibold text-rose-800 mb-1">Quá hạn trả ({overdue.length})</div><ul className="divide-y divide-gray-50">{overdue.slice(0, 5).map((r) => task(r, `hạn ${r.returnDate}`))}</ul>
@@ -634,7 +648,9 @@ export function Dashboard({ go }: { go: (section: string) => void }) {
         </div>
         <div className={`${card} p-5`}>
           <h2 className="font-bold text-gray-900 mb-3">Hoạt động gần đây</h2>
-          {notifs.length === 0 ? <p className="text-sm text-gray-500">Chưa có</p> : (
+          {loading ? (
+            <div className="space-y-2.5">{[1, 2, 3].map((i) => <div key={i} className="h-5 rounded bg-gray-100 animate-pulse" />)}</div>
+          ) : notifs.length === 0 ? <p className="text-sm text-gray-500">Chưa có</p> : (
             <ul className="space-y-2.5">{notifs.map((n) => <li key={n.id} className="text-sm"><div className="font-medium text-gray-800">{n.title}</div><div className="text-xs text-gray-500 truncate" title={n.message}>{n.message}</div><div className="text-[10px] text-gray-500">{fmtTime(n.createdAt)}</div></li>)}</ul>
           )}
         </div>
