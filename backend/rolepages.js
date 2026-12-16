@@ -43,9 +43,11 @@ export function registerRolePageRoutes(app, { requireAuth, wrap }) {
     const exp = (e) => (e.expiry ? parseDate(e.expiry) : null);
     const audits = await db.collection("audits").all(), maint = await db.collection("maintenance").all();
     const light = (r) => ({ id: r.id, code: r.code || "", teacherName: r.teacherName, className: r.className, subjectName: r.subjectName, equipment: r.equipment, borrowDate: r.borrowDate, returnDate: r.returnDate, period: r.period, periods: r.periods, status: r.status, needsSpecialApproval: !!r.needsSpecialApproval });
+    const allPending = records.filter((r) => r.status === "Chờ duyệt");
     res.json({
       today: today.toISOString().slice(0, 10),
-      pending: records.filter((r) => r.status === "Chờ duyệt").sort((a, b) => (parseDate(a.borrowDate) - parseDate(b.borrowDate))).slice(0, 15).map((r) => light(strip(r))),
+      pendingTotal: allPending.length,
+      pending: allPending.sort((a, b) => (parseDate(a.borrowDate) - parseDate(b.borrowDate))).slice(0, 15).map((r) => light(strip(r))),
       dueToday: records.filter((r) => r.status === "Mượn" && due(r) && due(r).getTime() === today.getTime()).map((r) => light(strip(r))),
       overdue: records.filter((r) => r.status === "Mượn" && due(r) && due(r) < today).map((r) => light(strip(r))),
       issues: (await db.collection("issues").all()).filter((i) => i.status === "Chờ xử lý"),
