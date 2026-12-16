@@ -568,8 +568,12 @@ export function EquipmentPage({ id, isAdmin, loggedIn, login, onBorrow, goHome }
 // TỔNG QUAN (bảng điều khiển)
 // ===================================================================
 const moneyShort = (v: number) => {
-  if (v >= 1_000_000_000) return `${(v / 1_000_000_000).toFixed(2).replace(".", ",")} tỉ đ`
-  if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(1).replace(".", ",")} triệu đ`
+  const tr = Math.round(v / 100_000) / 10
+  if (v >= 1_000_000_000 || tr >= 1000) {
+    const ti = Math.round(v / 10_000_000) / 100
+    return `${String(ti).replace(".", ",")} tỉ đ`
+  }
+  if (v >= 1_000_000) return `${String(tr).replace(".", ",")} triệu đ`
   return money(v)
 }
 const parseVnDate = (d: string) => { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(d || ""); return m ? new Date(+m[3], +m[2] - 1, +m[1]) : null }
