@@ -427,7 +427,7 @@ export function createChatRouter({ requireAuth } = {}) {
         try {
           reply = await runConversationClaude({ apiKey: getClaudeKey(), model: getClaudeModel(), system, messages, ctx });
         } catch (err) {
-          if ([401, 402, 403].includes(err?.status)) console.warn(`[chat] Claude: ${err.status}`);
+          console.warn(`[chat] Claude lỗi ${err?.status || err?.name}: ${String(err?.message).slice(0, 200)} → chuyển dự phòng`);
           if (getDeepSeekKey()) {
             ctx.draft = null;
             reply = await runConversationDeepSeek({ apiKey: getDeepSeekKey(), model: getDeepSeekModel(), system, messages, ctx });
