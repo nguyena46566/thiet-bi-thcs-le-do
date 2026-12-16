@@ -11,6 +11,7 @@ const decCol = () => db.collection("decisions");
 const str = (v, n) => String(v ?? "").trim().slice(0, n);
 const isoDate = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || "")) ? String(v) : "");
 const canDecide = (u) => (principalConfigured() ? !!u?.isPrincipal : !!u?.isAdmin);
+const canEditPlan = (u) => !!(u?.isEquipment || (u?.isAdmin && !u?.roles));
 
 const SECTION_KEYS = ["canCu", "thuanLoi", "khoKhan", "mucTieu", "yeuCau", "chiTieu", "chiDao", "canBoThietBi", "kinhPhi"];
 
@@ -45,6 +46,7 @@ export function registerPlanningRoutes(app, { requireAdmin, wrap }) {
   // ----- Kế hoạch năm học -----
   app.get("/api/plans", requireAdmin, wrap(async (req, res) => res.json({ plans: await planCol().all(), canDecide: canDecide(req.session.user) })));
   app.post("/api/plans", requireAdmin, wrap(async (req, res) => {
+    if (!canEditPlan(req.session.user)) return res.status(403).json({ error: "Chỉ nhân viên thiết bị lập kế hoạch" });
     const year = schoolYearOf();
     const b = req.body || {};
     const doc = {
@@ -55,6 +57,7 @@ export function registerPlanningRoutes(app, { requireAdmin, wrap }) {
     res.status(201).json(await planCol().insert(doc));
   }));
   app.patch("/api/plans/:id", requireAdmin, wrap(async (req, res) => {
+    if (!canEditPlan(req.session.user)) return res.status(403).json({ error: "Chỉ nhân viên thiết bị sửa kế hoạch" });
     const cur = await planCol().get(req.params.id);
     if (!cur) return res.status(404).json({ error: "Không tìm thấy kế hoạch" });
     const b = req.body || {};
@@ -68,6 +71,7 @@ export function registerPlanningRoutes(app, { requireAdmin, wrap }) {
     res.json(await planCol().update(cur.id, { ...cleanPlan(b, cur), updatedAt: new Date().toISOString() }));
   }));
   app.post("/api/plans/:id/submit", requireAdmin, wrap(async (req, res) => {
+    if (!canEditPlan(req.session.user)) return res.status(403).json({ error: "Chỉ nhân viên thiết bị gửi duyệt kế hoạch" });
     const cur = await planCol().get(req.params.id);
     if (!cur) return res.status(404).json({ error: "Không tìm thấy kế hoạch" });
     if (!["Nháp", "Trả lại"].includes(cur.status)) return res.status(409).json({ error: "Kế hoạch không ở trạng thái nháp" });
@@ -84,6 +88,7 @@ export function registerPlanningRoutes(app, { requireAdmin, wrap }) {
     res.json(await planCol().update(cur.id, { status: approve ? "Đã duyệt" : "Trả lại", decidedBy: req.session.user.name, decidedAt: new Date().toISOString(), decisionNote: note }));
   }));
   app.delete("/api/plans/:id", requireAdmin, wrap(async (req, res) => {
+    if (!canEditPlan(req.session.user)) return res.status(403).json({ error: "Chỉ nhân viên thiết bị xóa kế hoạch" });
     const cur = await planCol().get(req.params.id);
     if (!cur) return res.status(404).json({ error: "Không tìm thấy kế hoạch" });
     if (cur.status === "Đã duyệt") return res.status(409).json({ error: "Không xóa kế hoạch đã duyệt" });

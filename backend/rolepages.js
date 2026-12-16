@@ -23,7 +23,7 @@ export function registerRolePageRoutes(app, { requireAuth, wrap }) {
       directEdits: (await listChanges()).filter((c) => c.kind === "Sửa trực tiếp" && Object.values(c.diff || {}).some((v) => v < 0) && c.createdAt >= new Date(Date.now() - 30 * 864e5).toISOString()).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 20),
       special: records.filter((r) => r.needsSpecialApproval && r.status === "Chờ duyệt"),
       stats: {
-        monthRecords: month.filter((r) => r.status !== "Từ chối").length,
+        monthRecords: month.filter((r) => ["Mượn", "Trả"].includes(r.status)).length,
         borrowing: records.filter((r) => r.status === "Mượn").length,
         overdue: records.filter((r) => r.status === "Mượn" && parseDate(r.returnDate) < today).length,
         pending: records.filter((r) => r.status === "Chờ duyệt").length,

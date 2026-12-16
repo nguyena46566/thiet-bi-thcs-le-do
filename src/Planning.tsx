@@ -1,4 +1,5 @@
 // Hóa chất – vật tư tiêu hao (UC33), Kế hoạch năm học (UC35), Quyết định thành lập tổ / hội đồng (UC36)
+import { useAuth } from "@/AuthContext"
 import { useCallback, useEffect, useState } from "react"
 import {
   fetchAlerts, fetchConsumptions, consume, fetchInventory, fetchPlans, createPlan, updatePlan, submitPlan, decidePlan, deletePlan,
@@ -113,6 +114,8 @@ async function autoSituation() {
 }
 
 export function PlansTab() {
+  const { user } = useAuth()
+  const canEdit = !!user?.isEquipment
   const [d, setD] = useState<{ plans: Plan[]; canDecide: boolean } | null>(null)
   const [cur, setCur] = useState<Plan | null>(null)
   const [error, setError] = useState("")
@@ -191,7 +194,7 @@ export function PlansTab() {
       <Err msg={error} />
       <div className="flex justify-between items-center flex-wrap gap-2">
         <p className="text-sm text-gray-600">Nhân viên thiết bị lập kế hoạch, trình duyệt; Hiệu trưởng duyệt hoặc trả lại kèm ý kiến; sau khi duyệt, đánh dấu từng việc đã xong.</p>
-        <button onClick={() => act(async () => { const p = await createPlan(); setCur(p) })} className={btnPrimary}>+ Lập kế hoạch năm học</button>
+        {canEdit && <button onClick={() => act(async () => { const p = await createPlan(); setCur(p) })} className={btnPrimary}>+ Lập kế hoạch năm học</button>}
       </div>
       <div className={`${card} overflow-hidden`}>
         {d.plans.length === 0 ? <p className="p-8 text-center text-sm text-gray-500">Chưa có kế hoạch nào</p> : (
@@ -200,7 +203,7 @@ export function PlansTab() {
               <div><div className="font-medium text-gray-900">{p.title}</div><div className="text-xs text-gray-500">{p.number || "Chưa có số"} · lập bởi {p.createdBy} · {p.tasks.filter((t) => t.done).length}/{p.tasks.length} việc đã xong</div></div>
               <div className="flex items-center gap-2"><span className={`px-2 py-0.5 rounded-full text-xs font-bold ${STATUS_CLS[p.status]}`}>{p.status}</span>
                 <button onClick={() => setCur(p)} className={btnGhost}>Mở</button>
-                {p.status !== "Đã duyệt" && <button onClick={() => { if (confirm("Xóa kế hoạch này?")) act(() => deletePlan(p.id)) }} className="text-xs text-gray-500 hover:text-red-600">Xóa</button>}</div>
+                {canEdit && p.status !== "Đã duyệt" && <button onClick={() => { if (confirm("Xóa kế hoạch này?")) act(() => deletePlan(p.id)) }} className="text-xs text-gray-500 hover:text-red-600">Xóa</button>}</div>
             </li>
           ))}</ul>
         )}
