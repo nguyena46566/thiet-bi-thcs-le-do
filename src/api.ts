@@ -585,7 +585,7 @@ export const resolveIssue = (id: string, accept: boolean, note = "") => call<Equ
 // ============ TRANG RIÊNG THEO VAI TRÒ ============
 export interface StaffRecord { id: string; code: string; teacherName: string; className: string; subjectName: string; equipment: string; borrowDate: string; returnDate: string; period?: string; periods?: string[]; status: string; needsSpecialApproval: boolean }
 export interface StaffOverview {
-  today: string; pending: StaffRecord[]; dueToday: StaffRecord[]; overdue: StaffRecord[]; issues: EquipmentIssue[]; lossesWaiting: LossReport[]; disposalsWaiting: Disposal[]; toBuy: Proposal[];
+  today: string; pendingTotal?: number; pending: StaffRecord[]; dueToday: StaffRecord[]; overdue: StaffRecord[]; issues: EquipmentIssue[]; lossesWaiting: LossReport[]; disposalsWaiting: Disposal[]; toBuy: Proposal[];
   alerts: { expired: number; expiringSoon: number; lowStock: number }; auditsRunning: number; maintenanceRunning: number;
   stats: { types: number; good: number; broken: number; repair: number; noPrice: number };
 }

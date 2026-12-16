@@ -567,6 +567,11 @@ export function EquipmentPage({ id, isAdmin, loggedIn, login, onBorrow, goHome }
 // ===================================================================
 // TỔNG QUAN (bảng điều khiển)
 // ===================================================================
+const moneyShort = (v: number) => {
+  if (v >= 1_000_000_000) return `${(v / 1_000_000_000).toFixed(2).replace(".", ",")} tỉ đ`
+  if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(1).replace(".", ",")} triệu đ`
+  return money(v)
+}
 const parseVnDate = (d: string) => { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(d || ""); return m ? new Date(+m[3], +m[2] - 1, +m[1]) : null }
 
 export function Dashboard({ go }: { go: (section: string) => void }) {
@@ -594,20 +599,22 @@ export function Dashboard({ go }: { go: (section: string) => void }) {
   }, [])
   useEffect(() => { load() }, [load])
   const t0 = new Date(); t0.setHours(0, 0, 0, 0)
-  const pending = records.filter((r) => r.status === "Chờ duyệt").sort((a, b) => (parseVnDate(a.borrowDate)?.getTime() || 0) - (parseVnDate(b.borrowDate)?.getTime() || 0))
+  const pendingAll = records.filter((r) => r.status === "Chờ duyệt").sort((a, b) => (parseVnDate(a.borrowDate)?.getTime() || 0) - (parseVnDate(b.borrowDate)?.getTime() || 0))
+  const pending = pendingAll.filter((r) => { const d = parseVnDate(r.borrowDate); return !d || d.getTime() >= t0.getTime() })
+  const pendingExpired = pendingAll.filter((r) => { const d = parseVnDate(r.borrowDate); return !!d && d.getTime() < t0.getTime() })
   const overdue = records.filter((r) => r.status === "Mượn" && (parseVnDate(r.returnDate)?.getTime() ?? Infinity) < t0.getTime())
   const todayOut = records.filter((r) => r.status === "Mượn" && parseVnDate(r.borrowDate)?.getTime() === t0.getTime())
   const broken = inv.reduce((s, e) => s + e.qtyBroken, 0)
   const value = inv.reduce((s, e) => s + (e.qtyGood + e.qtyBroken + e.qtyRepair) * (e.unitPrice || 0), 0)
-  const kpis: [string, string | number, string, string][] = [
-    ["Chờ duyệt", pending.length, "bg-amber-50 border-amber-200 text-amber-800", "muon-tra"],
+  const kpis: [string, string | number, string, string, string?, string?][] = [
+    ["Chờ duyệt", pending.length, "bg-amber-50 border-amber-200 text-amber-800", "muon-tra", undefined, pendingExpired.length > 0 ? `+${pendingExpired.length} quá ngày` : undefined],
     ["Quá hạn trả", overdue.length, "bg-rose-50 border-rose-200 text-rose-800", "muon-tra"],
     ["Đang cho mượn", records.filter((r) => r.status === "Mượn").length, "bg-blue-50 border-blue-200 text-blue-800", "muon-tra"],
     ["Thiết bị hỏng chờ xử lý", broken, "bg-orange-50 border-orange-200 text-orange-800", "bao-tri"],
     ["Đang bảo trì", running, "bg-violet-50 border-violet-200 text-violet-800", "bao-tri"],
     ["Báo mất chờ xác nhận", lossPending, "bg-red-50 border-red-200 text-red-800", "xac-nhan-mat"],
     ["Cảnh báo hóa chất, vật tư", chemAlerts, "bg-yellow-50 border-yellow-200 text-yellow-900", "hoa-chat"],
-    ["Giá trị tài sản", money(value), "bg-emerald-50 border-emerald-200 text-emerald-800", "danh-muc"],
+    ["Giá trị tài sản", moneyShort(value), "bg-emerald-50 border-emerald-200 text-emerald-800", "danh-muc", money(value)],
   ]
   const months = rep?.byMonth || []
   const maxM = Math.max(1, ...months.map((m: Report) => m.count))
@@ -626,9 +633,9 @@ export function Dashboard({ go }: { go: (section: string) => void }) {
         </div>
       )}
       <div className="grid grid-cols-2 md:grid-cols-4 2xl:grid-cols-8 gap-3">
-        {kpis.map(([l, v, c, s]) => (
+        {kpis.map(([l, v, c, s, tip, sub]) => (
           <button key={l} onClick={() => go(s)} className={`text-left border rounded-xl px-4 py-3 hover:shadow-md transition-shadow ${c}`}>
-            {loading ? <div className="h-7 w-14 rounded-lg bg-black/10 animate-pulse my-0.5" aria-label="Đang tải" /> : <div className="text-lg sm:text-2xl font-bold truncate" title={String(v)}>{v}</div>}<div className="text-xs font-medium">{l}</div>
+            {loading ? <div className="h-7 w-14 rounded-lg bg-black/10 animate-pulse my-0.5" aria-label="Đang tải" /> : <div className="text-lg sm:text-2xl font-bold truncate" title={tip || String(v)}>{v}</div>}<div className="text-xs font-medium">{l}</div>{!loading && sub && <div className="text-[11px] opacity-80">{sub}</div>}
           </button>
         ))}
       </div>
@@ -637,9 +644,11 @@ export function Dashboard({ go }: { go: (section: string) => void }) {
           <div className="flex items-center justify-between mb-3"><h2 className="font-bold text-gray-900">Việc cần làm</h2><button onClick={() => go("muon-tra")} className="text-xs font-semibold text-[#1a3670] hover:underline">Mở Mượn – trả</button></div>
           {loading ? (
             <div className="space-y-2.5 py-2">{[1, 2, 3].map((i) => <div key={i} className="h-5 rounded bg-gray-100 animate-pulse" />)}</div>
-          ) : pending.length + overdue.length + todayOut.length === 0 ? <p className="text-sm text-gray-500 py-6 text-center">Không có việc tồn đọng</p> : (
+          ) : pending.length + pendingExpired.length + overdue.length + todayOut.length === 0 ? <p className="text-sm text-gray-500 py-6 text-center">Không có việc tồn đọng</p> : (
             <div className="grid md:grid-cols-2 gap-4">
-              <div><div className="text-sm font-semibold text-amber-800 mb-1">Chờ duyệt ({pending.length})</div><ul className="divide-y divide-gray-50">{pending.slice(0, 5).map((r) => task(r, `mượn ${r.borrowDate}`))}</ul></div>
+              <div><div className="text-sm font-semibold text-amber-800 mb-1">Chờ duyệt ({pending.length})</div><ul className="divide-y divide-gray-50">{pending.slice(0, 5).map((r) => task(r, `mượn ${r.borrowDate}`))}</ul>
+                {pendingExpired.length > 0 && <><div className="text-sm font-semibold text-gray-600 mt-3 mb-1">Quá ngày, chưa duyệt ({pendingExpired.length})</div><ul className="divide-y divide-gray-50">{pendingExpired.slice(0, 5).map((r) => task(r, `quá ngày · mượn ${r.borrowDate}`))}</ul></>}
+              </div>
               <div><div className="text-sm font-semibold text-rose-800 mb-1">Quá hạn trả ({overdue.length})</div><ul className="divide-y divide-gray-50">{overdue.slice(0, 5).map((r) => task(r, `hạn ${r.returnDate}`))}</ul>
                 {todayOut.length > 0 && <><div className="text-sm font-semibold text-blue-800 mt-3 mb-1">Giao trong hôm nay ({todayOut.length})</div><ul className="divide-y divide-gray-50">{todayOut.slice(0, 4).map((r) => task(r, r.period || ""))}</ul></>}
               </div>
