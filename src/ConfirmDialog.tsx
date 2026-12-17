@@ -25,6 +25,7 @@ export function ConfirmDialog({ state, onClose }: { state: ConfirmDialogState | 
   const inputRef = useRef<HTMLInputElement>(null)
   const areaRef = useRef<HTMLTextAreaElement>(null)
   const btnRef = useRef<HTMLButtonElement>(null)
+  const cancelRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     if (!state) return
@@ -35,7 +36,8 @@ export function ConfirmDialog({ state, onClose }: { state: ConfirmDialogState | 
       if (state.inputLabel !== undefined) {
         if (state.multiline) areaRef.current?.focus()
         else inputRef.current?.focus()
-      } else btnRef.current?.focus()
+      } else if (state.danger && !state.infoOnly) cancelRef.current?.focus()
+      else btnRef.current?.focus()
     }, 20)
   }, [state])
 
@@ -114,7 +116,7 @@ export function ConfirmDialog({ state, onClose }: { state: ConfirmDialogState | 
         {err && <div role="alert" className="text-xs text-rose-600 font-medium">{err}</div>}
         <div className="flex flex-wrap justify-end gap-2 pt-1">
           {!state.infoOnly && (
-            <button type="button" disabled={busy} onClick={onClose} className="min-h-[40px] px-3.5 py-2 rounded-xl border border-gray-200 text-sm font-medium text-gray-700 hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1a3670] focus-visible:ring-offset-1">
+            <button ref={cancelRef} type="button" disabled={busy} onClick={onClose} className="min-h-[40px] px-3.5 py-2 rounded-xl border border-gray-200 text-sm font-medium text-gray-700 hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1a3670] focus-visible:ring-offset-1">
               Hủy
             </button>
           )}

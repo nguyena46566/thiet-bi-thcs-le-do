@@ -68,10 +68,10 @@ const isStalePending = (r: BorrowRecord) => r.status === "Chờ duyệt" && (par
 const STATUS_LABEL: Record<string, string> = { "Chờ duyệt": "Chờ duyệt", "Mượn": "Đang mượn", "Trả": "Đã trả", "Từ chối": "Từ chối" }
 const STATUS_CLS: Record<string, string> = { "Chờ duyệt": "bg-amber-50 text-amber-700", "Mượn": "bg-blue-50 text-blue-700", "Trả": "bg-green-50 text-green-700", "Từ chối": "bg-red-50 text-red-700" }
 
-function StatusBadge({ r, small }: { r: BorrowRecord; small?: boolean }) {
+function StatusBadge({ r }: { r: BorrowRecord; small?: boolean }) {
   const overdue = isOverdue(r)
   return (
-    <span className={`inline-flex items-center px-2 py-0.5 rounded-full font-bold whitespace-nowrap ${small ? "text-xs" : "text-xs"} ${overdue ? "bg-rose-100 text-rose-700" : STATUS_CLS[r.status] || "bg-gray-100 text-gray-600"}`}>
+    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold whitespace-nowrap ${overdue ? "bg-rose-100 text-rose-700" : STATUS_CLS[r.status] || "bg-gray-100 text-gray-600"}`}>
       {overdue ? "Quá hạn trả" : STATUS_LABEL[r.status] || r.status}
       {isStalePending(r) && <span className="ml-1 font-normal opacity-80" title="Đã qua ngày mượn mà chưa được duyệt">· đã qua ngày</span>}
     </span>
@@ -354,7 +354,7 @@ function HomePage({ setPage, onQuick }: { setPage: (p: Page) => void; onQuick: (
   const [mine, setMine] = useState<BorrowRecord[] | null>(null)
   const [shown, setShown] = useState(8)
   // Mặc định ngày kia: ngày mai tiết sớm thường không đủ 24 giờ theo nội quy
-  const [quick, setQuick] = useState(() => { const t = todayStart(); t.setDate(t.getDate() + 2); return { subjectId: SUBJECTS[0].id, date: t.toLocaleDateString("sv-SE"), slot: "S1" } })
+  const [quick, setQuick] = useState(() => { const t = todayStart(); t.setDate(t.getDate() + 2); if (t.getDay() === 6) t.setDate(t.getDate() + 2); else if (t.getDay() === 0) t.setDate(t.getDate() + 1); return { subjectId: SUBJECTS[0].id, date: t.toLocaleDateString("sv-SE"), slot: "S1" } })
 
   useEffect(() => { fetchRecords().then(setRecords).catch(console.error) }, [])
   useEffect(() => { if (user) fetchMyRecords().then(setMine).catch(() => setMine([])) }, [user])
@@ -757,7 +757,7 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
   const [rejectStaleReason, setRejectStaleReason] = useState("Quá ngày sử dụng nhưng chưa được duyệt")
   const [rejectStaleBusy, setRejectStaleBusy] = useState(false)
   const [rejectStaleErr, setRejectStaleErr] = useState("")
-  const [recDlg, setRecDlg] = useState<{ kind: "approve_special" | "reject" | "delete" | "error"; id?: string; title: string; label?: string; requireNote?: boolean; msg?: string } | null>(null)
+  const [recDlg, setRecDlg] = useState<{ kind: "approve_special" | "reject" | "delete" | "error" | "info"; id?: string; title: string; label?: string; requireNote?: boolean; msg?: string } | null>(null)
   const [recNote, setRecNote] = useState("")
   const [recBusy, setRecBusy] = useState(false)
   const [recErr, setRecErr] = useState("")
@@ -884,7 +884,7 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
         {tab === "records" && (
           <div className="flex justify-end -mt-2 mb-3">
             <button onClick={async () => {
-              try { const r = await sendRemindersNow(); setRecDlg({ kind: "error", title: "Kết quả gửi email nhắc hạn", msg: `Đã kiểm tra: ${r.due} phiếu sắp đến hạn, ${r.overdue} phiếu quá hạn. Đã gửi ${r.sent} email nhắc.${r.sent < r.due + r.overdue ? "\nMột số phiếu không gửi được (chưa cấu hình email hoặc phiếu cũ không có email giáo viên)." : ""}` }) }
+              try { const r = await sendRemindersNow(); setRecDlg({ kind: "info", title: "Kết quả gửi email nhắc hạn", msg: `Đã kiểm tra: ${r.due} phiếu sắp đến hạn, ${r.overdue} phiếu quá hạn. Đã gửi ${r.sent} email nhắc.${r.sent < r.due + r.overdue ? "\nMột số phiếu không gửi được (chưa cấu hình email hoặc phiếu cũ không có email giáo viên)." : ""}` }) }
               catch (e) { setRecDlg({ kind: "error", title: "Lỗi gửi email nhắc hạn", msg: e instanceof Error ? e.message : "Lỗi" }) }
             }} className="text-xs font-semibold text-[#1a3670] hover:underline">Gửi email nhắc hạn trả ngay</button>
           </div>
@@ -1081,8 +1081,8 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
             )}
             {recErr && <div className="text-xs text-rose-600 font-medium">{recErr}</div>}
             <div className="flex justify-end gap-2 pt-1">
-              <button type="button" disabled={recBusy} onClick={() => setRecDlg(null)} className="px-3.5 py-2 rounded-xl border border-gray-200 text-sm font-medium hover:bg-gray-50">{recDlg.kind === "error" ? "Đóng" : "Hủy"}</button>
-              {recDlg.kind !== "error" && (
+              <button type="button" disabled={recBusy} onClick={() => setRecDlg(null)} className="px-3.5 py-2 rounded-xl border border-gray-200 text-sm font-medium hover:bg-gray-50">{recDlg.kind === "error" || recDlg.kind === "info" ? "Đóng" : "Hủy"}</button>
+              {recDlg.kind !== "error" && recDlg.kind !== "info" && (
                 <button
                   type="button"
                   disabled={recBusy || (recDlg.requireNote && !recNote.trim())}

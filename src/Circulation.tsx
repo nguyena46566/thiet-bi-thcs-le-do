@@ -243,7 +243,7 @@ export function ReadersTab() {
 // ===================================================================
 export function ReadingPeriodsTab() {
   const [d, setD] = useState<Awaited<ReturnType<typeof fetchReadingPeriods>> | null>(null)
-  const [f, setF] = useState({ date: new Date().toLocaleDateString("sv-SE"), slot: "S1", className: "", topic: "", leader: "" })
+  const [f, setF] = useState(() => { const d = new Date(); if (d.getDay() === 6) d.setDate(d.getDate() + 2); else if (d.getDay() === 0) d.setDate(d.getDate() + 1); return { date: d.toLocaleDateString("sv-SE"), slot: "S1", className: "", topic: "", leader: "" } })
   const [error, setError] = useState(""), [ok, setOk] = useState("")
   const [dlg, setDlg] = useState<ConfirmDialogState | null>(null)
   const load = useCallback(() => { fetchReadingPeriods().then(setD).catch((e) => setError(e.message)) }, [])
@@ -414,7 +414,7 @@ export function LibraryStatsTab() {
   const k = (l: string, v: string | number, sub = "") => <div className={`${card} px-4 py-3`}><div className="text-2xl font-bold tabular-nums">{v}</div><div className="text-xs text-gray-500">{l}</div>{sub && <div className="text-xs text-gray-500">{sub}</div>}</div>
   const printReport = () => printHtml({
     title: "Báo cáo thống kê hoạt động thư viện", subtitle: `Năm học ${s.schoolYear.replace("-", " – ")}`,
-    body: `<h2>1. Tài nguyên thông tin</h2><p>${s.collection.titles} đầu tài liệu, ${s.collection.copies} bản đang lưu hành${s.readers.copiesPerStudent != null ? ` (bình quân ${s.readers.copiesPerStudent} bản/học sinh)` : ""}; đang cho mượn ${s.collection.onLoan}; hỏng ${s.collection.damaged}; mất ${s.collection.lost}; đã thanh lọc ${s.collection.weeded}.</p>
+    body: `<h2>1. Tài nguyên thông tin</h2><p>${s.collection.titles.toLocaleString("vi-VN")} đầu tài liệu, ${s.collection.copies.toLocaleString("vi-VN")} bản đang lưu hành${s.readers.copiesPerStudent != null ? ` (bình quân ${s.readers.copiesPerStudent.toLocaleString("vi-VN")} bản/học sinh)` : ""}; đang cho mượn ${s.collection.onLoan}; hỏng ${s.collection.damaged}; mất ${s.collection.lost}; đã thanh lọc ${s.collection.weeded}.</p>
       <h2>2. Bạn đọc</h2><p>Học sinh: ${s.readers.students} bạn đọc, ${s.readers.studentsActive} em đã mượn sách trong năm học (${s.readers.studentPct}%). Giáo viên: ${s.readers.teachers} bạn đọc, ${s.readers.teachersActive} người đã mượn (${s.readers.teacherPct}%).</p>
       <h2>3. Lưu thông</h2><p>${s.loans.total} lượt (mượn về nhà ${s.loans.home}, đọc tại chỗ ${s.loans.inLibrary}); đang mượn ${s.loans.open}; quá hạn ${s.loans.overdue}.</p>
       ${table(["Lớp", "Số bạn đọc", "Đã mượn sách", "Tỉ lệ (%)", "Lượt mượn"], Object.entries(s.byClass).sort((a, b) => a[0].localeCompare(b[0], "vi", { numeric: true })).map(([c, x]) => [c, x.readers, x.active, x.readers ? Math.round((x.active / x.readers) * 100) : 0, x.loans]))}
@@ -427,7 +427,7 @@ export function LibraryStatsTab() {
     <div className="space-y-4">
       <div className="flex justify-between items-center"><p className="text-sm text-gray-600">Năm học {s.schoolYear}. Tỉ lệ bạn đọc = số người đã mượn ít nhất một lần / tổng số bạn đọc.</p><button onClick={printReport} className={btnPrimary}>In báo cáo thống kê</button></div>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        {k("Đầu tài liệu", s.collection.titles)}{k("Bản đang lưu hành", s.collection.copies, s.readers.copiesPerStudent != null ? `${s.readers.copiesPerStudent} bản/học sinh` : "Chưa đủ dữ liệu – hãy nhập danh sách học sinh")}
+        {k("Đầu tài liệu", s.collection.titles.toLocaleString("vi-VN"))}{k("Bản đang lưu hành", s.collection.copies.toLocaleString("vi-VN"), s.readers.copiesPerStudent != null ? `${s.readers.copiesPerStudent.toLocaleString("vi-VN")} bản/học sinh` : "Chưa đủ dữ liệu – hãy nhập danh sách học sinh")}
         {k("Học sinh đã mượn sách", `${s.readers.studentPct}%`, `${s.readers.studentsActive}/${s.readers.students}`)}{k("Giáo viên đã mượn sách", `${s.readers.teacherPct}%`, `${s.readers.teachersActive}/${s.readers.teachers}`)}
         {k("Lượt lưu thông", s.loans.total, `về nhà ${s.loans.home} · tại chỗ ${s.loans.inLibrary}`)}{k("Đang mượn", s.loans.open)}{k("Quá hạn", s.loans.overdue)}{k("Tiết đọc đã tổ chức", s.readingPeriods.done, `kế hoạch còn ${s.readingPeriods.planned}`)}
       </div>

@@ -173,7 +173,6 @@ export function EquipmentStaffPage({ go }: { go: (p: string) => void }) {
 // ===================================================================
 export function LibrarianPage({ go }: { go: (p: string) => void }) {
   const [d, setD] = useState<LibraryOverview | null>(null)
-  const [dlg, setDlg] = useState<ConfirmDialogState | null>(null)
   const [error, setError] = useState("")
   useEffect(() => { fetchLibraryOverview().then(setD).catch((e) => setError(e.message)) }, [])
   const todo = d ? d.overdue.length + d.compensation.length + d.receiptsWaiting.length + d.readingLacking.length : 0
@@ -219,7 +218,6 @@ export function LibrarianPage({ go }: { go: (p: string) => void }) {
             </Panel>
           </DashboardGrid>
 
-          <ConfirmDialog state={dlg} onClose={() => setDlg(null)} />
           <DashboardGrid>
             <div className="xl:col-span-5">
               <PendingSummary
@@ -252,7 +250,6 @@ export function SysadminPage({ go }: { go: (p: string) => void }) {
   const [logins, setLogins] = useState<LoginEntry[]>([])
   const [users, setUsers] = useState<AppUser[]>([])
   const [backups, setBackups] = useState<BackupEntry[]>([])
-  const [dlg, setDlg] = useState<ConfirmDialogState | null>(null)
   const [error, setError] = useState("")
   const [backingUp, setBackingUp] = useState(false)
 
@@ -392,7 +389,6 @@ export function SysadminPage({ go }: { go: (p: string) => void }) {
           </DashboardGrid>
 
           {/* Hàng 3: Việc cần xử lý (gộp) + Đăng nhập gần đây (5 dòng) */}
-          <ConfirmDialog state={dlg} onClose={() => setDlg(null)} />
           <DashboardGrid>
             <div className="xl:col-span-5">
               <PendingSummary
