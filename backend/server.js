@@ -190,7 +190,11 @@ function publicView(r, viewer) {
   return rest;
 }
 
-app.get("/api/records", wrap(async (req, res) => {
+app.get("/api/records", requireAuth, wrap(async (req, res) => {
+  const u = req.session.user;
+  if (!u.isAdmin && !u.isPrincipal && !u.isEquipment && !u.isLeader && !u.roles?.includes("leader")) {
+    return res.status(403).json({ error: "Không có quyền xem danh sách phiếu mượn thiết bị" });
+  }
   const subjectId = typeof req.query.subjectId === "string" ? req.query.subjectId : undefined;
   const status = STATUSES.includes(req.query.status) ? req.query.status : undefined;
   const search = typeof req.query.search === "string" ? req.query.search.slice(0, 100) : undefined;

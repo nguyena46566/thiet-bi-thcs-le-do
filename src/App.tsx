@@ -819,7 +819,11 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
             <h1 className="text-[28px] sm:text-3xl font-bold text-[#1F2937] tracking-tight">{current.label}</h1>
           </div>
           <select aria-label="Chọn chức năng" className="lg:hidden w-full sm:w-auto border border-gray-200 rounded-xl px-3 py-2 text-sm bg-white" value={current.id} onChange={(e) => go(e.target.value)}>
-            {ADMIN_MENU.map((g) => <optgroup key={g.group || "home"} label={g.group || "Chung"}>{g.items.map((it) => <option key={it.id} value={it.id}>{it.label}</option>)}</optgroup>)}
+            {ADMIN_MENU.filter((g) => g.items.some((it) => menuAllowed(user, g.group, it.id))).map((g) => (
+              <optgroup key={g.group || "home"} label={g.group || "Chung"}>
+                {g.items.filter((it) => menuAllowed(user, g.group, it.id)).map((it) => <option key={it.id} value={it.id}>{it.label}</option>)}
+              </optgroup>
+            ))}
           </select>
         </div>
 
