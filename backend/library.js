@@ -140,8 +140,13 @@ export function registerLibraryRoutes(app, { requireAuth, wrap }) {
       const now = new Date().toISOString();
       const allTitles = await titles().all();
       const allCopies = await copies().all();
+      const seqCol = db.collection("settings");
+      const savedSeq = (await seqCol.get("bookSeq")) || {};
       const nextSeq = {};
-      for (const k of Object.keys(BOOK_KINDS)) nextSeq[k] = allCopies.filter((c) => c.code.startsWith(`${k}-`)).reduce((m, c) => Math.max(m, Number(c.code.slice(k.length + 1)) || 0), 0) + 1;
+      for (const k of Object.keys(BOOK_KINDS)) {
+        const maxCode = allCopies.filter((c) => c.code.startsWith(`${k}-`)).reduce((m, c) => Math.max(m, Number(c.code.slice(k.length + 1)) || 0), 0);
+        nextSeq[k] = Math.max(Number(savedSeq[k]) || 0, maxCode) + 1;
+      }
       const shelf = str(req.body?.shelf ?? r.defaultShelf, 20).toUpperCase();
       const outLines = [];
       for (const l of lines) {
@@ -158,6 +163,10 @@ export function registerLibraryRoutes(app, { requireAuth, wrap }) {
         }
         outLines.push({ ...l, titleId: t.id, codeFrom: codes[0] || "", codeTo: codes[codes.length - 1] || "", diff: l.receivedQty - l.invoiceQty });
       }
+      const seqDoc = { id: "bookSeq" };
+      for (const k of Object.keys(BOOK_KINDS)) seqDoc[k] = nextSeq[k] - 1;
+      if (await seqCol.get("bookSeq")) await seqCol.update("bookSeq", seqDoc);
+      else await seqCol.insert(seqDoc);
       const short = outLines.filter((l) => l.diff !== 0);
       const doc = await receipts().update(r.id, {
         lines: outLines, status: short.length ? "Nhận có chênh lệch" : "Đã nhận đủ", receivedTotal: total(outLines, "receivedQty"),

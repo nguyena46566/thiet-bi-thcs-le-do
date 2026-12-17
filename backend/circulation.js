@@ -138,13 +138,23 @@ export function registerCirculationRoutes(app, { requireAuth, wrap }) {
   app.post("/api/library/readers", requireLibrary, wrap(async (req, res) => {
     const list = Array.isArray(req.body?.readers) ? req.body.readers.slice(0, 2000) : [req.body || {}];
     const out = await serial(async () => {
-      const ok = [], errors = [];
-      list.forEach((b, i) => { const v = cleanReader(b); if (v.error) errors.push(list.length > 1 ? `Dòng ${i + 2}: ${v.error}` : v.error); else ok.push(v.value); });
-      if (!ok.length) return { status: 400, error: errors[0] || "Không có bạn đọc hợp lệ", errors };
-      const codes = await nextReaderCodes(ok.length), now = new Date().toISOString();
+      const ok = [], errors = [], skipped = [];
+      const normName = (s) => String(s || "").trim().replace(/\s+/g, " ").toLowerCase();
+      const existing = await readers().all();
+      const seen = new Set(existing.map((r) => `${normName(r.name)}||${String(r.className || "").trim().toUpperCase()}`));
+      list.forEach((b, i) => {
+        const v = cleanReader(b);
+        if (v.error) { errors.push(list.length > 1 ? `Dòng ${i + 2}: ${v.error}` : v.error); return; }
+        const k = `${normName(v.value.name)}||${String(v.value.className || "").trim().toUpperCase()}`;
+        if (seen.has(k)) { skipped.push(`${v.value.name} (${v.value.className || "-"})`); return; }
+        seen.add(k);
+        ok.push(v.value);
+      });
+      if (!ok.length && !skipped.length) return { status: 400, error: errors[0] || "Không có bạn đọc hợp lệ", errors };
+      const codes = ok.length ? await nextReaderCodes(ok.length) : [], now = new Date().toISOString();
       const done = [];
-      for (let i = 0; i < ok.length; i++) done.push(await readers().insert({ id: codes[i], ...ok[i], status: "active", createdAt: now, createdBy: req.session.user.name }));
-      return { value: { created: done, errors: errors.slice(0, 20) } };
+      for (let i = 0; i < ok.length; i++) done.push(await readers().insert({ id: codes[i], ...ok[i], status: "active", lifecycleStatus: "Đang học", classHistory: [], createdAt: now, createdBy: req.session.user.name }));
+      return { value: { created: done, added: done.length, skipped: skipped.length, skippedRows: skipped.slice(0, 50), errors: errors.slice(0, 20) } };
     });
     if (out.error) return res.status(out.status).json(out);
     res.status(201).json(out.value);
@@ -182,6 +192,121 @@ export function registerCirculationRoutes(app, { requireAuth, wrap }) {
     res.json({ ok: true, anonymizedLoans: ls.length });
   }));
 
+  // ---------- Chuyển năm học cho bạn đọc (lên lớp / ở lại / ra trường) ----------
+  const rollCol = () => db.collection("rollovers");
+  const setCol = () => db.collection("settings");
+  const normName = (s) => String(s || "").trim().replace(/\s+/g, " ").toLowerCase();
+  const VALID_CLASS = /^[6-9][A-Z]\d{1,2}$/;
+  // fromYear: năm học hiện tại theo currentSchoolYear() (tháng 9–12 năm Y -> "Y-(Y+1)", tháng 1–8 năm Y+1 -> "Y-(Y+1)")
+  // toYear: năm học kế tiếp "(Y+1)-(Y+2)"
+  function rolloverYears() {
+    const fromYear = currentSchoolYear();
+    const y = Number(fromYear.split("-")[0]) || new Date().getFullYear();
+    return { fromYear, toYear: `${y + 1}-${y + 2}` };
+  }
+  async function computeRollover(rows) {
+    const { fromYear, toYear } = rolloverYears();
+    const rollCfg = (await setCol().get("library_rollover")) || {};
+    const alreadyDone = rollCfg.lastRolloverToYear === toYear;
+    const allReaders = (await readers().all()).filter((r) => r.type === "Học sinh" && r.lifecycleStatus !== "Ra trường");
+    const allLoans = await loans().all();
+    const openLoansByReader = new Map();
+    for (const l of allLoans) {
+      if (!l.returnedAt) {
+        if (!openLoansByReader.has(l.readerId)) openLoansByReader.set(l.readerId, []);
+        openLoansByReader.get(l.readerId).push(l.copyCode);
+      }
+    }
+    const promote = [], repeat = [], graduate = [], graduateWithLoans = [], notFound = [], ambiguous = [], invalid = [];
+    const matchedIds = new Set();
+    (Array.isArray(rows) ? rows : []).forEach((raw, idx) => {
+      const name = String(raw?.name || "").trim().replace(/\s+/g, " ");
+      const oldClass = String(raw?.oldClass || "").trim().toUpperCase();
+      const newClassRaw = String(raw?.newClass || "").trim();
+      const isGrad = normName(newClassRaw) === "ra trường";
+      const newClass = isGrad ? "Ra trường" : newClassRaw.toUpperCase();
+      if (!name || !oldClass || !newClassRaw || (!isGrad && !VALID_CLASS.test(newClass))) {
+        invalid.push({ row: idx + 2, name, oldClass, newClass: newClassRaw, reason: "Thiếu cột hoặc lớp mới sai định dạng" });
+        return;
+      }
+      const matches = allReaders.filter((r) => normName(r.name) === normName(name) && String(r.className || "").trim().toUpperCase() === oldClass);
+      if (matches.length === 0) { notFound.push({ row: idx + 2, name, oldClass, newClass }); return; }
+      if (matches.length > 1) { ambiguous.push({ row: idx + 2, name, oldClass, newClass, count: matches.length }); return; }
+      const r = matches[0];
+      matchedIds.add(r.id);
+      const openCodes = openLoansByReader.get(r.id) || [];
+      if (isGrad) {
+        if (openCodes.length > 0) graduateWithLoans.push({ readerId: r.id, name: r.name, oldClass, openCodes });
+        else graduate.push({ readerId: r.id, name: r.name, oldClass });
+      } else if (newClass === oldClass) {
+        repeat.push({ readerId: r.id, name: r.name, oldClass, newClass });
+      } else {
+        promote.push({ readerId: r.id, name: r.name, oldClass, newClass });
+      }
+    });
+    const notInFile = allReaders.filter((r) => !matchedIds.has(r.id)).map((r) => ({ readerId: r.id, name: r.name, className: r.className }));
+    return { fromYear, toYear, alreadyDone, promote, repeat, graduate, graduateWithLoans, notFound, ambiguous, notInFile, invalid };
+  }
+
+  app.post("/api/library/readers/rollover/preview", requireLibrary, wrap(async (req, res) => {
+    res.json(await computeRollover(req.body?.rows));
+  }));
+
+  app.post("/api/library/readers/rollover/apply", requireLibrary, wrap(async (req, res) => {
+    if (req.body?.confirm !== "CHUYEN-NAM-HOC") return res.status(400).json({ error: "Thiếu xác nhận CHUYEN-NAM-HOC" });
+    const out = await serial(async () => {
+      const pv = await computeRollover(req.body?.rows);
+      if (pv.alreadyDone) return { status: 409, error: `Đã chuyển sang năm học ${pv.toYear} rồi` };
+      if (pv.invalid.length || pv.ambiguous.length) return { status: 400, error: "Còn dòng lỗi hoặc trùng tên, hãy sửa file trước" };
+      const allLoans = await loans().all();
+      const before = [], loanPatches = [];
+      const applyReader = async (readerId, nextPatch) => {
+        const r = await readers().get(readerId);
+        if (!r) return;
+        before.push({ readerId: r.id, className: r.className, status: r.status, lifecycleStatus: r.lifecycleStatus || "Đang học", graduatedYear: r.graduatedYear || null, classHistory: r.classHistory || [] });
+        for (const l of allLoans) {
+          if (l.readerId === r.id && !l.readerClass) {
+            await loans().update(l.id, { readerClass: r.className || "" });
+            loanPatches.push({ loanId: l.id });
+          }
+        }
+        const hist = [...(r.classHistory || []), { schoolYear: pv.fromYear, className: r.className || "" }];
+        await readers().update(r.id, { ...nextPatch, classHistory: hist });
+      };
+      for (const x of pv.promote) await applyReader(x.readerId, { className: x.newClass });
+      for (const x of pv.repeat) await applyReader(x.readerId, { className: x.newClass });
+      for (const x of pv.graduate) await applyReader(x.readerId, { lifecycleStatus: "Ra trường", status: "locked", graduatedYear: pv.fromYear });
+      for (const x of pv.graduateWithLoans) await applyReader(x.readerId, { lifecycleStatus: "Chờ trả sách" });
+      const counts = { promote: pv.promote.length, repeat: pv.repeat.length, graduate: pv.graduate.length, graduateWithLoans: pv.graduateWithLoans.length, notInFile: pv.notInFile.length };
+      const rec = await rollCol().insert({ id: newId(), fromYear: pv.fromYear, toYear: pv.toYear, at: new Date().toISOString(), by: req.session.user.name, counts, before, loanPatches });
+      if (await setCol().get("library_rollover")) await setCol().update("library_rollover", { id: "library_rollover", lastRolloverToYear: pv.toYear, lastRolloverId: rec.id });
+      else await setCol().insert({ id: "library_rollover", lastRolloverToYear: pv.toYear, lastRolloverId: rec.id });
+      return { value: { id: rec.id, fromYear: pv.fromYear, toYear: pv.toYear, counts, graduateWithLoans: pv.graduateWithLoans } };
+    });
+    if (out.error) return res.status(out.status || 400).json(out);
+    res.json(out.value);
+  }));
+
+  app.post("/api/library/readers/rollover/:id/undo", requireLibrary, wrap(async (req, res) => {
+    if (req.body?.confirm !== "HOAN-TAC") return res.status(400).json({ error: "Thiếu xác nhận HOAN-TAC" });
+    const out = await serial(async () => {
+      const rec = await rollCol().get(req.params.id);
+      if (!rec) return { status: 404, error: "Không tìm thấy bản ghi chuyển năm học" };
+      const cfg = (await setCol().get("library_rollover")) || {};
+      if (cfg.lastRolloverId && cfg.lastRolloverId !== rec.id) return { status: 409, error: "Chỉ được hoàn tác lần chuyển năm học gần nhất" };
+      for (const b of rec.before || []) {
+        await readers().update(b.readerId, { className: b.className, status: b.status, lifecycleStatus: b.lifecycleStatus, graduatedYear: b.graduatedYear, classHistory: b.classHistory });
+      }
+      for (const lp of rec.loanPatches || []) {
+        await loans().update(lp.loanId, { readerClass: "" });
+      }
+      if (cfg.lastRolloverId === rec.id) await setCol().update("library_rollover", { id: "library_rollover", lastRolloverToYear: "", lastRolloverId: "" });
+      return { value: { ok: true, restored: (rec.before || []).length } };
+    });
+    if (out.error) return res.status(out.status || 400).json(out);
+    res.json(out.value);
+  }));
+
   // ---------- Mượn – trả ----------
   app.get("/api/library/loans", requireLibrary, wrap(async (req, res) => {
     const { readerId, open, overdue } = req.query, t = today();
@@ -200,6 +325,7 @@ export function registerCirculationRoutes(app, { requireAuth, wrap }) {
     const out = await serial(async () => {
       const r = await readers().get(str(req.body?.readerId, 20).toUpperCase());
       if (!r) return { status: 404, error: "Không tìm thấy thẻ bạn đọc" };
+      if (r.lifecycleStatus === "Ra trường") return { status: 409, error: "Bạn đọc đã ra trường, không thể mượn sách" };
       if (r.status !== "active") return { status: 409, error: "Thẻ bạn đọc đang bị khóa" };
       const rules = await getRules(), isStudent = r.type === "Học sinh", who = isStudent ? rules.student : rules.staff;
       const inLib = req.body?.mode === "Đọc tại chỗ";
@@ -230,7 +356,7 @@ export function registerCirculationRoutes(app, { requireAuth, wrap }) {
         const mode = inLib ? "Đọc tại chỗ" : year ? "Theo năm học" : "Mượn về nhà";
         const due = inLib ? t : custom || (year ? yearEndOf(t, rules.schoolYearEnd) : addDays(t, who.days));
         await copies().update(c.code, { status: "Đang mượn", updatedAt: now });
-        made.push(await loans().insert({ id: newId(), copyCode: c.code, titleId: c.titleId, kind: c.code.split("-")[0], readerId: r.id, readerName: r.name, readerType: r.type, className: r.className || "",
+        made.push(await loans().insert({ id: newId(), copyCode: c.code, titleId: c.titleId, kind: c.code.split("-")[0], readerId: r.id, readerName: r.name, readerType: r.type, className: r.className || "", readerClass: r.className || "",
           mode, loanAt: now, loanDate: t, dueDate: due, returnedAt: null, staff: req.session.user.name, renewals: 0, shelf: c.shelf || "", price: c.price || 0 }));
       }
       return { value: made };
@@ -251,7 +377,13 @@ export function registerCirculationRoutes(app, { requireAuth, wrap }) {
       // Bồi thường: mất → đền sách cùng tên hoặc tiền theo giá; hỏng → theo tỉ lệ nhà trường quy định (thủ thư ghi khi bạn đọc thực hiện)
       const rules = await getRules(), price = c?.price || l.price || 0;
       const compensation = condition === "Bình thường" ? null : { amount: Math.round(price * (condition === "Mất" ? 1 : rules.damageRate / 100)), status: "Chưa xử lý", basis: condition === "Mất" ? "Đền sách cùng tên hoặc tiền bằng giá sách" : `Bồi thường ${rules.damageRate}% giá sách` };
-      return { value: await loans().update(l.id, { returnedAt: now, returnDate: t, condition, note: str(req.body?.note, 200), lateDays: l.dueDate < t ? Math.round((new Date(t) - new Date(l.dueDate)) / 864e5) : 0, returnedTo: req.session.user.name, compensation }) };
+      const updatedLoan = await loans().update(l.id, { returnedAt: now, returnDate: t, condition, note: str(req.body?.note, 200), lateDays: l.dueDate < t ? Math.round((new Date(t) - new Date(l.dueDate)) / 864e5) : 0, returnedTo: req.session.user.name, compensation });
+      const rd = await readers().get(l.readerId);
+      if (rd && rd.lifecycleStatus === "Chờ trả sách") {
+        const stillOpen = (await loans().all()).some((x) => x.readerId === l.readerId && !x.returnedAt);
+        if (!stillOpen) await readers().update(rd.id, { lifecycleStatus: "Ra trường", status: "locked", graduatedYear: currentSchoolYear() });
+      }
+      return { value: updatedLoan };
     });
     if (out.error) return res.status(out.status).json({ error: out.error });
     res.json(out.value);
@@ -404,7 +536,7 @@ export function registerCirculationRoutes(app, { requireAuth, wrap }) {
     for (const r of st) byClass[r.className].readers++;
     const actSt = activeOf("Học sinh");
     for (const r of st) if (actSt.has(r.id)) byClass[r.className].active++;
-    for (const l of yl) if (l.readerType === "Học sinh" && byClass[l.className]) byClass[l.className].loans++;
+    for (const l of yl) { const cls = l.readerClass || l.className; if (l.readerType === "Học sinh" && byClass[cls]) byClass[cls].loans++; }
     const live = cs.filter((c) => c.status !== "Thanh lý" && c.status !== "Mất");
     res.json({
       schoolYear: sy,

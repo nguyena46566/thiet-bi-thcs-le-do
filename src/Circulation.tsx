@@ -1,5 +1,6 @@
 // Thư viện: mượn – trả, bạn đọc, tiết đọc, kiểm kê – thanh lọc, thống kê, tra cứu công khai
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { RolloverModal } from "./RolloverModal"
 import {
   fetchLibRules, saveLibRules, fetchReaders, createReaders, readersFromUsers, updateReader, deleteReader, fetchLoans, lendBooks, returnBook, renewLoan, setCompensation,
   fetchReadingPeriods, createReadingPeriod, updateReadingPeriod, deleteReadingPeriod, searchOpac, fetchStocktakes, createStocktake, scanStocktake, finishStocktake,
@@ -142,7 +143,8 @@ async function printReaderCards(list: Reader[]) {
 }
 export function ReadersTab() {
   const [list, setList] = useState<Reader[] | null>(null)
-  const [q, setQ] = useState(""), [type, setType] = useState(""), [cls, setCls] = useState("")
+  const [q, setQ] = useState(""), [type, setType] = useState(""), [cls, setCls] = useState(""), [life, setLife] = useState("")
+  const [rollOpen, setRollOpen] = useState(false)
   const [f, setF] = useState({ name: "", type: "Học sinh", className: "", guardianConsent: false })
   const [bulkConsent, setBulkConsent] = useState(false)
   const [error, setError] = useState(""), [ok, setOk] = useState("")
@@ -184,6 +186,7 @@ export function ReadersTab() {
             <button onClick={() => fileRef.current?.click()} className={btnGhost}>Nhập danh sách học sinh</button>
             <input ref={fileRef} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={(e) => { const x = e.target.files?.[0]; if (x) importFile(x); e.target.value = "" }} />
             <button onClick={() => act(async () => `Đã thêm ${(await readersFromUsers()).added} giáo viên, nhân viên từ tài khoản`)} className={btnGhost}>Thêm giáo viên từ tài khoản</button>
+            <button onClick={() => setRollOpen(true)} className={btnPrimary}>Chuyển năm học</button>
           </div>
         </div>
       </div>
@@ -192,16 +195,18 @@ export function ReadersTab() {
           <input type="search" className="border border-gray-200 rounded-lg px-3 py-1.5 text-sm" placeholder="Tìm tên, mã thẻ…" value={q} onChange={(e) => setQ(e.target.value)} />
           <select aria-label="Loại bạn đọc" className="border border-gray-200 rounded-lg px-2 py-1.5 text-sm" value={type} onChange={(e) => setType(e.target.value)}><option value="">Mọi loại</option>{["Học sinh", "Giáo viên", "Nhân viên"].map((t) => <option key={t}>{t}</option>)}</select>
           <select aria-label="Lớp" className="border border-gray-200 rounded-lg px-2 py-1.5 text-sm" value={cls} onChange={(e) => setCls(e.target.value)}><option value="">Mọi lớp</option>{classes.sort((a, b) => a.localeCompare(b, "vi", { numeric: true })).map((c) => <option key={c}>{c}</option>)}</select>
+          <select aria-label="Trạng thái học" className="border border-gray-200 rounded-lg px-2 py-1.5 text-sm" value={life} onChange={(e) => setLife(e.target.value)}><option value="">Đang học &amp; chờ trả</option><option value="Đang học">Đang học</option><option value="Chờ trả sách">Chờ trả sách</option><option value="Ra trường">Ra trường</option><option value="all">Tất cả</option></select>
           <span className="text-sm text-gray-500">{shown.length} bạn đọc</span>
           <button disabled={!shown.length} onClick={() => printReaderCards(shown)} className={`${btnPrimary} ml-auto`}>In thẻ ({shown.length})</button>
         </div>
         <div className="overflow-x-auto max-h-[32rem]"><table className="w-full text-sm"><thead className="sticky top-0"><tr className="bg-gray-50">{["Mã thẻ", "Họ tên", "Loại", "Lớp", "Đang mượn", ""].map((h) => <th key={h} className={th}>{h || <span className="sr-only">Thao tác</span>}</th>)}</tr></thead>
           <tbody className="divide-y divide-gray-50">{shown.map((r) => (
-            <tr key={r.id} className={r.status !== "active" ? "opacity-60" : ""}><td className="px-3 py-2 font-mono text-xs">{r.id}</td><td className="px-3 py-2">{r.name}</td><td className="px-3 py-2 text-xs">{r.type}</td><td className="px-3 py-2">{r.className}</td><td className="px-3 py-2">{r.onLoan || 0}</td>
+            <tr key={r.id} className={r.status !== "active" ? "opacity-60" : ""}><td className="px-3 py-2 font-mono text-xs">{r.id}</td><td className="px-3 py-2">{r.name}{(r as { lifecycleStatus?: string }).lifecycleStatus && (r as { lifecycleStatus?: string }).lifecycleStatus !== "Đang học" && <span className={`ml-1.5 px-1.5 py-0.5 rounded text-[10px] font-bold ${(r as { lifecycleStatus?: string }).lifecycleStatus === "Chờ trả sách" ? "bg-amber-100 text-amber-800" : "bg-gray-200 text-gray-700"}`}>{(r as { lifecycleStatus?: string }).lifecycleStatus}</span>}{((r as { classHistory?: { schoolYear: string; className: string }[] }).classHistory || []).length > 0 && <div className="text-[10px] text-gray-500">Lịch sử: {(r as { classHistory?: { schoolYear: string; className: string }[] }).classHistory!.map((h) => `${h.schoolYear}: ${h.className}`).join(" · ")}</div>}</td><td className="px-3 py-2 text-xs">{r.type}</td><td className="px-3 py-2">{r.className}</td><td className="px-3 py-2">{r.onLoan || 0}</td>
               <td className="px-3 py-2 text-right whitespace-nowrap"><button onClick={() => act(async () => { await updateReader(r.id, { status: r.status === "active" ? "locked" : "active" }); return r.status === "active" ? "Đã khóa thẻ" : "Đã mở thẻ" })} className="text-xs font-semibold text-gray-500 hover:underline mr-3">{r.status === "active" ? "Khóa thẻ" : "Mở thẻ"}</button>
                 <button onClick={() => { if (confirm(`Xóa bạn đọc ${r.name}? Lượt mượn cũ được giữ ở dạng ẩn danh để thống kê.`)) act(async () => { await deleteReader(r.id); return "Đã xóa bạn đọc" }) }} className="text-xs text-gray-500 hover:text-red-600">Xóa</button></td></tr>
           ))}</tbody></table></div>
       </div>
+      {rollOpen && <RolloverModal onClose={() => setRollOpen(false)} onDone={load} />}
     </div>
   )
 }
