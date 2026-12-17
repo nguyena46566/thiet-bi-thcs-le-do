@@ -1,5 +1,6 @@
 // Phòng bộ môn và đề xuất mua sắm
 import { useCallback, useEffect, useState } from "react"
+import { ConfirmDialog, type ConfirmDialogState } from "./ConfirmDialog"
 import {
   fetchRooms, createRoom, updateRoom, deleteRoom, fetchProposals, fetchProposalSuggestions, createProposal, decideProposal, markProposalPurchased,
   type Room, type Proposal, type ProposalItem, type ProposalSuggestion,
@@ -39,20 +40,28 @@ export function RoomsTab({ subjects }: { subjects: Subject[] }) {
     { name: "Phòng học bộ môn Ngoại ngữ", kind: "Phòng học bộ môn", subjectIds: ["tieng-anh"], note: "" },
     { name: "Phòng đa năng", kind: "Phòng học bộ môn", subjectIds: [], note: "Dùng chung" },
   ]
-  const quickCreate = async () => {
+  const [dlg, setDlg] = useState<ConfirmDialogState | null>(null)
+  const quickCreate = () => {
     const have = new Set((list || []).map((r) => r.name.toLowerCase()))
     const todo = COMMON.filter((r) => !have.has(r.name.toLowerCase()))
     if (!todo.length) { setError("Đã có đủ các phòng thường gặp"); return }
-    if (!confirm(`Tạo ${todo.length} phòng: ${todo.map((r) => r.name).join(", ")}?`)) return
-    setError("")
-    try { for (const r of todo) await createRoom(r); load() } catch (e) { setError(e instanceof Error ? e.message : "Lỗi") }
+    setDlg({
+      title: `Tạo ${todo.length} phòng?`,
+      message: todo.map((r) => r.name).join(", "),
+      onConfirm: async () => { for (const r of todo) await createRoom(r); load() },
+    })
   }
-  const remove = async (r: Room) => {
-    if (!confirm(`Xóa “${r.name}”?`)) return
-    try { await deleteRoom(r.id); load() } catch (e) { alert(e instanceof Error ? e.message : "Lỗi") }
+  const remove = (r: Room) => {
+    setDlg({
+      title: `Xóa “${r.name}”?`,
+      danger: true,
+      confirmText: "Xóa",
+      onConfirm: async () => { await deleteRoom(r.id); load() },
+    })
   }
   return (
     <div className="grid lg:grid-cols-5 gap-5 items-start">
+      <ConfirmDialog state={dlg} onClose={() => setDlg(null)} />
       <div className={`min-w-0 lg:col-span-2 ${card} p-5`}>
         <h2 className="font-bold text-gray-900 mb-1">{f.id ? "Sửa phòng" : "Thêm phòng bộ môn"}</h2>
         <p className="text-xs text-gray-500 mb-4">Giáo viên chọn phòng khi đăng ký mượn; hệ thống không cho hai lớp dùng cùng phòng ở cùng tiết.</p>

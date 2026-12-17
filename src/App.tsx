@@ -1,6 +1,7 @@
 import { Fragment, useState, useEffect, useCallback, useRef } from "react"
 import logoImg from "@/imports/Logo.jpg"
 import { AuthProvider, useAuth } from "@/AuthContext"
+import { ConfirmDialog, type ConfirmDialogState } from "./ConfirmDialog"
 import { InventoryTab, PurchasesTab, PointsTab, ReturnDialog, MyPointsCard } from "./Inventory"
 import { AuditTab, MaintenanceTab, ReportsTab, YearEndReportTab, EquipmentPage, Dashboard, DisposalTab, BooksTab, LossTab, isOverduePending } from "./Operations"
 import { RoomsTab, ProposalsTab, MyProposals } from "./School"
@@ -883,8 +884,8 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
         {tab === "records" && (
           <div className="flex justify-end -mt-2 mb-3">
             <button onClick={async () => {
-              try { const r = await sendRemindersNow(); alert(`Đã kiểm tra: ${r.due} phiếu sắp đến hạn, ${r.overdue} phiếu quá hạn. Đã gửi ${r.sent} email nhắc.${r.sent < r.due + r.overdue ? "\nMột số phiếu không gửi được (chưa cấu hình email hoặc phiếu cũ không có email giáo viên)." : ""}`) }
-              catch (e) { alert(e instanceof Error ? e.message : "Lỗi") }
+              try { const r = await sendRemindersNow(); setRecDlg({ kind: "error", title: "Kết quả gửi email nhắc hạn", msg: `Đã kiểm tra: ${r.due} phiếu sắp đến hạn, ${r.overdue} phiếu quá hạn. Đã gửi ${r.sent} email nhắc.${r.sent < r.due + r.overdue ? "\nMột số phiếu không gửi được (chưa cấu hình email hoặc phiếu cũ không có email giáo viên)." : ""}` }) }
+              catch (e) { setRecDlg({ kind: "error", title: "Lỗi gửi email nhắc hạn", msg: e instanceof Error ? e.message : "Lỗi" }) }
             }} className="text-xs font-semibold text-[#1a3670] hover:underline">Gửi email nhắc hạn trả ngay</button>
           </div>
         )}
@@ -1193,9 +1194,15 @@ function MyRecordsPage({ setPage }: { setPage: (p: Page) => void }) {
     )
   }
 
-  const cancel = async (r: BorrowRecord) => {
-    if (!confirm(`Hủy yêu cầu mượn "${r.equipment}" ngày ${r.borrowDate}?`)) return
-    try { await deleteRecord(r.id); load() } catch (e) { alert(e instanceof Error ? e.message : "Lỗi") }
+  const [cancelDlg, setCancelDlg] = useState<ConfirmDialogState | null>(null)
+  const cancel = (r: BorrowRecord) => {
+    setCancelDlg({
+      title: "Hủy yêu cầu mượn?",
+      message: `Hủy yêu cầu mượn "${r.equipment}" ngày ${r.borrowDate}?`,
+      danger: true,
+      confirmText: "Hủy yêu cầu",
+      onConfirm: async () => { await deleteRecord(r.id); load() },
+    })
   }
 
   const list = records || []
@@ -1203,6 +1210,7 @@ function MyRecordsPage({ setPage }: { setPage: (p: Page) => void }) {
 
   return (
     <main className="pt-20 lg:pt-10 pb-24 px-4 lg:px-10">
+      <ConfirmDialog state={cancelDlg} onClose={() => setCancelDlg(null)} />
       <div className="max-w-4xl">
         <div className="mb-6">
           <h1 className="text-[28px] sm:text-3xl font-bold text-[#1F2937] tracking-tight">Phiếu của tôi</h1>
