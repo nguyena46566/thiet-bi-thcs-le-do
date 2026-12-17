@@ -321,7 +321,7 @@ export function ProposalsTab({ subjects = [] }: { subjects?: Subject[] }) {
       )}
       {!d.canDecide && <p className="text-xs text-gray-500">Duyệt hoặc không duyệt do Ban giám hiệu thực hiện. Sau khi mua về, đánh dấu “Đã mua” và lập phiếu Ghi tăng.</p>}
       <div className={`${card} overflow-hidden`}>
-        {shown.length === 0 ? <EmptyState title="Chưa có đề xuất nào" hint="Các đề xuất mua sắm thiết bị sẽ hiển thị tại đây." /> : (
+        {shown.length === 0 ? <EmptyState title="Chưa có đề xuất nào" hint="Các đề xuất mua sắm thiết bị sẽ hiển thị tại đây." action={!d.canDecide ? <button onClick={() => { setDraftItems(undefined); setDraftPurpose(""); setCreateOpen(true) }} className={btnPrimary}>+ Lập đề xuất</button> : undefined} /> : (
           <ul className="divide-y divide-gray-50">{shown.map((p) => (
             <li key={p.id} className="px-5 py-4">
               <div className="flex flex-wrap items-start justify-between gap-2">

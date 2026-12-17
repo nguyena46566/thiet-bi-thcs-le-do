@@ -3,6 +3,7 @@ import { EqImg, EQ_IMAGES } from "@/EqImage"
 import { badgeColor } from "./subjects"
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { ConfirmDialog, type ConfirmDialogState } from "./ConfirmDialog"
+import { EmptyState } from "./UiHelpers"
 import { showToast } from "./Toast"
 import {
   fetchInventory, createEquipment, updateEquipment, deleteEquipment, fetchPurchases, createPurchase,
@@ -319,7 +320,9 @@ export function InventoryTab({ subjects }: { subjects: Subject[] }) {
           <button onClick={() => printQrLabels(shown, subjects)} disabled={!shown.length} className={btnGhost} title="In nhãn mã QR cho các thiết bị đang hiển thị">In nhãn QR ({shown.length})</button>
           <button onClick={() => setEditing(emptyEq(subject || subjects[0].id))} className={btnPrimary}>+ Thêm thiết bị</button>
         </div>
-        {list === null ? <p className="p-6 text-sm text-gray-500">Đang tải…</p> : view === "tree" ? (
+        {list === null ? <p className="p-6 text-sm text-gray-500">Đang tải…</p> : shown.length === 0 ? (
+          <EmptyState title="Không tìm thấy thiết bị phù hợp" hint="Thử đổi từ khóa tìm kiếm hoặc xóa bộ lọc môn học." action={<button onClick={() => { setQ(""); setSubject("") }} className={btnGhost}>Xóa bộ lọc</button>} />
+        ) : view === "tree" ? (
           <TreeView items={shown} subjects={subjects} onHistory={setHistoryId} onEdit={setEditing} />
         ) : (
           <div className="overflow-x-auto">
