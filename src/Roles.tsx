@@ -473,7 +473,7 @@ export function UsersTab() {
       <section className={`${card} overflow-hidden`}>
         <div className="px-5 py-3.5 border-b border-gray-100 flex flex-wrap gap-2 items-center justify-between">
           <h2 className="font-semibold text-gray-900">Người dùng ({others.length})</h2>
-          <div className="flex gap-2"><input type="search" aria-label="Tìm người dùng" className="border border-gray-200 rounded-lg px-3 py-1.5 text-sm" placeholder="Tìm tên, email…" value={q} onChange={(e) => { setQ(e.target.value); setLimit(20) }} />
+          <div className="flex gap-2"><input type="search" name="user-search" autoComplete="off" data-lpignore="true" data-1p-ignore aria-label="Tìm người dùng" className="border border-gray-200 rounded-lg px-3 py-1.5 text-sm" placeholder="Tìm tên, email…" value={q} onChange={(e) => { setQ(e.target.value); setLimit(20) }} />
             <button onClick={() => { setNu({ name: "", username: "", email: "", password: randomPassword(), roles: ["teacher"], group: "", test: false }); setNuUserEdited(false); setNuTried(false); setNuErr(""); setCreated(null) }} className={btnPrimary}>+ Tạo tài khoản</button></div>
         </div>
         {nu && (() => {

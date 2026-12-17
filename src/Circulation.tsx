@@ -210,7 +210,7 @@ export function ReadersTab() {
       </div>
       <div className={`${card} overflow-hidden`}>
         <div className="px-5 py-3.5 border-b border-gray-100 flex flex-wrap gap-2 items-center">
-          <input type="search" className="border border-gray-200 rounded-lg px-3 py-1.5 text-sm" placeholder="Tìm tên, mã thẻ…" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input type="search" name="reader-search" autoComplete="off" data-lpignore="true" data-1p-ignore className="border border-gray-200 rounded-lg px-3 py-1.5 text-sm" placeholder="Tìm tên, mã thẻ…" value={q} onChange={(e) => setQ(e.target.value)} />
           <select aria-label="Loại bạn đọc" className="border border-gray-200 rounded-lg px-2 py-1.5 text-sm" value={type} onChange={(e) => setType(e.target.value)}><option value="">Mọi loại</option>{["Học sinh", "Giáo viên", "Nhân viên"].map((t) => <option key={t}>{t}</option>)}</select>
           <select aria-label="Lớp" className="border border-gray-200 rounded-lg px-2 py-1.5 text-sm" value={cls} onChange={(e) => setCls(e.target.value)}><option value="">Mọi lớp</option>{classes.sort((a, b) => a.localeCompare(b, "vi", { numeric: true })).map((c) => <option key={c}>{c}</option>)}</select>
           <select aria-label="Trạng thái học" className="border border-gray-200 rounded-lg px-2 py-1.5 text-sm" value={life} onChange={(e) => setLife(e.target.value)}><option value="">Đang học &amp; chờ trả</option><option value="Đang học">Đang học</option><option value="Chờ trả sách">Chờ trả sách</option><option value="Ra trường">Ra trường</option><option value="all">Tất cả</option></select>

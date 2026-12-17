@@ -188,7 +188,14 @@ export function ProposalsTab({ subjects = [] }: { subjects?: Subject[] }) {
             {s || "Tất cả"} ({d.proposals.filter((p) => !s || p.status === s).length})
           </button>
         ))}
-        {!createOpen && subjects.length > 0 && <button type="button" onClick={() => setCreateOpen(true)} className={`${btnPrimary} ml-auto`}>+ Lập đề xuất</button>}
+        {!createOpen && subjects.length > 0 ? (
+          <div className="ml-auto flex items-center gap-3">
+            <span className="text-sm text-gray-500">Tổng dự kiến: <strong className="text-gray-800">{money(total)}</strong></span>
+            <button type="button" onClick={() => setCreateOpen(true)} className={btnPrimary}>+ Lập đề xuất</button>
+          </div>
+        ) : (
+          <span className="ml-auto text-sm text-gray-500">Tổng dự kiến: <strong className="text-gray-800">{money(total)}</strong></span>
+        )}
       </div>
       {createOpen && <ProposalForm subjects={subjects} onCancel={() => setCreateOpen(false)} onDone={() => { setCreateOpen(false); load() }} />}
       {dlg && (
