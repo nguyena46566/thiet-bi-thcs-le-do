@@ -1,6 +1,8 @@
 // Thư viện: mượn – trả, bạn đọc, tiết đọc, kiểm kê – thanh lọc, thống kê, tra cứu công khai
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { ConfirmDialog, type ConfirmDialogState } from "./ConfirmDialog"
+import { GenericStatusBadge } from "./StatusBadge"
+import { LoadingSkeleton } from "./UiHelpers"
 import { RolloverModal } from "./RolloverModal"
 import {
   fetchLibRules, saveLibRules, fetchReaders, createReaders, readersFromUsers, updateReader, deleteReader, fetchLoans, lendBooks, returnBook, renewLoan, setCompensation,
@@ -155,7 +157,7 @@ export function ReadersTab() {
   const fileRef = useRef<HTMLInputElement>(null)
   const load = useCallback(() => { fetchReaders().then(setList).catch((e) => setError(e.message)) }, [])
   useEffect(() => { load() }, [load])
-  if (!list) return <p className="text-sm text-gray-500">{error || "Đang tải…"}</p>
+  if (!list) return error ? <Err msg={error} /> : <LoadingSkeleton />
   const classes = [...new Set(list.map((r) => r.className).filter(Boolean))]
   const shown = list.filter((r) => {
     const lf = r.lifecycleStatus || "Đang học";
@@ -248,7 +250,7 @@ export function ReadingPeriodsTab() {
   const [dlg, setDlg] = useState<ConfirmDialogState | null>(null)
   const load = useCallback(() => { fetchReadingPeriods().then(setD).catch((e) => setError(e.message)) }, [])
   useEffect(() => { load() }, [load])
-  if (!d) return <p className="text-sm text-gray-500">{error || "Đang tải…"}</p>
+  if (!d) return error ? <Err msg={error} /> : <LoadingSkeleton />
   const act = async (fn: () => Promise<string>) => { setError(""); setOk(""); try { setOk(await fn()); load() } catch (e) { setError(e instanceof Error ? e.message : "Lỗi") } }
   const lacking = d.summary.filter((s) => !s.ok1 || !s.ok2).length
   const printBook = () => printDoc("SỔ THEO DÕI TIẾT ĐỌC THƯ VIỆN", `Năm học ${d.schoolYear.replace("-", " – ")} · tối thiểu ${d.min} tiết/học kỳ/lớp (Thông tư 16/2022/TT-BGDĐT)`,
@@ -284,7 +286,7 @@ export function ReadingPeriodsTab() {
             <ul className="divide-y divide-gray-50">{d.periods.map((p) => (
               <li key={p.id} className="px-5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-sm">
                 <div><strong>{p.className}</strong> · {vn(p.date)} · {p.slotName} · {p.term}<div className="text-xs text-gray-500">{p.topic}{p.leader ? ` · ${p.leader}` : ""}{p.attendance != null ? ` · ${p.attendance} HS` : ""}</div></div>
-                <div className="flex items-center gap-2"><span className={`text-xs font-bold ${p.status === "Đã dạy" ? "text-green-700" : p.status === "Hủy" ? "text-gray-500" : "text-amber-700"}`}>{p.status}</span>
+                <div className="flex items-center gap-2"><GenericStatusBadge status={p.status} />
                   {p.status === "Kế hoạch" && <><button onClick={() => setDlg({
                     title: "Ghi nhận tiết đọc đã dạy",
                     inputLabel: "Sĩ số học sinh tham gia",
@@ -329,7 +331,7 @@ export function StocktakeTab() {
     setCands(cs.filter((c) => c.status === "Hỏng" || c.status === "Mất").map((c) => ({ ...c, title: m.get(c.titleId) })))
   }, [])
   useEffect(() => { load() }, [load])
-  if (!list) return <p className="text-sm text-gray-500">{error || "Đang tải…"}</p>
+  if (!list) return error ? <Err msg={error} /> : <LoadingSkeleton />
   const act = async (fn: () => Promise<string>) => { setError(""); setOk(""); try { setOk(await fn()); load() } catch (e) { setError(e instanceof Error ? e.message : "Lỗi") } }
   const printAudit = (a: LibAudit) => printHtml({
     title: "Biên bản kiểm kê kho sách thư viện", subtitle: a.title,

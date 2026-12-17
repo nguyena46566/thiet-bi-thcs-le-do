@@ -1,6 +1,7 @@
 // Thư viện: nhận sách theo hóa đơn → kiểm đếm → phụ lục + số ĐKCB từng quyển → nhãn QR → xếp giá theo QR kệ
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { ConfirmDialog, type ConfirmDialogState } from "./ConfirmDialog"
+import { LoadingSkeleton } from "./UiHelpers"
 import {
   fetchBookCatalog, type CatalogBook,
   fetchLibraryMeta, fetchReceipts, fetchReceipt, createReceipt, updateReceipt, deleteReceipt, receiveReceipt, fetchTitles, fetchCopies, fetchCopy, updateCopy,
@@ -376,7 +377,7 @@ export function ShelvesTab() {
   const scanRef = useRef<HTMLInputElement>(null)
   const load = useCallback(() => { fetchShelves().then(setList).catch((e) => setError(e.message)) }, [])
   useEffect(() => { load() }, [load])
-  if (!list || !meta) return <p className="text-sm text-gray-500">{error || "Đang tải…"}</p>
+  if (!list || !meta) return error ? <Err msg={error} /> : <LoadingSkeleton />
   // Máy quét mã (hoặc gõ tay): mỗi lần Enter thêm một mã; quét URL nhãn cũng nhận được
   const addScan = () => { const raw = scan.trim(); if (!raw) return; const code = decodeURIComponent(raw.split("#sach/").pop() || raw).toUpperCase(); if (!codes.includes(code)) setCodes([...codes, code]); setScan(""); scanRef.current?.focus() }
   return (

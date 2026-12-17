@@ -2,6 +2,7 @@ import { Fragment, useState, useEffect, useCallback, useRef } from "react"
 import logoImg from "@/imports/Logo.jpg"
 import { AuthProvider, useAuth } from "@/AuthContext"
 import { ConfirmDialog, type ConfirmDialogState } from "./ConfirmDialog"
+import { ToastHost, showToast } from "./Toast"
 import { InventoryTab, PurchasesTab, PointsTab, ReturnDialog, MyPointsCard } from "./Inventory"
 import { AuditTab, MaintenanceTab, ReportsTab, YearEndReportTab, EquipmentPage, Dashboard, DisposalTab, BooksTab, LossTab, isOverduePending } from "./Operations"
 import { RoomsTab, ProposalsTab, MyProposals } from "./School"
@@ -1072,7 +1073,7 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
         <div role="dialog" aria-modal="true" aria-labelledby="rec-dlg-title" className="fixed inset-0 z-[60] bg-black/40 backdrop-blur-[2px] flex items-center justify-center p-4" onKeyDown={(e) => { if (e.key === "Escape" && !recBusy) setRecDlg(null) }} onClick={(e) => { if (e.target === e.currentTarget && !recBusy) setRecDlg(null) }}>
           <div className="bg-white rounded-2xl shadow-xl max-w-md w-full p-5 space-y-3">
             <h3 id="rec-dlg-title" className="text-base font-bold text-gray-900">{recDlg.title}</h3>
-            {recDlg.msg && <p className={`text-sm ${recDlg.kind === "error" ? "text-rose-600 font-medium" : "text-gray-600"}`}>{recDlg.msg}</p>}
+            {recDlg.msg && <p className={`text-sm whitespace-pre-line ${recDlg.kind === "error" ? "text-rose-600 font-medium" : "text-gray-600"}`}>{recDlg.msg}</p>}
             {recDlg.label && (
               <div>
                 <label htmlFor="rec-dlg-note" className="block text-xs font-medium text-gray-700 mb-1">{recDlg.label}</label>
@@ -1090,9 +1091,9 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
                     if (!recDlg.id) return
                     setRecBusy(true); setRecErr("")
                     try {
-                      if (recDlg.kind === "delete") await deleteRecord(recDlg.id)
-                      else if (recDlg.kind === "reject") await updateRecordStatus(recDlg.id, "Từ chối", recNote.trim())
-                      else await updateRecordStatus(recDlg.id, "Mượn", undefined, recNote.trim())
+                      if (recDlg.kind === "delete") { await deleteRecord(recDlg.id); showToast("Đã xóa phiếu mượn") }
+                      else if (recDlg.kind === "reject") { await updateRecordStatus(recDlg.id, "Từ chối", recNote.trim()); showToast("Đã từ chối phiếu mượn") }
+                      else { await updateRecordStatus(recDlg.id, "Mượn", undefined, recNote.trim()); showToast("Đã duyệt phiếu mượn") }
                       setRecDlg(null); loadData(); loadNotifs()
                     } catch (e) { setRecErr(e instanceof Error ? e.message : "Lỗi") }
                     finally { setRecBusy(false) }
@@ -1371,6 +1372,7 @@ function AppContent() {
       )}
       </>}
       <ConsentGate />
+      <ToastHost />
       <ChatWidget
         key={user?.id || "anon"}
         subjectId={currentSubjectId}

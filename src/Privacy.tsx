@@ -1,6 +1,7 @@
 // Dữ liệu cá nhân: thông báo xử lý dữ liệu, đồng ý, hồ sơ của tôi, khách vãng lai, yêu cầu về dữ liệu
 import { useCallback, useEffect, useState } from "react"
 import { ConfirmDialog, type ConfirmDialogState } from "./ConfirmDialog"
+import { LoadingSkeleton } from "./UiHelpers"
 import { Avatar } from "@/Avatar"
 import { fetchCurrentUser } from "@/api"
 import {
@@ -287,7 +288,7 @@ export function GuestsTab() {
   const [dlg, setDlg] = useState<ConfirmDialogState | null>(null)
   const load = useCallback(() => { fetchGuests(range.from, range.to).then(setD).catch((e) => setError(e.message)) }, [range])
   useEffect(() => { load() }, [load])
-  if (!d || !meta) return <p className="text-sm text-gray-500">{error || "Đang tải…"}</p>
+  if (!d || !meta) return error ? <Err msg={error} /> : <LoadingSkeleton />
   const inside = d.guests.filter((g) => !g.checkOutAt).length
   const act = async (fn: () => Promise<unknown>, msg: string) => { setError(""); setOk(""); try { await fn(); setOk(msg); load() } catch (e) { setError(e instanceof Error ? e.message : "Lỗi") } }
   const printPoster = async () => {
@@ -352,7 +353,7 @@ export function DataRequestsTab() {
   const [dlg, setDlg] = useState<ConfirmDialogState | null>(null)
   const load = useCallback(() => { fetchDataRequests().then(setList).catch((e) => setError(e.message)) }, [])
   useEffect(() => { load() }, [load])
-  if (!list) return <p className="text-sm text-gray-500">{error || "Đang tải…"}</p>
+  if (!list) return error ? <Err msg={error} /> : <LoadingSkeleton />
   const act = (id: string, status: string) => setDlg({
     title: status === "Từ chối" ? "Từ chối yêu cầu dữ liệu" : "Phản hồi yêu cầu dữ liệu",
     inputLabel: status === "Từ chối" ? "Lý do từ chối (bắt buộc)" : "Phản hồi cho người yêu cầu",
