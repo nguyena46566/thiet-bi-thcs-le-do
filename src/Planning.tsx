@@ -102,7 +102,6 @@ const SECTIONS: [string, string, string][] = [
   ["chiDao", "III.2.1. Chỉ đạo của cán bộ quản lý", ""], ["canBoThietBi", "III.2.2. Cán bộ quản lý thiết bị", ""],
   ["kinhPhi", "Dự toán kinh phí", "Lấy từ đề xuất mua sắm đã duyệt và kế hoạch sửa chữa"],
 ]
-const STATUS_CLS: Record<string, string> = { "Nháp": "bg-gray-100 text-gray-700", "Chờ duyệt": "bg-amber-50 text-amber-800", "Đã duyệt": "bg-green-50 text-green-700", "Trả lại": "bg-red-50 text-red-700" }
 
 async function autoSituation() {
   // Điền gợi ý phần tình hình từ số liệu trên web

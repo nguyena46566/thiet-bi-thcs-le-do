@@ -23,7 +23,6 @@ const money = (n: number) => `${(n || 0).toLocaleString("vi-VN")} đ`
 const isoToVn = (d: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || ""); return m ? `${m[3]}/${m[2]}/${m[1]}` : "" }
 const Err = ({ msg }: { msg: string }) => (msg ? <div role="alert" className="bg-red-50 border border-red-200 text-red-700 rounded-lg px-3 py-2 text-sm mb-3">{msg}</div> : null)
 const Ok = ({ msg }: { msg: string }) => (msg ? <div className="bg-green-50 border border-green-200 text-green-700 rounded-lg px-3 py-2 text-sm mb-3">{msg}</div> : null)
-const ST_CLS: Record<string, string> = { "Chờ kiểm đếm": "bg-amber-50 text-amber-800", "Đã nhận đủ": "bg-green-50 text-green-700", "Nhận có chênh lệch": "bg-red-50 text-red-700" }
 type Meta = { kinds: Record<string, string>; statuses: string[]; sources: string[] }
 const useMeta = () => { const [m, setM] = useState<Meta | null>(null); useEffect(() => { fetchLibraryMeta().then(setM).catch(() => {}) }, []); return m }
 

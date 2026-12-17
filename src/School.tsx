@@ -19,7 +19,6 @@ const btnGhost = "px-4 py-2 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-7
 const card = "bg-white rounded-2xl shadow-sm border border-gray-100"
 const fmt = (iso?: string) => (iso ? new Date(iso).toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" }) : "")
 const Err = ({ msg }: { msg: string }) => (msg ? <div role="alert" className="bg-red-50 border border-red-200 text-red-700 rounded-lg px-3 py-2 text-sm mb-3">{msg}</div> : null)
-const STATUS_CLS: Record<string, string> = { "Chờ duyệt": "bg-amber-50 text-amber-700", "Đã duyệt": "bg-blue-50 text-blue-700", "Từ chối": "bg-red-50 text-red-700", "Đã mua": "bg-green-50 text-green-700" }
 
 // ===================================================================
 // PHÒNG BỘ MÔN (danh mục)
