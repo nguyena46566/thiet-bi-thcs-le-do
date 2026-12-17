@@ -2,6 +2,7 @@
 // vào là thấy lịch tuần của mình; một phiếu đăng ký duy nhất (tiết, môn, lớp, tiết PPCT, mục đích);
 // chọn thiết bị bằng tìm kiếm / lọc môn với nút + −; mượn theo tiết hoặc dài hạn; nhân bản phiếu; hủy khi chưa duyệt
 import { useCallback, useEffect, useMemo, useState } from "react"
+import { ConfirmDialog, type ConfirmDialogState } from "./ConfirmDialog"
 import { fetchMyRecords, createRecord, deleteRecord, fetchAvailable, fetchRoomsAvailability, fold, type BorrowRecord, type AvailableItem, type Room, type BorrowItem, type BorrowDraft } from "@/api"
 import { useAuth } from "./AuthContext"
 import { SUBJECTS } from "./subjects"
@@ -70,9 +71,15 @@ export function TeacherHome({ go, onBorrow }: { go: (p: string) => void; onBorro
     if (r.returnedAt) return new Date(r.returnedAt).toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).slice(0, 7) === thisMonthYm
     return (r.returnDate || "").includes(thisMonthPrefix)
   }).length
-  const cancel = async (r: BorrowRecord) => {
-    if (!confirm(`Hủy phiếu mượn ngày ${r.borrowDate} (${r.equipment})?`)) return
-    try { await deleteRecord(r.id); setMsg("Đã hủy phiếu"); load() } catch (e) { alert(e instanceof Error ? e.message : "Lỗi") }
+  const [dlg, setDlg] = useState<ConfirmDialogState | null>(null)
+  const cancel = (r: BorrowRecord) => {
+    setDlg({
+      title: "Hủy phiếu mượn?",
+      message: `Hủy phiếu mượn ngày ${r.borrowDate} (${r.equipment})?`,
+      danger: true,
+      confirmText: "Hủy phiếu",
+      onConfirm: async () => { await deleteRecord(r.id); setMsg("Đã hủy phiếu"); load() },
+    })
   }
   return (
     <main className="pt-20 lg:pt-10 pb-24 px-4 lg:px-10">
@@ -105,7 +112,7 @@ export function TeacherHome({ go, onBorrow }: { go: (p: string) => void; onBorro
               const n = mine.filter((r) => covers(r, d)).length, sel = iso(d) === iso(day), isToday = iso(d) === iso(today)
               return (
                 <button key={iso(d)} onClick={() => setDay(d)} aria-pressed={sel} className={`rounded-xl py-2.5 text-center transition-colors ${sel ? "bg-[#1a3670] text-white" : "hover:bg-gray-50"}`}>
-                  <div className={`text-[11px] ${sel ? "text-white/80" : "text-gray-500"}`}>{WD[d.getDay()]}</div>
+                  <div className={`text-xs ${sel ? "text-white/80" : "text-gray-500"}`}>{WD[d.getDay()]}</div>
                   <div className={`text-lg font-bold ${isToday && !sel ? "text-[#1a3670]" : ""}`}>{d.getDate()}</div>
                   <div className="h-2 flex justify-center gap-0.5">{Array.from({ length: Math.min(n, 3) }, (_, i) => <span key={i} className={`w-1.5 h-1.5 rounded-full ${sel ? "bg-white" : "bg-emerald-500"}`} />)}</div>
                 </button>
@@ -148,6 +155,7 @@ export function TeacherHome({ go, onBorrow }: { go: (p: string) => void; onBorro
           )}
         </section>
         <p className="text-sm text-gray-500 mt-4">Xem tất cả phiếu ở <button onClick={() => go("mine")} className="font-semibold text-[#1a3670] hover:underline">Phiếu của tôi</button>. Thiếu thiết bị? Gửi đề xuất mua sắm ở <button onClick={() => go("mine")} className="font-semibold text-[#1a3670] hover:underline">Phiếu của tôi</button> (nút “+ Đề xuất mới”). Nội quy, hướng dẫn ở <button onClick={() => go("thong-tin")} className="font-semibold text-[#1a3670] hover:underline">Thông tin thêm</button>.</p>
+        <ConfirmDialog state={dlg} onClose={() => setDlg(null)} />
       </div>
     </main>
   )
@@ -466,16 +474,16 @@ function DayRibbon({ records, canBook, onBook }: { records: BorrowRecord[]; canB
         const rs = bySlot(s)
         return rs.length ? (
           <div key={s} className={`rounded-lg ring-1 px-2 py-1.5 min-h-[58px] ${tone(rs[0])}`} title={rs.map((r) => `${r.className} · ${r.equipment}`).join("\n")}>
-            <div className="text-[11px] font-semibold">Tiết {s.slice(1)}</div>
+            <div className="text-xs font-semibold">Tiết {s.slice(1)}</div>
             <div className="text-[13px] font-semibold leading-tight truncate">{rs[0].className}</div>
-            <div className="text-[11px] leading-tight truncate">{rs[0].subjectName}{rs.length > 1 ? ` +${rs.length - 1}` : ""}</div>
+            <div className="text-xs leading-tight truncate">{rs[0].subjectName}{rs.length > 1 ? ` +${rs.length - 1}` : ""}</div>
           </div>
         ) : canBook ? (
           <button key={s} onClick={onBook} aria-label={`Mượn cho tiết ${s.slice(1)} buổi ${name.toLowerCase()}`} className="rounded-lg border border-dashed border-gray-300 min-h-[58px] text-gray-500 hover:border-[#1a3670] hover:text-[#1a3670] hover:bg-[#1a3670]/[0.03] transition-colors flex flex-col items-center justify-center">
-            <span className="text-[11px] font-medium">Tiết {s.slice(1)}</span><span className="text-base leading-none">+</span>
+            <span className="text-xs font-medium">Tiết {s.slice(1)}</span><span className="text-base leading-none">+</span>
           </button>
         ) : (
-          <div key={s} className="rounded-lg bg-gray-50 min-h-[58px] text-[11px] font-medium text-gray-500 flex items-center justify-center">Tiết {s.slice(1)}</div>
+          <div key={s} className="rounded-lg bg-gray-50 min-h-[58px] text-xs font-medium text-gray-500 flex items-center justify-center">Tiết {s.slice(1)}</div>
         )
       })}
     </div>

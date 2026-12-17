@@ -160,15 +160,15 @@ export function MinlistTab({ subjects: siteSubjects }: { subjects: { id: string;
                 <td className="px-3 py-2 text-xs text-gray-500 whitespace-nowrap">{i.stt}</td>
                 <td className="px-3 py-2 text-xs text-gray-600 min-w-[160px]">{i.topic}</td>
                 <td className="px-3 py-2 min-w-[220px]"><div className="font-medium text-gray-900">{i.name}</div>
-                  <div className="text-[11px] text-gray-500">{[i.grades.length ? `Lớp ${i.grades.join(", ")}` : "", i.note].filter(Boolean).join(" · ")}</div>
-                  {i.amendedBy && <div className="text-[11px] font-semibold text-amber-800 bg-amber-50 rounded px-1.5 py-0.5 mt-0.5 inline-block" title={i.amendedBy}>Sửa đổi theo TT 26/2023</div>}
-                  {i.linkedEquipmentIds.length > 0 && <div className="mt-1 space-y-1">{i.linkedEquipmentIds.map((id) => { const eq = inv.find((e) => e.id === id); return <div key={id} className="flex items-center gap-2 text-[11px] text-[#1a3670]"><EqImg name={eq?.name || id} imageUrl={eq?.imageUrl} size={40} /><span>↳ {eq?.name || id}</span></div> })}</div>}</td>
+                  <div className="text-xs text-gray-500">{[i.grades.length ? `Lớp ${i.grades.join(", ")}` : "", i.note].filter(Boolean).join(" · ")}</div>
+                  {i.amendedBy && <div className="text-xs font-semibold text-amber-800 bg-amber-50 rounded px-1.5 py-0.5 mt-0.5 inline-block" title={i.amendedBy}>Sửa đổi theo TT 26/2023</div>}
+                  {i.linkedEquipmentIds.length > 0 && <div className="mt-1 space-y-1">{i.linkedEquipmentIds.map((id) => { const eq = inv.find((e) => e.id === id); return <div key={id} className="flex items-center gap-2 text-xs text-[#1a3670]"><EqImg name={eq?.name || id} imageUrl={eq?.imageUrl} size={40} /><span>↳ {eq?.name || id}</span></div> })}</div>}</td>
                 <td className="px-3 py-2 text-xs">{target(i)}</td>
                 <td className="px-3 py-2 text-xs">{i.unit}</td>
                 <td className="px-3 py-2 text-xs whitespace-nowrap">{normText(i)}</td>
                 <td className="px-3 py-2 font-semibold">{i.required}</td>
                 <td className="px-3 py-2 font-semibold">{i.have}</td>
-                <td className="px-3 py-2"><span className={`px-2 py-0.5 rounded-full text-[11px] font-bold whitespace-nowrap ${ST_CLS[i.status] || ""}`}>{i.status}{i.status === "Thiếu" ? ` ${i.missing}` : ""}</span></td>
+                <td className="px-3 py-2"><span className={`px-2 py-0.5 rounded-full text-xs font-bold whitespace-nowrap ${ST_CLS[i.status] || ""}`}>{i.status}{i.status === "Thiếu" ? ` ${i.missing}` : ""}</span></td>
                 <td className="px-3 py-2 whitespace-nowrap">
                   <button onClick={() => setLinking(i)} className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-gray-100 hover:bg-gray-200">Liên kết</button>
                   {i.siteState ? <button onClick={async () => { await setMinSiteState(i.id, ""); load() }} className="ml-1 px-2 py-1 rounded-lg text-xs text-gray-500 hover:underline">Bỏ đánh dấu</button> : <>
@@ -209,7 +209,7 @@ function LinkDialog({ item, inv, siteSubjects, onClose, onSaved }: { item: MinIt
           {list.map((e) => (
             <li key={e.id}><label className="flex items-center gap-3 px-4 py-2.5 text-sm cursor-pointer hover:bg-gray-50">
               <input type="checkbox" checked={sel.includes(e.id)} onChange={(ev) => setSel(ev.target.checked ? [...sel, e.id] : sel.filter((x) => x !== e.id))} />
-              <span className="flex-1">{e.name}{score(e) > 0 && <span className="ml-2 text-[10px] font-bold text-emerald-700">gợi ý</span>}</span>
+              <span className="flex-1">{e.name}{score(e) > 0 && <span className="ml-2 text-xs font-bold text-emerald-700">gợi ý</span>}</span>
               <span className="text-xs text-gray-500 whitespace-nowrap">tốt {e.qtyGood}</span>
             </label></li>
           ))}

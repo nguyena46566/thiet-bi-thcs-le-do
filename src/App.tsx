@@ -70,7 +70,7 @@ const STATUS_CLS: Record<string, string> = { "Chờ duyệt": "bg-amber-50 text-
 function StatusBadge({ r, small }: { r: BorrowRecord; small?: boolean }) {
   const overdue = isOverdue(r)
   return (
-    <span className={`inline-flex items-center px-2 py-0.5 rounded-full font-bold whitespace-nowrap ${small ? "text-[10px]" : "text-xs"} ${overdue ? "bg-rose-100 text-rose-700" : STATUS_CLS[r.status] || "bg-gray-100 text-gray-600"}`}>
+    <span className={`inline-flex items-center px-2 py-0.5 rounded-full font-bold whitespace-nowrap ${small ? "text-xs" : "text-xs"} ${overdue ? "bg-rose-100 text-rose-700" : STATUS_CLS[r.status] || "bg-gray-100 text-gray-600"}`}>
       {overdue ? "Quá hạn trả" : STATUS_LABEL[r.status] || r.status}
       {isStalePending(r) && <span className="ml-1 font-normal opacity-80" title="Đã qua ngày mượn mà chưa được duyệt">· đã qua ngày</span>}
     </span>
@@ -170,7 +170,7 @@ function Sidebar({ page, setPage }: { page: Page; setPage: (p: Page) => void }) 
                     <span>{name}</span><ChevronDown aria-hidden="true" className={`w-3.5 h-3.5 transition-transform ${isClosed ? "-rotate-90" : ""}`} />
                   </button>
                   {items.map((it) => item(it.id, it.label, inAdmin && adminSection === it.id, () => { setMenuQ(""); go(`admin/${it.id}`) }, undefined,
-                    it.id === "thong-bao" && unreadCount > 0 ? <span className="text-[11px] font-bold rounded-full px-1.5 bg-red-500 text-white">{badge}</span> : null, isClosed || !match(it.label)))}
+                    it.id === "thong-bao" && unreadCount > 0 ? <span className="text-xs font-bold rounded-full px-1.5 bg-red-500 text-white">{badge}</span> : null, isClosed || !match(it.label)))}
                 </div>
               )
             })}
@@ -238,7 +238,7 @@ function Sidebar({ page, setPage }: { page: Page; setPage: (p: Page) => void }) 
           <img src={logoImg} alt="" className="h-9 w-9 rounded-lg object-cover bg-white" />
           <span className="font-bold truncate">THCS Lê Độ</span>
         </button>
-        {user?.isAdmin && unreadCount > 0 && <span className="text-[11px] font-bold rounded-full px-1.5 bg-red-500">{badge}</span>}
+        {user?.isAdmin && unreadCount > 0 && <span className="text-xs font-bold rounded-full px-1.5 bg-red-500">{badge}</span>}
         <button onClick={() => setOpen(true)} className="p-2 rounded-lg hover:bg-white/10" aria-label="Mở menu" aria-expanded={open}>
           <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" /></svg>
         </button>
@@ -420,7 +420,7 @@ function HomePage({ setPage, onQuick }: { setPage: (p: Page) => void; onQuick: (
                 const bd = parseVN(r.borrowDate)
                 return (
                   <li key={r.id} className="py-3 flex items-start gap-3">
-                    <span className="w-12 flex-shrink-0 text-center rounded-lg bg-[#F6F7F9] py-1"><span className="block text-[11px] text-gray-500">{bd ? WEEKDAYS[bd.getDay()].replace("Thứ ", "T").replace("Chủ nhật", "CN") : ""}</span><span className="block font-bold text-[#1a3670] tabular-nums">{r.borrowDate.slice(0, 5)}</span></span>
+                    <span className="w-12 flex-shrink-0 text-center rounded-lg bg-[#F6F7F9] py-1"><span className="block text-xs text-gray-500">{bd ? WEEKDAYS[bd.getDay()].replace("Thứ ", "T").replace("Chủ nhật", "CN") : ""}</span><span className="block font-bold text-[#1a3670] tabular-nums">{r.borrowDate.slice(0, 5)}</span></span>
                     <span className="flex-1 min-w-0"><span className="block text-sm font-semibold text-gray-900 truncate">{r.equipment}</span><span className="block text-xs text-gray-500">{r.subjectName} · lớp {r.className} · {r.period || "chưa ghi tiết"}</span></span>
                     <StatusBadge r={r} small />
                   </li>
@@ -971,7 +971,7 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
                               <td className="px-3 py-3 text-gray-600 whitespace-nowrap text-xs">{r.returnDate}</td>
                               <td className="px-3 py-3"><StatusBadge r={r} small />
                                 {r.returnReport && (r.returnReport.items.length > 0 || r.returnReport.lateDays > 0) && (
-                                  <div className="text-[10px] text-rose-600 mt-1 whitespace-nowrap" title={r.returnReport.note || undefined}>
+                                  <div className="text-xs text-rose-600 mt-1 whitespace-nowrap" title={r.returnReport.note || undefined}>
                                     {[r.returnReport.lateDays > 0 && `trễ ${r.returnReport.lateDays} ngày`, r.returnReport.items.some((x) => x.damaged) && `hỏng ${r.returnReport.items.reduce((a, x) => a + x.damaged, 0)}`, r.returnReport.items.some((x) => x.lost) && `mất ${r.returnReport.items.reduce((a, x) => a + x.lost, 0)}`].filter(Boolean).join(" · ")}
                                   </div>
                                 )}
@@ -1055,9 +1055,9 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
                     <div className="flex-1 min-w-0">
                       <h4 className={`text-sm ${n.read ? "text-gray-700" : "font-bold text-gray-900"}`}>{n.title}</h4>
                       <p className="text-xs text-gray-500 mt-0.5">{n.message}</p>
-                      <p className="text-[10px] text-gray-500 mt-1">{new Date(n.createdAt).toLocaleString("vi-VN")}</p>
+                      <p className="text-xs text-gray-500 mt-1">{new Date(n.createdAt).toLocaleString("vi-VN")}</p>
                     </div>
-                    {!n.read && <button onClick={async () => { await markNotificationRead(n.id); loadNotifs() }} className="text-[10px] text-blue-500 font-bold">OK</button>}
+                    {!n.read && <button onClick={async () => { await markNotificationRead(n.id); loadNotifs() }} className="text-xs text-blue-500 font-bold">OK</button>}
                   </div>
                 ))}
               </div>
@@ -1163,7 +1163,7 @@ function AdminSummary({ onPick, active, refreshKey }: { onPick: (status: string)
           className={`text-left border rounded-xl px-4 py-3 transition-shadow hover:shadow-md ${it.cls} ${active === it.key ? "ring-2 ring-[#1a3670]/40" : ""}`}>
           <div className="text-2xl font-bold">{it.value}</div>
           <div className="text-xs font-medium">{it.label}</div>
-          {it.sub && <div className="text-[11px] opacity-80">{it.sub}</div>}
+          {it.sub && <div className="text-xs opacity-80">{it.sub}</div>}
         </button>
       ))}
     </div>
@@ -1231,7 +1231,7 @@ function MyRecordsPage({ setPage }: { setPage: (p: Page) => void }) {
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 mb-1">
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold text-white" style={{ backgroundColor: badgeColor(sub?.color) }}>{r.subjectName}</span>
+                        <span className="px-2 py-0.5 rounded-full text-xs font-bold text-white" style={{ backgroundColor: badgeColor(sub?.color) }}>{r.subjectName}</span>
                         <span className="text-xs text-gray-500">Lớp {r.className}</span>
                       </div>
                       <div className="font-semibold text-gray-900">{r.equipment}</div>

@@ -149,7 +149,7 @@ export function AuditTab({ subjects }: { subjects: Subject[] }) {
                 const d = done ? i.diff ?? null : diffOf(i)
                 return (
                   <tr key={i.equipmentId} className={d ? (d < 0 ? "bg-rose-50/60" : "bg-amber-50/60") : ""}>
-                    <td className="px-3 py-2 min-w-[200px]"><div className="font-medium text-gray-900">{i.name}</div><div className="text-[11px] text-gray-500">{i.location}</div></td>
+                    <td className="px-3 py-2 min-w-[200px]"><div className="font-medium text-gray-900">{i.name}</div><div className="text-xs text-gray-500">{i.location}</div></td>
                     <td className="px-3 py-2 text-gray-600">{i.sysGood}</td>
                     <td className="px-3 py-2 text-gray-600">{i.out}</td>
                     <td className="px-3 py-2 text-gray-600">{i.sysBroken}</td>
@@ -190,7 +190,7 @@ export function AuditTab({ subjects }: { subjects: Subject[] }) {
             {list.map((a) => (
               <li key={a.id} className="px-5 py-3 flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <div className="font-medium text-gray-900">{a.title} <span className={`ml-2 px-2 py-0.5 rounded-full text-[10px] font-bold ${a.status === "Hoàn tất" ? "bg-green-50 text-green-700" : "bg-amber-50 text-amber-700"}`}>{a.status}</span></div>
+                  <div className="font-medium text-gray-900">{a.title} <span className={`ml-2 px-2 py-0.5 rounded-full text-xs font-bold ${a.status === "Hoàn tất" ? "bg-green-50 text-green-700" : "bg-amber-50 text-amber-700"}`}>{a.status}</span></div>
                   <div className="text-xs text-gray-500">{a.subjectId ? subjects.find((s) => s.id === a.subjectId)?.name : "Toàn bộ kho"} · {a.countedCount}/{a.itemCount} thiết bị · {a.createdBy} · {fmtTime(a.finishedAt || a.createdAt)}
                     {a.summary && ` · thiếu ${a.summary.missing}, thừa ${a.summary.surplus}`}</div>
                 </div>
@@ -314,7 +314,7 @@ export function MaintenanceTab({ subjects }: { subjects: Subject[] }) {
             <div className="overflow-x-auto"><table className="w-full text-sm min-w-[520px]">
               <thead><tr className="bg-gray-50">{["Thiết bị", "Thời gian", "Kết quả", "Chi phí", ""].map((h) => <th key={h} className={th}>{h || <span className="sr-only">Thao tác</span>}</th>)}</tr></thead>
               <tbody className="divide-y divide-gray-50">{finished.map((m) => (
-                <tr key={m.id}><td className="px-3 py-2 font-medium min-w-[200px]">{m.name}{m.resultNote && <div className="text-[11px] text-gray-500">{m.resultNote}</div>}</td><td className="px-3 py-2 text-xs text-gray-600 whitespace-nowrap"><div className="font-medium text-gray-700">{m.kind}</div>{m.date} → {m.finishedOn}</td>
+                <tr key={m.id}><td className="px-3 py-2 font-medium min-w-[200px]">{m.name}{m.resultNote && <div className="text-xs text-gray-500">{m.resultNote}</div>}</td><td className="px-3 py-2 text-xs text-gray-600 whitespace-nowrap"><div className="font-medium text-gray-700">{m.kind}</div>{m.date} → {m.finishedOn}</td>
                   <td className="px-3 py-2 text-xs whitespace-nowrap"><div className="text-green-700 font-semibold">{m.repaired} sửa được</div><div className={m.disposed ? "text-rose-600 font-semibold" : "text-gray-500"}>{m.disposed} thanh lý</div></td><td className="px-3 py-2 whitespace-nowrap">{money(m.cost)}</td><td className="px-3 py-2 whitespace-nowrap"><button onClick={() => printDamageMinutes(m, inventory.find((e) => e.id === m.equipmentId))} className="text-xs font-semibold text-[#1a3670] hover:underline whitespace-nowrap">In biên bản</button></td></tr>
               ))}</tbody>
             </table></div>
@@ -417,7 +417,7 @@ export function ReportsTab() {
               ["Hỏng / mất khi trả", `${r.summary.damaged} / ${r.summary.lost}`, `bồi thường ${money(r.summary.compensation)}`],
               ["Chi phí", money(r.summary.purchaseTotal + r.summary.maintenanceCost), `mua mới ${money(r.summary.purchaseTotal)} · bảo trì ${money(r.summary.maintenanceCost)}`],
             ].map(([l, v, sub]) => (
-              <div key={String(l)} className="bg-white border border-gray-200 rounded-xl px-4 py-3"><div className="text-xs text-gray-500">{l}</div><div className="text-2xl font-bold text-gray-900 truncate">{v}</div><div className="text-[11px] text-gray-500 truncate" title={String(sub)}>{sub}</div></div>
+              <div key={String(l)} className="bg-white border border-gray-200 rounded-xl px-4 py-3"><div className="text-xs text-gray-500">{l}</div><div className="text-2xl font-bold text-gray-900 truncate">{v}</div><div className="text-xs text-gray-500 truncate" title={String(sub)}>{sub}</div></div>
             ))}
           </div>
           <div className="grid lg:grid-cols-2 gap-4">
@@ -677,12 +677,12 @@ export function EquipmentPage({ id, isAdmin, loggedIn, login, onBorrow, goHome }
         </div>
         <div className="grid grid-cols-4 gap-2 text-center mb-4">
           {[["Tốt", e.qtyGood, "text-green-700"], ["Hỏng", e.qtyBroken, "text-amber-700"], ["Đang sửa", e.qtyRepair, "text-amber-700"], ["Mất", e.qtyLost, "text-rose-700"]].map(([l, v, c]) => (
-            <div key={String(l)} className="bg-gray-50 rounded-xl py-2"><div className={`text-xl font-bold ${c}`}>{v}</div><div className="text-[11px] text-gray-500">{l}</div></div>
+            <div key={String(l)} className="bg-gray-50 rounded-xl py-2"><div className={`text-xl font-bold ${c}`}>{v}</div><div className="text-xs text-gray-500">{l}</div></div>
           ))}
         </div>
         <div className="text-xs font-semibold text-gray-600 mb-2">Còn trống 7 ngày tới</div>
         <div className="grid grid-cols-7 gap-1 mb-4">{d.days.map((x) => (
-          <div key={x.date} className={`rounded-lg py-1.5 text-center ${x.available ? "bg-green-50 text-green-800" : "bg-rose-50 text-rose-700"}`}><div className="text-[10px]">{x.date.slice(0, 5)}</div><div className="font-bold">{x.available}</div></div>
+          <div key={x.date} className={`rounded-lg py-1.5 text-center ${x.available ? "bg-green-50 text-green-800" : "bg-rose-50 text-rose-700"}`}><div className="text-xs">{x.date.slice(0, 5)}</div><div className="font-bold">{x.available}</div></div>
         ))}</div>
         <button className={`${btnPrimary} w-full`} onClick={() => onBorrow({ subjectId: e.subjectId, subjectName: d.subjectName, teacherName: "", className: "", equipment: `${e.name} (x1)`, items: [{ equipmentId: e.id, quantity: 1 }], borrowDate: "", returnDate: "", period: "", periodPPCT: "", notes: "", missing: [] })}>
           Đăng ký mượn thiết bị này
@@ -794,7 +794,7 @@ export function Dashboard({ go }: { go: (section: string) => void }) {
       <div className="grid grid-cols-2 md:grid-cols-4 2xl:grid-cols-8 gap-3">
         {kpis.map(([l, v, c, s, tip, sub]) => (
           <button key={l} onClick={() => go(s)} className={`text-left border rounded-xl px-4 py-3 hover:shadow-md transition-shadow ${c}`}>
-            {loading ? <div className="h-7 w-14 rounded-lg bg-black/10 animate-pulse my-0.5" aria-label="Đang tải" /> : <div className="text-lg sm:text-2xl font-bold truncate" title={tip || String(v)}>{v}</div>}<div className="text-xs font-medium">{l}</div>{!loading && sub && <div className="text-[11px] opacity-80">{sub}</div>}
+            {loading ? <div className="h-7 w-14 rounded-lg bg-black/10 animate-pulse my-0.5" aria-label="Đang tải" /> : <div className="text-lg sm:text-2xl font-bold truncate" title={tip || String(v)}>{v}</div>}<div className="text-xs font-medium">{l}</div>{!loading && sub && <div className="text-xs opacity-80">{sub}</div>}
           </button>
         ))}
       </div>
@@ -819,7 +819,7 @@ export function Dashboard({ go }: { go: (section: string) => void }) {
           {loading ? (
             <div className="space-y-2.5">{[1, 2, 3].map((i) => <div key={i} className="h-5 rounded bg-gray-100 animate-pulse" />)}</div>
           ) : notifs.length === 0 ? <p className="text-sm text-gray-500">Chưa có</p> : (
-            <ul className="space-y-2.5">{notifs.map((n) => <li key={n.id} className="text-sm"><div className="font-medium text-gray-800">{n.title}</div><div className="text-xs text-gray-500 truncate" title={n.message}>{n.message}</div><div className="text-[10px] text-gray-500">{fmtTime(n.createdAt)}</div></li>)}</ul>
+            <ul className="space-y-2.5">{notifs.map((n) => <li key={n.id} className="text-sm"><div className="font-medium text-gray-800">{n.title}</div><div className="text-xs text-gray-500 truncate" title={n.message}>{n.message}</div><div className="text-xs text-gray-500">{fmtTime(n.createdAt)}</div></li>)}</ul>
           )}
         </div>
       </div>
@@ -831,7 +831,7 @@ export function Dashboard({ go }: { go: (section: string) => void }) {
               <div key={m.month} className="flex-1 flex flex-col items-center justify-end h-full min-w-0">
                 <span className="text-xs font-semibold text-gray-700 mb-1">{m.count}</span>
                 <div className="w-full max-w-12 bg-[#1a3670] rounded-t" style={{ height: `${(m.count / maxM) * 100}%` }} />
-                <span className="text-[10px] text-gray-500 mt-1">{m.month.slice(0, 5)}</span>
+                <span className="text-xs text-gray-500 mt-1">{m.month.slice(0, 5)}</span>
               </div>
             ))}</div>
           )}
@@ -910,7 +910,7 @@ export function DisposalTab({ subjects }: { subjects: Subject[] }) {
         {list === null ? <p className="p-6 text-sm text-gray-500">Đang tải…</p> : list.length === 0 ? <p className="p-8 text-center text-sm text-gray-500">Chưa có chứng từ ghi giảm</p> : (
           <div className="overflow-x-auto"><table className="w-full text-sm min-w-[560px]">
             <thead><tr className="bg-gray-50">{["Ngày", "Thiết bị", "SL", "Lý do · trạng thái", "Số QĐ · giá trị", ""].map((h) => <th key={h} className={th}>{h || <span className="sr-only">Thao tác</span>}</th>)}</tr></thead>
-            <tbody className="divide-y divide-gray-50">{list.map((d) => <tr key={d.id}><td className="px-3 py-2 text-xs whitespace-nowrap">{d.date}</td><td className="px-3 py-2 min-w-[170px]">{d.name}{d.note && <div className="text-[11px] text-gray-500">{d.note}</div>}</td><td className="px-3 py-2 font-semibold">{d.quantity}</td><td className="px-3 py-2 min-w-[150px]"><div>{d.reason}</div><div className="text-xs mt-1">{d.status === "Chờ duyệt" ? (caps?.canDecide ? <span className="flex gap-1.5"><button onClick={() => { const no = prompt("Số quyết định thanh lý của Hiệu trưởng:", ""); if (no) decideDisposal(d.id, true, no, "").then(load).catch((e) => setError(e.message)) }} className="px-2 py-1 rounded-md bg-[#1a3670] text-white font-semibold">Duyệt</button><button onClick={() => { const n = prompt("Lý do không duyệt:", ""); if (n) decideDisposal(d.id, false, "", n).then(load).catch((e) => setError(e.message)) }} className="px-2 py-1 rounded-md bg-gray-100 font-semibold">Từ chối</button></span> : <span className="text-amber-700 font-semibold">Chờ Ban giám hiệu duyệt</span>) : d.status === "Từ chối" ? <span className="text-red-700 font-semibold" title={d.decisionNote}>Không duyệt</span> : <span className="text-green-700 font-semibold">Đã ghi giảm</span>}</div></td><td className="px-3 py-2 text-xs whitespace-nowrap"><div>{d.decisionNo || <span className="text-gray-400">—</span>}</div><div className="font-semibold text-gray-800 mt-0.5">{money(d.value)}</div></td><td className="px-3 py-2"><button disabled={d.status === "Chờ duyệt" || d.status === "Từ chối"} onClick={() => printDisposalMinutes(d, inventory.find((e) => e.id === d.equipmentId))} className="text-xs font-semibold text-[#1a3670] hover:underline whitespace-nowrap">In biên bản</button></td></tr>)}</tbody>
+            <tbody className="divide-y divide-gray-50">{list.map((d) => <tr key={d.id}><td className="px-3 py-2 text-xs whitespace-nowrap">{d.date}</td><td className="px-3 py-2 min-w-[170px]">{d.name}{d.note && <div className="text-xs text-gray-500">{d.note}</div>}</td><td className="px-3 py-2 font-semibold">{d.quantity}</td><td className="px-3 py-2 min-w-[150px]"><div>{d.reason}</div><div className="text-xs mt-1">{d.status === "Chờ duyệt" ? (caps?.canDecide ? <span className="flex gap-1.5"><button onClick={() => { const no = prompt("Số quyết định thanh lý của Hiệu trưởng:", ""); if (no) decideDisposal(d.id, true, no, "").then(load).catch((e) => setError(e.message)) }} className="px-2 py-1 rounded-md bg-[#1a3670] text-white font-semibold">Duyệt</button><button onClick={() => { const n = prompt("Lý do không duyệt:", ""); if (n) decideDisposal(d.id, false, "", n).then(load).catch((e) => setError(e.message)) }} className="px-2 py-1 rounded-md bg-gray-100 font-semibold">Từ chối</button></span> : <span className="text-amber-700 font-semibold">Chờ Ban giám hiệu duyệt</span>) : d.status === "Từ chối" ? <span className="text-red-700 font-semibold" title={d.decisionNote}>Không duyệt</span> : <span className="text-green-700 font-semibold">Đã ghi giảm</span>}</div></td><td className="px-3 py-2 text-xs whitespace-nowrap"><div>{d.decisionNo || <span className="text-gray-400">—</span>}</div><div className="font-semibold text-gray-800 mt-0.5">{money(d.value)}</div></td><td className="px-3 py-2"><button disabled={d.status === "Chờ duyệt" || d.status === "Từ chối"} onClick={() => printDisposalMinutes(d, inventory.find((e) => e.id === d.equipmentId))} className="text-xs font-semibold text-[#1a3670] hover:underline whitespace-nowrap">In biên bản</button></td></tr>)}</tbody>
           </table></div>
         )}
       </div>
@@ -1136,7 +1136,7 @@ export function LossTab() {
           <div className="overflow-x-auto"><table className="w-full text-sm">
             <thead><tr className="bg-gray-50">{["Thiết bị", "SL", "Nguồn", "Kết quả", "Người xác nhận", "Thời gian"].map((h) => <th key={h} className={th}>{h || <span className="sr-only">Thao tác</span>}</th>)}</tr></thead>
             <tbody className="divide-y divide-gray-50">{done.map((r) => (
-              <tr key={r.id}><td className="px-3 py-2">{r.name}{r.decisionNote && <div className="text-[11px] text-gray-500">{r.decisionNote}</div>}<div className="flex gap-2 mt-1"><button onClick={() => setTraceId(r.equipmentId)} className="text-[11px] font-semibold text-[#1a3670] hover:underline">Truy vết</button><button onClick={() => printLossMinutes(r)} className="text-[11px] font-semibold text-[#1a3670] hover:underline">In biên bản</button></div></td><td className="px-3 py-2">{r.quantity}</td><td className="px-3 py-2 text-xs">{src(r)}</td>
+              <tr key={r.id}><td className="px-3 py-2">{r.name}{r.decisionNote && <div className="text-xs text-gray-500">{r.decisionNote}</div>}<div className="flex gap-2 mt-1"><button onClick={() => setTraceId(r.equipmentId)} className="text-xs font-semibold text-[#1a3670] hover:underline">Truy vết</button><button onClick={() => printLossMinutes(r)} className="text-xs font-semibold text-[#1a3670] hover:underline">In biên bản</button></div></td><td className="px-3 py-2">{r.quantity}</td><td className="px-3 py-2 text-xs">{src(r)}</td>
                 <td className={`px-3 py-2 text-xs font-semibold ${r.status === "Đã xác nhận mất" ? "text-red-600" : "text-green-700"}`}>{r.status}</td><td className="px-3 py-2 text-xs">{r.decidedBy}</td><td className="px-3 py-2 text-xs whitespace-nowrap">{fmtTime(r.decidedAt)}</td></tr>
             ))}</tbody>
           </table></div>

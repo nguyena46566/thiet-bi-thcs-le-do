@@ -323,21 +323,21 @@ export function InventoryTab({ subjects }: { subjects: Subject[] }) {
                   const s = subjects.find((x) => x.id === e.subjectId)
                   return (
                     <tr key={e.id} className="hover:bg-gray-50/60">
-                      <td className="px-3 py-2.5 text-[11px] text-gray-500 font-mono whitespace-nowrap">{e.id}</td>
+                      <td className="px-3 py-2.5 text-xs text-gray-500 font-mono whitespace-nowrap">{e.id}</td>
                       <td className="px-3 py-2.5 font-medium text-gray-900 min-w-[200px]">
                         <div className="flex items-center gap-2.5">
                           <EqImg name={e.name} imageUrl={e.imageUrl} size={40} />
                           <div>{e.name}
-                        {e.kind && e.kind !== "Thiết bị" && <span className="ml-1.5 px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 align-middle">{e.kind}</span>}
-                        {e.expired && <span className="ml-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-red-100 text-red-700 align-middle">Hết hạn</span>}
-                        {e.highValue && <span className="ml-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-violet-100 text-violet-700 align-middle">Giá trị cao</span>}
-                        {(e.grades?.length || e.expiry) ? <span className="block text-[11px] text-gray-500">{[e.grades?.length ? `Lớp ${e.grades.join(", ")}` : "", e.expiry ? `hạn ${e.expiry}` : ""].filter(Boolean).join(" · ")}</span> : null}</div></div></td>
-                      <td className="px-3 py-2.5"><span className="px-2 py-0.5 rounded-full text-[10px] font-bold text-white whitespace-nowrap" style={{ backgroundColor: badgeColor(s?.color) }}>{s?.name}</span></td>
+                        {e.kind && e.kind !== "Thiết bị" && <span className="ml-1.5 px-1.5 py-0.5 rounded text-xs font-bold bg-amber-100 text-amber-800 align-middle">{e.kind}</span>}
+                        {e.expired && <span className="ml-1 px-1.5 py-0.5 rounded text-xs font-bold bg-red-100 text-red-700 align-middle">Hết hạn</span>}
+                        {e.highValue && <span className="ml-1 px-1.5 py-0.5 rounded text-xs font-bold bg-violet-100 text-violet-700 align-middle">Giá trị cao</span>}
+                        {(e.grades?.length || e.expiry) ? <span className="block text-xs text-gray-500">{[e.grades?.length ? `Lớp ${e.grades.join(", ")}` : "", e.expiry ? `hạn ${e.expiry}` : ""].filter(Boolean).join(" · ")}</span> : null}</div></div></td>
+                      <td className="px-3 py-2.5"><span className="px-2 py-0.5 rounded-full text-xs font-bold text-white whitespace-nowrap" style={{ backgroundColor: badgeColor(s?.color) }}>{s?.name}</span></td>
                       <td className="px-3 py-2.5 text-xs text-gray-500">{e.unit || ""}</td>
                       <td className="px-3 py-2.5 font-semibold text-green-700">{e.qtyGood}</td>
                       <td className={`px-3 py-2.5 ${e.qtyBroken ? "text-amber-700 font-semibold" : "text-gray-500"}`}>{e.qtyBroken}</td>
                       <td className={`px-3 py-2.5 ${e.qtyRepair ? "text-amber-700 font-semibold" : "text-gray-500"}`}>{e.qtyRepair}</td>
-                      <td className={`px-3 py-2.5 ${e.qtyLost ? "text-rose-700 font-semibold" : "text-gray-500"}`}>{e.qtyLost}{e.qtyLostPending ? <span className="block text-[10px] text-amber-700 font-semibold whitespace-nowrap">+{e.qtyLostPending} chờ xác nhận</span> : null}</td>
+                      <td className={`px-3 py-2.5 ${e.qtyLost ? "text-rose-700 font-semibold" : "text-gray-500"}`}>{e.qtyLost}{e.qtyLostPending ? <span className="block text-xs text-amber-700 font-semibold whitespace-nowrap">+{e.qtyLostPending} chờ xác nhận</span> : null}</td>
                       <td className="px-3 py-2.5 whitespace-nowrap text-gray-600">{e.unitPrice ? money(e.unitPrice) : <span className="text-gray-500 italic">chưa có</span>}</td>
                       <td className="px-3 py-2.5 text-xs text-gray-500 min-w-[140px]">{e.location}</td>
                       <td className="px-3 py-2.5 whitespace-nowrap">
@@ -480,7 +480,7 @@ function History({ items }: { items: PenaltyEntry[] }) {
       {items.map((p) => (
         <li key={p.id} className="py-2 flex items-start justify-between gap-3">
           <div><span className="text-xs font-semibold text-gray-500 mr-2">{KIND_LABEL[p.kind]}</span>{p.reason}
-            <div className="text-[11px] text-gray-500">{fmtTime(p.createdAt)}{p.compensation ? ` · bồi thường ${money(p.compensation)}` : ""}{p.createdBy ? ` · ${p.createdBy}` : ""}</div>
+            <div className="text-xs text-gray-500">{fmtTime(p.createdAt)}{p.compensation ? ` · bồi thường ${money(p.compensation)}` : ""}{p.createdBy ? ` · ${p.createdBy}` : ""}</div>
           </div>
           <span className={`font-bold whitespace-nowrap ${p.points < 0 ? "text-rose-600" : p.points > 0 ? "text-green-600" : "text-gray-500"}`}>{p.points > 0 ? "+" : ""}{p.points}</span>
         </li>
@@ -545,7 +545,7 @@ export function PointsTab() {
             <tbody className="divide-y divide-gray-50">
               {data.teachers.map((t) => (
                 <tr key={t.userId} className={t.locked ? "bg-rose-50/50" : ""}>
-                  <td className="px-3 py-2.5 font-medium text-gray-900">{t.teacherName}{t.locked && <span className="ml-2 px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-bold">Tạm khóa</span>}</td>
+                  <td className="px-3 py-2.5 font-medium text-gray-900">{t.teacherName}{t.locked && <span className="ml-2 px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-xs font-bold">Tạm khóa</span>}</td>
                   <td className="px-3 py-2.5 text-gray-600">{t.records}</td>
                   <td className="px-3 py-2.5 text-gray-600">{t.late}</td>
                   <td className="px-3 py-2.5 text-gray-600">{t.damaged}</td>

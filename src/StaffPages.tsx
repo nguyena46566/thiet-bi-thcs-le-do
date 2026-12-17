@@ -1,6 +1,7 @@
 // Trang riêng của từng người quản lý: nhân viên thiết bị, thủ thư, quản trị hệ thống
 // (Ban giám hiệu và tổ trưởng có trang riêng ở Roles.tsx). Mỗi trang là "việc cần làm hôm nay" kèm lối tắt.
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react"
+import { ConfirmDialog, type ConfirmDialogState } from "./ConfirmDialog"
 import { fetchStaffOverview, fetchLibraryOverview, fetchAdminOverview, fetchLoginLog, fetchUsers, fetchBackups, downloadBackup, fetchRecords, resolveIssue, updateRecordStatus, type StaffOverview, type LibraryOverview, type AdminOverview, type StaffRecord, type LoginEntry, type AppUser, type BackupEntry, type BorrowRecord } from "@/api"
 import { DashboardGrid, StatCard, Panel, PendingSummary, MiniBars } from "@/Dashboard"
 
@@ -42,6 +43,7 @@ const slotOf = (r: StaffRecord) => (r.periods?.length ? r.periods.join(", ") : r
 export function EquipmentStaffPage({ go }: { go: (p: string) => void }) {
   const [d, setD] = useState<StaffOverview | null>(null)
   const [recs, setRecs] = useState<BorrowRecord[]>([])
+  const [dlg, setDlg] = useState<ConfirmDialogState | null>(null)
   const [error, setError] = useState("")
   const load = useCallback(() => {
     Promise.all([fetchStaffOverview(), fetchRecords().catch(() => [] as BorrowRecord[])])
@@ -96,7 +98,7 @@ export function EquipmentStaffPage({ go }: { go: (p: string) => void }) {
                 <ul className="divide-y divide-gray-50 -my-2">
                   {d.pending.slice(0, 5).map((r) => (
                     <Row key={r.id} main={`${r.teacherName} · lớp ${r.className} · ${r.subjectName}`} sub={`${r.equipment} · ${r.borrowDate}${r.returnDate !== r.borrowDate ? ` → ${r.returnDate}` : ""} · ${slotOf(r)}${r.needsSpecialApproval ? " · cần Ban giám hiệu duyệt" : ""}`}>
-                      <button onClick={() => { const n = prompt("Lý do từ chối:", ""); if (n) act(() => updateRecordStatus(r.id, "Từ chối", n)) }} className={btnGhost}>Từ chối</button>
+                      <button onClick={() => setDlg({ title: "Từ chối phiếu mượn", inputLabel: "Lý do từ chối", onConfirm: async (n) => { await updateRecordStatus(r.id, "Từ chối", n); load() } })} className={btnGhost}>Từ chối</button>
                       {!r.needsSpecialApproval && <button onClick={() => act(() => updateRecordStatus(r.id, "Mượn"))} className={btnPrimary}>Duyệt</button>}
                     </Row>
                   ))}
@@ -122,7 +124,7 @@ export function EquipmentStaffPage({ go }: { go: (p: string) => void }) {
                 <ul className="divide-y divide-gray-50 -my-2">
                   {d.issues.slice(0, 5).map((i) => (
                     <Row key={i.id} main={`${i.name} × ${i.quantity}`} sub={`${i.reporterName} · ${vnTime(i.createdAt)} · ${i.note}`}>
-                      <button onClick={() => { const n = prompt("Lý do không xác nhận:", ""); if (n) act(() => resolveIssue(i.id, false, n)) }} className={btnGhost}>Không xác nhận</button>
+                      <button onClick={() => setDlg({ title: "Không xác nhận báo hỏng", inputLabel: "Lý do không xác nhận", required: true, onConfirm: async (n) => { await resolveIssue(i.id, false, n); load() } })} className={btnGhost}>Không xác nhận</button>
                       <button onClick={() => act(() => resolveIssue(i.id, true))} className={btnPrimary}>Xác nhận hỏng</button>
                     </Row>
                   ))}
@@ -131,6 +133,7 @@ export function EquipmentStaffPage({ go }: { go: (p: string) => void }) {
             </DashboardGrid>
           )}
 
+          <ConfirmDialog state={dlg} onClose={() => setDlg(null)} />
           <DashboardGrid>
             <div className="xl:col-span-5">
               <PendingSummary
@@ -170,6 +173,7 @@ export function EquipmentStaffPage({ go }: { go: (p: string) => void }) {
 // ===================================================================
 export function LibrarianPage({ go }: { go: (p: string) => void }) {
   const [d, setD] = useState<LibraryOverview | null>(null)
+  const [dlg, setDlg] = useState<ConfirmDialogState | null>(null)
   const [error, setError] = useState("")
   useEffect(() => { fetchLibraryOverview().then(setD).catch((e) => setError(e.message)) }, [])
   const todo = d ? d.overdue.length + d.compensation.length + d.receiptsWaiting.length + d.readingLacking.length : 0
@@ -215,6 +219,7 @@ export function LibrarianPage({ go }: { go: (p: string) => void }) {
             </Panel>
           </DashboardGrid>
 
+          <ConfirmDialog state={dlg} onClose={() => setDlg(null)} />
           <DashboardGrid>
             <div className="xl:col-span-5">
               <PendingSummary
@@ -247,6 +252,7 @@ export function SysadminPage({ go }: { go: (p: string) => void }) {
   const [logins, setLogins] = useState<LoginEntry[]>([])
   const [users, setUsers] = useState<AppUser[]>([])
   const [backups, setBackups] = useState<BackupEntry[]>([])
+  const [dlg, setDlg] = useState<ConfirmDialogState | null>(null)
   const [error, setError] = useState("")
   const [backingUp, setBackingUp] = useState(false)
 
@@ -386,6 +392,7 @@ export function SysadminPage({ go }: { go: (p: string) => void }) {
           </DashboardGrid>
 
           {/* Hàng 3: Việc cần xử lý (gộp) + Đăng nhập gần đây (5 dòng) */}
+          <ConfirmDialog state={dlg} onClose={() => setDlg(null)} />
           <DashboardGrid>
             <div className="xl:col-span-5">
               <PendingSummary
