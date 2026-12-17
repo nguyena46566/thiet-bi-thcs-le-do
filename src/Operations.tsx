@@ -1,5 +1,6 @@
 // Kiểm kê, bảo trì, báo cáo tổng hợp, nhãn QR và trang chi tiết thiết bị
 import { useCallback, useEffect, useMemo, useState } from "react"
+import { ConfirmDialog, type ConfirmDialogState } from "./ConfirmDialog"
 import { EqImg } from "@/EqImage"
 import {
   fetchAudits, startAudit, fetchAudit, saveAudit, finishAudit, cancelAudit,
@@ -71,16 +72,28 @@ export function AuditTab({ subjects }: { subjects: Subject[] }) {
   const payload = () => current!.items.map(({ equipmentId, countGood, countBroken, note }) => ({ equipmentId, countGood, countBroken, note }))
 
   const save = async () => { if (!current) return; setBusy(true); setError(""); try { setCurrent(await saveAudit(current.id, payload())) } catch (e) { setError(e instanceof Error ? e.message : "Lỗi") } finally { setBusy(false) } }
-  const finish = async () => {
+  const [dlg, setDlg] = useState<ConfirmDialogState | null>(null)
+  const finish = () => {
     if (!current) return
     const notCounted = current.items.filter((i) => i.countGood === null).length
-    if (!confirm(`Hoàn tất kiểm kê? Kho sẽ được cập nhật theo số đếm.${notCounted ? `\n${notCounted} thiết bị chưa đếm sẽ được giữ nguyên.` : ""}`)) return
-    setBusy(true); setError("")
-    try { await saveAudit(current.id, payload()); setCurrent(await finishAudit(current.id)); load() } catch (e) { setError(e instanceof Error ? e.message : "Lỗi") } finally { setBusy(false) }
+    setDlg({
+      title: "Hoàn tất kiểm kê?",
+      message: `Hoàn tất kiểm kê? Kho sẽ được cập nhật theo số đếm.${notCounted ? `\n${notCounted} thiết bị chưa đếm sẽ được giữ nguyên.` : ""}`,
+      onConfirm: async () => {
+        setBusy(true); setError("")
+        try { await saveAudit(current.id, payload()); setCurrent(await finishAudit(current.id)); load() } finally { setBusy(false) }
+      },
+    })
   }
-  const cancel = async () => {
-    if (!current || !confirm("Hủy đợt kiểm kê này? Số đã nhập sẽ mất.")) return
-    try { await cancelAudit(current.id); setCurrent(null); load() } catch (e) { setError(e instanceof Error ? e.message : "Lỗi") }
+  const cancel = () => {
+    if (!current) return
+    setDlg({
+      title: "Hủy đợt kiểm kê này?",
+      message: "Số đã nhập sẽ mất.",
+      danger: true,
+      confirmText: "Hủy kiểm kê",
+      onConfirm: async () => { await cancelAudit(current.id); setCurrent(null); load() },
+    })
   }
   // Quét nhãn QR (hoặc gõ mã) từng thiết bị: mỗi lần quét đếm thêm 1 thiết bị tốt đang có mặt
   const onScan = (ev: React.FormEvent) => {
@@ -109,6 +122,7 @@ export function AuditTab({ subjects }: { subjects: Subject[] }) {
     return (
       <div>
         <Err msg={error} />
+        <ConfirmDialog state={dlg} onClose={() => setDlg(null)} />
         {!done && (
           <form onSubmit={onScan} className={`${card} p-4 mb-4 flex flex-wrap items-center gap-2`}>
             <label htmlFor="au-scan" className="text-sm font-semibold text-gray-700">Quét mã QR thiết bị</label>
@@ -223,12 +237,20 @@ export function MaintenanceTab({ subjects }: { subjects: Subject[] }) {
   const eq = inventory.find((e) => e.id === f.equipmentId)
   const maxQty = eq ? (f.source === "good" ? eq.qtyGood : eq.qtyBroken) : 0
   const [issues, setIssues] = useState<EquipmentIssue[]>([])
+  const [mDlg, setMDlg] = useState<ConfirmDialogState | null>(null)
   const loadIssues = useCallback(() => { fetchIssues().then(setIssues).catch(() => {}) }, [])
   useEffect(() => { loadIssues() }, [loadIssues])
-  const resolve = async (i: EquipmentIssue, accept: boolean) => {
-    const note = accept ? "" : prompt("Lý do không xác nhận:", "") ?? ""
-    if (!accept && !note) return
-    setError(""); try { await resolveIssue(i.id, accept, note); loadIssues(); load() } catch (e) { setError(e instanceof Error ? e.message : "Lỗi") }
+  const resolve = (i: EquipmentIssue, accept: boolean) => {
+    if (accept) {
+      setError(""); resolveIssue(i.id, true, "").then(() => { loadIssues(); load() }).catch((e) => setError(e instanceof Error ? e.message : "Lỗi"))
+      return
+    }
+    setMDlg({
+      title: "Không xác nhận báo hỏng",
+      inputLabel: "Lý do không xác nhận",
+      required: true,
+      onConfirm: async (note) => { await resolveIssue(i.id, false, note); loadIssues(); load() },
+    })
   }
   const pendingIssues = issues.filter((i) => i.status === "Chờ xử lý")
 
@@ -265,6 +287,7 @@ export function MaintenanceTab({ subjects }: { subjects: Subject[] }) {
         <h2 className="font-bold text-gray-900 mb-1">Gửi bảo trì / bảo dưỡng</h2>
         <p className="text-xs text-gray-500 mb-4">Thiết bị gửi đi chuyển sang trạng thái “đang sửa”, không cho mượn được cho đến khi hoàn thành.</p>
         <Err msg={error} />
+        <ConfirmDialog state={mDlg} onClose={() => setMDlg(null)} />
         {broken.length > 0 && <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mb-3">Đang có {broken.reduce((s, e) => s + e.qtyBroken, 0)} thiết bị hỏng chờ xử lý ({broken.length} loại).</p>}
         <div className="space-y-3">
           <div className="grid grid-cols-2 gap-3">
@@ -855,6 +878,7 @@ export function Dashboard({ go }: { go: (section: string) => void }) {
 // GHI GIẢM THIẾT BỊ
 // ===================================================================
 export function DisposalTab({ subjects }: { subjects: Subject[] }) {
+  const [dlg, setDlg] = useState<ConfirmDialogState | null>(null)
   const [inventory, setInventory] = useState<Equipment[]>([])
   const [list, setList] = useState<Disposal[] | null>(null)
   const [f, setF] = useState({ equipmentId: "", quantity: 1, source: "broken", reason: "Thanh lý", decisionNo: "", note: "", date: todayIso() })
@@ -910,9 +934,10 @@ export function DisposalTab({ subjects }: { subjects: Subject[] }) {
         {list === null ? <p className="p-6 text-sm text-gray-500">Đang tải…</p> : list.length === 0 ? <p className="p-8 text-center text-sm text-gray-500">Chưa có chứng từ ghi giảm</p> : (
           <div className="overflow-x-auto"><table className="w-full text-sm min-w-[560px]">
             <thead><tr className="bg-gray-50">{["Ngày", "Thiết bị", "SL", "Lý do · trạng thái", "Số QĐ · giá trị", ""].map((h) => <th key={h} className={th}>{h || <span className="sr-only">Thao tác</span>}</th>)}</tr></thead>
-            <tbody className="divide-y divide-gray-50">{list.map((d) => <tr key={d.id}><td className="px-3 py-2 text-xs whitespace-nowrap">{d.date}</td><td className="px-3 py-2 min-w-[170px]">{d.name}{d.note && <div className="text-xs text-gray-500">{d.note}</div>}</td><td className="px-3 py-2 font-semibold">{d.quantity}</td><td className="px-3 py-2 min-w-[150px]"><div>{d.reason}</div><div className="text-xs mt-1">{d.status === "Chờ duyệt" ? (caps?.canDecide ? <span className="flex gap-1.5"><button onClick={() => { const no = prompt("Số quyết định thanh lý của Hiệu trưởng:", ""); if (no) decideDisposal(d.id, true, no, "").then(load).catch((e) => setError(e.message)) }} className="px-2 py-1 rounded-md bg-[#1a3670] text-white font-semibold">Duyệt</button><button onClick={() => { const n = prompt("Lý do không duyệt:", ""); if (n) decideDisposal(d.id, false, "", n).then(load).catch((e) => setError(e.message)) }} className="px-2 py-1 rounded-md bg-gray-100 font-semibold">Từ chối</button></span> : <span className="text-amber-700 font-semibold">Chờ Ban giám hiệu duyệt</span>) : d.status === "Từ chối" ? <span className="text-red-700 font-semibold" title={d.decisionNote}>Không duyệt</span> : <span className="text-green-700 font-semibold">Đã ghi giảm</span>}</div></td><td className="px-3 py-2 text-xs whitespace-nowrap"><div>{d.decisionNo || <span className="text-gray-400">—</span>}</div><div className="font-semibold text-gray-800 mt-0.5">{money(d.value)}</div></td><td className="px-3 py-2"><button disabled={d.status === "Chờ duyệt" || d.status === "Từ chối"} onClick={() => printDisposalMinutes(d, inventory.find((e) => e.id === d.equipmentId))} className="text-xs font-semibold text-[#1a3670] hover:underline whitespace-nowrap">In biên bản</button></td></tr>)}</tbody>
+            <tbody className="divide-y divide-gray-50">{list.map((d) => <tr key={d.id}><td className="px-3 py-2 text-xs whitespace-nowrap">{d.date}</td><td className="px-3 py-2 min-w-[170px]">{d.name}{d.note && <div className="text-xs text-gray-500">{d.note}</div>}</td><td className="px-3 py-2 font-semibold">{d.quantity}</td><td className="px-3 py-2 min-w-[150px]"><div>{d.reason}</div><div className="text-xs mt-1">{d.status === "Chờ duyệt" ? (caps?.canDecide ? <span className="flex gap-1.5"><button onClick={() => setDlg({ title: "Duyệt đề nghị thanh lý", inputLabel: "Số quyết định thanh lý của Hiệu trưởng", required: true, onConfirm: async (no) => { await decideDisposal(d.id, true, no, ""); load() } })} className="px-2 py-1 rounded-md bg-[#1a3670] text-white font-semibold">Duyệt</button><button onClick={() => setDlg({ title: "Không duyệt đề nghị thanh lý", inputLabel: "Lý do không duyệt", required: true, onConfirm: async (n) => { await decideDisposal(d.id, false, "", n); load() } })} className="px-2 py-1 rounded-md bg-gray-100 font-semibold">Từ chối</button></span> : <span className="text-amber-700 font-semibold">Chờ Ban giám hiệu duyệt</span>) : d.status === "Từ chối" ? <span className="text-red-700 font-semibold" title={d.decisionNote}>Không duyệt</span> : <span className="text-green-700 font-semibold">Đã ghi giảm</span>}</div></td><td className="px-3 py-2 text-xs whitespace-nowrap"><div>{d.decisionNo || <span className="text-gray-400">—</span>}</div><div className="font-semibold text-gray-800 mt-0.5">{money(d.value)}</div></td><td className="px-3 py-2"><button disabled={d.status === "Chờ duyệt" || d.status === "Từ chối"} onClick={() => printDisposalMinutes(d, inventory.find((e) => e.id === d.equipmentId))} className="text-xs font-semibold text-[#1a3670] hover:underline whitespace-nowrap">In biên bản</button></td></tr>)}</tbody>
           </table></div>
         )}
+        <ConfirmDialog state={dlg} onClose={() => setDlg(null)} />
       </div>
     </div>
   )
@@ -1091,11 +1116,18 @@ export function LossTab() {
   const [busy, setBusy] = useState("")
   const load = useCallback(() => { fetchLossReports().then(setD).catch((e) => setError(e.message)) }, [])
   useEffect(() => { load() }, [load])
-  const act = async (r: LossReport, ok: boolean) => {
-    const note = prompt(ok ? `Xác nhận MẤT ${r.quantity} “${r.name}”? Ghi chú (có thể để trống):` : `Xác nhận KHÔNG mất (đã tìm thấy) ${r.quantity} “${r.name}”? Ghi chú:`, "")
-    if (note === null) return
-    setBusy(r.id); setError("")
-    try { await (ok ? confirmLoss : rejectLoss)(r.id, note); load() } catch (e) { setError(e instanceof Error ? e.message : "Lỗi") } finally { setBusy("") }
+  const [lDlg, setLDlg] = useState<ConfirmDialogState | null>(null)
+  const act = (r: LossReport, ok: boolean) => {
+    setLDlg({
+      title: ok ? `Xác nhận MẤT ${r.quantity} “${r.name}”?` : `Xác nhận KHÔNG mất ${r.quantity} “${r.name}”?`,
+      inputLabel: ok ? "Ghi chú (có thể để trống)" : "Ghi chú (đã tìm thấy ở đâu…)",
+      danger: ok,
+      confirmText: ok ? "Xác nhận mất" : "Đã tìm thấy",
+      onConfirm: async (note) => {
+        setBusy(r.id); setError("")
+        try { await (ok ? confirmLoss : rejectLoss)(r.id, note); load() } finally { setBusy("") }
+      },
+    })
   }
   if (!d) return <p className="text-sm text-gray-500">{error || "Đang tải…"}</p>
   const pending = d.reports.filter((r) => r.status === "Chờ xác nhận")
@@ -1105,6 +1137,7 @@ export function LossTab() {
     <div className="space-y-4">
       {d.principalConfigured && !d.canConfirm && <p className="text-sm text-gray-500">Việc xác nhận mất do Ban giám hiệu thực hiện; nhân viên thiết bị ghi xác minh và in biên bản.</p>}
       <Err msg={error} />
+      <ConfirmDialog state={lDlg} onClose={() => setLDlg(null)} />
       <div className={`${card} overflow-hidden`}>
         <div className="px-5 py-4 border-b border-gray-100"><h2 className="font-bold text-gray-900">Chờ xác nhận ({pending.length})</h2></div>
         {pending.length === 0 ? <p className="p-8 text-center text-sm text-gray-500">Không có báo mất nào đang chờ</p> : (

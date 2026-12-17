@@ -1,5 +1,6 @@
 // Thư viện: mượn – trả, bạn đọc, tiết đọc, kiểm kê – thanh lọc, thống kê, tra cứu công khai
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { ConfirmDialog, type ConfirmDialogState } from "./ConfirmDialog"
 import { RolloverModal } from "./RolloverModal"
 import {
   fetchLibRules, saveLibRules, fetchReaders, createReaders, readersFromUsers, updateReader, deleteReader, fetchLoans, lendBooks, returnBook, renewLoan, setCompensation,
@@ -28,6 +29,7 @@ const cleanCode = (raw: string) => decodeURIComponent(raw.trim().split("#").pop(
 // MƯỢN – TRẢ SÁCH
 // ===================================================================
 export function CirculationTab() {
+  const [cDlg, setCDlg] = useState<ConfirmDialogState | null>(null)
   const [rules, setRules] = useState<LibRules | null>(null)
   const [readers, setReaders] = useState<Reader[]>([])
   const [open, setOpen] = useState<BookLoan[]>([])
@@ -114,7 +116,7 @@ export function CirculationTab() {
               <div><span className="font-mono text-xs">{l.copyCode}</span> · {l.title} · <strong>{l.readerName}</strong> <span className="text-xs text-gray-500">{l.className || l.readerType}</span>
                 <div className="text-xs text-red-700">{l.condition} ngày {vn(l.returnDate)} · {l.compensation?.basis}: {(l.compensation?.amount || 0).toLocaleString("vi-VN")} đ</div></div>
               <div className="flex gap-2">{["Đã đền sách", "Đã nộp tiền"].map((s) => <button key={s} onClick={() => act(async () => { await setCompensation(l.id, s); return `Đã ghi: ${s}` })} className={btnGhost}>{s}</button>)}
-                <button onClick={() => { const n = prompt("Lý do miễn bồi thường:", ""); if (n) act(async () => { await setCompensation(l.id, "Miễn bồi thường", n); return "Đã ghi miễn bồi thường" }) }} className="text-xs text-gray-500 hover:underline">Miễn</button></div>
+                <button onClick={() => setCDlg({ title: "Miễn bồi thường", inputLabel: "Lý do miễn bồi thường", required: true, multiline: true, onConfirm: (n) => act(async () => { await setCompensation(l.id, "Miễn bồi thường", n); return "Đã ghi miễn bồi thường" }) })} className="min-h-[40px] px-2 text-xs text-gray-500 hover:underline">Miễn</button></div>
             </li>
           ))}</ul>
         )) : shown.length === 0 ? <p className="p-6 text-sm text-gray-500">Không có</p> : (
@@ -142,6 +144,7 @@ async function printReaderCards(list: Reader[]) {
   w.document.close()
 }
 export function ReadersTab() {
+  const [rDlg, setRDlg] = useState<ConfirmDialogState | null>(null)
   const [list, setList] = useState<Reader[] | null>(null)
   const [q, setQ] = useState(""), [type, setType] = useState(""), [cls, setCls] = useState(""), [life, setLife] = useState("")
   const [rollOpen, setRollOpen] = useState(false)
@@ -183,17 +186,22 @@ export function ReadersTab() {
             {f.type === "Học sinh" && <input aria-label="Lớp" className={field} placeholder="Lớp (7A2)" value={f.className} onChange={(e) => setF({ ...f, className: e.target.value.toUpperCase() })} />}
           </div>
           {f.type === "Học sinh" && <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={f.guardianConsent} onChange={(e) => setF({ ...f, guardianConsent: e.target.checked })} />Đã có phiếu đồng ý của cha mẹ / người giám hộ cho việc ghi họ tên, lớp và lượt mượn sách của học sinh.</label>}
-          <div className="flex justify-end"><button onClick={() => act(async () => {
-            try { await createReaders([f]); }
-            catch (e) {
-              const msg = e instanceof Error ? e.message : "";
-              if (msg.includes("đã tồn tại") && confirm(`${msg}. Bạn vẫn muốn thêm bạn đọc trùng tên này?`)) {
-                await createReaders([f], true);
-              } else throw e;
+          <div className="flex justify-end"><button onClick={async () => {
+            setError(""); setOk("")
+            try {
+              await createReaders([f])
+              setF({ ...f, name: "" }); setOk("Đã thêm bạn đọc"); load()
+            } catch (e) {
+              const msg = e instanceof Error ? e.message : "Lỗi"
+              if (msg.includes("đã tồn tại")) {
+                setRDlg({
+                  title: "Bạn đọc trùng tên",
+                  message: `${msg}. Bạn vẫn muốn thêm bạn đọc trùng tên này?`,
+                  onConfirm: async () => { await createReaders([f], true); setF({ ...f, name: "" }); setOk("Đã thêm bạn đọc"); load() },
+                })
+              } else setError(msg)
             }
-            setF({ ...f, name: "" });
-            return "Đã thêm bạn đọc";
-          })} className={btnPrimary}>Thêm</button></div>
+          }} className={btnPrimary}>Thêm</button></div>
         </div>
         <div className={`${card} p-5 space-y-3`}>
           <h2 className="font-bold text-gray-900">Thêm hàng loạt</h2>
@@ -221,7 +229,7 @@ export function ReadersTab() {
           <tbody className="divide-y divide-gray-50">{shown.map((r) => (
             <tr key={r.id} className={r.status !== "active" ? "opacity-60" : ""}><td className="px-3 py-2 font-mono text-xs">{r.id}</td><td className="px-3 py-2">{r.name}{(r as { lifecycleStatus?: string }).lifecycleStatus && (r as { lifecycleStatus?: string }).lifecycleStatus !== "Đang học" && <span className={`ml-1.5 px-1.5 py-0.5 rounded text-xs font-bold ${(r as { lifecycleStatus?: string }).lifecycleStatus === "Chờ trả sách" ? "bg-amber-100 text-amber-800" : "bg-gray-200 text-gray-700"}`}>{(r as { lifecycleStatus?: string }).lifecycleStatus}</span>}{((r as { classHistory?: { schoolYear: string; className: string }[] }).classHistory || []).length > 0 && <div className="text-xs text-gray-500">Lịch sử: {(r as { classHistory?: { schoolYear: string; className: string }[] }).classHistory!.map((h) => `${h.schoolYear}: ${h.className}`).join(" · ")}</div>}</td><td className="px-3 py-2 text-xs">{r.type}</td><td className="px-3 py-2">{r.className}</td><td className="px-3 py-2">{r.onLoan || 0}</td>
               <td className="px-3 py-2 text-right whitespace-nowrap"><button onClick={() => act(async () => { await updateReader(r.id, { status: r.status === "active" ? "locked" : "active" }); return r.status === "active" ? "Đã khóa thẻ" : "Đã mở thẻ" })} className="text-xs font-semibold text-gray-500 hover:underline mr-3">{r.status === "active" ? "Khóa thẻ" : "Mở thẻ"}</button>
-                <button onClick={() => { if (confirm(`Xóa bạn đọc ${r.name}? Lượt mượn cũ được giữ ở dạng ẩn danh để thống kê.`)) act(async () => { await deleteReader(r.id); return "Đã xóa bạn đọc" }) }} className="text-xs text-gray-500 hover:text-red-600">Xóa</button></td></tr>
+                <button onClick={() => setRDlg({ title: `Xóa bạn đọc ${r.name}?`, message: "Lượt mượn cũ được giữ ở dạng ẩn danh để thống kê.", danger: true, confirmText: "Xóa", onConfirm: () => act(async () => { await deleteReader(r.id); return "Đã xóa bạn đọc" }) })} className="min-h-[40px] px-2 text-xs text-gray-500 hover:text-red-600">Xóa</button></td></tr>
           ))}</tbody></table></div>
       </div>
       {rollOpen && <RolloverModal onClose={() => setRollOpen(false)} onDone={load} />}

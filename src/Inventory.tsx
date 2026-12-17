@@ -2,6 +2,7 @@
 import { EqImg, EQ_IMAGES } from "@/EqImage"
 import { badgeColor } from "./subjects"
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
+import { ConfirmDialog, type ConfirmDialogState } from "./ConfirmDialog"
 import {
   fetchInventory, createEquipment, updateEquipment, deleteEquipment, fetchPurchases, createPurchase,
   fetchMyPoints, fetchAllPoints, fetchTeacherPoints, adjustPoints, unlockTeacher, returnRecord, fold, fetchCapabilities, importPrices,
@@ -277,13 +278,19 @@ export function InventoryTab({ subjects }: { subjects: Subject[] }) {
     } catch (e) { setPriceMsg(""); setError(e instanceof Error ? e.message : "Lỗi") }
   }
 
-  const remove = async (e: Equipment) => {
-    if (!confirm(`Xóa thiết bị “${e.name}” khỏi kho?`)) return
-    try { await deleteEquipment(e.id); load() } catch (err) { alert(err instanceof Error ? err.message : "Lỗi") }
+  const [dlg, setDlg] = useState<ConfirmDialogState | null>(null)
+  const remove = (e: Equipment) => {
+    setDlg({
+      title: `Xóa thiết bị “${e.name}” khỏi kho?`,
+      danger: true,
+      confirmText: "Xóa",
+      onConfirm: async () => { await deleteEquipment(e.id); load() },
+    })
   }
 
   return (
     <div>
+      <ConfirmDialog state={dlg} onClose={() => setDlg(null)} />
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-4">
         {[
           ["Loại thiết bị", String(shown.length), "bg-white border-gray-200"],
@@ -517,12 +524,16 @@ export function PointsTab() {
   const load = useCallback(() => { fetchAllPoints().then(setData).catch((e) => setError(e.message)) }, [])
   useEffect(() => { load() }, [load])
 
+  const [pDlg, setPDlg] = useState<ConfirmDialogState | null>(null)
   const openDetail = async (t: TeacherScore) => {
-    try { const r = await fetchTeacherPoints(t.userId); setDetail({ t, history: r.history }) } catch (e) { alert(e instanceof Error ? e.message : "Lỗi") }
+    try { const r = await fetchTeacherPoints(t.userId); setDetail({ t, history: r.history }) } catch (e) { setError(e instanceof Error ? e.message : "Lỗi") }
   }
-  const unlock = async (t: TeacherScore) => {
-    if (!confirm(`Mở khóa quyền mượn cho ${t.teacherName}? Điểm sẽ được đưa về ${data?.rules.lockBelow}.`)) return
-    try { await unlockTeacher({ userId: t.userId, teacherName: t.teacherName }); load() } catch (e) { alert(e instanceof Error ? e.message : "Lỗi") }
+  const unlock = (t: TeacherScore) => {
+    setPDlg({
+      title: `Mở khóa quyền mượn cho ${t.teacherName}?`,
+      message: `Điểm sẽ được đưa về ${data?.rules.lockBelow}.`,
+      onConfirm: async () => { await unlockTeacher({ userId: t.userId, teacherName: t.teacherName }); load() },
+    })
   }
   const saveAdjust = async () => {
     if (!adjust) return

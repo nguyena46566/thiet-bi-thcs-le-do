@@ -1,6 +1,7 @@
 // Hóa chất – vật tư tiêu hao (UC33), Kế hoạch năm học (UC35), Quyết định thành lập tổ / hội đồng (UC36)
 import { useAuth } from "@/AuthContext"
 import { useCallback, useEffect, useState } from "react"
+import { ConfirmDialog, type ConfirmDialogState } from "./ConfirmDialog"
 import {
   fetchAlerts, fetchConsumptions, consume, fetchInventory, fetchPlans, createPlan, updatePlan, submitPlan, decidePlan, deletePlan,
   fetchDecisions, saveDecision, deleteDecision, fetchMinlist, fetchReport,
@@ -114,6 +115,7 @@ async function autoSituation() {
 }
 
 export function PlansTab() {
+  const [dlg, setDlg] = useState<ConfirmDialogState | null>(null)
   const { user } = useAuth()
   const canEdit = !!user?.isEquipment
   const [d, setD] = useState<{ plans: Plan[]; canDecide: boolean } | null>(null)
@@ -152,8 +154,8 @@ export function PlansTab() {
             {editable && <button onClick={() => act(() => updatePlan(cur.id, cur), "Đã lưu")} className={btnGhost}>Lưu</button>}
             {editable && <button onClick={() => act(async () => { await updatePlan(cur.id, cur); await submitPlan(cur.id) }, "Đã trình duyệt")} className={btnPrimary}>Trình duyệt</button>}
             {cur.status === "Chờ duyệt" && d.canDecide && <>
-              <button onClick={() => { const n = prompt("Ý kiến khi trả lại (bắt buộc):", ""); if (n) act(() => decidePlan(cur.id, false, n)) }} className={btnGhost}>Trả lại</button>
-              <button onClick={() => act(() => decidePlan(cur.id, true, prompt("Ý kiến khi duyệt (có thể để trống):", "") || ""), "Đã duyệt")} className={btnPrimary}>Duyệt</button></>}
+              <button onClick={() => setDlg({ title: "Trả lại kế hoạch", inputLabel: "Ý kiến khi trả lại (bắt buộc)", required: true, onConfirm: (n) => act(() => decidePlan(cur.id, false, n)) })} className={btnGhost}>Trả lại</button>
+              <button onClick={() => setDlg({ title: "Duyệt kế hoạch", inputLabel: "Ý kiến khi duyệt (có thể để trống)", onConfirm: (n) => act(() => decidePlan(cur.id, true, n), "Đã duyệt") })} className={btnPrimary}>Duyệt</button></>}
             {cur.status === "Đã duyệt" && <button onClick={() => act(() => updatePlan(cur.id, { tasks: cur.tasks }), "Đã lưu tiến độ")} className={btnPrimary}>Lưu tiến độ</button>}
           </div>
         </div>
@@ -203,7 +205,7 @@ export function PlansTab() {
               <div><div className="font-medium text-gray-900">{p.title}</div><div className="text-xs text-gray-500">{p.number || "Chưa có số"} · lập bởi {p.createdBy} · {p.tasks.filter((t) => t.done).length}/{p.tasks.length} việc đã xong</div></div>
               <div className="flex items-center gap-2"><span className={`px-2 py-0.5 rounded-full text-xs font-bold ${STATUS_CLS[p.status]}`}>{p.status}</span>
                 <button onClick={() => setCur(p)} className={btnGhost}>Mở</button>
-                {canEdit && p.status !== "Đã duyệt" && <button onClick={() => { if (confirm("Xóa kế hoạch này?")) act(() => deletePlan(p.id)) }} className="text-xs text-gray-500 hover:text-red-600">Xóa</button>}</div>
+                {canEdit && p.status !== "Đã duyệt" && <button onClick={() => setDlg({ title: "Xóa kế hoạch này?", danger: true, confirmText: "Xóa", onConfirm: () => act(() => deletePlan(p.id)) })} className="min-h-[40px] px-2 text-xs text-gray-500 hover:text-red-600">Xóa</button>}</div>
             </li>
           ))}</ul>
         )}
@@ -242,6 +244,7 @@ export function printDecision(x: Decision) {
 }
 
 export function DecisionsTab() {
+  const [dDlg, setDDlg] = useState<ConfirmDialogState | null>(null)
   const [list, setList] = useState<Decision[]>([])
   const [f, setF] = useState<Partial<Decision> | null>(null)
   const [error, setError] = useState("")
@@ -261,7 +264,7 @@ export function DecisionsTab() {
                 <li key={x.id} className="px-5 py-3 flex flex-wrap items-center justify-between gap-2">
                   <div><div className="font-medium text-gray-900">{x.type}{x.number ? ` – ${x.number}` : ""}</div><div className="text-xs text-gray-500">{isoToVn(x.date)} · {x.members.length} thành viên{x.scope ? ` · ${x.scope}` : ""}</div></div>
                   <div className="flex gap-2"><button onClick={() => printDecision(x)} className={btnGhost}>In</button><button onClick={() => setF(x)} className={btnGhost}>Sửa</button>
-                    <button onClick={async () => { if (confirm("Xóa quyết định này?")) { await deleteDecision(x.id); load() } }} className="text-xs text-gray-500 hover:text-red-600">Xóa</button></div>
+                    <button onClick={() => setDDlg({ title: "Xóa quyết định này?", danger: true, confirmText: "Xóa", onConfirm: async () => { await deleteDecision(x.id); load() } })} className="min-h-[40px] px-2 text-xs text-gray-500 hover:text-red-600">Xóa</button></div>
                 </li>
               ))}</ul>
             )}
