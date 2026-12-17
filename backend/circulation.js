@@ -248,6 +248,13 @@ export function registerCirculationRoutes(app, { requireAuth, wrap }) {
     return { fromYear, toYear, alreadyDone, promote, repeat, graduate, graduateWithLoans, notFound, ambiguous, notInFile, invalid };
   }
 
+  app.get("/api/library/readers/rollover/last", requireLibrary, wrap(async (req, res) => {
+    const cfg = (await setCol().get("library_rollover")) || {};
+    if (!cfg.lastRolloverId) return res.json(null);
+    const rec = await rollCol().get(cfg.lastRolloverId);
+    res.json(rec || null);
+  }));
+
   app.post("/api/library/readers/rollover/preview", requireLibrary, wrap(async (req, res) => {
     res.json(await computeRollover(req.body?.rows));
   }));
@@ -325,7 +332,7 @@ export function registerCirculationRoutes(app, { requireAuth, wrap }) {
     const out = await serial(async () => {
       const r = await readers().get(str(req.body?.readerId, 20).toUpperCase());
       if (!r) return { status: 404, error: "Không tìm thấy thẻ bạn đọc" };
-      if (r.lifecycleStatus === "Ra trường") return { status: 409, error: "Bạn đọc đã ra trường, không thể mượn sách" };
+      if (r.lifecycleStatus === "Ra trường" || r.lifecycleStatus === "Chờ trả sách") return { status: 409, error: `Bạn đọc đang ở trạng thái “${r.lifecycleStatus}”, không thể mượn thêm sách` };
       if (r.status !== "active") return { status: 409, error: "Thẻ bạn đọc đang bị khóa" };
       const rules = await getRules(), isStudent = r.type === "Học sinh", who = isStudent ? rules.student : rules.staff;
       const inLib = req.body?.mode === "Đọc tại chỗ";
@@ -525,7 +532,7 @@ export function registerCirculationRoutes(app, { requireAuth, wrap }) {
     const readersOf = (type) => rs.filter((r) => r.type === type);
     const activeOf = (type) => new Set(yl.filter((l) => l.readerType === type && !String(l.readerId).startsWith("deleted")).map((l) => l.readerId));
     const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
-    const st = readersOf("Học sinh"), gv = readersOf("Giáo viên");
+    const st = readersOf("Học sinh").filter((r) => r.lifecycleStatus !== "Ra trường"), gv = readersOf("Giáo viên");
     const months = {};
     for (const l of yl) months[l.loanDate.slice(0, 7)] = (months[l.loanDate.slice(0, 7)] || 0) + 1;
     const tCount = {};

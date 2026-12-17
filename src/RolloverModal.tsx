@@ -1,4 +1,4 @@
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { exportExcel } from "./Operations"
 
 type RolloverPreview = {
@@ -25,6 +25,9 @@ export function RolloverModal({ onClose, onDone }: { onClose: () => void; onDone
   const [applied, setApplied] = useState<{ id: string; counts: Record<string, number>; graduateWithLoans: RolloverPreview["graduateWithLoans"] } | null>(null)
   const [err, setErr] = useState("")
   const [busy, setBusy] = useState(false)
+  useEffect(() => {
+    fetch("/api/library/readers/rollover/last").then((r) => r.ok ? r.json() : null).then((d) => { if (d && d.id) setApplied(d) }).catch(() => {})
+  }, [])
 
   const handleFile = async (file: File) => {
     setErr(""); setPv(null); setApplied(null)
