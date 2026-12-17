@@ -98,7 +98,7 @@ export function EquipmentStaffPage({ go }: { go: (p: string) => void }) {
                 <ul className="divide-y divide-gray-50 -my-2">
                   {d.pending.slice(0, 5).map((r) => (
                     <Row key={r.id} main={`${r.teacherName} · lớp ${r.className} · ${r.subjectName}`} sub={`${r.equipment} · ${r.borrowDate}${r.returnDate !== r.borrowDate ? ` → ${r.returnDate}` : ""} · ${slotOf(r)}${r.needsSpecialApproval ? " · cần Ban giám hiệu duyệt" : ""}`}>
-                      <button onClick={() => setDlg({ title: "Từ chối phiếu mượn", inputLabel: "Lý do từ chối", onConfirm: async (n) => { await updateRecordStatus(r.id, "Từ chối", n); load() } })} className={btnGhost}>Từ chối</button>
+                      <button onClick={() => setDlg({ title: "Từ chối phiếu mượn", inputLabel: "Lý do từ chối", required: true, onConfirm: async (n) => { await updateRecordStatus(r.id, "Từ chối", n); load() } })} className={btnGhost}>Từ chối</button>
                       {!r.needsSpecialApproval && <button onClick={() => act(() => updateRecordStatus(r.id, "Mượn"))} className={btnPrimary}>Duyệt</button>}
                     </Row>
                   ))}

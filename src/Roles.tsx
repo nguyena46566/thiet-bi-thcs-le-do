@@ -1,6 +1,7 @@
 // Đăng nhập, chờ duyệt, trang Ban giám hiệu, trang tổ trưởng, quản lý người dùng
 import logoImg from "@/imports/Logo.jpg"
 import { useCallback, useEffect, useMemo, useState } from "react"
+import { ConfirmDialog, type ConfirmDialogState } from "./ConfirmDialog"
 import { Avatar } from "@/Avatar"
 import {
   fetchAuthOptions, loginPassword, registerAccount, changeMyPassword, fetchUsers, approveUser, rejectUser, updateUser, createUser, resetUserPassword,
@@ -183,6 +184,7 @@ export function PrincipalPage({ go }: { go: (p: string) => void }) {
   const [d, setD] = useState<{ losses: LossReport[]; proposals: Proposal[]; plans: Plan[]; special: BorrowRecord[]; disposals: import("@/api").Disposal[]; directEdits: { id: string; name: string; by: string; createdAt: string; diff: Record<string, number>; note: string }[]; stats: { monthRecords: number; borrowing: number; overdue: number; pending: number } } | null>(null)
   const [error, setError] = useState("")
   const [pDlg, setPDlg] = useState<{ kind: "proposal"; id: string; approve: boolean } | { kind: "special"; id: string; approve: boolean } | null>(null)
+  const [cDlg, setCDlg] = useState<ConfirmDialogState | null>(null)
   const [pNote, setPNote] = useState("")
   const [pBusy, setPBusy] = useState(false)
   const [pErr, setPErr] = useState("")
@@ -224,7 +226,7 @@ export function PrincipalPage({ go }: { go: (p: string) => void }) {
                   {d.losses.slice(0, 5).map((x) => (
                     <li key={x.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2">
                       <div className="min-w-0"><div className="font-medium text-gray-900 text-sm">{x.name} × {x.quantity}</div><div className="text-xs text-gray-500">{x.source === "audit" ? `Kiểm kê: ${x.auditTitle}` : `Phiếu mượn của ${x.teacherName}`}{x.verification ? ` · đã xác minh: ${x.verification.findings || x.verification.searchScope}` : " · chưa ghi xác minh"}</div></div>
-                      <div className="flex gap-2"><button onClick={() => act(() => rejectLoss(x.id, prompt("Ghi chú (tìm thấy ở đâu…):", "") || ""))} className={btnGhost}>Tìm thấy</button><button onClick={() => { const n = prompt("Ghi chú xác nhận mất:", ""); if (n !== null) act(() => confirmLoss(x.id, n)) }} className="px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold">Xác nhận mất</button></div>
+                      <div className="flex gap-2"><button onClick={() => setCDlg({ title: "Tìm thấy thiết bị", inputLabel: "Ghi chú (tìm thấy ở đâu…)", onConfirm: async (n) => { await rejectLoss(x.id, n); load() } })} className={`${btnGhost} min-h-[40px]`}>Tìm thấy</button><button onClick={() => setCDlg({ title: "Xác nhận mất thiết bị", inputLabel: "Ghi chú xác nhận mất (không bắt buộc)", danger: true, confirmText: "Xác nhận mất", onConfirm: async (n) => { await confirmLoss(x.id, n); load() } })} className="min-h-[40px] px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold">Xác nhận mất</button></div>
                     </li>
                   ))}
                 </ul>
@@ -260,7 +262,7 @@ export function PrincipalPage({ go }: { go: (p: string) => void }) {
                   {d.disposals.slice(0, 5).map((x) => (
                     <li key={x.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2">
                       <div className="min-w-0"><div className="font-medium text-gray-900 text-sm">{x.name} × {x.quantity}</div><div className="text-xs text-gray-500">{x.reason} · lập bởi {x.createdBy} · giá trị {x.value.toLocaleString("vi-VN")} đ{x.note ? ` · ${x.note}` : ""}</div></div>
-                      <div className="flex gap-2"><button onClick={() => { const n = prompt("Lý do không duyệt:", ""); if (n) act(() => decideDisposal(x.id, false, "", n)) }} className={btnGhost}>Không duyệt</button><button onClick={() => { const no = prompt("Số quyết định thanh lý của Hiệu trưởng:", ""); if (no) act(() => decideDisposal(x.id, true, no, "")) }} className={btnPrimary}>Duyệt</button></div>
+                      <div className="flex gap-2"><button onClick={() => setCDlg({ title: "Không duyệt đề nghị thanh lý", inputLabel: "Lý do không duyệt", required: true, onConfirm: async (n) => { await decideDisposal(x.id, false, "", n); load() } })} className={btnGhost}>Không duyệt</button><button onClick={() => setCDlg({ title: "Duyệt đề nghị thanh lý", inputLabel: "Số quyết định thanh lý của Hiệu trưởng", required: true, onConfirm: async (no) => { await decideDisposal(x.id, true, no, ""); load() } })} className={btnPrimary}>Duyệt</button></div>
                     </li>
                   ))}
                 </ul>
@@ -337,6 +339,7 @@ export function PrincipalPage({ go }: { go: (p: string) => void }) {
           </div>
         </div>
       )}
+      <ConfirmDialog state={cDlg} onClose={() => setCDlg(null)} />
     </div></main>
   )
 }
@@ -430,6 +433,7 @@ export function HeadPage({ WeekGrid }: { WeekGrid: (p: { records: BorrowRecord[]
 // ===================================================================
 export function UsersTab() {
   const { user: me } = useAuth()
+  const [uDlg, setUDlg] = useState<ConfirmDialogState | null>(null)
   const [d, setD] = useState<{ users: AppUser[]; roles: Record<string, string>; groups: string[]; logs: RoleLog[]; testAccounts: boolean } | null>(null)
   const [q, setQ] = useState("")
   const [limit, setLimit] = useState(20)
@@ -462,7 +466,7 @@ export function UsersTab() {
             return (
               <li key={u.id} className="px-5 py-3.5 space-y-2">
                 <div className="flex flex-wrap justify-between gap-2"><div><div className="font-medium text-gray-900">{u.name}</div><div className="text-xs text-gray-500">{u.authType === "google" ? `Google · ${u.email}` : `Tên đăng nhập: ${u.username}${u.email ? ` · ${u.email}` : ""}`} · {vnTime(u.createdAt)}</div></div>
-                  <div className="flex gap-2"><button onClick={() => { if (confirm(`Từ chối yêu cầu của ${u.name}?`)) act(() => rejectUser(u.id), "Đã từ chối") }} className={btnGhost}>Từ chối</button>
+                  <div className="flex gap-2"><button onClick={() => setUDlg({ title: "Từ chối yêu cầu tài khoản", message: `Từ chối yêu cầu của ${u.name}?`, danger: true, confirmText: "Từ chối", onConfirm: () => act(() => rejectUser(u.id), "Đã từ chối") })} className={btnGhost}>Từ chối</button>
                     <button onClick={() => act(() => approveUser(u.id, dr.roles, dr.group), `Đã duyệt ${u.name}`)} className={btnPrimary}>Duyệt</button></div></div>
                 <div className="flex flex-wrap items-center gap-2">{roleBoxes(dr.roles, (roles) => setDraft({ ...draft, [u.id]: { ...dr, roles } }), u.name)}{dr.roles.includes("head") && groupSel(dr.group, (group) => setDraft({ ...draft, [u.id]: { ...dr, group } }))}</div>
               </li>
@@ -530,7 +534,7 @@ export function UsersTab() {
               <div>{roleBoxes(u.roles, (roles) => act(() => updateUser(u.id, { roles }), "Đã cập nhật vai trò"), `${u.name} di động`)}</div>
               {u.roles.includes("head") && <div>{groupSel(u.group || "", (group) => act(() => updateUser(u.id, { group }), "Đã cập nhật tổ"))}</div>}
               <div className="flex flex-wrap gap-2 pt-1">
-                {u.authType === "password" && <button onClick={() => { const p = prompt(`Mật khẩu mới cho ${u.name} (≥ 8 ký tự):`, ""); if (p) act(() => resetUserPassword(u.id, p), "Đã đặt lại mật khẩu") }} className="min-h-[40px] px-3 rounded-lg border border-gray-200 text-xs font-semibold text-[#1a3670]">Đặt lại mật khẩu</button>}
+                {u.authType === "password" && <button onClick={() => setUDlg({ title: `Đặt lại mật khẩu cho ${u.name}`, inputLabel: "Mật khẩu mới (≥ 8 ký tự)", inputType: "password", minLength: 8, required: true, onConfirm: (p) => act(() => resetUserPassword(u.id, p), "Đã đặt lại mật khẩu") })} className="min-h-[40px] px-3 rounded-lg border border-gray-200 text-xs font-semibold text-[#1a3670]">Đặt lại mật khẩu</button>}
                 {u.avatar && <button onClick={() => act(async () => { const r = await fetch(`/api/users/${encodeURIComponent(u.id)}/avatar`, { method: "DELETE" }); if (!r.ok) throw new Error("Lỗi xóa ảnh") }, "Đã xóa ảnh đại diện")} className="min-h-[40px] px-3 rounded-lg border border-gray-200 text-xs font-semibold text-gray-600">Xóa ảnh</button>}
                 <button onClick={() => act(() => updateUser(u.id, { status: u.status === "active" ? "locked" : "active" }), u.status === "active" ? "Đã khóa tài khoản" : "Đã mở khóa")} className="min-h-[40px] px-3 rounded-lg border border-gray-200 text-xs font-semibold text-gray-700">{u.status === "active" ? "Khóa" : "Mở khóa"}</button>
               </div>
@@ -547,7 +551,7 @@ export function UsersTab() {
               <td className="px-3 py-2.5">{u.roles.includes("head") ? groupSel(u.group || "", (group) => act(() => updateUser(u.id, { group }), "Đã cập nhật tổ")) : <span className="text-xs text-gray-300">—</span>}</td>
 
               <td className="px-3 py-2.5 whitespace-nowrap"><div className="flex flex-col items-start gap-1"><span className={`px-2 py-0.5 rounded-full text-xs font-bold ${u.status === "active" ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700"}`}>{u.status === "active" ? "Hoạt động" : "Đã khóa"}</span>
-                {u.authType === "password" && <button onClick={() => { const p = prompt(`Mật khẩu mới cho ${u.name} (≥ 8 ký tự):`, ""); if (p) act(() => resetUserPassword(u.id, p), "Đã đặt lại mật khẩu") }} className="text-xs font-semibold text-[#1a3670] hover:underline">Đặt lại mật khẩu</button>}
+                {u.authType === "password" && <button onClick={() => setUDlg({ title: `Đặt lại mật khẩu cho ${u.name}`, inputLabel: "Mật khẩu mới (≥ 8 ký tự)", inputType: "password", minLength: 8, required: true, onConfirm: (p) => act(() => resetUserPassword(u.id, p), "Đã đặt lại mật khẩu") })} className="text-xs font-semibold text-[#1a3670] hover:underline">Đặt lại mật khẩu</button>}
                 {u.avatar && <button onClick={() => act(async () => { const r = await fetch(`/api/users/${encodeURIComponent(u.id)}/avatar`, { method: "DELETE" }); if (!r.ok) throw new Error("Lỗi xóa ảnh") }, "Đã xóa ảnh đại diện")} className="text-xs font-semibold text-gray-500 hover:text-red-600">Xóa ảnh</button>}
                 <button onClick={() => act(() => updateUser(u.id, { status: u.status === "active" ? "locked" : "active" }), u.status === "active" ? "Đã khóa tài khoản" : "Đã mở khóa")} className="text-xs font-semibold text-gray-500 hover:text-red-600">{u.status === "active" ? "Khóa" : "Mở khóa"}</button>
               </div></td>
@@ -567,6 +571,7 @@ export function UsersTab() {
         {d.logs.length === 0 ? <p className="px-5 py-6 text-sm text-gray-500">Chưa có</p> : <ul className="divide-y divide-gray-50 max-h-72 overflow-y-auto">{d.logs.map((l) => <li key={l.id} className="px-5 py-2 text-sm"><span className="text-xs text-gray-500 mr-2">{vnTime(l.createdAt)}</span><strong>{l.by}</strong> · {l.action} · {l.targetName}{l.detail ? ` – ${l.detail}` : ""}</li>)}</ul>}
       </section>
       <p className="text-xs text-gray-500">Vai trò: <span className={`px-1.5 rounded ${ROLE_CLS.sysadmin}`}>Quản trị hệ thống</span> quản lý tài khoản · <span className={`px-1.5 rounded ${ROLE_CLS.equipment}`}>Nhân viên thiết bị</span> nghiệp vụ phòng thiết bị · <span className={`px-1.5 rounded ${ROLE_CLS.principal}`}>Ban giám hiệu</span> xác nhận mất, duyệt mua sắm, kế hoạch · <span className={`px-1.5 rounded ${ROLE_CLS.head}`}>Tổ trưởng</span> theo dõi tổ · <span className={`px-1.5 rounded ${ROLE_CLS.teacher}`}>Giáo viên</span> đăng ký mượn. Email trong ADMIN_EMAILS luôn có quyền quản trị (tài khoản dự phòng).</p>
+      <ConfirmDialog state={uDlg} onClose={() => setUDlg(null)} />
     </div>
   )
 }
