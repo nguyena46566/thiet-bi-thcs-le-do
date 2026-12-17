@@ -132,8 +132,11 @@ function ProposalForm({ subjects, initialItems, initialPurpose = "", onCancel, o
       ))}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <button type="button" onClick={() => setItems([...items, emptyItem()])} className="text-sm font-semibold text-[#1a3670] hover:underline">+ Thêm dòng</button>
-        <div className="sticky bottom-0 sm:static bg-white sm:bg-transparent border-t sm:border-0 border-gray-200 -mx-5 px-5 py-3 sm:mx-0 sm:p-0 pb-[max(0.75rem,env(safe-area-inset-bottom))] pr-20 sm:pr-0 flex items-center gap-2"><span className="text-sm">Dự kiến: <strong>{money(items.reduce((a, x) => a + x.quantity * x.estPrice, 0))}</strong></span>
-          <button type="button" disabled={busy} onClick={onCancel} className={btnGhost}>Hủy</button><button type="button" onClick={send} disabled={busy || !items.some((x) => x.name.trim())} className={btnPrimary}>{busy ? "Đang gửi…" : "Gửi đề xuất"}</button></div>
+      </div>
+      <div className="sticky bottom-0 sm:static bg-white sm:bg-transparent border-t sm:border-0 border-gray-200 -mx-4 px-4 -mb-4 py-3 sm:mx-0 sm:px-0 sm:mb-0 sm:py-0 pb-[max(0.75rem,env(safe-area-inset-bottom))] pr-20 sm:pr-0 flex flex-wrap items-center justify-end gap-2">
+        <span className="text-sm w-full sm:w-auto">Dự kiến: <strong>{money(items.reduce((a, x) => a + x.quantity * x.estPrice, 0))}</strong></span>
+        <button type="button" disabled={busy} onClick={onCancel} className={btnGhost}>Hủy</button>
+        <button type="button" onClick={send} disabled={busy || !items.some((x) => x.name.trim())} className={btnPrimary}>{busy ? "Đang gửi…" : "Gửi đề xuất"}</button>
       </div>
     </div>
   )

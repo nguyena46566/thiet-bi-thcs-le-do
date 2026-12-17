@@ -138,7 +138,7 @@ export function AuditTab({ subjects }: { subjects: Subject[] }) {
             <h2 className="font-bold text-gray-900">{current.title} {current.subjectId ? `– ${subjects.find((s) => s.id === current.subjectId)?.name}` : "– tất cả môn"}</h2>
             <p className="text-xs text-gray-500">{done ? `Hoàn tất ${fmtTime(current.finishedAt)}` : `Bắt đầu ${fmtTime(current.createdAt)} · đã đếm ${counted}/${current.items.length} thiết bị`}</p>
           </div>
-          <div className="sticky bottom-0 sm:static bg-white sm:bg-transparent border-t sm:border-0 border-gray-200 -mx-5 px-5 py-3 sm:mx-0 sm:p-0 pb-[max(0.75rem,env(safe-area-inset-bottom))] pr-20 sm:pr-0 flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2">
             {!done && <button onClick={fillBook} className={btnGhost} title="Điền số đếm bằng số sổ sách cho các dòng chưa đếm, sau đó chỉ sửa dòng có chênh lệch">Điền theo sổ sách</button>}
             {!done && <button onClick={save} disabled={busy} className={btnGhost}>Lưu nháp</button>}
             {!done && <button onClick={cancel} className={btnGhost}>Hủy đợt</button>}
@@ -179,6 +179,12 @@ export function AuditTab({ subjects }: { subjects: Subject[] }) {
               })}
             </tbody>
           </table>
+          {!done && (
+            <div className="sm:hidden sticky bottom-0 bg-white border-t border-gray-200 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pr-20 flex flex-wrap gap-2">
+              <button onClick={save} disabled={busy} className={btnGhost}>Lưu nháp</button>
+              <button onClick={finish} disabled={busy || counted === 0} className={btnPrimary}>Hoàn tất kiểm kê</button>
+            </div>
+          )}
         </div>
       </div>
     )
@@ -589,7 +595,7 @@ export function YearEndReportTab() {
     const mlHtml = !d.librarianOnly && d.minlist ? `<h3>4. Danh mục tối thiểu TT38</h3><p>Đủ: <strong>${d.minlist.enough}</strong> · Thiếu: <strong>${d.minlist.shortage}</strong> · Chưa có: <strong>${d.minlist.none}</strong> · Khác: <strong>${d.minlist.other}</strong></p>` : ""
     const w = window.open("", "_blank")
     if (!w) return
-    w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Báo cáo cuối năm ${esc(d.schoolYear)}</title><style>@page{size:A4 portrait;margin:14mm}body{font-family:'Times New Roman',serif;font-size:12px;color:#111}h2{text-align:center;margin:4px 0}h3{margin:14px 0 6px}table{width:100%;border-collapse:collapse;margin-bottom:8px}th,td{border:1px solid #888;padding:4px 6px;text-align:left}th{background:#f3f4f6}.r{text-align:right;font-variant-numeric:tabular-nums}.tot td{font-weight:bold;background:#f9fafb}.sig{display:flex;justify-content:space-between;margin-top:28px;text-align:center}.sig div{width:42%}</style></head><body><div><strong>TRƯỜNG THCS LÊ ĐỘ</strong></div><h2>BÁO CÁO TỔNG KẾT THIẾT BỊ &amp; THƯ VIỆN NĂM HỌC ${esc(d.schoolYear)}</h2><p style="text-align:center;margin:0 0 12px">Ngày lập: ${esc(todayStr)}</p>${eqHtml}${bkHtml}${audHtml}${mlHtml}<div class="sig"><div><strong>Người lập biểu</strong><br><br><br><br>(Ký, ghi rõ họ tên)</div><div><strong>Hiệu trưởng</strong><br><br><br><br>(Ký, đóng dấu)</div></div></body></html>`)
+    w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Báo cáo cuối năm ${esc(d.schoolYear)}</title><style>@page{size:A4 portrait;margin:14mm}body{font-family:'Times New Roman',serif;font-size:12px;color:#111}h2{text-align:center;margin:4px 0}h3{margin:14px 0 6px}table{width:100%;border-collapse:collapse;margin-bottom:8px}thead{display:table-header-group}tr{break-inside:avoid;page-break-inside:avoid}th,td{border:1px solid #888;padding:4px 6px;text-align:left}th{background:#f3f4f6}.r{text-align:right;font-variant-numeric:tabular-nums}.tot td{font-weight:bold;background:#f9fafb}.sig{display:flex;justify-content:space-between;margin-top:28px;text-align:center;break-inside:avoid;page-break-inside:avoid}.sig div{width:42%}</style></head><body><div><strong>TRƯỜNG THCS LÊ ĐỘ</strong></div><h2>BÁO CÁO TỔNG KẾT THIẾT BỊ &amp; THƯ VIỆN NĂM HỌC ${esc(d.schoolYear)}</h2><p style="text-align:center;margin:0 0 12px">Ngày lập: ${esc(todayStr)}</p>${eqHtml}${bkHtml}${audHtml}${mlHtml}<div class="sig"><div><strong>Người lập biểu</strong><br><br><br><br>(Ký, ghi rõ họ tên)</div><div><strong>Hiệu trưởng</strong><br><br><br><br>(Ký, đóng dấu)</div></div></body></html>`)
     w.document.close()
     w.print()
   }
