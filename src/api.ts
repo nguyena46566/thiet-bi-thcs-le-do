@@ -500,7 +500,7 @@ export const checkoutGuest = (id: string) => call<Guest>("POST", `/api/guests/${
 export const anonymizeGuest = (id: string) => call<Guest>("POST", `/api/guests/${encodeURIComponent(id)}/anonymize`, {});
 
 // ============ THƯ VIỆN: BẠN ĐỌC, LƯU THÔNG, TIẾT ĐỌC, TRA CỨU, KIỂM KÊ, THỐNG KÊ ============
-export interface Reader { id: string; name: string; type: string; className: string; grade: number | null; userId: string | null; status: string; onLoan?: number; createdAt: string }
+export interface Reader { id: string; name: string; type: string; className: string; grade: number | null; userId: string | null; status: string; lifecycleStatus?: string; classHistory?: { schoolYear: string; className: string }[]; graduatedYear?: string; pendingGraduateYear?: string; onLoan?: number; createdAt: string }
 export interface BookLoan { id: string; copyCode: string; titleId: string; title?: string; readerId: string; readerName: string; readerType: string; className: string; mode: string; loanDate: string; dueDate: string; returnedAt: string | null; returnDate?: string; condition?: string; renewals: number; overdueDays?: number; lateDays?: number; shelf?: string; compensation?: { amount: number; status: string; basis: string; note?: string } | null }
 export interface LibRules { student: { maxBooks: number; days: number }; staff: { maxBooks: number; days: number }; renewDays: number; maxRenewals: number; blockWhenOverdue: boolean; damageRate: number; schoolYearEnd: string; kinds: Record<string, string>; modes?: Record<string, string> }
 export interface ReadingPeriod { id: string; date: string; slot: string; slotName: string; className: string; schoolYear: string; term: string; topic: string; leader: string; status: string; attendance: number | null; note: string }
@@ -509,7 +509,11 @@ export interface OpacResult { id: string; title: string; author: string; publish
 export const fetchLibRules = () => call<LibRules>("GET", "/api/library/rules");
 export const saveLibRules = (r: LibRules) => call<LibRules>("PUT", "/api/library/rules", r);
 export const fetchReaders = () => call<Reader[]>("GET", "/api/library/readers");
-export const createReaders = (readers: Record<string, unknown>[]) => call<{ created: Reader[]; errors: string[] }>("POST", "/api/library/readers", { readers });
+export const createReaders = (readers: Record<string, unknown>[], allowDuplicate = false) => call<{ created: Reader[]; errors: string[]; skippedDuplicates?: number }>("POST", "/api/library/readers", { readers, ...(allowDuplicate ? { allowDuplicate: true } : {}) });
+export const fetchLastRollover = () => call<{ id: string; fromYear: string; toYear: string; at: string; by: string; counts: { promote: number; repeat: number; graduate: number; graduateWithLoans: number } } | null>("GET", "/api/library/readers/rollover/last");
+export const previewRollover = (rows: { cardId?: string; name: string; oldClass: string; newClass: string }[]) => call<Record<string, unknown>>("POST", "/api/library/readers/rollover/preview", { rows });
+export const applyRollover = (rows: { cardId?: string; name: string; oldClass: string; newClass: string }[], confirm: string, fromYear?: string) => call<Record<string, unknown>>("POST", "/api/library/readers/rollover/apply", { rows, confirm, ...(fromYear ? { fromYear } : {}) });
+export const undoRollover = (id: string, confirm: string) => call<{ ok: boolean; restored: number }>("POST", `/api/library/readers/rollover/${encodeURIComponent(id)}/undo`, { confirm });
 export const readersFromUsers = () => call<{ added: number }>("POST", "/api/library/readers/from-users", {});
 export const updateReader = (id: string, b: { status?: string; className?: string }) => call<Reader>("PATCH", `/api/library/readers/${encodeURIComponent(id)}`, b);
 export const deleteReader = (id: string) => call<{ ok: boolean }>("DELETE", `/api/library/readers/${encodeURIComponent(id)}`);

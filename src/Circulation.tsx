@@ -153,7 +153,11 @@ export function ReadersTab() {
   useEffect(() => { load() }, [load])
   if (!list) return <p className="text-sm text-gray-500">{error || "Đang tải…"}</p>
   const classes = [...new Set(list.map((r) => r.className).filter(Boolean))]
-  const shown = list.filter((r) => (!type || r.type === type) && (!cls || r.className === cls) && (!q || fold(`${r.name} ${r.id}`).includes(fold(q))))
+  const shown = list.filter((r) => {
+    const lf = r.lifecycleStatus || "Đang học";
+    const lifeOk = life === "all" ? true : life ? lf === life : lf !== "Ra trường";
+    return lifeOk && (!type || r.type === type) && (!cls || r.className === cls) && (!q || fold(`${r.name} ${r.id}`).includes(fold(q)));
+  })
   const act = async (fn: () => Promise<string>) => { setError(""); setOk(""); try { setOk(await fn()); load() } catch (e) { setError(e instanceof Error ? e.message : "Lỗi") } }
   const importFile = async (file: File) => {
     if (!bulkConsent) { setError("Đánh dấu xác nhận đã thu phiếu đồng ý của cha mẹ trước khi nhập danh sách học sinh"); return }
@@ -161,7 +165,11 @@ export function ReadersTab() {
     const wb = XLSX.read(await file.arrayBuffer())
     const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(wb.Sheets[wb.SheetNames[0]], { defval: "" })
     const readers = rows.map((r) => ({ name: String(r["Họ tên"] ?? r["Họ và tên"] ?? "").trim(), className: String(r["Lớp"] ?? "").trim(), type: "Học sinh", guardianConsent: true })).filter((r) => r.name)
-    act(async () => { const r = await createReaders(readers); return `Đã thêm ${r.created.length} học sinh.${r.errors.length ? ` Bỏ qua: ${r.errors.slice(0, 3).join("; ")}` : ""}` })
+    act(async () => {
+      const r = await createReaders(readers) as { created: Reader[]; skipped?: number; skippedRows?: string[]; errors: string[] };
+      const skipTxt = r.skipped ? ` Bỏ qua ${r.skipped} dòng trùng: ${(r.skippedRows || []).slice(0, 5).join(", ")}${r.skipped > 5 ? "…" : ""}.` : "";
+      return `Đã thêm ${r.created.length} học sinh.${skipTxt}${r.errors.length ? ` Lỗi: ${r.errors.slice(0, 3).join("; ")}` : ""}`;
+    })
   }
   return (
     <div className="space-y-4">
@@ -175,7 +183,17 @@ export function ReadersTab() {
             {f.type === "Học sinh" && <input aria-label="Lớp" className={field} placeholder="Lớp (7A2)" value={f.className} onChange={(e) => setF({ ...f, className: e.target.value.toUpperCase() })} />}
           </div>
           {f.type === "Học sinh" && <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={f.guardianConsent} onChange={(e) => setF({ ...f, guardianConsent: e.target.checked })} />Đã có phiếu đồng ý của cha mẹ / người giám hộ cho việc ghi họ tên, lớp và lượt mượn sách của học sinh.</label>}
-          <div className="flex justify-end"><button onClick={() => act(async () => { await createReaders([f]); setF({ ...f, name: "" }); return "Đã thêm bạn đọc" })} className={btnPrimary}>Thêm</button></div>
+          <div className="flex justify-end"><button onClick={() => act(async () => {
+            try { await createReaders([f]); }
+            catch (e) {
+              const msg = e instanceof Error ? e.message : "";
+              if (msg.includes("đã tồn tại") && confirm(`${msg}. Bạn vẫn muốn thêm bạn đọc trùng tên này?`)) {
+                await createReaders([f], true);
+              } else throw e;
+            }
+            setF({ ...f, name: "" });
+            return "Đã thêm bạn đọc";
+          })} className={btnPrimary}>Thêm</button></div>
         </div>
         <div className={`${card} p-5 space-y-3`}>
           <h2 className="font-bold text-gray-900">Thêm hàng loạt</h2>

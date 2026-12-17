@@ -137,16 +137,23 @@ export function registerCirculationRoutes(app, { requireAuth, wrap }) {
   }));
   app.post("/api/library/readers", requireLibrary, wrap(async (req, res) => {
     const list = Array.isArray(req.body?.readers) ? req.body.readers.slice(0, 2000) : [req.body || {}];
+    const allowDuplicate = !!req.body?.allowDuplicate;
     const out = await serial(async () => {
       const ok = [], errors = [], skipped = [];
       const normName = (s) => String(s || "").trim().replace(/\s+/g, " ").toLowerCase();
       const existing = await readers().all();
       const seen = new Set(existing.map((r) => `${normName(r.name)}||${String(r.className || "").trim().toUpperCase()}`));
+      if (list.length === 1 && !allowDuplicate) {
+        const v = cleanReader(list[0]);
+        if (v.error) return { status: 400, error: v.error, errors: [v.error] };
+        const k = `${normName(v.value.name)}||${String(v.value.className || "").trim().toUpperCase()}`;
+        if (seen.has(k)) return { status: 409, error: `Bạn đọc "${v.value.name}" (${v.value.className || "-"}) đã tồn tại`, needsConfirm: true };
+      }
       list.forEach((b, i) => {
         const v = cleanReader(b);
         if (v.error) { errors.push(list.length > 1 ? `Dòng ${i + 2}: ${v.error}` : v.error); return; }
         const k = `${normName(v.value.name)}||${String(v.value.className || "").trim().toUpperCase()}`;
-        if (seen.has(k)) { skipped.push(`${v.value.name} (${v.value.className || "-"})`); return; }
+        if (!allowDuplicate && seen.has(k)) { skipped.push(`${v.value.name} (${v.value.className || "-"})`); return; }
         seen.add(k);
         ok.push(v.value);
       });
@@ -199,13 +206,19 @@ export function registerCirculationRoutes(app, { requireAuth, wrap }) {
   const VALID_CLASS = /^[6-9][A-Z]\d{1,2}$/;
   // fromYear: năm học hiện tại theo currentSchoolYear() (tháng 9–12 năm Y -> "Y-(Y+1)", tháng 1–8 năm Y+1 -> "Y-(Y+1)")
   // toYear: năm học kế tiếp "(Y+1)-(Y+2)"
-  function rolloverYears() {
-    const fromYear = currentSchoolYear();
+  function isRolloverWindow() {
+    const vn = new Date(Date.now() + 7 * 3600e3);
+    const m = vn.getUTCMonth() + 1, d = vn.getUTCDate();
+    return (m === 5 && d >= 15) || m === 6 || m === 7 || (m === 8 && d <= 31);
+  }
+  function rolloverYears(customFromYear) {
+    const fromYear = (customFromYear && /^\d{4}-\d{4}$/.test(customFromYear)) ? customFromYear : currentSchoolYear();
     const y = Number(fromYear.split("-")[0]) || new Date().getFullYear();
     return { fromYear, toYear: `${y + 1}-${y + 2}` };
   }
-  async function computeRollover(rows) {
-    const { fromYear, toYear } = rolloverYears();
+  async function computeRollover(rows, customFromYear) {
+    const outsideWindow = !isRolloverWindow();
+    const { fromYear, toYear } = rolloverYears(customFromYear);
     const rollCfg = (await setCol().get("library_rollover")) || {};
     const alreadyDone = rollCfg.lastRolloverToYear === toYear;
     const allReaders = (await readers().all()).filter((r) => r.type === "Học sinh" && r.lifecycleStatus !== "Ra trường");
@@ -220,19 +233,30 @@ export function registerCirculationRoutes(app, { requireAuth, wrap }) {
     const promote = [], repeat = [], graduate = [], graduateWithLoans = [], notFound = [], ambiguous = [], invalid = [];
     const matchedIds = new Set();
     (Array.isArray(rows) ? rows : []).forEach((raw, idx) => {
+      const cardId = String(raw?.cardId || "").trim().toUpperCase();
       const name = String(raw?.name || "").trim().replace(/\s+/g, " ");
       const oldClass = String(raw?.oldClass || "").trim().toUpperCase();
       const newClassRaw = String(raw?.newClass || "").trim();
       const isGrad = normName(newClassRaw) === "ra trường";
       const newClass = isGrad ? "Ra trường" : newClassRaw.toUpperCase();
-      if (!name || !oldClass || !newClassRaw || (!isGrad && !VALID_CLASS.test(newClass))) {
-        invalid.push({ row: idx + 2, name, oldClass, newClass: newClassRaw, reason: "Thiếu cột hoặc lớp mới sai định dạng" });
+      if ((!cardId && !name) || !oldClass || !newClassRaw || (!isGrad && !VALID_CLASS.test(newClass))) {
+        invalid.push({ row: idx + 2, cardId, name, oldClass, newClass: newClassRaw, reason: "Thiếu cột hoặc lớp mới sai định dạng" });
         return;
       }
-      const matches = allReaders.filter((r) => normName(r.name) === normName(name) && String(r.className || "").trim().toUpperCase() === oldClass);
-      if (matches.length === 0) { notFound.push({ row: idx + 2, name, oldClass, newClass }); return; }
-      if (matches.length > 1) { ambiguous.push({ row: idx + 2, name, oldClass, newClass, count: matches.length }); return; }
-      const r = matches[0];
+      let r = null;
+      if (cardId) {
+        r = allReaders.find((x) => x.id.toUpperCase() === cardId);
+        if (!r) { notFound.push({ row: idx + 2, cardId, name, oldClass, newClass }); return; }
+        if (String(r.className || "").trim().toUpperCase() !== oldClass) {
+          invalid.push({ row: idx + 2, cardId, name: r.name, oldClass, newClass, reason: `Lớp cũ không khớp với mã thẻ (${r.className})` });
+          return;
+        }
+      } else {
+        const matches = allReaders.filter((x) => normName(x.name) === normName(name) && String(x.className || "").trim().toUpperCase() === oldClass);
+        if (matches.length === 0) { notFound.push({ row: idx + 2, name, oldClass, newClass }); return; }
+        if (matches.length > 1) { ambiguous.push({ row: idx + 2, name, oldClass, newClass, count: matches.length, candidates: matches.map((m) => m.id) }); return; }
+        r = matches[0];
+      }
       matchedIds.add(r.id);
       const openCodes = openLoansByReader.get(r.id) || [];
       if (isGrad) {
@@ -245,7 +269,7 @@ export function registerCirculationRoutes(app, { requireAuth, wrap }) {
       }
     });
     const notInFile = allReaders.filter((r) => !matchedIds.has(r.id)).map((r) => ({ readerId: r.id, name: r.name, className: r.className }));
-    return { fromYear, toYear, alreadyDone, promote, repeat, graduate, graduateWithLoans, notFound, ambiguous, notInFile, invalid };
+    return { fromYear, toYear, outsideWindow, alreadyDone, promote, repeat, graduate, graduateWithLoans, notFound, ambiguous, notInFile, invalid };
   }
 
   app.get("/api/library/readers/rollover/last", requireLibrary, wrap(async (req, res) => {
@@ -261,8 +285,11 @@ export function registerCirculationRoutes(app, { requireAuth, wrap }) {
 
   app.post("/api/library/readers/rollover/apply", requireLibrary, wrap(async (req, res) => {
     if (req.body?.confirm !== "CHUYEN-NAM-HOC") return res.status(400).json({ error: "Thiếu xác nhận CHUYEN-NAM-HOC" });
+    if (!isRolloverWindow() && (!req.body?.fromYear || !/^\d{4}-\d{4}$/.test(String(req.body.fromYear)))) {
+      return res.status(400).json({ error: "Ngoài thời gian chuyển năm học (15/5–31/8), cần chọn năm học cần chuyển" });
+    }
     const out = await serial(async () => {
-      const pv = await computeRollover(req.body?.rows);
+      const pv = await computeRollover(req.body?.rows, req.body?.fromYear);
       if (pv.alreadyDone) return { status: 409, error: `Đã chuyển sang năm học ${pv.toYear} rồi` };
       if (pv.invalid.length || pv.ambiguous.length) return { status: 400, error: "Còn dòng lỗi hoặc trùng tên, hãy sửa file trước" };
       const allLoans = await loans().all();
@@ -283,7 +310,7 @@ export function registerCirculationRoutes(app, { requireAuth, wrap }) {
       for (const x of pv.promote) await applyReader(x.readerId, { className: x.newClass });
       for (const x of pv.repeat) await applyReader(x.readerId, { className: x.newClass });
       for (const x of pv.graduate) await applyReader(x.readerId, { lifecycleStatus: "Ra trường", status: "locked", graduatedYear: pv.fromYear });
-      for (const x of pv.graduateWithLoans) await applyReader(x.readerId, { lifecycleStatus: "Chờ trả sách" });
+      for (const x of pv.graduateWithLoans) await applyReader(x.readerId, { lifecycleStatus: "Chờ trả sách", pendingGraduateYear: pv.fromYear });
       const counts = { promote: pv.promote.length, repeat: pv.repeat.length, graduate: pv.graduate.length, graduateWithLoans: pv.graduateWithLoans.length, notInFile: pv.notInFile.length };
       const rec = await rollCol().insert({ id: `rollover_${newId()}`, fromYear: pv.fromYear, toYear: pv.toYear, at: new Date().toISOString(), by: req.session.user.name, counts, before, loanPatches });
       if (await setCol().get("library_rollover")) await setCol().update("library_rollover", { id: "library_rollover", lastRolloverToYear: pv.toYear, lastRolloverId: rec.id });
@@ -388,7 +415,7 @@ export function registerCirculationRoutes(app, { requireAuth, wrap }) {
       const rd = await readers().get(l.readerId);
       if (rd && rd.lifecycleStatus === "Chờ trả sách") {
         const stillOpen = (await loans().all()).some((x) => x.readerId === l.readerId && !x.returnedAt);
-        if (!stillOpen) await readers().update(rd.id, { lifecycleStatus: "Ra trường", status: "locked", graduatedYear: currentSchoolYear() });
+        if (!stillOpen) await readers().update(rd.id, { lifecycleStatus: "Ra trường", status: "locked", graduatedYear: rd.pendingGraduateYear || currentSchoolYear(), pendingGraduateYear: null });
       }
       return { value: updatedLoan };
     });

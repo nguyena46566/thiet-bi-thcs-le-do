@@ -1,149 +1,243 @@
-import { useEffect, useRef, useState } from "react"
-import { exportExcel } from "./Operations"
+import { useEffect, useRef, useState } from "react";
+import { applyRollover, fetchLastRollover, previewRollover, undoRollover } from "./api";
+import { exportExcel } from "./Operations";
 
-type RolloverPreview = {
-  fromYear: string
-  toYear: string
-  alreadyDone: boolean
-  promote: { readerId: string; name: string; oldClass: string; newClass: string }[]
-  repeat: { readerId: string; name: string; oldClass: string; newClass: string }[]
-  graduate: { readerId: string; name: string; oldClass: string }[]
-  graduateWithLoans: { readerId: string; name: string; oldClass: string; openCodes: string[] }[]
-  notFound: { row: number; name: string; oldClass: string; newClass: string }[]
-  ambiguous: { row: number; name: string; oldClass: string; count: number }[]
-  notInFile: { readerId: string; name: string; className: string }[]
-  invalid: { row: number; name: string; oldClass: string; newClass: string; reason: string }[]
+const field = "border border-gray-200 rounded-lg px-3 py-1.5 text-sm";
+const btnPrimary = "px-3.5 py-1.5 rounded-lg text-sm font-medium bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50";
+const btnGhost = "px-3 py-1.5 rounded-lg text-sm font-medium border border-gray-200 hover:bg-gray-50 disabled:opacity-50";
+const btnDanger = "px-3.5 py-1.5 rounded-lg text-sm font-medium bg-red-600 text-white hover:bg-red-700 disabled:opacity-50";
+const Err = ({ msg }: { msg: string }) => msg ? <div className="p-2.5 rounded-lg bg-red-50 text-red-700 text-sm">{msg}</div> : null;
+const Ok = ({ msg }: { msg: string }) => msg ? <div className="p-2.5 rounded-lg bg-emerald-50 text-emerald-700 text-sm">{msg}</div> : null;
+
+interface PreviewRow {
+  row?: number;
+  readerId?: string;
+  cardId?: string;
+  name?: string;
+  oldClass?: string;
+  newClass?: string;
+  className?: string;
+  openCodes?: string[];
+  reason?: string;
+  count?: number;
+  candidates?: string[];
+}
+
+interface PreviewRes {
+  fromYear: string;
+  toYear: string;
+  outsideWindow?: boolean;
+  alreadyDone?: boolean;
+  promote?: PreviewRow[];
+  repeat?: PreviewRow[];
+  graduate?: PreviewRow[];
+  graduateWithLoans?: PreviewRow[];
+  notFound?: PreviewRow[];
+  ambiguous?: PreviewRow[];
+  notInFile?: PreviewRow[];
+  invalid?: PreviewRow[];
+}
+
+interface LastRoll {
+  id: string;
+  fromYear: string;
+  toYear: string;
+  at: string;
+  by: string;
+  counts?: { promote?: number; repeat?: number; graduate?: number; graduateWithLoans?: number };
+}
+
+interface AppliedRes {
+  id: string;
+  fromYear: string;
+  toYear: string;
+  counts?: { promote?: number; repeat?: number; graduate?: number; graduateWithLoans?: number };
+  graduateWithLoans?: PreviewRow[];
 }
 
 export function RolloverModal({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
-  const fileRef = useRef<HTMLInputElement>(null)
-  const [rows, setRows] = useState<{ name: string; oldClass: string; newClass: string }[]>([])
-  const [pv, setPv] = useState<RolloverPreview | null>(null)
-  const [backupAck, setBackupAck] = useState(false)
-  const [confirmTxt, setConfirmTxt] = useState("")
-  const [undoTxt, setUndoTxt] = useState("")
-  const [applied, setApplied] = useState<{ id: string; counts: Record<string, number>; graduateWithLoans: RolloverPreview["graduateWithLoans"] } | null>(null)
-  const [err, setErr] = useState("")
-  const [busy, setBusy] = useState(false)
-  useEffect(() => {
-    fetch("/api/library/readers/rollover/last").then((r) => r.ok ? r.json() : null).then((d) => { if (d && d.id) setApplied(d) }).catch(() => {})
-  }, [])
+  const [rows, setRows] = useState<{ cardId?: string; name: string; oldClass: string; newClass: string }[]>([]);
+  const [pv, setPv] = useState<PreviewRes | null>(null);
+  const [fromYear, setFromYear] = useState("");
+  const [lastRoll, setLastRoll] = useState<LastRoll | null>(null);
+  const [applied, setApplied] = useState<AppliedRes | null>(null);
+  const [confirmTxt, setConfirmTxt] = useState("");
+  const [undoTxt, setUndoTxt] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [ok, setOk] = useState("");
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const loadLast = () => {
+    fetchLastRollover().then((r) => setLastRoll(r as LastRoll | null)).catch(() => {});
+  };
+  useEffect(() => { loadLast(); }, []);
 
   const handleFile = async (file: File) => {
-    setErr(""); setPv(null); setApplied(null)
+    setError(""); setOk(""); setApplied(null);
     try {
-      const XLSX = await import("xlsx")
-      const wb = XLSX.read(await file.arrayBuffer())
-      const raw = XLSX.utils.sheet_to_json<Record<string, unknown>>(wb.Sheets[wb.SheetNames[0]], { defval: "" })
+      const XLSX = await import("xlsx");
+      const wb = XLSX.read(await file.arrayBuffer());
+      const raw = XLSX.utils.sheet_to_json<Record<string, unknown>>(wb.Sheets[wb.SheetNames[0]], { defval: "" });
       const parsed = raw.map((r) => ({
+        cardId: String(r["Mã thẻ"] ?? r["Ma the"] ?? "").trim(),
         name: String(r["Họ tên"] ?? r["Họ và tên"] ?? "").trim(),
-        oldClass: String(r["Lớp cũ"] ?? "").trim(),
-        newClass: String(r["Lớp mới"] ?? "").trim(),
-      }))
-      setRows(parsed)
-      setBusy(true)
-      const res = await fetch("/api/library/readers/rollover/preview", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ rows: parsed }),
-      })
-      const d = await res.json()
-      if (!res.ok) throw new Error(d.error || "Lỗi xem trước")
-      setPv(d)
+        oldClass: String(r["Lớp cũ"] ?? r["Lop cu"] ?? "").trim(),
+        newClass: String(r["Lớp mới"] ?? r["Lop moi"] ?? "").trim(),
+      })).filter((r) => r.name || r.cardId || r.oldClass || r.newClass);
+      setRows(parsed);
+      setBusy(true);
+      const res = (await previewRollover(parsed)) as unknown as PreviewRes;
+      setPv(res);
+      setFromYear(res.fromYear || "");
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "Lỗi đọc tệp")
+      setError(e instanceof Error ? e.message : "Lỗi đọc file");
     } finally {
-      setBusy(false)
+      setBusy(false);
     }
-  }
+  };
 
-  const apply = async () => {
-    setErr(""); setBusy(true)
+  const doApply = async () => {
+    setError(""); setOk(""); setBusy(true);
     try {
-      const res = await fetch("/api/library/readers/rollover/apply", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ rows, confirm: confirmTxt.trim() }),
-      })
-      const d = await res.json()
-      if (!res.ok) throw new Error(d.error || "Lỗi áp dụng")
-      setApplied(d)
-      onDone()
+      const res = (await applyRollover(rows, confirmTxt.trim(), pv?.outsideWindow ? fromYear : undefined)) as unknown as AppliedRes;
+      setApplied(res);
+      setConfirmTxt("");
+      setOk(`Đã chuyển năm học ${res.fromYear} → ${res.toYear}`);
+      loadLast();
+      onDone();
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "Lỗi")
+      setError(e instanceof Error ? e.message : "Lỗi chuyển năm học");
     } finally {
-      setBusy(false)
+      setBusy(false);
     }
-  }
+  };
 
-  const undo = async () => {
-    if (!applied) return
-    setErr(""); setBusy(true)
+  const doUndo = async () => {
+    if (!lastRoll?.id) return;
+    setError(""); setOk(""); setBusy(true);
     try {
-      const res = await fetch(`/api/library/readers/rollover/${encodeURIComponent(applied.id)}/undo`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ confirm: undoTxt.trim() }),
-      })
-      const d = await res.json()
-      if (!res.ok) throw new Error(d.error || "Lỗi hoàn tác")
-      setApplied(null); setPv(null); onDone(); onClose()
+      const res = await undoRollover(lastRoll.id, undoTxt.trim());
+      setOk(`Đã hoàn tác lần chuyển ${lastRoll.fromYear} → ${lastRoll.toYear} (${res.restored} bạn đọc)`);
+      setUndoTxt("");
+      setApplied(null);
+      setPv(null);
+      loadLast();
+      onDone();
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "Lỗi")
+      setError(e instanceof Error ? e.message : "Lỗi hoàn tác");
     } finally {
-      setBusy(false)
+      setBusy(false);
     }
-  }
+  };
+
+  const exportErrors = () => {
+    if (!pv) return;
+    const errRows = [
+      ...(pv.invalid ?? []).map((x) => ({ "Loại": "Lỗi định dạng", "Dòng": x.row, "Mã thẻ": x.cardId || "", "Họ tên": x.name || "", "Lớp cũ": x.oldClass || "", "Lớp mới": x.newClass || "", "Chi tiết": x.reason || "" })),
+      ...(pv.ambiguous ?? []).map((x) => ({ "Loại": "Trùng tên", "Dòng": x.row, "Mã thẻ": (x.candidates ?? []).join(", "), "Họ tên": x.name || "", "Lớp cũ": x.oldClass || "", "Lớp mới": x.newClass || "", "Chi tiết": `Có ${x.count} bạn đọc trùng — điền cột Mã thẻ` })),
+      ...(pv.notFound ?? []).map((x) => ({ "Loại": "Không tìm thấy", "Dòng": x.row, "Mã thẻ": x.cardId || "", "Họ tên": x.name || "", "Lớp cũ": x.oldClass || "", "Lớp mới": x.newClass || "", "Chi tiết": "Không khớp bạn đọc đang học" })),
+    ];
+    exportExcel("Danh-sach-loi-chuyen-nam-hoc.xlsx", [{ name: "Lỗi chuyển năm học", rows: errRows }]);
+  };
+
+  const printWaiting = (list: PreviewRow[]) => {
+    const w = window.open("", "_blank");
+    if (!w) return;
+    const trs = list.map((x, i) => `<tr><td>${i + 1}</td><td>${x.readerId || ""}</td><td>${x.name || ""}</td><td>${x.oldClass || ""}</td><td>${(x.openCodes ?? []).join(", ")}</td></tr>`).join("");
+    w.document.write(`<html><head><title>Danh sách học sinh chờ trả sách</title><style>body{font-family:sans-serif;padding:20px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #ccc;padding:6px;text-align:left}</style></head><body><h2>Danh sách học sinh lớp 9 chờ trả sách</h2><table><thead><tr><th>STT</th><th>Mã thẻ</th><th>Họ tên</th><th>Lớp</th><th>Sách đang mượn</th></tr></thead><tbody>${trs}</tbody></table></body></html>`);
+    w.document.close();
+    w.print();
+  };
+
+  const baseY = Number((pv?.fromYear || "2026-2027").split("-")[0]) || 2026;
+  const yearOptions = [`${baseY - 1}-${baseY}`, `${baseY}-${baseY + 1}`, `${baseY + 1}-${baseY + 2}`];
+  const errCount = (pv?.invalid ?? []).length + (pv?.ambiguous ?? []).length + (pv?.notFound ?? []).length;
 
   return (
     <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl max-w-3xl w-full max-h-[90vh] overflow-y-auto p-5 space-y-4 shadow-xl">
-        <div className="flex items-center justify-between">
+      <div className="bg-white rounded-2xl shadow-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-4">
+        <div className="flex items-center justify-between border-b pb-3">
           <h2 className="text-lg font-bold text-gray-900">Chuyển năm học cho bạn đọc</h2>
-          <button onClick={onClose} className="text-sm text-gray-500 hover:text-gray-800">Đóng ✕</button>
+          <button onClick={onClose} className={btnGhost}>Đóng</button>
         </div>
-        {err && <div role="alert" className="rounded-xl bg-red-50 border border-red-200 text-red-800 px-3 py-2 text-sm">{err}</div>}
-        <div className="flex flex-wrap gap-2">
-          <button onClick={() => exportExcel("Mau-chuyen-nam-hoc.xlsx", [{ name: "ChuyenNamHoc", rows: [{ "Họ tên": "Nguyễn Văn A", "Lớp cũ": "6A1", "Lớp mới": "7A1" }, { "Họ tên": "Trần Thị B", "Lớp cũ": "6A1", "Lớp mới": "6A1" }, { "Họ tên": "Lê Văn C", "Lớp cũ": "9A1", "Lớp mới": "Ra trường" }] }])} className="px-3 py-2 rounded-xl border border-gray-200 text-sm font-semibold hover:bg-gray-50">Tải file mẫu</button>
-          <button onClick={() => fileRef.current?.click()} disabled={busy} className="px-3 py-2 rounded-xl bg-[#1a3670] text-white text-sm font-semibold">Chọn file Excel</button>
-          <input ref={fileRef} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFile(f); e.target.value = "" }} />
-        </div>
-        {pv && !applied && (
-          <div className="space-y-3 text-sm">
-            <div className="font-semibold">Năm học: {pv.fromYear} → {pv.toYear}{pv.alreadyDone && <span className="ml-2 text-red-600">(Đã chuyển rồi)</span>}</div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-              <div className="rounded-xl bg-emerald-50 p-2.5">Lên lớp: <strong>{pv.promote.length}</strong></div>
-              <div className="rounded-xl bg-blue-50 p-2.5">Ở lại: <strong>{pv.repeat.length}</strong></div>
-              <div className="rounded-xl bg-gray-100 p-2.5">Ra trường: <strong>{pv.graduate.length}</strong></div>
-              <div className="rounded-xl bg-amber-50 p-2.5">Ra trường còn sách: <strong>{pv.graduateWithLoans.length}</strong></div>
-              <div className="rounded-xl bg-gray-50 p-2.5">Không khớp: <strong>{pv.notFound.length}</strong></div>
-              <div className="rounded-xl bg-rose-50 p-2.5">Trùng tên: <strong>{pv.ambiguous.length}</strong></div>
-              <div className="rounded-xl bg-gray-50 p-2.5">Ngoài file: <strong>{pv.notInFile.length}</strong></div>
-              <div className="rounded-xl bg-red-50 p-2.5">Lỗi: <strong>{pv.invalid.length}</strong></div>
+
+        <Err msg={error} /><Ok msg={ok} />
+
+        {lastRoll && (
+          <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 space-y-2 text-sm">
+            <div className="font-medium text-amber-900">
+              Lần chuyển gần nhất: {lastRoll.fromYear} → {lastRoll.toYear}, lúc {new Date(lastRoll.at).toLocaleString("vi-VN")}, bởi {lastRoll.by}, lên lớp {lastRoll.counts?.promote ?? 0} / ở lại {lastRoll.counts?.repeat ?? 0} / ra trường {lastRoll.counts?.graduate ?? 0} / chờ trả sách {lastRoll.counts?.graduateWithLoans ?? 0}
             </div>
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={backupAck} onChange={(e) => setBackupAck(e.target.checked)} />Tôi đã tải bản sao lưu trước khi chuyển năm học</label>
             <div className="flex flex-wrap gap-2 items-center">
-              <input className="border border-gray-200 rounded-xl px-3 py-2 text-sm" placeholder="Gõ CHUYEN-NAM-HOC" value={confirmTxt} onChange={(e) => setConfirmTxt(e.target.value)} />
-              <button disabled={!backupAck || confirmTxt.trim() !== "CHUYEN-NAM-HOC" || pv.alreadyDone || pv.invalid.length > 0 || pv.ambiguous.length > 0 || busy} onClick={apply} className="px-4 py-2 rounded-xl bg-[#1a3670] text-white text-sm font-semibold disabled:opacity-40">Áp dụng</button>
+              <input className={`${field} max-w-[180px]`} placeholder="Gõ HOAN-TAC" value={undoTxt} onChange={(e) => setUndoTxt(e.target.value)} />
+              <button disabled={busy || undoTxt.trim() !== "HOAN-TAC"} onClick={doUndo} className={btnDanger}>Hoàn tác lần chuyển này</button>
             </div>
           </div>
         )}
-        {applied && (
+
+        <div className="flex flex-wrap gap-2 items-center">
+          <button onClick={() => exportExcel("Mau-chuyen-nam-hoc.xlsx", [{ name: "ChuyenNamHoc", rows: [{ "Mã thẻ": "", "Họ tên": "Nguyễn Văn A", "Lớp cũ": "6A1", "Lớp mới": "7A1" }] }])} className={btnGhost}>Tải file mẫu</button>
+          <button disabled={busy} onClick={() => fileRef.current?.click()} className={btnPrimary}>Chọn file Excel danh sách</button>
+          <input ref={fileRef} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFile(f); e.target.value = ""; }} />
+        </div>
+
+        {pv && (
           <div className="space-y-3 text-sm">
-            <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-emerald-900">Đã chuyển năm học thành công! Lên lớp: {applied.counts.promote}, ở lại: {applied.counts.repeat}, ra trường: {applied.counts.graduate}, chờ trả sách: {applied.counts.graduateWithLoans}.</div>
-            {applied.graduateWithLoans.length > 0 && (
-              <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
-                <div className="font-semibold mb-1">Học sinh chờ trả sách ({applied.graduateWithLoans.length})</div>
-                <ul className="text-xs space-y-1">{applied.graduateWithLoans.map((x) => <li key={x.readerId}>{x.name} ({x.oldClass}) – ĐKCB: {x.openCodes.join(", ")}</li>)}</ul>
+            <div className="flex flex-wrap gap-3 items-center bg-gray-50 p-3 rounded-xl">
+              <span>Năm học: <strong>{pv.outsideWindow ? fromYear : pv.fromYear} → {pv.outsideWindow && fromYear ? `${Number(fromYear.split("-")[0]) + 1}-${Number(fromYear.split("-")[0]) + 2}` : pv.toYear}</strong></span>
+              {pv.outsideWindow && (
+                <label className="flex items-center gap-2 text-amber-800">
+                  <span>Ngoài kỳ 15/5–31/8, chọn năm chuyển:</span>
+                  <select className={field} value={fromYear} onChange={(e) => setFromYear(e.target.value)}>
+                    {yearOptions.map((y) => <option key={y} value={y}>{y}</option>)}
+                  </select>
+                </label>
+              )}
+              {errCount > 0 && <button onClick={exportErrors} className={btnGhost}>Xuất danh sách lỗi ({errCount})</button>}
+              {(pv.graduateWithLoans ?? []).length > 0 && <button onClick={() => printWaiting(pv.graduateWithLoans ?? [])} className={btnGhost}>In danh sách chờ trả sách ({(pv.graduateWithLoans ?? []).length})</button>}
+            </div>
+
+            {pv.alreadyDone && <div className="p-2 bg-red-50 text-red-700 rounded-lg">Năm học {pv.toYear} đã được chuyển trước đó.</div>}
+
+            {[
+              { title: "Lỗi định dạng", list: pv.invalid ?? [], open: true },
+              { title: "Trùng tên (Điền cột Mã thẻ)", list: pv.ambiguous ?? [], open: true },
+              { title: "Không tìm thấy", list: pv.notFound ?? [], open: true },
+              { title: "Lên lớp", list: pv.promote ?? [], open: false },
+              { title: "Ở lại lớp", list: pv.repeat ?? [], open: false },
+              { title: "Ra trường", list: pv.graduate ?? [], open: false },
+              { title: "Chờ trả sách (lớp 9 còn sách)", list: pv.graduateWithLoans ?? [], open: false },
+              { title: "Không có trong file", list: pv.notInFile ?? [], open: false },
+            ].map((g) => g.list.length > 0 && (
+              <details key={g.title} open={g.open} className="border rounded-xl p-3">
+                <summary className="font-semibold cursor-pointer">{g.title} ({g.list.length})</summary>
+                <ul className="mt-2 space-y-1 text-xs text-gray-700 max-h-40 overflow-y-auto">
+                  {g.list.slice(0, 50).map((x, i) => (
+                    <li key={i}>
+                      {x.row ? `Dòng ${x.row}: ` : ""}{x.readerId ? `[${x.readerId}] ` : ""}{x.name || x.cardId} ({x.oldClass || x.className}{x.newClass ? ` → ${x.newClass}` : ""})
+                      {x.reason ? ` — ${x.reason}` : ""}
+                      {x.candidates?.length ? ` — Điền cột Mã thẻ: ${x.candidates.join(", ")}` : ""}
+                      {x.openCodes?.length ? ` — Đang mượn: ${x.openCodes.join(", ")}` : ""}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            ))}
+
+            {!applied && (
+              <div className="flex flex-wrap gap-2 items-center pt-2 border-t">
+                <input className={`${field} max-w-[220px]`} placeholder="Gõ CHUYEN-NAM-HOC" value={confirmTxt} onChange={(e) => setConfirmTxt(e.target.value)} />
+                <button disabled={busy || pv.alreadyDone || (pv.invalid ?? []).length > 0 || (pv.ambiguous ?? []).length > 0 || confirmTxt.trim() !== "CHUYEN-NAM-HOC"} onClick={doApply} className={btnPrimary}>
+                  Áp dụng chuyển năm học
+                </button>
               </div>
             )}
-            <div className="flex flex-wrap gap-2 items-center pt-2 border-t">
-              <input className="border border-gray-200 rounded-xl px-3 py-2 text-sm" placeholder="Gõ HOAN-TAC" value={undoTxt} onChange={(e) => setUndoTxt(e.target.value)} />
-              <button disabled={undoTxt.trim() !== "HOAN-TAC" || busy} onClick={undo} className="px-3 py-2 rounded-xl bg-rose-600 text-white text-sm font-semibold disabled:opacity-40">Hoàn tác lần chuyển này</button>
-            </div>
           </div>
         )}
       </div>
     </div>
-  )
+  );
 }
+
+export default RolloverModal;
