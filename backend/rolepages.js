@@ -72,7 +72,7 @@ export function registerRolePageRoutes(app, { requireAuth, wrap }) {
     const group = u.group;
     const subjects = SUBJECTS.filter((s) => s.group === group);
     const ids = new Set(subjects.map((s) => s.id));
-    const records = (await db.records.findAll()).filter((r) => ids.has(r.subjectId));
+    const records = (await db.records.findAll()).filter((r) => ids.has(r.subjectId)).map(({ userId, userEmail, ...r }) => r);
     const proposals = (await db.collection("proposals").all()).filter((p) => p.items.some((it) => ids.has(it.subjectId))).map(clean);
     res.json({ group, subjects, records, proposals });
   }));

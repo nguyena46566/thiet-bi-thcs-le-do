@@ -190,16 +190,20 @@ function publicView(r, viewer) {
   return rest;
 }
 
-app.get("/api/records", requireAuth, wrap(async (req, res) => {
-  const u = req.session.user;
-  if (!u.isAdmin && !u.isPrincipal && !u.isEquipment && !u.isLeader && !u.roles?.includes("leader")) {
-    return res.status(403).json({ error: "Không có quyền xem danh sách phiếu mượn thiết bị" });
-  }
+app.get("/api/records", wrap(async (req, res) => {
   const subjectId = typeof req.query.subjectId === "string" ? req.query.subjectId : undefined;
   const status = STATUSES.includes(req.query.status) ? req.query.status : undefined;
   const search = typeof req.query.search === "string" ? req.query.search.slice(0, 100) : undefined;
   const list = await db.records.findAll({ subjectId, status, search });
-  res.json(list.map((r) => publicView(r, req.session?.user)));
+  if (!req.session?.user) {
+    return res.json(list.map((r) => ({
+      id: r.id, subjectId: r.subjectId, subjectName: r.subjectName,
+      equipment: r.equipment, items: r.items, quantity: r.quantity,
+      borrowDate: r.borrowDate, returnDate: r.returnDate,
+      period: r.period, periods: r.periods, status: r.status, roomName: r.roomName,
+    })));
+  }
+  res.json(list.map((r) => publicView(r, req.session.user)));
 }));
 
 // Phiếu của người đang đăng nhập

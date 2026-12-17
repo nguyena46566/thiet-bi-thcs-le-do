@@ -493,6 +493,13 @@ function WeekGrid({ records }: { records: BorrowRecord[] }) {
   const monday = todayStart(); monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7) + offset * 7)
   const days = [0, 1, 2, 3, 4].map((i) => { const d = new Date(monday); d.setDate(monday.getDate() + i); return d })
   const active = records.filter((r) => r.status !== "Từ chối")
+  const isLongTerm = (r: BorrowRecord) => Boolean(r.borrowDate && r.returnDate && r.borrowDate !== r.returnDate && recSlots(r).length >= 10)
+  const longTerm = active.filter((r) => {
+    if (!isLongTerm(r)) return false
+    const bd = parseVN(r.borrowDate), rd = parseVN(r.returnDate)
+    return Boolean(bd && rd && rd >= days[0] && bd <= days[4])
+  })
+  const gridActive = active.filter((r) => !isLongTerm(r))
   const ORDER = ["S1", "S2", "S3", "S4", "S5", "C1", "C2", "C3", "C4", "C5"]
   /** "use" = tiết dạy đã chọn; "hold" = thiết bị đang ở chỗ giáo viên (mượn nhiều ngày) nhưng không phải tiết dạy */
   const kind = (r: BorrowRecord, d: Date, slot: string): "use" | "hold" | null => {
@@ -507,8 +514,8 @@ function WeekGrid({ records }: { records: BorrowRecord[] }) {
     if (d.getTime() === rd.getTime()) return i <= ORDER.indexOf(sl[sl.length - 1]) ? "hold" : null
     return "hold"
   }
-  const at = (d: Date, slot: string) => active.filter((r) => kind(r, d, slot) === "use")
-  const held = (d: Date, slot: string) => active.filter((r) => kind(r, d, slot) === "hold")
+  const at = (d: Date, slot: string) => gridActive.filter((r) => kind(r, d, slot) === "use")
+  const held = (d: Date, slot: string) => gridActive.filter((r) => kind(r, d, slot) === "hold")
   const hasAfternoon = days.some((d) => [1, 2, 3, 4, 5].some((n) => at(d, `C${n}`).length || held(d, `C${n}`).length))
   const [showPM, setShowPM] = useState(false)
   const rows = [1, 2, 3, 4, 5].map((n) => `S${n}`).concat(showPM || hasAfternoon ? [1, 2, 3, 4, 5].map((n) => `C${n}`) : [])
@@ -529,6 +536,12 @@ function WeekGrid({ records }: { records: BorrowRecord[] }) {
           <button onClick={() => setOffset(offset + 1)} className="w-9 h-9 rounded-lg bg-gray-100 hover:bg-gray-200" aria-label="Tuần sau">›</button>
         </div>
       </div>
+      {longTerm.length > 0 && (
+        <div className="px-6 py-2.5 bg-indigo-50/70 border-b border-indigo-100 text-xs text-indigo-950">
+          <strong>Mượn dài hạn:</strong>{" "}
+          {longTerm.map((r) => `lớp ${r.className || "—"}, ${r.equipment}, từ ${r.borrowDate} đến ${r.returnDate}`).join(" · ")}
+        </div>
+      )}
       <div className="overflow-x-auto px-6 py-5">
         <table className="w-full min-w-[34rem] border-separate border-spacing-1.5 table-fixed">
           <thead><tr>
