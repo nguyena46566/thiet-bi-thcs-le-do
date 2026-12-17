@@ -325,7 +325,7 @@ export function InventoryTab({ subjects }: { subjects: Subject[] }) {
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead><tr className="bg-gray-50 border-b border-gray-100">
-                {["Mã", "Thiết bị", "Môn", "ĐVT", "Tốt", "Hỏng", "Đang sửa", "Mất", "Đơn giá", "Vị trí", ""].map((h) => <th key={h} className="px-3 py-2.5 text-left text-[13px] font-semibold text-gray-600 bg-gray-50/70 whitespace-nowrap">{h}</th>)}
+                {["Mã", "Thiết bị", "Môn", "ĐVT", "Tốt", "Hỏng", "Đang sửa", "Mất", "Đơn giá", "Vị trí", ""].map((h) => <th key={h} className={`px-3 py-2.5 text-[13px] font-semibold text-gray-600 bg-gray-50/70 whitespace-nowrap ${["Tốt", "Hỏng", "Đang sửa", "Mất", "Đơn giá"].includes(h) ? "text-right tabular-nums" : "text-left"}`}>{h}</th>)}
               </tr></thead>
               <tbody className="divide-y divide-gray-50">
                 {pageItems.map((e) => {
@@ -343,11 +343,11 @@ export function InventoryTab({ subjects }: { subjects: Subject[] }) {
                         {(e.grades?.length || e.expiry) ? <span className="block text-xs text-gray-500">{[e.grades?.length ? `Lớp ${e.grades.join(", ")}` : "", e.expiry ? `hạn ${e.expiry}` : ""].filter(Boolean).join(" · ")}</span> : null}</div></div></td>
                       <td className="px-3 py-2.5"><span className="px-2 py-0.5 rounded-full text-xs font-bold text-white whitespace-nowrap" style={{ backgroundColor: badgeColor(s?.color) }}>{s?.name}</span></td>
                       <td className="px-3 py-2.5 text-xs text-gray-500">{e.unit || ""}</td>
-                      <td className="px-3 py-2.5 font-semibold text-green-700">{e.qtyGood}</td>
-                      <td className={`px-3 py-2.5 ${e.qtyBroken ? "text-amber-700 font-semibold" : "text-gray-500"}`}>{e.qtyBroken}</td>
-                      <td className={`px-3 py-2.5 ${e.qtyRepair ? "text-amber-700 font-semibold" : "text-gray-500"}`}>{e.qtyRepair}</td>
-                      <td className={`px-3 py-2.5 ${e.qtyLost ? "text-rose-700 font-semibold" : "text-gray-500"}`}>{e.qtyLost}{e.qtyLostPending ? <span className="block text-xs text-amber-700 font-semibold whitespace-nowrap">+{e.qtyLostPending} chờ xác nhận</span> : null}</td>
-                      <td className="px-3 py-2.5 whitespace-nowrap text-gray-600">{e.unitPrice ? money(e.unitPrice) : <span className="text-gray-500 italic">chưa có</span>}</td>
+                      <td className="px-3 py-2.5 text-right tabular-nums font-semibold text-green-700">{e.qtyGood}</td>
+                      <td className={`px-3 py-2.5 text-right tabular-nums ${e.qtyBroken ? "text-amber-700 font-semibold" : "text-gray-500"}`}>{e.qtyBroken}</td>
+                      <td className={`px-3 py-2.5 text-right tabular-nums ${e.qtyRepair ? "text-amber-700 font-semibold" : "text-gray-500"}`}>{e.qtyRepair}</td>
+                      <td className={`px-3 py-2.5 text-right tabular-nums ${e.qtyLost ? "text-rose-700 font-semibold" : "text-gray-500"}`}>{e.qtyLost}{e.qtyLostPending ? <span className="block text-xs text-amber-700 font-semibold whitespace-nowrap">+{e.qtyLostPending} chờ xác nhận</span> : null}</td>
+                      <td className="px-3 py-2.5 text-right tabular-nums whitespace-nowrap text-gray-600">{e.unitPrice ? money(e.unitPrice) : <span className="text-gray-500 italic">chưa có</span>}</td>
                       <td className="px-3 py-2.5 text-xs text-gray-500 min-w-[140px]">{e.location}</td>
                       <td className="px-3 py-2.5 whitespace-nowrap">
                         <button onClick={() => setHistoryId(e.id)} className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-gray-100 hover:bg-gray-200 text-gray-700 mr-1">Lịch sử</button>

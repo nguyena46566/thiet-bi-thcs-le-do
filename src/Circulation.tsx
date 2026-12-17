@@ -1,7 +1,6 @@
 // Thư viện: mượn – trả, bạn đọc, tiết đọc, kiểm kê – thanh lọc, thống kê, tra cứu công khai
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { ConfirmDialog, type ConfirmDialogState } from "./ConfirmDialog"
-import { showToast } from "./Toast"
 import { GenericStatusBadge } from "./StatusBadge"
 import { LoadingSkeleton } from "./UiHelpers"
 import { RolloverModal } from "./RolloverModal"
@@ -94,13 +93,13 @@ export function CirculationTab() {
               </form>
               {codes.length > 0 && <div className="flex flex-wrap gap-1.5 mt-2">{codes.map((c) => <span key={c} className="px-2 py-1 rounded bg-gray-100 text-xs font-mono">{c} <button onClick={() => setCodes(codes.filter((x) => x !== c))} aria-label={`Bỏ ${c}`} className="text-gray-500">✕</button></span>)}</div>}
               {mode === "Mượn về nhà" && <div className="mt-3"><label className={label} htmlFor="c-due">Hạn trả (để trống = theo quy định: {reader.type === "Học sinh" ? rules?.student.days : rules?.staff.days} ngày; sách giáo khoa tự lấy cuối năm học)</label><input id="c-due" type="date" className={field} value={due} onChange={(e) => setDue(e.target.value)} /></div>}
-              <div className="flex justify-end mt-3"><button disabled={!codes.length} onClick={() => act(async () => { const r = await lendBooks({ readerId: reader.id, codes, mode, dueDate: due || undefined }); setCodes([]); const msg = `Đã ${mode === "Đọc tại chỗ" ? "ghi đọc tại chỗ" : "cho mượn"} ${r.length} quyển – hạn trả ${vn(r[0].dueDate)}`; showToast(msg); return msg })} className={btnPrimary}>{mode === "Đọc tại chỗ" ? "Ghi đọc tại chỗ" : `Cho mượn ${codes.length} quyển`}</button></div>
+              <div className="flex justify-end mt-3"><button disabled={!codes.length} onClick={() => act(async () => { const r = await lendBooks({ readerId: reader.id, codes, mode, dueDate: due || undefined }); setCodes([]); return `Đã ${mode === "Đọc tại chỗ" ? "ghi đọc tại chỗ" : "cho mượn"} ${r.length} quyển – hạn trả ${vn(r[0].dueDate)}` })} className={btnPrimary}>{mode === "Đọc tại chỗ" ? "Ghi đọc tại chỗ" : `Cho mượn ${codes.length} quyển`}</button></div>
             </>
           )}
         </div>
         <div className={`${card} p-5`}>
           <h2 className="font-bold text-gray-900 mb-3">Nhận trả</h2>
-          <form onSubmit={(e) => { e.preventDefault(); const c = cleanCode(ret.code); if (c) act(async () => { const l = await returnBook(c, ret.condition); setRet({ code: "", condition: "Bình thường" }); retRef.current?.focus(); const msg = `${l.copyCode} – ${l.readerName} đã trả${l.lateDays ? `, trễ ${l.lateDays} ngày` : ""}`; showToast(msg); return msg }) }} className="space-y-2">
+          <form onSubmit={(e) => { e.preventDefault(); const c = cleanCode(ret.code); if (c) act(async () => { const l = await returnBook(c, ret.condition); setRet({ code: "", condition: "Bình thường" }); retRef.current?.focus(); return `${l.copyCode} – ${l.readerName} đã trả${l.lateDays ? `, trễ ${l.lateDays} ngày` : ""}` }) }} className="space-y-2">
             <input ref={retRef} aria-label="Số ĐKCB trả" className={field} placeholder="Quét nhãn sách được trả" value={ret.code} onChange={(e) => setRet({ ...ret, code: e.target.value })} />
             <div className="flex gap-2">{["Bình thường", "Hỏng", "Mất"].map((c) => <button type="button" key={c} onClick={() => setRet({ ...ret, condition: c })} aria-pressed={ret.condition === c} className={`px-3 py-1.5 rounded-lg text-sm font-medium ${ret.condition === c ? (c === "Bình thường" ? "bg-[#1a3670] text-white" : "bg-red-600 text-white") : "bg-gray-100 text-gray-700"}`}>{c}</button>)}</div>
             <div className="flex justify-end"><button className={btnPrimary}>Nhận trả</button></div>

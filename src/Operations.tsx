@@ -1,6 +1,8 @@
 // Kiểm kê, bảo trì, báo cáo tổng hợp, nhãn QR và trang chi tiết thiết bị
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { ConfirmDialog, type ConfirmDialogState } from "./ConfirmDialog"
+import { EmptyState, LoadingSkeleton } from "./UiHelpers"
+import { showToast } from "./Toast"
 import { EqImg } from "@/EqImage"
 import {
   fetchAudits, startAudit, fetchAudit, saveAudit, finishAudit, cancelAudit,
@@ -199,7 +201,7 @@ export function AuditTab({ subjects }: { subjects: Subject[] }) {
       </div>
       <div className={`${card} overflow-hidden`}>
         <div className="px-5 py-4 border-b border-gray-100"><h2 className="font-bold text-gray-900">Các đợt kiểm kê</h2></div>
-        {list === null ? <p className="p-6 text-sm text-gray-500">Đang tải…</p> : list.length === 0 ? <p className="p-8 text-center text-sm text-gray-500">Chưa có đợt kiểm kê nào</p> : (
+        {list === null ? <LoadingSkeleton /> : list.length === 0 ? <EmptyState title="Chưa có đợt kiểm kê nào" hint="Tạo đợt kiểm kê mới để đối chiếu số lượng thiết bị thực tế." action={<button onClick={start} disabled={busy} className={btnPrimary}>Bắt đầu kiểm kê</button>} /> : (
           <ul className="divide-y divide-gray-50">
             {list.map((a) => (
               <li key={a.id} className="px-5 py-3 flex flex-wrap items-center justify-between gap-2">

@@ -156,7 +156,7 @@ export function MyProposals({ subjects }: { subjects: Subject[] }) {
           <li key={p.id} className="py-2.5 flex flex-wrap items-start justify-between gap-2 text-sm">
             <div className="min-w-0"><div className="font-medium text-gray-900">{p.items.map((x) => `${x.name} ×${x.quantity}`).join(", ")}</div>
               <div className="text-xs text-gray-500">{fmt(p.createdAt)} · {money(p.total)}{p.decisionNote ? ` · BGH: ${p.decisionNote}` : ""}</div></div>
-            <GenericStatusBadge status={p.status} />
+            <GenericStatusBadge status={p.status} tone={p.status === "Đã duyệt" ? "blue" : undefined} />
           </li>
         ))}</ul>
       )}

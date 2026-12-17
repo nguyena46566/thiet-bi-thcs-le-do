@@ -1034,7 +1034,7 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
         {tab === "maintenance" && <MaintenanceTab subjects={SUBJECTS} />}
         {tab === "reports" && <ReportsTab />}
         {tab === "year-end" && <YearEndReportTab />}
-        {returning && <ReturnDialog record={returning} subjects={SUBJECTS} onClose={() => setReturning(null)} onDone={() => { setReturning(null); loadData(); loadNotifs() }} />}
+        {returning && <ReturnDialog record={returning} subjects={SUBJECTS} onClose={() => setReturning(null)} onDone={() => { setReturning(null); showToast("Đã xác nhận trả thiết bị"); loadData(); loadNotifs() }} />}
 
         {tab === "notifications" && (
           <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
