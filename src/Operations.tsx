@@ -5,7 +5,7 @@ import {
   fetchAudits, startAudit, fetchAudit, saveAudit, finishAudit, cancelAudit,
   fetchInventory, fetchMaintenance, createMaintenance, completeMaintenance, fetchReport, fetchEquipmentDetail,
   fetchDisposals, createDisposal, decideDisposal, fetchCapabilities, type Capabilities, reportIssue, fetchIssues, fetchMyIssues, resolveIssue, type EquipmentIssue, fetchRecords, fetchNotifications, fetchLossReports, confirmLoss, rejectLoss, fetchRooms, fetchRoomLog,
-  fetchEquipmentHistory, verifyLoss, fetchAlerts, fetchChanges, type EquipmentHistory,
+  fetchEquipmentHistory, verifyLoss, fetchAlerts, fetchChanges, fetchYearEndReport, type EquipmentHistory, type YearEndReport,
   type Audit, type AuditItem, type Equipment, type Maintenance, type Report, type BorrowDraft, type Disposal, type BorrowRecord, type Notification, type LossReport, type Room,
 } from "@/api"
 import type { Subject } from "./Inventory"
@@ -497,6 +497,155 @@ export async function printQrLabels(items: Equipment[], subjects: Subject[]) {
 // TRANG CHI TIẾT THIẾT BỊ (mở khi quét QR)
 // ===================================================================
 type Detail = Awaited<ReturnType<typeof fetchEquipmentDetail>>
+export function YearEndReportTab() {
+  const [sy, setSy] = useState("")
+  const [d, setD] = useState<YearEndReport | null>(null)
+  const [error, setError] = useState("")
+  const load = useCallback(() => {
+    setError("")
+    fetchYearEndReport(sy || undefined).then(setD).catch((e) => setError(e.message))
+  }, [sy])
+  useEffect(() => { load() }, [load])
+
+  const exportAll = () => {
+    if (!d) return
+    const sheets: { name: string; rows: Record<string, unknown>[] }[] = []
+    if (d.equipment) {
+      sheets.push({
+        name: "Thiết bị theo môn",
+        rows: [
+          ...d.equipment.bySubject.map((x) => ({
+            "Môn": x.name, "Số loại": x.types, "Tốt": x.good, "Hỏng": x.broken, "Đang sửa": x.repair,
+            "Đang cho mượn": x.lent, "Mất (đã XN)": x.lostConfirmed, "Chờ XN mất": x.lostPending,
+            "Đã thanh lý": x.disposed, "Giá trị còn lại": x.remainingValue,
+          })),
+          {
+            "Môn": "Tổng cộng", "Số loại": d.equipment.totals.types, "Tốt": d.equipment.totals.good, "Hỏng": d.equipment.totals.broken,
+            "Đang sửa": d.equipment.totals.repair, "Đang cho mượn": d.equipment.totals.lent, "Mất (đã XN)": d.equipment.totals.lostConfirmed,
+            "Chờ XN mất": d.equipment.totals.lostPending, "Đã thanh lý": d.equipment.totals.disposed, "Giá trị còn lại": d.equipment.totals.remainingValue,
+          },
+        ],
+      })
+    }
+    sheets.push({
+      name: "Sách thư viện",
+      rows: [
+        ...d.books.byKind.map((x) => ({
+          "Loại": `${x.kind} – ${x.name}`, "Đầu sách": x.titles, "Trên giá": x.onShelf, "Chưa xếp giá": x.unshelved,
+          "Đang mượn": x.onLoan, "Hỏng": x.damaged, "Mất": x.lost, "Thanh lý": x.weeded, "Còn lưu hành": x.live,
+        })),
+        {
+          "Loại": "Tổng cộng", "Đầu sách": d.books.totals.titles, "Trên giá": d.books.totals.onShelf, "Chưa xếp giá": d.books.totals.unshelved,
+          "Đang mượn": d.books.totals.onLoan, "Hỏng": d.books.totals.damaged, "Mất": d.books.totals.lost, "Thanh lý": d.books.totals.weeded, "Còn lưu hành": d.books.totals.live,
+        },
+      ],
+    })
+    if (!d.librarianOnly) {
+      sheets.push({
+        name: "Kiểm kê",
+        rows: d.latestAudit ? [{ "Đợt kiểm kê": d.latestAudit.title, "Ngày": d.latestAudit.finishedAt.slice(0, 10), "Phạm vi": d.latestAudit.scope, "Thiếu": d.latestAudit.missing, "Thừa": d.latestAudit.surplus }] : [{ "Trạng thái": "Chưa kiểm kê trong năm học này" }],
+      })
+      if (d.minlist) {
+        sheets.push({
+          name: "TT38",
+          rows: [{ "Đủ": d.minlist.enough, "Thiếu": d.minlist.shortage, "Chưa có": d.minlist.none, "Khác": d.minlist.other, "Tổng": d.minlist.total }],
+        })
+      }
+    }
+    exportExcel(`Bao-cao-cuoi-nam-${d.schoolYear}.xlsx`, sheets)
+  }
+
+  const printReport = () => {
+    if (!d) return
+    const todayStr = new Date().toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })
+    const eqHtml = d.equipment ? `<h3>1. Thiết bị dạy học theo môn</h3><table><thead><tr><th>Môn</th><th>Loại</th><th>Tốt</th><th>Hỏng</th><th>Sửa</th><th>Cho mượn</th><th>Mất</th><th>Chờ XN</th><th>Thanh lý</th><th>Giá trị còn lại</th></tr></thead><tbody>${d.equipment.bySubject.map((x) => `<tr><td>${esc(x.name)}</td><td class="r">${x.types}</td><td class="r">${x.good}</td><td class="r">${x.broken}</td><td class="r">${x.repair}</td><td class="r">${x.lent}</td><td class="r">${x.lostConfirmed}</td><td class="r">${x.lostPending}</td><td class="r">${x.disposed}</td><td class="r">${esc(money(x.remainingValue))}</td></tr>`).join("")}<tr class="tot"><td>Tổng cộng</td><td class="r">${d.equipment.totals.types}</td><td class="r">${d.equipment.totals.good}</td><td class="r">${d.equipment.totals.broken}</td><td class="r">${d.equipment.totals.repair}</td><td class="r">${d.equipment.totals.lent}</td><td class="r">${d.equipment.totals.lostConfirmed}</td><td class="r">${d.equipment.totals.lostPending}</td><td class="r">${d.equipment.totals.disposed}</td><td class="r">${esc(money(d.equipment.totals.remainingValue))}</td></tr></tbody></table>` : ""
+    const bkHtml = `<h3>${d.equipment ? "2. " : "1. "}Thư viện theo loại sách</h3><table><thead><tr><th>Loại</th><th>Đầu sách</th><th>Trên giá</th><th>Chưa xếp</th><th>Đang mượn</th><th>Hỏng</th><th>Mất</th><th>Thanh lý</th><th>Còn lưu hành</th></tr></thead><tbody>${d.books.byKind.map((x) => `<tr><td>${esc(x.kind)} – ${esc(x.name)}</td><td class="r">${x.titles}</td><td class="r">${x.onShelf}</td><td class="r">${x.unshelved}</td><td class="r">${x.onLoan}</td><td class="r">${x.damaged}</td><td class="r">${x.lost}</td><td class="r">${x.weeded}</td><td class="r">${x.live}</td></tr>`).join("")}<tr class="tot"><td>Tổng cộng</td><td class="r">${d.books.totals.titles}</td><td class="r">${d.books.totals.onShelf}</td><td class="r">${d.books.totals.unshelved}</td><td class="r">${d.books.totals.onLoan}</td><td class="r">${d.books.totals.damaged}</td><td class="r">${d.books.totals.lost}</td><td class="r">${d.books.totals.weeded}</td><td class="r">${d.books.totals.live}</td></tr></tbody></table><p>Bạn đọc: <strong>${d.books.readers.students}</strong> học sinh, <strong>${d.books.readers.teachers}</strong> giáo viên · Lượt mượn trong năm: <strong>${d.books.loansInYear}</strong></p>`
+    const audHtml = d.librarianOnly ? "" : `<h3>3. Kiểm kê cuối năm</h3>${d.latestAudit ? `<p>${esc(d.latestAudit.title)} · Ngày ${esc(d.latestAudit.finishedAt.slice(0, 10))} · Phạm vi: ${esc(d.latestAudit.scope)} · Thiếu: <strong>${d.latestAudit.missing}</strong> · Thừa: <strong>${d.latestAudit.surplus}</strong></p>` : `<p>Chưa kiểm kê trong năm học này</p>`}`
+    const mlHtml = !d.librarianOnly && d.minlist ? `<h3>4. Danh mục tối thiểu TT38</h3><p>Đủ: <strong>${d.minlist.enough}</strong> · Thiếu: <strong>${d.minlist.shortage}</strong> · Chưa có: <strong>${d.minlist.none}</strong> · Khác: <strong>${d.minlist.other}</strong></p>` : ""
+    const w = window.open("", "_blank")
+    if (!w) return
+    w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Báo cáo cuối năm ${esc(d.schoolYear)}</title><style>@page{size:A4 portrait;margin:14mm}body{font-family:'Times New Roman',serif;font-size:12px;color:#111}h2{text-align:center;margin:4px 0}h3{margin:14px 0 6px}table{width:100%;border-collapse:collapse;margin-bottom:8px}th,td{border:1px solid #888;padding:4px 6px;text-align:left}th{background:#f3f4f6}.r{text-align:right;font-variant-numeric:tabular-nums}.tot td{font-weight:bold;background:#f9fafb}.sig{display:flex;justify-content:space-between;margin-top:28px;text-align:center}.sig div{width:42%}</style></head><body><div><strong>TRƯỜNG THCS LÊ ĐỘ</strong></div><h2>BÁO CÁO TỔNG KẾT THIẾT BỊ &amp; THƯ VIỆN NĂM HỌC ${esc(d.schoolYear)}</h2><p style="text-align:center;margin:0 0 12px">Ngày lập: ${esc(todayStr)}</p>${eqHtml}${bkHtml}${audHtml}${mlHtml}<div class="sig"><div><strong>Người lập biểu</strong><br><br><br><br>(Ký, ghi rõ họ tên)</div><div><strong>Hiệu trưởng</strong><br><br><br><br>(Ký, đóng dấu)</div></div></body></html>`)
+    w.document.close()
+    w.print()
+  }
+
+  return (
+    <div className="space-y-4">
+      <Err msg={error} />
+      <div className="flex flex-wrap items-center gap-2">
+        <select aria-label="Năm học" className={fieldBase} value={sy} onChange={(e) => setSy(e.target.value)}>
+          <option value="">Năm học hiện tại{d ? ` (${d.schoolYear})` : ""}</option>
+          {["2024-2025", "2025-2026", "2026-2027"].map((y) => <option key={y} value={y}>{y}</option>)}
+        </select>
+        {d && (
+          <div className="ml-auto flex gap-2">
+            <button type="button" onClick={exportAll} className={btnGhost}>Xuất Excel</button>
+            <button type="button" onClick={printReport} className={btnPrimary}>In</button>
+          </div>
+        )}
+      </div>
+      {!d ? <p className="text-sm text-gray-500">Đang tải…</p> : (
+        <div className="space-y-4">
+          {d.equipment && (
+            <section className={`${card} overflow-hidden`}>
+              <div className="px-5 py-3.5 border-b border-gray-100"><h2 className="font-bold text-gray-900">1. Thiết bị dạy học theo môn</h2></div>
+              <div className="overflow-x-auto"><table className="w-full text-sm">
+                <thead><tr className="bg-gray-50"><th className={th}>Môn</th>{["Loại", "Tốt", "Hỏng", "Đang sửa", "Cho mượn", "Mất", "Chờ XN", "Thanh lý", "Giá trị còn lại"].map((h) => <th key={h} className={`${th} text-right`}>{h}</th>)}</tr></thead>
+                <tbody className="divide-y divide-gray-50">
+                  {d.equipment.bySubject.map((x) => (
+                    <tr key={x.subjectId}><td className="px-3 py-2 font-medium">{x.name}</td><td className="px-3 py-2 text-right tabular-nums">{x.types}</td><td className="px-3 py-2 text-right tabular-nums text-emerald-700">{x.good}</td><td className="px-3 py-2 text-right tabular-nums">{x.broken}</td><td className="px-3 py-2 text-right tabular-nums">{x.repair}</td><td className="px-3 py-2 text-right tabular-nums">{x.lent}</td><td className="px-3 py-2 text-right tabular-nums">{x.lostConfirmed}</td><td className="px-3 py-2 text-right tabular-nums">{x.lostPending}</td><td className="px-3 py-2 text-right tabular-nums">{x.disposed}</td><td className="px-3 py-2 text-right tabular-nums whitespace-nowrap" title={money(x.remainingValue)}>{money(x.remainingValue)}</td></tr>
+                  ))}
+                  <tr className="bg-gray-50 font-bold"><td className="px-3 py-2">Tổng cộng</td><td className="px-3 py-2 text-right tabular-nums">{d.equipment.totals.types}</td><td className="px-3 py-2 text-right tabular-nums text-emerald-700">{d.equipment.totals.good}</td><td className="px-3 py-2 text-right tabular-nums">{d.equipment.totals.broken}</td><td className="px-3 py-2 text-right tabular-nums">{d.equipment.totals.repair}</td><td className="px-3 py-2 text-right tabular-nums">{d.equipment.totals.lent}</td><td className="px-3 py-2 text-right tabular-nums">{d.equipment.totals.lostConfirmed}</td><td className="px-3 py-2 text-right tabular-nums">{d.equipment.totals.lostPending}</td><td className="px-3 py-2 text-right tabular-nums">{d.equipment.totals.disposed}</td><td className="px-3 py-2 text-right tabular-nums whitespace-nowrap">{money(d.equipment.totals.remainingValue)}</td></tr>
+                </tbody>
+              </table></div>
+            </section>
+          )}
+          <section className={`${card} overflow-hidden`}>
+            <div className="px-5 py-3.5 border-b border-gray-100 flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-bold text-gray-900">{d.equipment ? "2. " : "1. "}Thư viện theo loại sách</h2>
+              <span className="text-xs text-gray-600">Bạn đọc: <strong>{d.books.readers.students}</strong> HS · <strong>{d.books.readers.teachers}</strong> GV · Lượt mượn: <strong>{d.books.loansInYear}</strong></span>
+            </div>
+            <div className="overflow-x-auto"><table className="w-full text-sm">
+              <thead><tr className="bg-gray-50"><th className={th}>Loại sách</th>{["Đầu sách", "Trên giá", "Chưa xếp giá", "Đang mượn", "Hỏng", "Mất", "Thanh lý", "Còn lưu hành"].map((h) => <th key={h} className={`${th} text-right`}>{h}</th>)}</tr></thead>
+              <tbody className="divide-y divide-gray-50">
+                {d.books.byKind.map((x) => (
+                  <tr key={x.kind}><td className="px-3 py-2 font-medium">{x.kind} – {x.name}</td><td className="px-3 py-2 text-right tabular-nums">{x.titles}</td><td className="px-3 py-2 text-right tabular-nums">{x.onShelf}</td><td className="px-3 py-2 text-right tabular-nums">{x.unshelved}</td><td className="px-3 py-2 text-right tabular-nums">{x.onLoan}</td><td className="px-3 py-2 text-right tabular-nums">{x.damaged}</td><td className="px-3 py-2 text-right tabular-nums">{x.lost}</td><td className="px-3 py-2 text-right tabular-nums">{x.weeded}</td><td className="px-3 py-2 text-right tabular-nums font-semibold text-[#1a3670]">{x.live}</td></tr>
+                ))}
+                <tr className="bg-gray-50 font-bold"><td className="px-3 py-2">Tổng cộng</td><td className="px-3 py-2 text-right tabular-nums">{d.books.totals.titles}</td><td className="px-3 py-2 text-right tabular-nums">{d.books.totals.onShelf}</td><td className="px-3 py-2 text-right tabular-nums">{d.books.totals.unshelved}</td><td className="px-3 py-2 text-right tabular-nums">{d.books.totals.onLoan}</td><td className="px-3 py-2 text-right tabular-nums">{d.books.totals.damaged}</td><td className="px-3 py-2 text-right tabular-nums">{d.books.totals.lost}</td><td className="px-3 py-2 text-right tabular-nums">{d.books.totals.weeded}</td><td className="px-3 py-2 text-right tabular-nums text-[#1a3670]">{d.books.totals.live}</td></tr>
+              </tbody>
+            </table></div>
+          </section>
+          {!d.librarianOnly && (
+            <div className="grid md:grid-cols-2 gap-4">
+              <section className={`${card} p-5`}>
+                <h2 className="font-bold text-gray-900 mb-2">3. Kiểm kê cuối năm</h2>
+                {d.latestAudit ? (
+                  <div className="text-sm text-gray-700 space-y-1">
+                    <div className="font-medium text-gray-900">{d.latestAudit.title}</div>
+                    <div className="text-xs text-gray-500">Ngày hoàn tất: {d.latestAudit.finishedAt.slice(0, 10)} · Phạm vi: {d.latestAudit.scope}</div>
+                    <div className="pt-1 flex gap-4 text-xs"><span>Thiếu: <strong className="text-rose-600">{d.latestAudit.missing}</strong></span><span>Thừa: <strong className="text-emerald-700">{d.latestAudit.surplus}</strong></span></div>
+                  </div>
+                ) : <p className="text-sm text-gray-500">Chưa kiểm kê trong năm học này</p>}
+              </section>
+              {d.minlist && (
+                <section className={`${card} p-5`}>
+                  <h2 className="font-bold text-gray-900 mb-2">4. Danh mục tối thiểu TT38</h2>
+                  <div className="grid grid-cols-3 gap-2 text-center">
+                    <div className="rounded-xl bg-emerald-50 p-2.5"><div className="text-lg font-bold tabular-nums text-emerald-700">{d.minlist.enough}</div><div className="text-xs text-emerald-800">Đủ</div></div>
+                    <div className="rounded-xl bg-amber-50 p-2.5"><div className="text-lg font-bold tabular-nums text-amber-700">{d.minlist.shortage}</div><div className="text-xs text-amber-800">Thiếu</div></div>
+                    <div className="rounded-xl bg-rose-50 p-2.5"><div className="text-lg font-bold tabular-nums text-rose-700">{d.minlist.none}</div><div className="text-xs text-rose-800">Chưa có</div></div>
+                  </div>
+                  <div className="text-xs text-gray-500 mt-2">Khác: {d.minlist.other} (Không áp dụng / Chưa liên kết / Chưa khai báo)</div>
+                </section>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
 export function EquipmentPage({ id, isAdmin, loggedIn, login, onBorrow, goHome }: { id: string; isAdmin: boolean; loggedIn: boolean; login: () => void; onBorrow: (d: BorrowDraft) => void; goHome: () => void }) {
   const [d, setD] = useState<Detail | null>(null)
   const [error, setError] = useState("")

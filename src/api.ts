@@ -392,6 +392,25 @@ export interface ProposalItem { name: string; subjectId: string; equipmentId?: s
 export interface Proposal { id: string; status: "Chờ duyệt" | "Đã duyệt" | "Từ chối" | "Đã mua"; items: ProposalItem[]; total: number; purpose: string; userId: string; userName: string; createdAt: string; decisionNote?: string; decidedBy?: string; purchaseNote?: string; headReviews?: HeadReview[] }
 export interface HeadReview { group: string; by: string; opinion: "Đồng ý" | "Không đồng ý"; note: string; at: string }
 export const fetchProposals = (mine = false) => call<{ proposals: Proposal[]; canDecide: boolean }>("GET", `/api/proposals${mine ? "?mine=1" : ""}`);
+export interface ProposalSuggestion { source: string; sources?: string[]; mon?: string; name: string; subjectId: string; equipmentId: string | null; quantity: number; estPrice: number; reason: string }
+export const fetchProposalSuggestions = () => call<ProposalSuggestion[]>("GET", "/api/proposals/suggest");
+export interface YearEndReport {
+  schoolYear: string;
+  librarianOnly: boolean;
+  equipment?: {
+    bySubject: { subjectId: string; name: string; types: number; good: number; broken: number; repair: number; lent: number; lostConfirmed: number; lostPending: number; disposed: number; remainingValue: number }[];
+    totals: { types: number; good: number; broken: number; repair: number; lent: number; lostConfirmed: number; lostPending: number; disposed: number; remainingValue: number };
+  };
+  books: {
+    byKind: { kind: string; name: string; titles: number; onShelf: number; unshelved: number; onLoan: number; damaged: number; lost: number; weeded: number; live: number }[];
+    totals: { titles: number; onShelf: number; unshelved: number; onLoan: number; damaged: number; lost: number; weeded: number; live: number };
+    readers: { students: number; teachers: number };
+    loansInYear: number;
+  };
+  latestAudit?: { id: string; title: string; finishedAt: string; scope: string; missing: number; surplus: number } | null;
+  minlist?: { enough: number; shortage: number; none: number; other: number; total: number };
+}
+export const fetchYearEndReport = (schoolYear?: string) => call<YearEndReport>("GET", `/api/reports/year-end${schoolYear ? `?schoolYear=${encodeURIComponent(schoolYear)}` : ""}`);
 export const createProposal = (b: { purpose: string; items: ProposalItem[] }) => call<Proposal>("POST", "/api/proposals", b);
 export const decideProposal = (id: string, approve: boolean, note: string) => call<Proposal>("POST", `/api/proposals/${encodeURIComponent(id)}/decide`, { approve, note });
 export const markProposalPurchased = (id: string, note: string) => call<Proposal>("POST", `/api/proposals/${encodeURIComponent(id)}/purchased`, { note });

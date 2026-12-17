@@ -2,7 +2,7 @@ import { Fragment, useState, useEffect, useCallback, useRef } from "react"
 import logoImg from "@/imports/Logo.jpg"
 import { AuthProvider, useAuth } from "@/AuthContext"
 import { InventoryTab, PurchasesTab, PointsTab, ReturnDialog, MyPointsCard } from "./Inventory"
-import { AuditTab, MaintenanceTab, ReportsTab, EquipmentPage, Dashboard, DisposalTab, BooksTab, LossTab, isOverduePending } from "./Operations"
+import { AuditTab, MaintenanceTab, ReportsTab, YearEndReportTab, EquipmentPage, Dashboard, DisposalTab, BooksTab, LossTab, isOverduePending } from "./Operations"
 import { RoomsTab, ProposalsTab, MyProposals } from "./School"
 import { MinlistTab } from "./Minlist"
 import { ChemicalsTab, PlansTab, DecisionsTab } from "./Planning"
@@ -680,6 +680,7 @@ const ADMIN_MENU: { group: string; items: { id: string; label: string; tab: stri
   { group: "Giáo viên", items: [{ id: "thi-dua", label: "Điểm thi đua", tab: "points" }] },
   { group: "Báo cáo", items: [
     { id: "bao-cao", label: "Báo cáo tổng hợp", tab: "reports" },
+    { id: "cuoi-nam", label: "Báo cáo cuối năm", tab: "year-end" },
     { id: "so-sach", label: "Sổ sách, biểu mẫu", tab: "books" },
     { id: "minh-chung", label: "Minh chứng kiểm định", tab: "evidence" },
     { id: "du-lieu-nganh", label: "Xuất dữ liệu CSDL ngành", tab: "csdl" },
@@ -721,6 +722,7 @@ const PRINCIPAL_ITEMS = ["tong-quan", "muon-tra", "xac-nhan-mat", "de-xuat", "gh
  */
 function menuAllowed(user: ReturnType<typeof useAuth>["user"], group: string, id: string) {
   if (!user) return false
+  if (id === "cuoi-nam" && (user.isEquipment || user.isLibrarian || user.isPrincipal || user.isSysadmin)) return true
   if (user.isEquipment && !SYSTEM_ITEMS.includes(id)) return true
   if (user.isLibrarian && (group === "Thư viện" || id === "khach-vang-lai")) return true
   if (user.isPrincipal && PRINCIPAL_ITEMS.includes(id)) return true
@@ -1029,6 +1031,7 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
         {tab === "audit" && <AuditTab subjects={SUBJECTS} />}
         {tab === "maintenance" && <MaintenanceTab subjects={SUBJECTS} />}
         {tab === "reports" && <ReportsTab />}
+        {tab === "year-end" && <YearEndReportTab />}
         {returning && <ReturnDialog record={returning} subjects={SUBJECTS} onClose={() => setReturning(null)} onDone={() => { setReturning(null); loadData(); loadNotifs() }} />}
 
         {tab === "notifications" && (

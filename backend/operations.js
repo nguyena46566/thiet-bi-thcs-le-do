@@ -13,6 +13,8 @@ import { serial, applyDelta, refreshCache, withDerived, equipmentCol, purchaseCo
 import { principalConfigured, canDecide } from "./auth.js";
 import notifications from "./notifications.js";
 import { sendReminderEmail } from "./mailer.js";
+import { compare } from "./minlist.js";
+import { BOOK_KINDS } from "./library.js";
 
 const auditCol = () => db.collection("audits");
 const maintCol = () => db.collection("maintenance");
@@ -673,6 +675,195 @@ export function registerOperationRoutes(app, { requireAuth, requireAdmin, wrap }
     await propCol().insert(doc);
     await notifications.createNotification({ type: "system", title: "Đề xuất mua sắm mới", message: `${u.name} đề xuất ${items.length} thiết bị (dự kiến ${doc.total.toLocaleString("vi-VN")} đ)`, userId: u.id, userName: u.name });
     res.status(201).json(doc);
+  }));
+
+  app.get("/api/proposals/suggest", requireAdmin, wrap(async (req, res) => {
+    const inv = await equipmentCol().all();
+    const byId = new Map(inv.map((e) => [e.id, e]));
+    const validSubj = new Set(SUBJECTS.map((s) => s.id));
+    const mapMon = (mon) => {
+      const m = String(mon || "").trim().replace(/\s+/g, " ").toLowerCase();
+      if (m === "toán") return "toan-hoc";
+      if (m === "ngữ văn" || m === "giáo dục công dân") return "ngu-van-gdcd";
+      if (m === "ngoại ngữ" || m === "tiếng anh") return "tieng-anh";
+      if (m === "lịch sử và địa lí") return "lich-su-dia-li";
+      if (m === "công nghệ") return "cong-nghe";
+      if (m === "giáo dục thể chất") return "gdtc";
+      return "";
+    };
+    const raw = [];
+    // 1 & 2. TT38 Thiếu / Chưa có
+    const mlItems = await db.collection("minlist").all();
+    const mlSet = (await db.collection("settings").get("school")) || {};
+    for (const row of compare(mlItems, mlSet, inv)) {
+      if (row.status !== "Thiếu" && row.status !== "Chưa có") continue;
+      const eqId = row.linkedEquipmentIds?.[0] || null;
+      const eq = eqId ? byId.get(eqId) : null;
+      const subj = (eq?.subjectId && validSubj.has(eq.subjectId)) ? eq.subjectId
+        : (row.siteSubjectId && validSubj.has(row.siteSubjectId)) ? row.siteSubjectId
+        : mapMon(row.mon);
+      raw.push({
+        source: row.status === "Thiếu" ? "TT38 thiếu" : "TT38 chưa có",
+        mon: row.mon || "",
+        name: row.name,
+        subjectId: subj,
+        equipmentId: eq ? eq.id : null,
+        quantity: Math.max(1, Math.ceil(Number(row.missing) || 1)),
+        estPrice: Number(eq?.unitPrice) || 0,
+        reason: `TT38 – ${row.mon}: cần ${row.required}, có ${row.have}, thiếu ${row.missing}`,
+      });
+    }
+    // 3. Hỏng chưa sửa
+    const inMaint = new Set((await maintCol().all()).filter((m) => m.status === "Đang thực hiện").map((m) => m.equipmentId));
+    for (const eq of inv) {
+      if ((eq.qtyBroken || 0) > 0 && !inMaint.has(eq.id)) {
+        raw.push({
+          source: "Hỏng chưa sửa",
+          mon: "",
+          name: eq.name,
+          subjectId: validSubj.has(eq.subjectId) ? eq.subjectId : "",
+          equipmentId: eq.id,
+          quantity: eq.qtyBroken,
+          estPrice: Number(eq.unitPrice) || 0,
+          reason: "Thay thế thiết bị hỏng",
+        });
+      }
+    }
+    // 4. Kiểm kê thiếu đã xác nhận mất
+    const audits = (await auditCol().all()).filter((a) => a.status === "Hoàn tất").sort((a, b) => (b.finishedAt || "").localeCompare(a.finishedAt || ""));
+    if (audits.length) {
+      const lossMap = new Map((await lossCol().all()).map((l) => [l.id, l]));
+      for (const it of audits[0].items || []) {
+        if ((it.diff || 0) < 0 && it.lossReportId && lossMap.get(it.lossReportId)?.status === "Đã xác nhận mất") {
+          const eq = byId.get(it.equipmentId);
+          raw.push({
+            source: "Kiểm kê thiếu",
+            mon: "",
+            name: eq?.name || it.name,
+            subjectId: (eq?.subjectId && validSubj.has(eq.subjectId)) ? eq.subjectId : "",
+            equipmentId: eq ? eq.id : null,
+            quantity: Math.abs(it.diff),
+            estPrice: Number(eq?.unitPrice) || 0,
+            reason: `Kiểm kê thiếu (${audits[0].title})`,
+          });
+        }
+      }
+    }
+    // Gộp trùng theo equipmentId (hoặc tên nếu chưa liên kết)
+    const merged = new Map();
+    for (const r of raw) {
+      const k = r.equipmentId ? `id:${r.equipmentId}` : `name:${String(r.name || "").trim().toLowerCase()}`;
+      const cur = merged.get(k);
+      if (!cur) {
+        merged.set(k, { ...r, sources: [r.source], reasons: [r.reason] });
+      } else {
+        cur.quantity = Math.max(cur.quantity, r.quantity);
+        if (!cur.estPrice && r.estPrice) cur.estPrice = r.estPrice;
+        if (!cur.subjectId && r.subjectId) cur.subjectId = r.subjectId;
+        if (!cur.mon && r.mon) cur.mon = r.mon;
+        if (!cur.sources.includes(r.source)) cur.sources.push(r.source);
+        if (!cur.reasons.includes(r.reason)) cur.reasons.push(r.reason);
+      }
+    }
+    res.json([...merged.values()].map(({ sources, reasons, ...x }) => ({ ...x, source: sources[0], sources, reason: reasons.join("; ").slice(0, 300) })));
+  }));
+
+  app.get("/api/reports/year-end", requireAuth, wrap(async (req, res) => {
+    const u = req.session.user;
+    if (!u.isEquipment && !u.isLibrarian && !u.isPrincipal && !u.isSysadmin) {
+      return res.status(403).json({ error: "Không có quyền xem báo cáo cuối năm" });
+    }
+    const sy = String(req.query.schoolYear || schoolYearOf());
+    const y0 = Number(sy.split("-")[0]) || new Date().getFullYear();
+    const inSy = (d) => d && d >= `${y0}-09-01` && d <= `${y0 + 1}-08-31`;
+    const librarianOnly = !!(u.isLibrarian && !u.isEquipment && !u.isPrincipal && !u.isSysadmin);
+
+    const [rs, ls, cs, ts] = await Promise.all([
+      db.collection("readers").all(),
+      db.collection("bookloans").all(),
+      db.collection("bookcopies").all(),
+      db.collection("booktitles").all(),
+    ]);
+    const yl = ls.filter((l) => inSy(l.loanDate));
+    const booksByKind = Object.keys(BOOK_KINDS).map((k) => {
+      const kc = cs.filter((c) => c.code.startsWith(`${k}-`));
+      const onShelf = kc.filter((c) => c.status === "Trên giá").length;
+      const unshelved = kc.filter((c) => c.status === "Chưa xếp giá").length;
+      const onLoan = kc.filter((c) => c.status === "Đang mượn").length;
+      const damaged = kc.filter((c) => c.status === "Hỏng").length;
+      const lost = kc.filter((c) => c.status === "Mất").length;
+      const weeded = kc.filter((c) => c.status === "Thanh lý").length;
+      return {
+        kind: k,
+        name: BOOK_KINDS[k],
+        titles: ts.filter((t) => t.kind === k).length,
+        onShelf,
+        unshelved,
+        onLoan,
+        damaged,
+        lost,
+        weeded,
+        live: onShelf + unshelved + onLoan + damaged,
+      };
+    });
+    const bookTotals = booksByKind.reduce((a, b) => ({
+      titles: a.titles + b.titles, onShelf: a.onShelf + b.onShelf, unshelved: a.unshelved + b.unshelved,
+      onLoan: a.onLoan + b.onLoan, damaged: a.damaged + b.damaged, lost: a.lost + b.lost, weeded: a.weeded + b.weeded, live: a.live + b.live,
+    }), { titles: 0, onShelf: 0, unshelved: 0, onLoan: 0, damaged: 0, lost: 0, weeded: 0, live: 0 });
+    const books = {
+      byKind: booksByKind,
+      totals: bookTotals,
+      readers: {
+        students: rs.filter((r) => r.type === "Học sinh" && r.lifecycleStatus !== "Ra trường").length,
+        teachers: rs.filter((r) => r.type === "Giáo viên").length,
+      },
+      loansInYear: yl.length,
+    };
+    if (librarianOnly) return res.json({ schoolYear: sy, librarianOnly: true, books });
+
+    const inv = await equipmentCol().all();
+    const lent = await lentOut();
+    const eqBySubj = SUBJECTS.map((s) => {
+      const list = inv.filter((e) => e.subjectId === s.id);
+      return {
+        subjectId: s.id,
+        name: s.name,
+        types: list.length,
+        good: list.reduce((a, e) => a + (e.qtyGood || 0), 0),
+        broken: list.reduce((a, e) => a + (e.qtyBroken || 0), 0),
+        repair: list.reduce((a, e) => a + (e.qtyRepair || 0), 0),
+        lent: list.reduce((a, e) => a + (lent.get(e.id) || 0), 0),
+        lostConfirmed: list.reduce((a, e) => a + (e.qtyLost || 0), 0),
+        lostPending: list.reduce((a, e) => a + (e.qtyLostPending || 0), 0),
+        disposed: list.reduce((a, e) => a + (e.qtyDisposed || 0), 0),
+        remainingValue: list.reduce((a, e) => a + ((e.qtyGood || 0) + (e.qtyBroken || 0) + (e.qtyRepair || 0)) * (e.unitPrice || 0), 0),
+      };
+    });
+    const eqTotals = eqBySubj.reduce((a, x) => ({
+      types: a.types + x.types, good: a.good + x.good, broken: a.broken + x.broken, repair: a.repair + x.repair,
+      lent: a.lent + x.lent, lostConfirmed: a.lostConfirmed + x.lostConfirmed, lostPending: a.lostPending + x.lostPending,
+      disposed: a.disposed + x.disposed, remainingValue: a.remainingValue + x.remainingValue,
+    }), { types: 0, good: 0, broken: 0, repair: 0, lent: 0, lostConfirmed: 0, lostPending: 0, disposed: 0, remainingValue: 0 });
+
+    const audits = (await auditCol().all()).filter((a) => a.status === "Hoàn tất" && inSy(String(a.finishedAt || "").slice(0, 10))).sort((a, b) => (b.finishedAt || "").localeCompare(a.finishedAt || ""));
+    const latestAudit = audits.length ? {
+      id: audits[0].id,
+      title: audits[0].title,
+      finishedAt: audits[0].finishedAt,
+      scope: SUBJECTS.find((s) => s.id === audits[0].subjectId)?.name || "Toàn trường",
+      missing: audits[0].summary?.missing || 0,
+      surplus: audits[0].summary?.surplus || 0,
+    } : null;
+
+    const mlItems = await db.collection("minlist").all();
+    const mlSet = (await db.collection("settings").get("school")) || {};
+    const compared = compare(mlItems, mlSet, inv);
+    const enough = compared.filter((x) => x.status === "Đủ").length;
+    const shortage = compared.filter((x) => x.status === "Thiếu").length;
+    const none = compared.filter((x) => x.status === "Chưa có").length;
+    const minlist = { enough, shortage, none, other: compared.length - enough - shortage - none, total: compared.length };
+
+    res.json({ schoolYear: sy, librarianOnly: false, equipment: { bySubject: eqBySubj, totals: eqTotals }, books, latestAudit, minlist });
   }));
   const decideProposal = async (id, approve, note, user) => {
     const p = await propCol().get(id);

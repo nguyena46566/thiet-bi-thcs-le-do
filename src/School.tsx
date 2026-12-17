@@ -1,12 +1,13 @@
 // Phòng bộ môn và đề xuất mua sắm
 import { useCallback, useEffect, useState } from "react"
 import {
-  fetchRooms, createRoom, updateRoom, deleteRoom, fetchProposals, createProposal, decideProposal, markProposalPurchased,
-  type Room, type Proposal, type ProposalItem,
+  fetchRooms, createRoom, updateRoom, deleteRoom, fetchProposals, fetchProposalSuggestions, createProposal, decideProposal, markProposalPurchased,
+  type Room, type Proposal, type ProposalItem, type ProposalSuggestion,
 } from "@/api"
 import type { Subject } from "./Inventory"
 
 const money = (n: number) => `${(n || 0).toLocaleString("vi-VN")} đ`
+const th = "text-left text-xs font-semibold text-gray-500 uppercase tracking-wider px-2 py-2.5"
 const field = "w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#1a3670]/50 focus:border-[#1a3670] bg-white"
 const label = "block text-xs font-semibold text-gray-600 mb-1"
 const btnPrimary = "px-4 py-2 rounded-lg bg-[#1a3670] hover:bg-[#132d5e] text-white text-sm font-semibold disabled:opacity-50"
@@ -93,9 +94,9 @@ export function RoomsTab({ subjects }: { subjects: Subject[] }) {
 const emptyItem = (): ProposalItem => ({ name: "", subjectId: "", quantity: 1, estPrice: 0, reason: "" })
 
 /** Form giáo viên / tổ trưởng gửi đề xuất + danh sách đề xuất của mình */
-function ProposalForm({ subjects, onCancel, onDone }: { subjects: Subject[]; onCancel: () => void; onDone: () => void }) {
-  const [purpose, setPurpose] = useState("")
-  const [items, setItems] = useState<ProposalItem[]>([emptyItem()])
+function ProposalForm({ subjects, initialItems, initialPurpose = "", onCancel, onDone }: { subjects: Subject[]; initialItems?: ProposalItem[]; initialPurpose?: string; onCancel: () => void; onDone: () => void }) {
+  const [purpose, setPurpose] = useState(initialPurpose)
+  const [items, setItems] = useState<ProposalItem[]>(initialItems?.length ? initialItems : [emptyItem()])
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
   const setItem = (i: number, p: Partial<ProposalItem>) => setItems(items.map((x, j) => (j === i ? { ...x, ...p } : x)))
@@ -157,6 +158,15 @@ export function ProposalsTab({ subjects = [] }: { subjects?: Subject[] }) {
   const [d, setD] = useState<{ proposals: Proposal[]; canDecide: boolean } | null>(null)
   const [filter, setFilter] = useState("Chờ duyệt")
   const [createOpen, setCreateOpen] = useState(false)
+  const [draftItems, setDraftItems] = useState<ProposalItem[] | undefined>(undefined)
+  const [draftPurpose, setDraftPurpose] = useState("")
+  const [sugOpen, setSugOpen] = useState(false)
+  const [sugList, setSugList] = useState<ProposalSuggestion[] | null>(null)
+  const [sugSel, setSugSel] = useState<Record<number, boolean>>({})
+  const [sugQty, setSugQty] = useState<Record<number, number>>({})
+  const [sugSrc, setSugSrc] = useState("")
+  const [sugSubj, setSugSubj] = useState("")
+  const [sugErr, setSugErr] = useState("")
   const [dlg, setDlg] = useState<{ kind: "decide"; p: Proposal; approve: boolean } | { kind: "bought"; p: Proposal } | null>(null)
   const [dlgNote, setDlgNote] = useState("")
   const [dlgBusy, setDlgBusy] = useState(false)
@@ -174,6 +184,16 @@ export function ProposalsTab({ subjects = [] }: { subjects?: Subject[] }) {
     } catch (e) { setDlgErr(e instanceof Error ? e.message : "Lỗi") }
     finally { setDlgBusy(false) }
   }
+  const openSuggest = async () => {
+    setSugOpen(true); setSugErr(""); setSugList(null); setSugSrc(""); setSugSubj("")
+    try {
+      const list = await fetchProposalSuggestions()
+      setSugList(list)
+      const q: Record<number, number> = {}
+      list.forEach((x, i) => { q[i] = x.quantity })
+      setSugQty(q); setSugSel({})
+    } catch (e) { setSugErr(e instanceof Error ? e.message : "Lỗi tải gợi ý"); setSugList([]) }
+  }
   const decide = (p: Proposal, approve: boolean) => { setDlgNote(""); setDlgErr(""); setDlg({ kind: "decide", p, approve }) }
   const bought = (p: Proposal) => { setDlgNote(""); setDlgErr(""); setDlg({ kind: "bought", p }) }
   if (!d) return <p className="text-sm text-gray-500">{error || "Đang tải…"}</p>
@@ -189,15 +209,81 @@ export function ProposalsTab({ subjects = [] }: { subjects?: Subject[] }) {
           </button>
         ))}
         {!createOpen && subjects.length > 0 ? (
-          <div className="ml-auto flex items-center gap-3">
+          <div className="ml-auto flex flex-wrap items-center gap-2">
             <span className="text-sm text-gray-500">Tổng dự kiến: <strong className="text-gray-800">{money(total)}</strong></span>
-            <button type="button" onClick={() => setCreateOpen(true)} className={btnPrimary}>+ Lập đề xuất</button>
+            {!d.canDecide && <button type="button" onClick={openSuggest} className={btnGhost}>Gợi ý từ kiểm kê &amp; TT38</button>}
+            <button type="button" onClick={() => { setDraftItems(undefined); setDraftPurpose(""); setCreateOpen(true) }} className={btnPrimary}>+ Lập đề xuất</button>
           </div>
         ) : (
           <span className="ml-auto text-sm text-gray-500">Tổng dự kiến: <strong className="text-gray-800">{money(total)}</strong></span>
         )}
       </div>
-      {createOpen && <ProposalForm subjects={subjects} onCancel={() => setCreateOpen(false)} onDone={() => { setCreateOpen(false); load() }} />}
+      {createOpen && <ProposalForm subjects={subjects} initialItems={draftItems} initialPurpose={draftPurpose} onCancel={() => { setCreateOpen(false); setDraftItems(undefined) }} onDone={() => { setCreateOpen(false); setDraftItems(undefined); load() }} />}
+      {sugOpen && (() => {
+        const list = sugList || []
+        const subjOpts = [...new Set(list.map((x) => x.mon ? `mon:${x.mon}` : x.subjectId ? `id:${x.subjectId}` : "").filter(Boolean))]
+        const filtered = list.map((x, i) => ({ x, i })).filter(({ x }) => (!sugSrc || (x.sources || [x.source]).includes(sugSrc)) && (!sugSubj || (sugSubj.startsWith("mon:") ? x.mon === sugSubj.slice(4) : x.subjectId === sugSubj.slice(3))))
+        const picked = list.map((x, i) => ({ x, i })).filter(({ i }) => sugSel[i])
+        const estSum = picked.reduce((a, { x, i }) => a + (sugQty[i] || x.quantity) * x.estPrice, 0)
+        return (
+          <div role="dialog" aria-modal="true" aria-labelledby="sug-dlg-title" className="fixed inset-0 z-[60] bg-black/40 backdrop-blur-[2px] flex items-center justify-center p-4" onKeyDown={(e) => { if (e.key === "Escape") setSugOpen(false) }} onClick={(e) => { if (e.target === e.currentTarget) setSugOpen(false) }}>
+            <div className="bg-white rounded-2xl shadow-xl max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden">
+              <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between gap-2">
+                <h3 id="sug-dlg-title" className="text-base font-bold text-gray-900">Gợi ý đề xuất từ kiểm kê &amp; TT38</h3>
+                <button type="button" onClick={() => setSugOpen(false)} aria-label="Đóng" className="min-w-[36px] min-h-[36px] rounded-lg hover:bg-gray-100 text-gray-500">✕</button>
+              </div>
+              <div className="px-5 py-3 border-b border-gray-100 flex flex-wrap gap-2 items-center bg-gray-50">
+                <select aria-label="Lọc theo nguồn" className="border border-gray-200 rounded-lg px-2.5 py-1.5 text-sm bg-white" value={sugSrc} onChange={(e) => setSugSrc(e.target.value)}>
+                  <option value="">Mọi nguồn</option>
+                  {["TT38 thiếu", "TT38 chưa có", "Hỏng chưa sửa", "Kiểm kê thiếu"].map((s) => <option key={s} value={s}>{s}</option>)}
+                </select>
+                <select aria-label="Lọc theo môn" className="border border-gray-200 rounded-lg px-2.5 py-1.5 text-sm bg-white" value={sugSubj} onChange={(e) => setSugSubj(e.target.value)}>
+                  <option value="">Mọi môn</option>
+                  {subjOpts.map((k) => <option key={k} value={k}>{k.startsWith("mon:") ? k.slice(4) : (subjects.find((s) => s.id === k.slice(3))?.name || k.slice(3))}</option>)}
+                </select>
+                <span className="ml-auto text-xs text-gray-600">Đã chọn: <strong>{picked.length}</strong> dòng · Dự kiến: <strong>{money(estSum)}</strong></span>
+              </div>
+              <div className="flex-1 overflow-y-auto p-4">
+                <Err msg={sugErr} />
+                {sugList === null ? <p className="text-sm text-gray-500">Đang tải gợi ý…</p> : filtered.length === 0 ? <p className="text-sm text-gray-500">Không có dòng gợi ý phù hợp.</p> : (
+                  <table className="w-full text-sm">
+                    <thead className="sticky top-0 bg-gray-50"><tr><th className={th}><span className="sr-only">Chọn</span></th><th className={th}>Thiết bị</th><th className={th}>Nguồn &amp; lý do</th><th className={`${th} text-right`}>SL</th><th className={`${th} text-right`}>Đơn giá</th></tr></thead>
+                    <tbody className="divide-y divide-gray-50">
+                      {filtered.map(({ x, i }) => (
+                        <tr key={i}>
+                          <td className="px-2 py-2"><input type="checkbox" aria-label={`Chọn ${x.name}`} checked={!!sugSel[i]} onChange={(e) => setSugSel({ ...sugSel, [i]: e.target.checked })} /></td>
+                          <td className="px-2 py-2 font-medium text-gray-900">{x.name}{x.mon ? <div className="text-xs text-gray-500">{x.mon}</div> : null}</td>
+                          <td className="px-2 py-2 text-xs text-gray-600"><span className="inline-block px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 font-semibold mr-1">{(x.sources || [x.source]).join(", ")}</span>{x.reason}</td>
+                          <td className="px-2 py-2 text-right"><input type="number" min={1} aria-label={`Số lượng ${x.name}`} className="w-20 border border-gray-200 rounded-lg px-2 py-1 text-sm text-right" value={sugQty[i] ?? x.quantity} onChange={(e) => setSugQty({ ...sugQty, [i]: Math.max(1, Math.floor(Number(e.target.value) || 1)) })} /></td>
+                          <td className="px-2 py-2 text-right tabular-nums whitespace-nowrap text-xs">{money(x.estPrice)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+              <div className="px-5 py-3 border-t border-gray-100 flex flex-wrap items-center justify-between gap-2">
+                {picked.length > 30 ? <span className="text-xs text-rose-600 font-medium">Mỗi đề xuất tối đa 30 dòng ({picked.length}/30), hãy bỏ bớt để chia đợt.</span> : <span className="text-xs text-gray-500">Chọn xong sẽ điền sẵn vào form để bạn kiểm tra trước khi gửi.</span>}
+                <div className="flex gap-2">
+                  <button type="button" onClick={() => setSugOpen(false)} className={btnGhost}>Đóng</button>
+                  <button
+                    type="button"
+                    disabled={picked.length === 0 || picked.length > 30}
+                    onClick={() => {
+                      setDraftItems(picked.map(({ x, i }) => ({ name: x.name, subjectId: x.subjectId, equipmentId: x.equipmentId, quantity: sugQty[i] || x.quantity, estPrice: x.estPrice, reason: x.reason })))
+                      setDraftPurpose("Bổ sung thiết bị theo kết quả kiểm kê và danh mục TT38")
+                      setSugOpen(false); setCreateOpen(true)
+                    }}
+                    className={btnPrimary}
+                  >
+                    Đưa vào đề xuất ({picked.length})
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )
+      })()}
       {dlg && (
         <div role="dialog" aria-modal="true" aria-labelledby="prop-dlg-title" className="fixed inset-0 z-[60] bg-black/40 backdrop-blur-[2px] flex items-center justify-center p-4" onKeyDown={(e) => { if (e.key === "Escape" && !dlgBusy) setDlg(null) }} onClick={(e) => { if (e.target === e.currentTarget && !dlgBusy) setDlg(null) }}>
           <div className="bg-white rounded-2xl shadow-xl max-w-md w-full p-5 space-y-3">
