@@ -765,7 +765,11 @@ export function registerOperationRoutes(app, { requireAuth, requireAdmin, wrap }
         if (!cur.reasons.includes(r.reason)) cur.reasons.push(r.reason);
       }
     }
-    res.json([...merged.values()].map(({ sources, reasons, ...x }) => ({ ...x, source: sources[0], sources, reason: reasons.join("; ").slice(0, 300) })));
+    const order = { "Hỏng chưa sửa": 0, "Kiểm kê thiếu": 1, "TT38 thiếu": 2, "TT38 chưa có": 3 };
+    const out = [...merged.values()]
+      .map(({ sources, reasons, ...x }) => ({ ...x, source: sources[0], sources, reason: reasons.join("; ").slice(0, 300) }))
+      .sort((a, b) => (order[a.source] ?? 9) - (order[b.source] ?? 9));
+    res.json(out);
   }));
 
   app.get("/api/reports/year-end", requireAuth, wrap(async (req, res) => {

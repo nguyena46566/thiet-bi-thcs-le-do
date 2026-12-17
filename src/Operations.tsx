@@ -575,7 +575,7 @@ export function YearEndReportTab() {
       <div className="flex flex-wrap items-center gap-2">
         <select aria-label="Năm học" className={fieldBase} value={sy} onChange={(e) => setSy(e.target.value)}>
           <option value="">Năm học hiện tại{d ? ` (${d.schoolYear})` : ""}</option>
-          {["2024-2025", "2025-2026", "2026-2027"].map((y) => <option key={y} value={y}>{y}</option>)}
+          {(() => { const now = new Date(); const y0 = now.getMonth() >= 8 ? now.getFullYear() : now.getFullYear() - 1; return [0, 1, 2, 3].map((i) => `${y0 - i}-${y0 - i + 1}`); })().map((y) => <option key={y} value={y}>{y}</option>)}
         </select>
         {d && (
           <div className="ml-auto flex gap-2">

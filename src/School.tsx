@@ -225,6 +225,7 @@ export function ProposalsTab({ subjects = [] }: { subjects?: Subject[] }) {
         const filtered = list.map((x, i) => ({ x, i })).filter(({ x }) => (!sugSrc || (x.sources || [x.source]).includes(sugSrc)) && (!sugSubj || (sugSubj.startsWith("mon:") ? x.mon === sugSubj.slice(4) : x.subjectId === sugSubj.slice(3))))
         const picked = list.map((x, i) => ({ x, i })).filter(({ i }) => sugSel[i])
         const estSum = picked.reduce((a, { x, i }) => a + (sugQty[i] || x.quantity) * x.estPrice, 0)
+        const noPriceCount = filtered.filter(({ x }) => !x.estPrice).length
         return (
           <div role="dialog" aria-modal="true" aria-labelledby="sug-dlg-title" className="fixed inset-0 z-[60] bg-black/40 backdrop-blur-[2px] flex items-center justify-center p-4" onKeyDown={(e) => { if (e.key === "Escape") setSugOpen(false) }} onClick={(e) => { if (e.target === e.currentTarget) setSugOpen(false) }}>
             <div className="bg-white rounded-2xl shadow-xl max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden">
@@ -255,7 +256,7 @@ export function ProposalsTab({ subjects = [] }: { subjects?: Subject[] }) {
                           <td className="px-2 py-2 font-medium text-gray-900">{x.name}{x.mon ? <div className="text-xs text-gray-500">{x.mon}</div> : null}</td>
                           <td className="px-2 py-2 text-xs text-gray-600"><span className="inline-block px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 font-semibold mr-1">{(x.sources || [x.source]).join(", ")}</span>{x.reason}</td>
                           <td className="px-2 py-2 text-right"><input type="number" min={1} aria-label={`Số lượng ${x.name}`} className="w-20 border border-gray-200 rounded-lg px-2 py-1 text-sm text-right" value={sugQty[i] ?? x.quantity} onChange={(e) => setSugQty({ ...sugQty, [i]: Math.max(1, Math.floor(Number(e.target.value) || 1)) })} /></td>
-                          <td className="px-2 py-2 text-right tabular-nums whitespace-nowrap text-xs">{money(x.estPrice)}</td>
+                          <td className="px-2 py-2 text-right tabular-nums whitespace-nowrap text-xs">{x.estPrice ? money(x.estPrice) : <span className="text-gray-400 italic">chưa có giá</span>}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -263,7 +264,7 @@ export function ProposalsTab({ subjects = [] }: { subjects?: Subject[] }) {
                 )}
               </div>
               <div className="px-5 py-3 border-t border-gray-100 flex flex-wrap items-center justify-between gap-2">
-                {picked.length > 30 ? <span className="text-xs text-rose-600 font-medium">Mỗi đề xuất tối đa 30 dòng ({picked.length}/30), hãy bỏ bớt để chia đợt.</span> : <span className="text-xs text-gray-500">Chọn xong sẽ điền sẵn vào form để bạn kiểm tra trước khi gửi.</span>}
+                {picked.length > 30 ? <span className="text-xs text-rose-600 font-medium">Mỗi đề xuất tối đa 30 dòng ({picked.length}/30), hãy bỏ bớt để chia đợt.</span> : <span className="text-xs text-gray-500">{noPriceCount > 0 ? `${noPriceCount} dòng chưa có giá, cần nhập giá trước khi gửi. ` : ""}Chọn xong sẽ điền sẵn vào form để bạn kiểm tra trước khi gửi.</span>}
                 <div className="flex gap-2">
                   <button type="button" onClick={() => setSugOpen(false)} className={btnGhost}>Đóng</button>
                   <button
