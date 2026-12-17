@@ -179,13 +179,13 @@ export function AuditTab({ subjects }: { subjects: Subject[] }) {
               })}
             </tbody>
           </table>
-          {!done && (
-            <div className="sm:hidden sticky bottom-0 bg-white border-t border-gray-200 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pr-20 flex flex-wrap gap-2">
-              <button onClick={save} disabled={busy} className={btnGhost}>Lưu nháp</button>
-              <button onClick={finish} disabled={busy || counted === 0} className={btnPrimary}>Hoàn tất kiểm kê</button>
-            </div>
-          )}
         </div>
+        {!done && (
+          <div className="sm:hidden sticky bottom-0 bg-white border-t border-gray-200 rounded-xl mt-2 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pr-20 flex flex-wrap gap-2 shadow-sm">
+            <button onClick={save} disabled={busy} className={btnGhost}>Lưu nháp</button>
+            <button onClick={finish} disabled={busy || counted === 0} className={btnPrimary}>Hoàn tất kiểm kê</button>
+          </div>
+        )}
       </div>
     )
   }
