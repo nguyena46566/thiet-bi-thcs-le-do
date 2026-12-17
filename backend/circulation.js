@@ -193,8 +193,8 @@ export function registerCirculationRoutes(app, { requireAuth, wrap }) {
   }));
 
   // ---------- Chuyển năm học cho bạn đọc (lên lớp / ở lại / ra trường) ----------
-  const rollCol = () => db.collection("rollovers");
   const setCol = () => db.collection("settings");
+  const rollCol = () => setCol();
   const normName = (s) => String(s || "").trim().replace(/\s+/g, " ").toLowerCase();
   const VALID_CLASS = /^[6-9][A-Z]\d{1,2}$/;
   // fromYear: năm học hiện tại theo currentSchoolYear() (tháng 9–12 năm Y -> "Y-(Y+1)", tháng 1–8 năm Y+1 -> "Y-(Y+1)")
@@ -278,7 +278,7 @@ export function registerCirculationRoutes(app, { requireAuth, wrap }) {
       for (const x of pv.graduate) await applyReader(x.readerId, { lifecycleStatus: "Ra trường", status: "locked", graduatedYear: pv.fromYear });
       for (const x of pv.graduateWithLoans) await applyReader(x.readerId, { lifecycleStatus: "Chờ trả sách" });
       const counts = { promote: pv.promote.length, repeat: pv.repeat.length, graduate: pv.graduate.length, graduateWithLoans: pv.graduateWithLoans.length, notInFile: pv.notInFile.length };
-      const rec = await rollCol().insert({ id: newId(), fromYear: pv.fromYear, toYear: pv.toYear, at: new Date().toISOString(), by: req.session.user.name, counts, before, loanPatches });
+      const rec = await rollCol().insert({ id: `rollover_${newId()}`, fromYear: pv.fromYear, toYear: pv.toYear, at: new Date().toISOString(), by: req.session.user.name, counts, before, loanPatches });
       if (await setCol().get("library_rollover")) await setCol().update("library_rollover", { id: "library_rollover", lastRolloverToYear: pv.toYear, lastRolloverId: rec.id });
       else await setCol().insert({ id: "library_rollover", lastRolloverToYear: pv.toYear, lastRolloverId: rec.id });
       return { value: { id: rec.id, fromYear: pv.fromYear, toYear: pv.toYear, counts, graduateWithLoans: pv.graduateWithLoans } };
@@ -293,7 +293,7 @@ export function registerCirculationRoutes(app, { requireAuth, wrap }) {
       const rec = await rollCol().get(req.params.id);
       if (!rec) return { status: 404, error: "Không tìm thấy bản ghi chuyển năm học" };
       const cfg = (await setCol().get("library_rollover")) || {};
-      if (cfg.lastRolloverId && cfg.lastRolloverId !== rec.id) return { status: 409, error: "Chỉ được hoàn tác lần chuyển năm học gần nhất" };
+      if (!cfg.lastRolloverId || cfg.lastRolloverId !== rec.id) return { status: 409, error: "Chỉ được hoàn tác lần chuyển năm học gần nhất" };
       for (const b of rec.before || []) {
         await readers().update(b.readerId, { className: b.className, status: b.status, lifecycleStatus: b.lifecycleStatus, graduatedYear: b.graduatedYear, classHistory: b.classHistory });
       }
