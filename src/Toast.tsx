@@ -20,9 +20,8 @@ export function ToastHost() {
     return () => window.removeEventListener("app-toast", onToast)
   }, [])
 
-  if (!items.length) return null
   return (
-    <div aria-live="polite" className="fixed bottom-4 right-4 z-[70] flex flex-col gap-2 pointer-events-none max-w-sm">
+    <div aria-live="polite" aria-atomic="false" role="status" className="fixed top-4 left-1/2 -translate-x-1/2 sm:top-auto sm:left-auto sm:translate-x-0 sm:bottom-20 sm:right-4 z-[70] flex flex-col gap-2 pointer-events-none max-w-sm w-[calc(100vw-2rem)] sm:w-auto">
       {items.map((t) => (
         <div key={t.id} className="pointer-events-auto rounded-xl bg-[#1a3670] text-white px-4 py-2.5 text-sm font-medium shadow-lg border border-white/10">
           {t.msg}
