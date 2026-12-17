@@ -37,9 +37,17 @@ const TONE_MAP: Record<string, string> = {
   "Ra trường": "bg-gray-100 text-gray-600",
 }
 
-export function GenericStatusBadge({ status, label, note }: { status: string; label?: string; note?: string }) {
-  if (import.meta.env.DEV && !TONE_MAP[status]) console.warn("[StatusBadge] thiếu màu:", status)
-  const cls = TONE_MAP[status] || "bg-gray-100 text-gray-700"
+const TONE_CLASSES: Record<"blue" | "emerald" | "amber" | "rose" | "gray", string> = {
+  blue: "bg-blue-100 text-blue-800",
+  emerald: "bg-emerald-100 text-emerald-800",
+  amber: "bg-amber-100 text-amber-800",
+  rose: "bg-rose-100 text-rose-700",
+  gray: "bg-gray-100 text-gray-600",
+}
+
+export function GenericStatusBadge({ status, label, note, tone }: { status: string; label?: string; note?: string; tone?: keyof typeof TONE_CLASSES }) {
+  if (import.meta.env.DEV && !TONE_MAP[status] && !tone) console.warn("[StatusBadge] thiếu màu:", status)
+  const cls = (tone && TONE_CLASSES[tone]) || TONE_MAP[status] || "bg-gray-100 text-gray-700"
   return (
     <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold whitespace-nowrap ${cls}`}>
       {label || status}

@@ -323,7 +323,7 @@ export function ProposalsTab({ subjects = [] }: { subjects?: Subject[] }) {
             <li key={p.id} className="px-5 py-4">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div><div className="font-medium text-gray-900">{p.userName} <span className="text-xs text-gray-500 font-normal">· {fmt(p.createdAt)}</span></div>{p.purpose && <div className="text-sm text-gray-600">{p.purpose}</div>}</div>
-                <GenericStatusBadge status={p.status} />
+                <GenericStatusBadge status={p.status} tone={p.status === "Đã duyệt" ? "blue" : undefined} />
               </div>
               <table className="w-full text-sm mt-2"><tbody>{p.items.map((it, i) => (
                 <tr key={i} className="border-t border-gray-50"><td className="py-1.5">{it.name}{it.reason && <span className="block text-xs text-gray-500">{it.reason}</span>}</td><td className="py-1.5 text-right tabular-nums whitespace-nowrap">{it.quantity} × {money(it.estPrice)}</td><td className="py-1.5 text-right tabular-nums font-semibold whitespace-nowrap w-32">{money(it.quantity * it.estPrice)}</td></tr>
