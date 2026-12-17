@@ -151,6 +151,8 @@ export async function createRecord(data: NewRecordInput): Promise<BorrowRecord> 
   return res.json();
 }
 
+export const rejectStaleRecords = (reason: string) => call<{ rejected: number }>("POST", "/api/records/reject-stale", { confirm: "TU-CHOI-QUA-NGAY", reason });
+
 export async function updateRecordStatus(id: string, status: RecordStatus, reason?: string, specialApprovalNote?: string): Promise<BorrowRecord> {
   const res = await fetch(`${API_BASE}/api/records/${encodeURIComponent(id)}/status`, {
     method: "PATCH",

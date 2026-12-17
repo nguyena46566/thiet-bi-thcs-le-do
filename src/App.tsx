@@ -24,6 +24,7 @@ import {
   fetchRecords,
   fetchMyRecords,
   updateRecordStatus,
+  rejectStaleRecords,
   deleteRecord,
   fetchNotifications,
   fetchUnreadCount,
@@ -746,6 +747,9 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
   const [loading, setLoading] = useState(true)
   const [notifs, setNotifs] = useState<Notification[]>([])
   const [unreadCount, setUnreadCount] = useState(0)
+  const [rejectStaleOpen, setRejectStaleOpen] = useState(false)
+  const [rejectStaleReason, setRejectStaleReason] = useState("Quá ngày sử dụng nhưng chưa được duyệt")
+  const [rejectStaleBusy, setRejectStaleBusy] = useState(false)
 
   const isAdmin = !!user?.isAdmin
   const latestRequest = useRef<AbortController | null>(null)
@@ -930,7 +934,16 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
                             <Fragment key={r.id}>
                               {idx === firstStaleIdx && (
                                 <tr className="bg-amber-50/70">
-                                  <td colSpan={9} className="px-3 py-2 text-xs font-bold text-amber-900">Quá ngày, chưa duyệt ({stalePendingCount})</td>
+                                  <td colSpan={9} className="px-3 py-2 text-xs font-bold text-amber-900">
+                                    <div className="flex items-center justify-between gap-2">
+                                      <span>Quá ngày, chưa duyệt ({stalePendingCount})</span>
+                                      {(user?.isEquipment || user?.isPrincipal) && (
+                                        <button type="button" onClick={() => setRejectStaleOpen(true)} className="px-2.5 py-1 rounded-lg bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700">
+                                          Từ chối tất cả ({stalePendingCount})
+                                        </button>
+                                      )}
+                                    </div>
+                                  </td>
                                 </tr>
                               )}
                               <tr className={isOverdue(r) ? "bg-rose-50/50" : "hover:bg-gray-50/60"}>
@@ -965,7 +978,14 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
                     {shownRecords.map((r, idx) => (
                       <Fragment key={r.id}>
                         {idx === firstStaleIdx && (
-                          <div className="rounded-lg bg-amber-50/70 px-3 py-1.5 text-xs font-bold text-amber-900">Quá ngày, chưa duyệt ({stalePendingCount})</div>
+                          <div className="rounded-lg bg-amber-50/70 px-3 py-1.5 text-xs font-bold text-amber-900 flex items-center justify-between gap-2">
+                            <span>Quá ngày, chưa duyệt ({stalePendingCount})</span>
+                            {(user?.isEquipment || user?.isPrincipal) && (
+                              <button type="button" onClick={() => setRejectStaleOpen(true)} className="px-2 py-0.5 rounded bg-rose-600 text-white text-xs font-semibold">
+                                Từ chối tất cả ({stalePendingCount})
+                              </button>
+                            )}
+                          </div>
                         )}
                         <div className={`rounded-xl border border-gray-200 p-3 space-y-1.5 ${isOverdue(r) ? "bg-rose-50/50" : "bg-white"}`}>
                         <div className="flex items-start justify-between gap-2">
@@ -1031,6 +1051,40 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
         </section>
         </div>
       </div>
+      {rejectStaleOpen && (
+        <div role="dialog" aria-modal="true" aria-label="Từ chối các phiếu quá ngày" className="fixed inset-0 z-[60] bg-black/40 backdrop-blur-[2px] flex items-center justify-center p-4" onClick={(e) => { if (e.target === e.currentTarget && !rejectStaleBusy) setRejectStaleOpen(false) }}>
+          <div className="bg-white rounded-2xl shadow-xl max-w-md w-full p-5 space-y-3">
+            <h3 className="text-base font-bold text-gray-900">Từ chối {records.filter((r) => isOverduePending(r)).length} phiếu quá ngày?</h3>
+            <p className="text-xs text-gray-600">Tất cả phiếu đang chờ duyệt có ngày mượn trước hôm nay sẽ chuyển sang trạng thái Từ chối.</p>
+            <div>
+              <label className="block text-xs font-medium text-gray-700 mb-1">Lý do từ chối</label>
+              <input className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm" value={rejectStaleReason} onChange={(e) => setRejectStaleReason(e.target.value)} />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" disabled={rejectStaleBusy} onClick={() => setRejectStaleOpen(false)} className="px-3.5 py-2 rounded-xl border border-gray-200 text-sm font-medium hover:bg-gray-50">Hủy</button>
+              <button
+                type="button"
+                disabled={rejectStaleBusy}
+                onClick={async () => {
+                  setRejectStaleBusy(true)
+                  try {
+                    await rejectStaleRecords(rejectStaleReason)
+                    setRejectStaleOpen(false)
+                    loadData()
+                  } catch (e) {
+                    alert(e instanceof Error ? e.message : "Lỗi từ chối hàng loạt")
+                  } finally {
+                    setRejectStaleBusy(false)
+                  }
+                }}
+                className="px-3.5 py-2 rounded-xl bg-rose-600 text-white text-sm font-semibold hover:bg-rose-700 disabled:opacity-50"
+              >
+                {rejectStaleBusy ? "Đang xử lý…" : `Xác nhận từ chối (${records.filter((r) => isOverduePending(r)).length})`}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   )
 }

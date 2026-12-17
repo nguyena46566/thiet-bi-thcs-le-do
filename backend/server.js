@@ -385,6 +385,38 @@ app.patch("/api/records/:id/status", requireAdmin, wrap(async (req, res) => {
   res.json(updated);
 }));
 
+app.post("/api/records/reject-stale", requireAuth, wrap(async (req, res) => {
+  const me = req.session.user;
+  if (!me.isEquipment && !me.isPrincipal) {
+    return res.status(403).json({ error: "Chỉ nhân viên thiết bị hoặc Ban giám hiệu được từ chối hàng loạt" });
+  }
+  if (req.body?.confirm !== "TU-CHOI-QUA-NGAY") {
+    return res.status(400).json({ error: "Thiếu xác nhận TU-CHOI-QUA-NGAY" });
+  }
+  const reason = str(req.body?.reason, 300) || "Quá ngày sử dụng nhưng chưa được duyệt";
+  const todayIso = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" });
+  const toIso = (s) => {
+    const p = String(s || "").split("/");
+    return p.length === 3 ? `${p[2]}-${p[1].padStart(2, "0")}-${p[0].padStart(2, "0")}` : String(s || "");
+  };
+  const all = await db.records.findAll();
+  const stale = all.filter((r) => r.status === "Chờ duyệt" && r.borrowDate && toIso(r.borrowDate) < todayIso);
+  const now = new Date().toISOString();
+  for (const r of stale) {
+    await db.records.update(r.id, { status: "Từ chối", adminNote: reason, updatedAt: now });
+  }
+  if (stale.length > 0) {
+    await notifications.createNotification({
+      type: "system",
+      title: "Từ chối phiếu quá ngày",
+      message: `Đã từ chối ${stale.length} phiếu quá ngày chưa duyệt (${reason})`,
+      userId: me.id,
+      userName: me.name,
+    });
+  }
+  res.json({ rejected: stale.length });
+}));
+
 // Admin xóa bất kỳ phiếu nào; giáo viên chỉ hủy được phiếu "Chờ duyệt" của chính mình
 app.delete("/api/records/:id", requireAuth, wrap(async (req, res) => {
   const user = req.session.user;
