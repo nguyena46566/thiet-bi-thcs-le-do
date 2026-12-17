@@ -1,6 +1,9 @@
 // Phòng bộ môn và đề xuất mua sắm
 import { useCallback, useEffect, useState } from "react"
 import { ConfirmDialog, type ConfirmDialogState } from "./ConfirmDialog"
+import { GenericStatusBadge } from "./StatusBadge"
+import { EmptyState } from "./UiHelpers"
+import { showToast } from "./Toast"
 import {
   fetchRooms, createRoom, updateRoom, deleteRoom, fetchProposals, fetchProposalSuggestions, createProposal, decideProposal, markProposalPurchased,
   type Room, type Proposal, type ProposalItem, type ProposalSuggestion,
@@ -111,7 +114,7 @@ function ProposalForm({ subjects, initialItems, initialPurpose = "", onCancel, o
   const setItem = (i: number, p: Partial<ProposalItem>) => setItems(items.map((x, j) => (j === i ? { ...x, ...p } : x)))
   const send = async () => {
     setError(""); setBusy(true)
-    try { await createProposal({ purpose, items: items.filter((x) => x.name.trim()) }); onDone() }
+    try { await createProposal({ purpose, items: items.filter((x) => x.name.trim()) }); showToast("Đã gửi đề xuất mua sắm"); onDone() }
     catch (e) { setError(e instanceof Error ? e.message : "Lỗi") }
     finally { setBusy(false) }
   }
@@ -154,7 +157,7 @@ export function MyProposals({ subjects }: { subjects: Subject[] }) {
           <li key={p.id} className="py-2.5 flex flex-wrap items-start justify-between gap-2 text-sm">
             <div className="min-w-0"><div className="font-medium text-gray-900">{p.items.map((x) => `${x.name} ×${x.quantity}`).join(", ")}</div>
               <div className="text-xs text-gray-500">{fmt(p.createdAt)} · {money(p.total)}{p.decisionNote ? ` · BGH: ${p.decisionNote}` : ""}</div></div>
-            <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${STATUS_CLS[p.status]}`}>{p.status}</span>
+            <GenericStatusBadge status={p.status} />
           </li>
         ))}</ul>
       )}
@@ -316,15 +319,15 @@ export function ProposalsTab({ subjects = [] }: { subjects?: Subject[] }) {
       )}
       {!d.canDecide && <p className="text-xs text-gray-500">Duyệt hoặc không duyệt do Ban giám hiệu thực hiện. Sau khi mua về, đánh dấu “Đã mua” và lập phiếu Ghi tăng.</p>}
       <div className={`${card} overflow-hidden`}>
-        {shown.length === 0 ? <p className="p-8 text-center text-sm text-gray-500">Không có đề xuất</p> : (
+        {shown.length === 0 ? <EmptyState title="Chưa có đề xuất nào" hint="Các đề xuất mua sắm thiết bị sẽ hiển thị tại đây." /> : (
           <ul className="divide-y divide-gray-50">{shown.map((p) => (
             <li key={p.id} className="px-5 py-4">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div><div className="font-medium text-gray-900">{p.userName} <span className="text-xs text-gray-500 font-normal">· {fmt(p.createdAt)}</span></div>{p.purpose && <div className="text-sm text-gray-600">{p.purpose}</div>}</div>
-                <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${STATUS_CLS[p.status]}`}>{p.status}</span>
+                <GenericStatusBadge status={p.status} />
               </div>
               <table className="w-full text-sm mt-2"><tbody>{p.items.map((it, i) => (
-                <tr key={i} className="border-t border-gray-50"><td className="py-1.5">{it.name}{it.reason && <span className="block text-xs text-gray-500">{it.reason}</span>}</td><td className="py-1.5 text-right whitespace-nowrap">{it.quantity} × {money(it.estPrice)}</td><td className="py-1.5 text-right font-semibold whitespace-nowrap w-32">{money(it.quantity * it.estPrice)}</td></tr>
+                <tr key={i} className="border-t border-gray-50"><td className="py-1.5">{it.name}{it.reason && <span className="block text-xs text-gray-500">{it.reason}</span>}</td><td className="py-1.5 text-right tabular-nums whitespace-nowrap">{it.quantity} × {money(it.estPrice)}</td><td className="py-1.5 text-right tabular-nums font-semibold whitespace-nowrap w-32">{money(it.quantity * it.estPrice)}</td></tr>
               ))}</tbody></table>
               <div className="flex flex-wrap items-center justify-between gap-2 mt-2">
                 <span className="text-xs text-gray-500">{p.decidedBy ? `BGH: ${p.decidedBy}${p.decisionNote ? ` – ${p.decisionNote}` : ""}` : ""}{p.purchaseNote ? ` · Mua: ${p.purchaseNote}` : ""}</span>

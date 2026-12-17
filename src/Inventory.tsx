@@ -3,6 +3,7 @@ import { EqImg, EQ_IMAGES } from "@/EqImage"
 import { badgeColor } from "./subjects"
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { ConfirmDialog, type ConfirmDialogState } from "./ConfirmDialog"
+import { showToast } from "./Toast"
 import {
   fetchInventory, createEquipment, updateEquipment, deleteEquipment, fetchPurchases, createPurchase,
   fetchMyPoints, fetchAllPoints, fetchTeacherPoints, adjustPoints, unlockTeacher, returnRecord, fold, fetchCapabilities, importPrices,
@@ -162,6 +163,7 @@ function EquipmentForm({ initial, subjects, onClose, onSaved }: { initial: Parti
     try {
       const body = { ...f, keywords: kw.split(",").map((s) => s.trim()).filter(Boolean) }
       if (initial.id) await updateEquipment(initial.id, body); else await createEquipment(body)
+      showToast("Đã lưu thiết bị")
       onSaved()
     } catch (e) { setError(e instanceof Error ? e.message : "Lỗi") } finally { setBusy(false) }
   }

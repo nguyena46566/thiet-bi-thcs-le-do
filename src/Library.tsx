@@ -1,6 +1,7 @@
 // Thư viện: nhận sách theo hóa đơn → kiểm đếm → phụ lục + số ĐKCB từng quyển → nhãn QR → xếp giá theo QR kệ
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { ConfirmDialog, type ConfirmDialogState } from "./ConfirmDialog"
+import { GenericStatusBadge } from "./StatusBadge"
 import { LoadingSkeleton } from "./UiHelpers"
 import {
   fetchBookCatalog, type CatalogBook,
@@ -239,7 +240,7 @@ export function ReceiptsTab() {
         <div className={`${card} p-5 flex flex-wrap items-start justify-between gap-3`}>
           <div><div className="text-xs text-gray-500">{open.source} · lập bởi {open.createdBy}</div>
             <h2 className="font-bold text-gray-900">Hóa đơn {open.invoiceNo}{open.invoiceDate ? ` · ${isoToVn(open.invoiceDate)}` : ""} · {open.supplier}</h2>
-            <span className={`inline-block mt-1 px-2 py-0.5 rounded-full text-xs font-bold ${ST_CLS[open.status] || ""}`}>{open.status}</span></div>
+            <div className="mt-1"><GenericStatusBadge status={open.status} /></div></div>
           <div className="flex flex-wrap gap-2">
             <button onClick={() => { setOpen(null); load() }} className={btnGhost}>Đóng</button>
             {!done && <button onClick={() => setEdit(open)} className={btnGhost}>Sửa phiếu</button>}
@@ -298,7 +299,7 @@ export function ReceiptsTab() {
             <tbody className="divide-y divide-gray-50">{list.map((r) => (
               <tr key={r.id}><td className="px-3 py-2.5"><div className="font-medium">{r.invoiceNo}</div><div className="text-xs text-gray-500">{isoToVn(r.invoiceDate)}</div></td><td className="px-3 py-2.5">{r.supplier}</td><td className="px-3 py-2.5 text-xs">{r.source}</td>
                 <td className="px-3 py-2.5">{r.lines.length} đầu · {r.receivedCopies ?? r.lines.reduce((a, l) => a + l.invoiceQty, 0)} bản</td><td className="px-3 py-2.5 whitespace-nowrap">{money(r.invoiceTotal)}</td>
-                <td className="px-3 py-2.5"><span className={`px-2 py-0.5 rounded-full text-xs font-bold ${ST_CLS[r.status] || ""}`}>{r.status}</span></td>
+                <td className="px-3 py-2.5"><GenericStatusBadge status={r.status} /></td>
                 <td className="px-3 py-2.5 whitespace-nowrap text-right"><button onClick={() => openReceipt(r.id)} className={btnGhost}>{r.status === "Chờ kiểm đếm" ? "Kiểm đếm" : "Mở"}</button>
                   {r.status === "Chờ kiểm đếm" && <button onClick={() => setDlg({ title: "Xóa phiếu này?", danger: true, confirmText: "Xóa", onConfirm: () => act(() => deleteReceipt(r.id)) })} className="ml-2 min-h-[40px] px-2 text-xs text-gray-500 hover:text-red-600">Xóa</button>}</td></tr>
             ))}</tbody></table>

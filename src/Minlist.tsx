@@ -1,6 +1,7 @@
 // Đối chiếu danh mục thiết bị dạy học tối thiểu (Thông tư 38/2021, sửa đổi bởi Thông tư 26/2023) với kho của trường
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { ConfirmDialog, type ConfirmDialogState } from "./ConfirmDialog"
+import { GenericStatusBadge } from "./StatusBadge"
 import { EqImg } from "@/EqImage"
 import { fetchMinlist, saveMinSettings, linkMinItem, deleteMinItem, importMinlist, reseedMinlist, fetchInventory, fold, setMinSiteState, bulkMinlist, autoLinkMinlist, type MinItem, type MinSettings, type Equipment } from "@/api"
 import { exportExcel, printDoc } from "./Operations"
@@ -194,7 +195,7 @@ export function MinlistTab({ subjects: siteSubjects }: { subjects: { id: string;
                 <td className="px-3 py-2 text-xs whitespace-nowrap">{normText(i)}</td>
                 <td className="px-3 py-2 font-semibold">{i.required}</td>
                 <td className="px-3 py-2 font-semibold">{i.have}</td>
-                <td className="px-3 py-2"><span className={`px-2 py-0.5 rounded-full text-xs font-bold whitespace-nowrap ${ST_CLS[i.status] || ""}`}>{i.status}{i.status === "Thiếu" ? ` ${i.missing}` : ""}</span></td>
+                <td className="px-3 py-2"><GenericStatusBadge status={i.status} label={`${i.status}${i.status === "Thiếu" ? ` ${i.missing}` : ""}`} /></td>
                 <td className="px-3 py-2 whitespace-nowrap">
                   <button onClick={() => setLinking(i)} className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-gray-100 hover:bg-gray-200">Liên kết</button>
                   {i.siteState ? <button onClick={async () => { await setMinSiteState(i.id, ""); load() }} className="ml-1 px-2 py-1 rounded-lg text-xs text-gray-500 hover:underline">Bỏ đánh dấu</button> : <>

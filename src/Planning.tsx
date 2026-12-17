@@ -2,6 +2,7 @@
 import { useAuth } from "@/AuthContext"
 import { useCallback, useEffect, useState } from "react"
 import { ConfirmDialog, type ConfirmDialogState } from "./ConfirmDialog"
+import { GenericStatusBadge } from "./StatusBadge"
 import {
   fetchAlerts, fetchConsumptions, consume, fetchInventory, fetchPlans, createPlan, updatePlan, submitPlan, decidePlan, deletePlan,
   fetchDecisions, saveDecision, deleteDecision, fetchMinlist, fetchReport,
@@ -146,7 +147,7 @@ export function PlansTab() {
     return (
       <div className="space-y-4">
         <div className={`${card} p-5 flex flex-wrap items-center justify-between gap-3`}>
-          <div className="min-w-0"><div className="text-xs text-gray-500">Năm học {cur.schoolYear} · <span className={`px-2 py-0.5 rounded-full font-bold ${STATUS_CLS[cur.status]}`}>{cur.status}</span>{cur.decisionNote ? ` · Ý kiến: ${cur.decisionNote}` : ""}</div>
+          <div className="min-w-0"><div className="text-xs text-gray-500 flex items-center gap-1.5 flex-wrap"><span>Năm học {cur.schoolYear} ·</span><GenericStatusBadge status={cur.status} />{cur.decisionNote ? <span>· Ý kiến: {cur.decisionNote}</span> : null}</div>
             <h2 className="font-bold text-gray-900">{cur.title}</h2></div>
           <div className="flex flex-wrap gap-2">
             <button onClick={() => setCur(null)} className={btnGhost}>Đóng</button>
@@ -203,7 +204,7 @@ export function PlansTab() {
           <ul className="divide-y divide-gray-50">{d.plans.map((p) => (
             <li key={p.id} className="px-5 py-3 flex flex-wrap items-center justify-between gap-2">
               <div><div className="font-medium text-gray-900">{p.title}</div><div className="text-xs text-gray-500">{p.number || "Chưa có số"} · lập bởi {p.createdBy} · {p.tasks.filter((t) => t.done).length}/{p.tasks.length} việc đã xong</div></div>
-              <div className="flex items-center gap-2"><span className={`px-2 py-0.5 rounded-full text-xs font-bold ${STATUS_CLS[p.status]}`}>{p.status}</span>
+              <div className="flex items-center gap-2"><GenericStatusBadge status={p.status} />
                 <button onClick={() => setCur(p)} className={btnGhost}>Mở</button>
                 {canEdit && p.status !== "Đã duyệt" && <button onClick={() => setDlg({ title: "Xóa kế hoạch này?", danger: true, confirmText: "Xóa", onConfirm: () => act(() => deletePlan(p.id)) })} className="min-h-[40px] px-2 text-xs text-gray-500 hover:text-red-600">Xóa</button>}</div>
             </li>
