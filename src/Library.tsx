@@ -1,5 +1,6 @@
 // Thư viện: nhận sách theo hóa đơn → kiểm đếm → phụ lục + số ĐKCB từng quyển → nhãn QR → xếp giá theo QR kệ
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { ConfirmDialog, type ConfirmDialogState } from "./ConfirmDialog"
 import {
   fetchBookCatalog, type CatalogBook,
   fetchLibraryMeta, fetchReceipts, fetchReceipt, createReceipt, updateReceipt, deleteReceipt, receiveReceipt, fetchTitles, fetchCopies, fetchCopy, updateCopy,
@@ -132,6 +133,7 @@ function CatalogPicker({ kinds, onClose, onAdd }: { kinds: Record<string, string
 }
 
 export function ReceiptsTab() {
+  const [dlg, setDlg] = useState<ConfirmDialogState | null>(null)
   const meta = useMeta()
   const [list, setList] = useState<BookReceipt[] | null>(null)
   const [titles, setTitles] = useState<BookTitle[]>([])
@@ -273,8 +275,9 @@ export function ReceiptsTab() {
           </div>
           {!done && <div className="px-5 pb-4 flex flex-wrap gap-2 items-end">
             <div className="flex-1 min-w-[240px]"><label className={label}>Ghi chú kiểm đếm</label><input className={field} value={countNote} onChange={(e) => setCountNote(e.target.value)} placeholder="VD: thiếu 2 quyển, nhà cung cấp hẹn giao bù" /></div>
-            <button onClick={() => { if (confirm("Xác nhận số thực nhận? Hệ thống sẽ cấp số ĐKCB cho từng quyển, không sửa lại được.")) act(async () => { await receiveReceipt(open.id, open.lines.map((l) => ({ id: l.id, receivedQty: n(l) ?? -1 })), countNote, shelf); await openReceipt(open.id) }, "Đã nhận sách và cấp số ĐKCB. Bước tiếp theo: in phụ lục và nhãn sách.") }} className={btnPrimary}>Bước 3 – Xác nhận nhận sách</button>
+            <button onClick={() => setDlg({ title: "Xác nhận số thực nhận?", message: "Hệ thống sẽ cấp số ĐKCB cho từng quyển, không sửa lại được.", onConfirm: () => act(async () => { await receiveReceipt(open.id, open.lines.map((l) => ({ id: l.id, receivedQty: n(l) ?? -1 })), countNote, shelf); await openReceipt(open.id) }, "Đã nhận sách và cấp số ĐKCB. Bước tiếp theo: in phụ lục và nhãn sách.") })} className={btnPrimary}>Bước 3 – Xác nhận nhận sách</button>
           </div>}
+          <ConfirmDialog state={dlg} onClose={() => setDlg(null)} />
         </div>
         {done && <div className={`${card} p-4 text-sm`}><strong>Đã cấp {copiesWithTitle.length} số ĐKCB</strong> (mỗi quyển một số). Nhận bởi {open.receivedBy} lúc {open.receivedAt ? new Date(open.receivedAt).toLocaleString("vi-VN") : ""}.{open.countNote ? ` Ghi chú: ${open.countNote}.` : ""} Bước 4: in nhãn, dán lên từng quyển, rồi xếp giá ở mục “Kệ sách”.</div>}
       </div>
@@ -296,10 +299,11 @@ export function ReceiptsTab() {
                 <td className="px-3 py-2.5">{r.lines.length} đầu · {r.receivedCopies ?? r.lines.reduce((a, l) => a + l.invoiceQty, 0)} bản</td><td className="px-3 py-2.5 whitespace-nowrap">{money(r.invoiceTotal)}</td>
                 <td className="px-3 py-2.5"><span className={`px-2 py-0.5 rounded-full text-xs font-bold ${ST_CLS[r.status] || ""}`}>{r.status}</span></td>
                 <td className="px-3 py-2.5 whitespace-nowrap text-right"><button onClick={() => openReceipt(r.id)} className={btnGhost}>{r.status === "Chờ kiểm đếm" ? "Kiểm đếm" : "Mở"}</button>
-                  {r.status === "Chờ kiểm đếm" && <button onClick={() => { if (confirm("Xóa phiếu này?")) act(() => deleteReceipt(r.id)) }} className="ml-2 text-xs text-gray-500 hover:text-red-600">Xóa</button>}</td></tr>
+                  {r.status === "Chờ kiểm đếm" && <button onClick={() => setDlg({ title: "Xóa phiếu này?", danger: true, confirmText: "Xóa", onConfirm: () => act(() => deleteReceipt(r.id)) })} className="ml-2 min-h-[40px] px-2 text-xs text-gray-500 hover:text-red-600">Xóa</button>}</td></tr>
             ))}</tbody></table>
         )}
       </div>
+      <ConfirmDialog state={dlg} onClose={() => setDlg(null)} />
     </div>
   )
 }

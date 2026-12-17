@@ -1,5 +1,6 @@
 // Đối chiếu danh mục thiết bị dạy học tối thiểu (Thông tư 38/2021, sửa đổi bởi Thông tư 26/2023) với kho của trường
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { ConfirmDialog, type ConfirmDialogState } from "./ConfirmDialog"
 import { EqImg } from "@/EqImage"
 import { fetchMinlist, saveMinSettings, linkMinItem, deleteMinItem, importMinlist, reseedMinlist, fetchInventory, fold, setMinSiteState, bulkMinlist, autoLinkMinlist, type MinItem, type MinSettings, type Equipment } from "@/api"
 import { exportExcel, printDoc } from "./Operations"
@@ -27,6 +28,7 @@ export function MinlistTab({ subjects: siteSubjects }: { subjects: { id: string;
   const [showSettings, setShowSettings] = useState(false)
   const [st, setSt] = useState<MinSettings | null>(null)
   const [msg, setMsg] = useState("")
+  const [dlg, setDlg] = useState<ConfirmDialogState | null>(null)
   const [error, setError] = useState("")
   const fileRef = useRef<HTMLInputElement>(null)
   const load = useCallback(() => { fetchMinlist().then((x) => { setD(x); setSt(x.settings) }).catch((e) => setError(e.message)); fetchInventory().then(setInv).catch(() => {}) }, [])
@@ -48,11 +50,14 @@ export function MinlistTab({ subjects: siteSubjects }: { subjects: { id: string;
   const all = d.items.filter((i) => i.status !== "Không áp dụng").length, ok = d.items.filter((i) => i.status === "Đủ").length
 
   // Rà soát nhanh: đánh dấu hàng loạt các dòng chưa xử lý của môn đang chọn
-  const bulk = async (action: "none" | "na") => {
+  const bulk = (action: "none" | "na") => {
     const n = d.items.filter((i) => i.mon === mon && !i.siteState && !i.linkedEquipmentIds.length).length
     if (!n) { setError("Môn này không còn dòng nào chưa xử lý"); return }
-    if (!confirm(action === "none" ? `Ghi ${n} dòng chưa liên kết của ${mon} là “trường chưa có”? (Bạn vẫn đổi lại từng dòng được.)` : `Ghi ${n} dòng chưa liên kết của ${mon} là “không áp dụng” (nhà trường không dạy)? Các dòng này sẽ không tính vào mức đáp ứng.`)) return
-    setError(""); try { const r = await bulkMinlist(mon, action); setMsg(`Đã ghi ${r.updated} dòng.`); load() } catch (e) { setError(e instanceof Error ? e.message : "Lỗi") }
+    setDlg({
+      title: action === "none" ? "Đánh dấu trường chưa có?" : "Đánh dấu không áp dụng?",
+      message: action === "none" ? `Ghi ${n} dòng chưa liên kết của ${mon} là “trường chưa có”? (Bạn vẫn đổi lại từng dòng được.)` : `Ghi ${n} dòng chưa liên kết của ${mon} là “không áp dụng” (nhà trường không dạy)? Các dòng này sẽ không tính vào mức đáp ứng.`,
+      onConfirm: async () => { setError(""); const r = await bulkMinlist(mon, action); setMsg(`Đã ghi ${r.updated} dòng.`); load() },
+    })
   }
   const autoLink = async () => {
     setError("")
@@ -60,7 +65,12 @@ export function MinlistTab({ subjects: siteSubjects }: { subjects: { id: string;
       const r = await autoLinkMinlist(mon, false)
       if (!r.count) { setMsg("Không tìm thấy thiết bị nào khớp tên với các dòng chưa liên kết của môn này."); return }
       const sample = r.suggestions.slice(0, 8).map((x) => `• ${x.stt}: ${x.item.slice(0, 45)} ⇄ ${x.equipment.slice(0, 40)} (${x.match}%)`).join("\n")
-      if (confirm(`Tìm được ${r.count} dòng có thể ghép với thiết bị trong kho:\n\n${sample}${r.count > 8 ? "\n…" : ""}\n\nLiên kết tất cả?`)) { const a = await autoLinkMinlist(mon, true); setMsg(`Đã liên kết ${a.count} dòng.`); load() }
+      setDlg({
+        title: `Tìm được ${r.count} dòng có thể ghép`,
+        message: `${sample}${r.count > 8 ? "\n…" : ""}\n\nLiên kết tất cả?`,
+        confirmText: "Liên kết tất cả",
+        onConfirm: async () => { const a = await autoLinkMinlist(mon, true); setMsg(`Đã liên kết ${a.count} dòng.`); load() },
+      })
     } catch (e) { setError(e instanceof Error ? e.message : "Lỗi") }
   }
   const downloadTemplate = () => exportExcel("Mau-nhap-danh-muc-toi-thieu-TT38.xlsx", [{ name: "Danh mục", rows: [
@@ -75,10 +85,20 @@ export function MinlistTab({ subjects: siteSubjects }: { subjects: { id: string;
       const rows = raw.map((r) => Object.fromEntries(COLS.map(([h, k]) => [k, String(r[h] ?? "").trim()]))).filter((r) => r.name)
       if (!rows.length) { setError("Không đọc được dòng nào. Hãy dùng đúng file mẫu (giữ nguyên dòng tiêu đề)."); return }
       const mons = [...new Set(rows.map((r) => r.mon))].join(", ")
-      const replace = confirm(`Đọc được ${rows.length} dòng của môn: ${mons}.\nBấm OK để THAY THẾ danh mục hiện có của các môn này, Cancel để THÊM vào.`)
-      const r = await importMinlist(rows, replace)
-      setMsg(`Đã nhập ${r.imported} dòng.${r.errors.length ? ` Bỏ qua ${r.errors.length} dòng lỗi: ${r.errors.slice(0, 3).join("; ")}` : ""}`)
-      load()
+      const doImport = async (replace: boolean) => {
+        const r = await importMinlist(rows, replace)
+        setMsg(`Đã nhập ${r.imported} dòng.${r.errors.length ? ` Bỏ qua ${r.errors.length} dòng lỗi: ${r.errors.slice(0, 3).join("; ")}` : ""}`)
+        load()
+      }
+      setDlg({
+        title: `Nhập ${rows.length} dòng TT38`,
+        message: `Đọc được ${rows.length} dòng của môn: ${mons}.\nChọn cách nhập vào danh mục hiện có:`,
+        danger: true,
+        confirmText: "Thay thế danh mục",
+        onConfirm: () => doImport(true),
+        altText: "Thêm vào",
+        onAlt: () => doImport(false),
+      })
     } catch (e) { setError(e instanceof Error ? e.message : "Lỗi đọc file") }
   }
   const exportReport = () => exportExcel("Muc-dap-ung-danh-muc-toi-thieu.xlsx", [
