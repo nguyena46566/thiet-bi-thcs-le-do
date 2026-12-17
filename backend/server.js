@@ -393,6 +393,14 @@ app.post("/api/records/reject-stale", requireAuth, wrap(async (req, res) => {
   if (req.body?.confirm !== "TU-CHOI-QUA-NGAY") {
     return res.status(400).json({ error: "Thiếu xác nhận TU-CHOI-QUA-NGAY" });
   }
+  const rawIds = req.body?.ids;
+  if (!Array.isArray(rawIds) || rawIds.length === 0 || rawIds.length > 500) {
+    return res.status(400).json({ error: "Thiếu danh sách phiếu cần từ chối (tối đa 500)" });
+  }
+  const idSet = [...new Set(rawIds.map((x) => String(x || "")).filter(Boolean))];
+  if (!idSet.length) {
+    return res.status(400).json({ error: "Danh sách phiếu cần từ chối rỗng" });
+  }
   const reason = str(req.body?.reason, 300) || "Quá ngày sử dụng nhưng chưa được duyệt";
   const todayIso = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" });
   const toIso = (s) => {
@@ -400,21 +408,28 @@ app.post("/api/records/reject-stale", requireAuth, wrap(async (req, res) => {
     return p.length === 3 ? `${p[2]}-${p[1].padStart(2, "0")}-${p[0].padStart(2, "0")}` : String(s || "");
   };
   const all = await db.records.findAll();
-  const stale = all.filter((r) => r.status === "Chờ duyệt" && r.borrowDate && toIso(r.borrowDate) < todayIso);
+  const byId = new Map(all.map((r) => [r.id, r]));
   const now = new Date().toISOString();
-  for (const r of stale) {
-    await db.records.update(r.id, { status: "Từ chối", adminNote: reason, updatedAt: now });
+  let rejected = 0, skipped = 0;
+  for (const id of idSet) {
+    const r = byId.get(id);
+    if (r && r.status === "Chờ duyệt" && r.borrowDate && toIso(r.borrowDate) < todayIso) {
+      await db.records.update(r.id, { status: "Từ chối", adminNote: reason, updatedAt: now });
+      rejected++;
+    } else {
+      skipped++;
+    }
   }
-  if (stale.length > 0) {
+  if (rejected > 0) {
     await notifications.createNotification({
       type: "system",
       title: "Từ chối phiếu quá ngày",
-      message: `Đã từ chối ${stale.length} phiếu quá ngày chưa duyệt (${reason})`,
+      message: `Đã từ chối ${rejected} phiếu quá ngày chưa duyệt (${reason})`,
       userId: me.id,
       userName: me.name,
     });
   }
-  res.json({ rejected: stale.length });
+  res.json({ rejected, skipped });
 }));
 
 // Admin xóa bất kỳ phiếu nào; giáo viên chỉ hủy được phiếu "Chờ duyệt" của chính mình
