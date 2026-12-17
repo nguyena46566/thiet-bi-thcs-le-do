@@ -138,7 +138,7 @@ export function AuditTab({ subjects }: { subjects: Subject[] }) {
             <h2 className="font-bold text-gray-900">{current.title} {current.subjectId ? `– ${subjects.find((s) => s.id === current.subjectId)?.name}` : "– tất cả môn"}</h2>
             <p className="text-xs text-gray-500">{done ? `Hoàn tất ${fmtTime(current.finishedAt)}` : `Bắt đầu ${fmtTime(current.createdAt)} · đã đếm ${counted}/${current.items.length} thiết bị`}</p>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="sticky bottom-0 sm:static bg-white sm:bg-transparent border-t sm:border-0 border-gray-200 -mx-5 px-5 py-3 sm:mx-0 sm:p-0 pb-[max(0.75rem,env(safe-area-inset-bottom))] pr-20 sm:pr-0 flex flex-wrap gap-2">
             {!done && <button onClick={fillBook} className={btnGhost} title="Điền số đếm bằng số sổ sách cho các dòng chưa đếm, sau đó chỉ sửa dòng có chênh lệch">Điền theo sổ sách</button>}
             {!done && <button onClick={save} disabled={busy} className={btnGhost}>Lưu nháp</button>}
             {!done && <button onClick={cancel} className={btnGhost}>Hủy đợt</button>}
@@ -1305,8 +1305,8 @@ export async function printLossMinutes(r: LossReport) {
   w.document.write(`<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>Biên bản xác minh thiết bị thất thoát</title><style>
     @page{size:A4;margin:16mm}body{font-family:"Times New Roman",serif;font-size:13px;color:#000;margin:0;line-height:1.45}
     .hd{display:flex;justify-content:space-between;text-align:center}.hd div{width:48%}.hd b{display:block}h1{text-align:center;font-size:17px;margin:16px 0 4px}
-    h2{font-size:13px;margin:12px 0 4px}table{width:100%;border-collapse:collapse;margin:4px 0}th,td{border:1px solid #000;padding:3px 5px;vertical-align:top}th{background:#eee}
-    .lines div{border-bottom:1px dotted #000;height:7mm}.sign{display:flex;justify-content:space-between;margin-top:22px;text-align:center}.sign div{width:32%}.sign i{display:block;font-size:12px}
+    h2{font-size:13px;margin:12px 0 4px}table{width:100%;border-collapse:collapse;margin:4px 0}tr{break-inside:avoid;page-break-inside:avoid}th,td{border:1px solid #000;padding:3px 5px;vertical-align:top}th{background:#eee}
+    .lines div{border-bottom:1px dotted #000;height:7mm}.sign{display:flex;justify-content:space-between;margin-top:22px;text-align:center;break-inside:avoid;page-break-inside:avoid}.sign div{width:32%}.sign i{display:block;font-size:12px}
     .bar{margin:8px 0}@media print{.bar{display:none}}</style></head><body>
     <div class="bar"><button onclick="window.print()">In</button></div>
     <div class="hd"><div>PHÒNG GIÁO DỤC VÀ ĐÀO TẠO<b>TRƯỜNG THCS LÊ ĐỘ</b></div><div><b>CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</b><b>Độc lập – Tự do – Hạnh phúc</b></div></div>

@@ -341,7 +341,9 @@ export function BorrowPage({ go, preset, onDone }: { go: (p: string) => void; pr
               )}
               <label className="block mt-3"><span className="sr-only">Ghi chú</span><input className={`${field} py-2 text-sm`} placeholder="Ghi chú cho phòng thiết bị (nếu có)" value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
               {error && <div role="alert" className="mt-3 rounded-lg bg-red-50 border border-red-200 text-red-700 px-3 py-2 text-sm">{error}</div>}
-              <button disabled={busy} onClick={submit} className={`${btnPrimary} w-full mt-3 py-3 text-base`}>{busy ? "Đang gửi…" : "Gửi phiếu mượn"}</button>
+              <div className="sticky bottom-0 sm:static bg-white sm:bg-transparent border-t sm:border-0 border-gray-200 -mx-5 px-5 py-3 sm:mx-0 sm:p-0 pb-[max(0.75rem,env(safe-area-inset-bottom))] pr-20 sm:pr-0 mt-3">
+                <button disabled={busy} onClick={submit} className={`${btnPrimary} w-full py-3 text-base`}>{busy ? "Đang gửi…" : "Gửi phiếu mượn"}</button>
+              </div>
             </section>
             {recent.length > 0 && (
               <section className={`${card} p-5`}>

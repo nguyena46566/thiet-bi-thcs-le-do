@@ -20,7 +20,7 @@ export function printHtml(opts: { title: string; subtitle?: string; number?: str
     .place{text-align:right;font-style:italic;margin:8px 0 0}
     h1{text-align:center;font-size:17px;margin:14px 0 2px;text-transform:uppercase}.sub{text-align:center;font-weight:bold;margin-bottom:10px}
     h2{font-size:13.5px;margin:12px 0 4px}p{margin:3px 0;text-align:justify}
-    table{width:100%;border-collapse:collapse;margin:6px 0}th,td{border:1px solid #000;padding:3px 5px;vertical-align:top;font-size:12.5px}th{background:#eee}td.n,td.c{text-align:center}
+    table{width:100%;border-collapse:collapse;margin:6px 0}tr{break-inside:avoid;page-break-inside:avoid}th,td{border:1px solid #000;padding:3px 5px;vertical-align:top;font-size:12.5px}th{background:#eee}td.n,td.c{text-align:center}
     .lines div{border-bottom:1px dotted #000;height:7mm}
     .sign{display:flex;justify-content:space-around;margin-top:22px;text-align:center;page-break-inside:avoid}.sign div{flex:1}.sign i{display:block;font-size:12px}
     .bar{margin:8px 0}@media print{.bar{display:none}}</style></head><body>

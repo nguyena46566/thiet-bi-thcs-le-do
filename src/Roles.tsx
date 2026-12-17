@@ -2,6 +2,7 @@
 import logoImg from "@/imports/Logo.jpg"
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { ConfirmDialog, type ConfirmDialogState } from "./ConfirmDialog"
+import { GenericStatusBadge } from "./StatusBadge"
 import { Avatar } from "@/Avatar"
 import {
   fetchAuthOptions, loginPassword, registerAccount, changeMyPassword, fetchUsers, approveUser, rejectUser, updateUser, createUser, resetUserPassword,
@@ -423,10 +424,33 @@ export function HeadPage({ WeekGrid }: { WeekGrid: (p: { records: BorrowRecord[]
               </Panel>
             </div>
             <Panel title="Đề xuất mua sắm của tổ" count={d.proposals.length} emptyText="Chưa có đề xuất" className="md:col-span-2 xl:col-span-12">
-              {d.proposals.length > 0 && (
-                <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="bg-gray-50">{["Người đề xuất", "Thiết bị", "Dự kiến", "Trạng thái", "Ý kiến của tổ"].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
+              {d.proposals.length > 0 && (<>
+                <div className="sm:hidden divide-y divide-gray-100">
+                  {d.proposals.map((p) => {
+                    const mine = (p.headReviews || []).find((x) => x.group === d.group)
+                    return (
+                      <div key={p.id} className="p-4 space-y-2 text-sm">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="font-semibold text-gray-900">{p.userName}</div>
+                          <GenericStatusBadge status={p.status} tone={p.status === "Đã duyệt" ? "blue" : undefined} />
+                        </div>
+                        <div className="text-gray-700">{p.items.map((i) => `${i.name} ×${i.quantity}`).join(", ")}</div>
+                        <div className="text-xs text-gray-500">Dự kiến: <strong className="text-gray-900">{p.total.toLocaleString("vi-VN")} đ</strong></div>
+                        {mine ? (
+                          <div className="text-xs"><strong className={mine.opinion === "Đồng ý" ? "text-green-700" : "text-red-700"}>{mine.opinion}</strong>{mine.note ? ` – ${mine.note}` : ""}</div>
+                        ) : p.status === "Chờ duyệt" ? (
+                          <div className="flex gap-2 pt-1">
+                            <button onClick={() => review(p.id, "Đồng ý")} className="min-h-[40px] flex-1 px-3 py-2 rounded-lg bg-[#1a3670] text-white text-xs font-semibold">Đồng ý</button>
+                            <button onClick={() => review(p.id, "Không đồng ý")} className="min-h-[40px] flex-1 px-3 py-2 rounded-lg bg-gray-100 text-gray-700 text-xs font-semibold">Không đồng ý</button>
+                          </div>
+                        ) : null}
+                      </div>
+                    )
+                  })}
+                </div>
+                <div className="hidden sm:block overflow-x-auto"><table className="w-full text-sm"><thead><tr className="bg-gray-50">{["Người đề xuất", "Thiết bị", "Dự kiến", "Trạng thái", "Ý kiến của tổ"].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
                   <tbody className="divide-y divide-gray-50">{d.proposals.map((p) => <tr key={p.id}><td className="px-3 py-2">{p.userName}</td><td className="px-3 py-2">{p.items.map((i) => `${i.name} ×${i.quantity}`).join(", ")}</td><td className="px-3 py-2 whitespace-nowrap">{p.total.toLocaleString("vi-VN")} đ</td><td className="px-3 py-2 text-xs font-semibold">{p.status}</td><td className="px-3 py-2 text-xs">{(() => { const mine = (p.headReviews || []).find((x) => x.group === d.group); return mine ? <span><strong className={mine.opinion === "Đồng ý" ? "text-green-700" : "text-red-700"}>{mine.opinion}</strong>{mine.note ? ` – ${mine.note}` : ""}</span> : p.status === "Chờ duyệt" ? <span className="flex gap-1.5"><button onClick={() => review(p.id, "Đồng ý")} className="px-2 py-1 rounded-md bg-[#1a3670] text-white font-semibold">Đồng ý</button><button onClick={() => review(p.id, "Không đồng ý")} className="px-2 py-1 rounded-md bg-gray-100 font-semibold">Không đồng ý</button></span> : "—" })()}</td></tr>)}</tbody></table></div>
-              )}
+              </>)}
             </Panel>
           </DashboardGrid>
         </div>
