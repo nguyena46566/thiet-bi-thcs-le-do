@@ -3,7 +3,7 @@ import { applyRollover, fetchLastRollover, previewRollover, undoRollover } from 
 import { exportExcel } from "./Operations";
 
 const field = "border border-gray-200 rounded-lg px-3 py-1.5 text-sm";
-const btnPrimary = "px-3.5 py-1.5 rounded-lg text-sm font-medium bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50";
+const btnPrimary = "px-3.5 py-1.5 rounded-lg text-sm font-medium bg-[#1a3670] text-white hover:bg-[#142a57] disabled:opacity-50";
 const btnGhost = "px-3 py-1.5 rounded-lg text-sm font-medium border border-gray-200 hover:bg-gray-50 disabled:opacity-50";
 const btnDanger = "px-3.5 py-1.5 rounded-lg text-sm font-medium bg-red-600 text-white hover:bg-red-700 disabled:opacity-50";
 const Err = ({ msg }: { msg: string }) => msg ? <div className="p-2.5 rounded-lg bg-red-50 text-red-700 text-sm">{msg}</div> : null;
@@ -18,6 +18,7 @@ interface PreviewRow {
   newClass?: string;
   className?: string;
   openCodes?: string[];
+  openTitles?: string[];
   reason?: string;
   count?: number;
   candidates?: string[];
@@ -62,6 +63,7 @@ export function RolloverModal({ onClose, onDone }: { onClose: () => void; onDone
   const [lastRoll, setLastRoll] = useState<LastRoll | null>(null);
   const [applied, setApplied] = useState<AppliedRes | null>(null);
   const [confirmTxt, setConfirmTxt] = useState("");
+  const [backupAck, setBackupAck] = useState(false);
   const [undoTxt, setUndoTxt] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -141,11 +143,13 @@ export function RolloverModal({ onClose, onDone }: { onClose: () => void; onDone
     exportExcel("Danh-sach-loi-chuyen-nam-hoc.xlsx", [{ name: "Lỗi chuyển năm học", rows: errRows }]);
   };
 
+  const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] || c));
+
   const printWaiting = (list: PreviewRow[]) => {
     const w = window.open("", "_blank");
     if (!w) return;
-    const trs = list.map((x, i) => `<tr><td>${i + 1}</td><td>${x.readerId || ""}</td><td>${x.name || ""}</td><td>${x.oldClass || ""}</td><td>${(x.openCodes ?? []).join(", ")}</td></tr>`).join("");
-    w.document.write(`<html><head><title>Danh sách học sinh chờ trả sách</title><style>body{font-family:sans-serif;padding:20px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #ccc;padding:6px;text-align:left}</style></head><body><h2>Danh sách học sinh lớp 9 chờ trả sách</h2><table><thead><tr><th>STT</th><th>Mã thẻ</th><th>Họ tên</th><th>Lớp</th><th>Sách đang mượn</th></tr></thead><tbody>${trs}</tbody></table></body></html>`);
+    const trs = list.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.readerId)}</td><td>${esc(x.name)}</td><td>${esc(x.oldClass)}</td><td>${esc((x.openCodes ?? []).join(", "))}</td><td>${esc((x.openTitles ?? []).join("; "))}</td></tr>`).join("");
+    w.document.write(`<html><head><title>Danh sách học sinh chờ trả sách</title><style>body{font-family:sans-serif;padding:20px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #ccc;padding:6px;text-align:left}</style></head><body><h2>Danh sách học sinh lớp 9 chờ trả sách</h2><table><thead><tr><th>STT</th><th>Mã thẻ</th><th>Họ tên</th><th>Lớp</th><th>Mã ĐKCB</th><th>Tên sách</th></tr></thead><tbody>${trs}</tbody></table></body></html>`);
     w.document.close();
     w.print();
   };
@@ -177,7 +181,11 @@ export function RolloverModal({ onClose, onDone }: { onClose: () => void; onDone
         )}
 
         <div className="flex flex-wrap gap-2 items-center">
-          <button onClick={() => exportExcel("Mau-chuyen-nam-hoc.xlsx", [{ name: "ChuyenNamHoc", rows: [{ "Mã thẻ": "", "Họ tên": "Nguyễn Văn A", "Lớp cũ": "6A1", "Lớp mới": "7A1" }] }])} className={btnGhost}>Tải file mẫu</button>
+          <button onClick={() => exportExcel("Mau-chuyen-nam-hoc.xlsx", [{ name: "ChuyenNamHoc", rows: [
+            { "Mã thẻ": "", "Họ tên": "Nguyễn Văn A", "Lớp cũ": "6A1", "Lớp mới": "7A1" },
+            { "Mã thẻ": "", "Họ tên": "Trần Thị B", "Lớp cũ": "7A1", "Lớp mới": "7A1" },
+            { "Mã thẻ": "", "Họ tên": "Lê Văn C", "Lớp cũ": "9A1", "Lớp mới": "Ra trường" },
+          ] }])} className={btnGhost}>Tải file mẫu</button>
           <button disabled={busy} onClick={() => fileRef.current?.click()} className={btnPrimary}>Chọn file Excel danh sách</button>
           <input ref={fileRef} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFile(f); e.target.value = ""; }} />
         </div>
@@ -189,7 +197,13 @@ export function RolloverModal({ onClose, onDone }: { onClose: () => void; onDone
               {pv.outsideWindow && (
                 <label className="flex items-center gap-2 text-amber-800">
                   <span>Ngoài kỳ 15/5–31/8, chọn năm chuyển:</span>
-                  <select className={field} value={fromYear} onChange={(e) => setFromYear(e.target.value)}>
+                  <select className={field} value={fromYear} onChange={async (e) => {
+                    const nextY = e.target.value;
+                    setFromYear(nextY);
+                    if (rows.length) {
+                      try { setPv((await previewRollover(rows, nextY)) as unknown as PreviewRes); } catch {}
+                    }
+                  }}>
                     {yearOptions.map((y) => <option key={y} value={y}>{y}</option>)}
                   </select>
                 </label>
@@ -226,11 +240,17 @@ export function RolloverModal({ onClose, onDone }: { onClose: () => void; onDone
             ))}
 
             {!applied && (
-              <div className="flex flex-wrap gap-2 items-center pt-2 border-t">
-                <input className={`${field} max-w-[220px]`} placeholder="Gõ CHUYEN-NAM-HOC" value={confirmTxt} onChange={(e) => setConfirmTxt(e.target.value)} />
-                <button disabled={busy || pv.alreadyDone || (pv.invalid ?? []).length > 0 || (pv.ambiguous ?? []).length > 0 || confirmTxt.trim() !== "CHUYEN-NAM-HOC"} onClick={doApply} className={btnPrimary}>
-                  Áp dụng chuyển năm học
-                </button>
+              <div className="space-y-2 pt-2 border-t">
+                <label className="flex items-center gap-2 text-sm text-gray-700">
+                  <input type="checkbox" checked={backupAck} onChange={(e) => setBackupAck(e.target.checked)} />
+                  Tôi đã tải bản sao lưu trước khi chuyển năm học
+                </label>
+                <div className="flex flex-wrap gap-2 items-center">
+                  <input className={`${field} max-w-[220px]`} placeholder="Gõ CHUYEN-NAM-HOC" value={confirmTxt} onChange={(e) => setConfirmTxt(e.target.value)} />
+                  <button disabled={busy || !backupAck || pv.alreadyDone || (pv.invalid ?? []).length > 0 || (pv.ambiguous ?? []).length > 0 || confirmTxt.trim() !== "CHUYEN-NAM-HOC"} onClick={doApply} className={btnPrimary}>
+                    Áp dụng chuyển năm học
+                  </button>
+                </div>
               </div>
             )}
           </div>

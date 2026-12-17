@@ -223,11 +223,13 @@ export function registerCirculationRoutes(app, { requireAuth, wrap }) {
     const alreadyDone = rollCfg.lastRolloverToYear === toYear;
     const allReaders = (await readers().all()).filter((r) => r.type === "Học sinh" && r.lifecycleStatus !== "Ra trường");
     const allLoans = await loans().all();
+    const allTitles = await db.collection("booktitles").all();
+    const titleMap = new Map(allTitles.map((t) => [t.id, t.title]));
     const openLoansByReader = new Map();
     for (const l of allLoans) {
       if (!l.returnedAt) {
         if (!openLoansByReader.has(l.readerId)) openLoansByReader.set(l.readerId, []);
-        openLoansByReader.get(l.readerId).push(l.copyCode);
+        openLoansByReader.get(l.readerId).push({ code: l.copyCode, title: l.title || titleMap.get(l.titleId) || l.copyCode });
       }
     }
     const promote = [], repeat = [], graduate = [], graduateWithLoans = [], notFound = [], ambiguous = [], invalid = [];
@@ -258,9 +260,11 @@ export function registerCirculationRoutes(app, { requireAuth, wrap }) {
         r = matches[0];
       }
       matchedIds.add(r.id);
-      const openCodes = openLoansByReader.get(r.id) || [];
+      const openItems = openLoansByReader.get(r.id) || [];
+      const openCodes = openItems.map((x) => x.code);
+      const openTitles = openItems.map((x) => x.title);
       if (isGrad) {
-        if (openCodes.length > 0) graduateWithLoans.push({ readerId: r.id, name: r.name, oldClass, openCodes });
+        if (openCodes.length > 0) graduateWithLoans.push({ readerId: r.id, name: r.name, oldClass, openCodes, openTitles });
         else graduate.push({ readerId: r.id, name: r.name, oldClass });
       } else if (newClass === oldClass) {
         repeat.push({ readerId: r.id, name: r.name, oldClass, newClass });
@@ -280,7 +284,7 @@ export function registerCirculationRoutes(app, { requireAuth, wrap }) {
   }));
 
   app.post("/api/library/readers/rollover/preview", requireLibrary, wrap(async (req, res) => {
-    res.json(await computeRollover(req.body?.rows));
+    res.json(await computeRollover(req.body?.rows, req.body?.fromYear));
   }));
 
   app.post("/api/library/readers/rollover/apply", requireLibrary, wrap(async (req, res) => {

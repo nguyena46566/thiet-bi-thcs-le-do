@@ -511,7 +511,7 @@ export const saveLibRules = (r: LibRules) => call<LibRules>("PUT", "/api/library
 export const fetchReaders = () => call<Reader[]>("GET", "/api/library/readers");
 export const createReaders = (readers: Record<string, unknown>[], allowDuplicate = false) => call<{ created: Reader[]; errors: string[]; skippedDuplicates?: number }>("POST", "/api/library/readers", { readers, ...(allowDuplicate ? { allowDuplicate: true } : {}) });
 export const fetchLastRollover = () => call<{ id: string; fromYear: string; toYear: string; at: string; by: string; counts: { promote: number; repeat: number; graduate: number; graduateWithLoans: number } } | null>("GET", "/api/library/readers/rollover/last");
-export const previewRollover = (rows: { cardId?: string; name: string; oldClass: string; newClass: string }[]) => call<Record<string, unknown>>("POST", "/api/library/readers/rollover/preview", { rows });
+export const previewRollover = (rows: { cardId?: string; name: string; oldClass: string; newClass: string }[], fromYear?: string) => call<Record<string, unknown>>("POST", "/api/library/readers/rollover/preview", { rows, ...(fromYear ? { fromYear } : {}) });
 export const applyRollover = (rows: { cardId?: string; name: string; oldClass: string; newClass: string }[], confirm: string, fromYear?: string) => call<Record<string, unknown>>("POST", "/api/library/readers/rollover/apply", { rows, confirm, ...(fromYear ? { fromYear } : {}) });
 export const undoRollover = (id: string, confirm: string) => call<{ ok: boolean; restored: number }>("POST", `/api/library/readers/rollover/${encodeURIComponent(id)}/undo`, { confirm });
 export const readersFromUsers = () => call<{ added: number }>("POST", "/api/library/readers/from-users", {});
