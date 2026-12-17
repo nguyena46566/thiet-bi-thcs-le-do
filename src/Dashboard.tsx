@@ -37,8 +37,10 @@ export function StatCard({
   onClick?: () => void
 }) {
   const isLoading = loading || value === undefined || value === null
-  const cls =
-    "group block w-full text-left bg-white rounded-2xl border border-gray-100 shadow-sm p-4 hover:border-[#1a3670]/35 hover:shadow transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1a3670]"
+  const interactive = Boolean(href || onClick)
+  const cls = interactive
+    ? "group block w-full text-left bg-white rounded-2xl border border-gray-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-4 hover:border-[#1a3670]/40 hover:shadow-md transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1a3670]"
+    : "block w-full text-left bg-white rounded-2xl border border-gray-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-4"
   const inner = (
     <div className="flex items-start justify-between gap-3">
       <div className="min-w-0">
@@ -46,7 +48,7 @@ export function StatCard({
         {isLoading ? (
           <div className="mt-2 h-7 w-16 rounded-lg bg-gray-200 animate-pulse" aria-label="Đang tải" />
         ) : (
-          <div className={`mt-1 text-2xl font-bold tracking-tight ${TONE_CLS[tone]}`}>{value}</div>
+          <div className={`mt-1 text-2xl font-bold tracking-tight tabular-nums ${TONE_CLS[tone]}`}>{value}</div>
         )}
         {sub && !isLoading && <div className="mt-1 text-xs text-gray-500 truncate">{sub}</div>}
       </div>
@@ -63,6 +65,9 @@ export function StatCard({
         {inner}
       </a>
     )
+  }
+  if (!onClick) {
+    return <div className={cls}>{inner}</div>
   }
   return (
     <button type="button" onClick={onClick} className={cls}>
@@ -90,7 +95,7 @@ export function Panel({
 }) {
   const hasChildren = Array.isArray(children) ? children.length > 0 : Boolean(children)
   return (
-    <section className={`bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden flex flex-col ${className}`}>
+    <section className={`bg-white rounded-2xl border border-gray-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] overflow-hidden flex flex-col ${className}`}>
       <div className="px-4 py-3 border-b border-gray-100 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <h2 className="font-semibold text-gray-900 text-sm truncate">{title}</h2>

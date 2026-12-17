@@ -15,8 +15,12 @@
 html { scroll-behavior: smooth; min-height: 100%; }
 body { margin: 0; min-height: 100%; }
 /* Chữ số cố định độ rộng trong bảng và số liệu, dễ so cột */
-table, /* Tiêu đề trang: chữ đậm, khoảng chữ hơi khít cho cỡ lớn */
+table { font-variant-numeric: tabular-nums; }
+/* Tiêu đề trang: chữ đậm, khoảng chữ hơi khít cho cỡ lớn */
 h1 { letter-spacing: -0.015em; }
+h1, h2, h3 { text-wrap: balance; }
+button:not(:disabled), [role="button"], select:not(:disabled) { cursor: pointer; }
+button, a, select, input, textarea { transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease; }
 /* Hàng bảng: tô nhẹ khi rê chuột để dò theo hàng */
 tbody tr:hover > td { background: rgba(26, 54, 112, 0.025); }
 

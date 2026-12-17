@@ -74,6 +74,11 @@ export function RolloverModal({ onClose, onDone }: { onClose: () => void; onDone
     fetchLastRollover().then((r) => setLastRoll(r as LastRoll | null)).catch(() => {});
   };
   useEffect(() => { loadLast(); }, []);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
 
   const handleFile = async (file: File) => {
     setError(""); setOk(""); setApplied(null);
@@ -159,10 +164,16 @@ export function RolloverModal({ onClose, onDone }: { onClose: () => void; onDone
   const errCount = (pv?.invalid ?? []).length + (pv?.ambiguous ?? []).length + (pv?.notFound ?? []).length;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="rollover-modal-title"
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+      className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px] flex items-center justify-center p-4"
+    >
       <div className="bg-white rounded-2xl shadow-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-4">
         <div className="flex items-center justify-between border-b pb-3">
-          <h2 className="text-lg font-bold text-gray-900">Chuyển năm học cho bạn đọc</h2>
+          <h2 id="rollover-modal-title" className="text-lg font-bold text-gray-900">Chuyển năm học cho bạn đọc</h2>
           <button onClick={onClose} className={btnGhost}>Đóng</button>
         </div>
 
