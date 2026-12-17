@@ -1,5 +1,6 @@
 // Vận hành: trạng thái hệ thống, sao lưu – khôi phục, nhật ký đăng nhập, xuất dữ liệu CSDL ngành, minh chứng kiểm định
 import { useCallback, useEffect, useRef, useState } from "react"
+import { ConfirmDialog, type ConfirmDialogState } from "./ConfirmDialog"
 import {
   fetchSystemStatus, fetchBackups, downloadBackup, restoreBackup, fetchLoginLog, fetchRooms, fetchInventory, fetchMinlist, fetchLibStats,
   fetchAudits, fetchMaintenance, fetchDecisions, fetchStocktakes, fetchReadingPeriods, fetchDemoStatus, createDemoData, removeDemoData, resetDemoPasswords, fetchEvidenceCodes, saveEvidenceCodes, fetchCapabilities,
@@ -215,6 +216,7 @@ function DemoPanel({ onChange }: { onChange: () => void }) {
   const [error, setError] = useState(""), [ok, setOk] = useState("")
   const load = useCallback(() => { fetchDemoStatus().then(setSt).catch(() => {}) }, [])
   useEffect(() => { load() }, [load])
+  const [dlg, setDlg] = useState<ConfirmDialogState | null>(null)
   if (!st) return null
   const act = async (fn: () => Promise<string>) => { setBusy(true); setError(""); setOk(""); try { setOk(await fn()); load(); onChange() } catch (e) { setError(e instanceof Error ? e.message : "Lỗi") } finally { setBusy(false) } }
   const copyAll = () => navigator.clipboard?.writeText(Object.entries(pw || {}).map(([u, p]) => `${u}\t${p}`).join("\n")).then(() => setOk("Đã chép danh sách tài khoản và mật khẩu"))
@@ -234,9 +236,21 @@ function DemoPanel({ onChange }: { onChange: () => void }) {
         {st.summary && <ul className="grid sm:grid-cols-2 md:grid-cols-3 gap-x-4 text-xs text-gray-700 mb-3">{Object.entries(st.summary).map(([k, v]) => <li key={k}>{k}: <strong>{v}</strong></li>)}</ul>}
         <div className="flex flex-wrap gap-2">
           <button disabled={busy} onClick={() => act(async () => { const r = await resetDemoPasswords(); setPw(r.passwords); setCommon(null); return "Đã đặt lại mật khẩu các tài khoản giáo viên mẫu" })} className={btnGhost}>Đặt lại mật khẩu tài khoản mẫu</button>
-          <button disabled={busy} onClick={() => { if (confirm("Xóa toàn bộ dữ liệu mẫu? Dữ liệu thật giữ nguyên.")) act(async () => { const r = await removeDemoData(); setPw(null); setCommon(null); return `Đã xóa dữ liệu mẫu (${Object.values(r.removed).reduce((a, b) => a + b, 0)} bản ghi). Dữ liệu thật giữ nguyên.` }) }} className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-sm font-semibold disabled:opacity-50">Xóa dữ liệu mẫu</button>
+          <button disabled={busy} onClick={() => setDlg({
+            title: "Xóa dữ liệu mẫu",
+            message: "Xóa toàn bộ dữ liệu mẫu? Dữ liệu thật giữ nguyên.",
+            danger: true,
+            confirmText: "Xóa dữ liệu mẫu",
+            onConfirm: async () => { await act(async () => { const r = await removeDemoData(); setPw(null); setCommon(null); return `Đã xóa dữ liệu mẫu (${Object.values(r.removed).reduce((a, b) => a + b, 0)} bản ghi). Dữ liệu thật giữ nguyên.` }) },
+          })} className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-sm font-semibold disabled:opacity-50">Xóa dữ liệu mẫu</button>
         </div>
-      </> : <button disabled={busy} onClick={() => { if (confirm("Tạo dữ liệu mẫu? Dữ liệu thật không bị thay đổi; bạn có thể xóa riêng phần mẫu bất cứ lúc nào.")) act(async () => { const r = await createDemoData(); setPw(r.passwords); setCommon(r.commonPassword); return `Đã tạo dữ liệu mẫu: ${Object.values(r.summary).reduce((a, b) => a + b, 0)} bản ghi` }) }} className={btnPrimary}>{busy ? "Đang tạo… (khoảng 1 phút)" : "Tạo dữ liệu mẫu"}</button>}
+      </> : <button disabled={busy} onClick={() => setDlg({
+        title: "Tạo dữ liệu mẫu",
+        message: "Tạo dữ liệu mẫu? Dữ liệu thật không bị thay đổi; bạn có thể xóa riêng phần mẫu bất cứ lúc nào.",
+        confirmText: "Tạo dữ liệu mẫu",
+        onConfirm: async () => { await act(async () => { const r = await createDemoData(); setPw(r.passwords); setCommon(r.commonPassword); return `Đã tạo dữ liệu mẫu: ${Object.values(r.summary).reduce((a, b) => a + b, 0)} bản ghi` }) },
+      })} className={btnPrimary}>{busy ? "Đang tạo… (khoảng 1 phút)" : "Tạo dữ liệu mẫu"}</button>}
+      <ConfirmDialog state={dlg} onClose={() => setDlg(null)} />
     </div>
   )
 }

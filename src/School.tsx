@@ -265,7 +265,7 @@ export function ProposalsTab({ subjects = [] }: { subjects?: Subject[] }) {
                           <td className="px-2 py-2 font-medium text-gray-900">{x.name}{x.mon ? <div className="text-xs text-gray-500">{x.mon}</div> : null}</td>
                           <td className="px-2 py-2 text-xs text-gray-600"><span className="inline-block px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 font-semibold mr-1">{(x.sources || [x.source]).join(", ")}</span>{x.reason}</td>
                           <td className="px-2 py-2 text-right"><input type="number" min={1} aria-label={`Số lượng ${x.name}`} className="w-20 border border-gray-200 rounded-lg px-2 py-1 text-sm text-right" value={sugQty[i] ?? x.quantity} onChange={(e) => setSugQty({ ...sugQty, [i]: Math.max(1, Math.floor(Number(e.target.value) || 1)) })} /></td>
-                          <td className="px-2 py-2 text-right tabular-nums whitespace-nowrap text-xs">{x.estPrice ? money(x.estPrice) : <span className="text-gray-400 italic">chưa có giá</span>}</td>
+                          <td className="px-2 py-2 text-right tabular-nums whitespace-nowrap text-xs">{x.estPrice ? money(x.estPrice) : <span className="text-gray-500 italic">chưa có giá</span>}</td>
                         </tr>
                       ))}
                     </tbody>

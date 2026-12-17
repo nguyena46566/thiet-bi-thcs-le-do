@@ -303,7 +303,6 @@ export function ReceiptsTab() {
             ))}</tbody></table>
         )}
       </div>
-      <ConfirmDialog state={dlg} onClose={() => setDlg(null)} />
     </div>
   )
 }
@@ -373,6 +372,7 @@ export function ShelvesTab() {
   const [codes, setCodes] = useState<string[]>([])
   const [scan, setScan] = useState("")
   const [error, setError] = useState(""), [ok, setOk] = useState("")
+  const [dlg, setDlg] = useState<ConfirmDialogState | null>(null)
   const scanRef = useRef<HTMLInputElement>(null)
   const load = useCallback(() => { fetchShelves().then(setList).catch((e) => setError(e.message)) }, [])
   useEffect(() => { load() }, [load])
@@ -406,9 +406,16 @@ export function ShelvesTab() {
       <div className={`${card} overflow-hidden`}>
         <div className="px-5 py-3.5 border-b border-gray-100 flex justify-between"><h2 className="font-semibold text-gray-900">Kệ sách ({list.length})</h2><button disabled={!list.length} onClick={() => printShelfLabels(list)} className={btnGhost}>In nhãn QR kệ</button></div>
         {list.length === 0 ? <p className="p-6 text-sm text-gray-500">Chưa có kệ</p> : <ul className="divide-y divide-gray-50">{list.map((s) => (
-          <li key={s.id} className="px-5 py-2.5 flex items-center justify-between gap-2 text-sm"><span><strong className="font-mono">{s.code}</strong> · {s.name} <span className="text-xs text-gray-500">{s.room}</span></span><span className="flex gap-3 items-center"><span className="text-xs text-gray-600">{s.count} quyển</span><a href={`#ke/${s.code}`} className="text-xs font-semibold text-[#1a3670] hover:underline">Xem</a><button onClick={async () => { if (confirm(`Xóa kệ ${s.code}?`)) { try { await deleteShelf(s.id); load() } catch (e) { setError(e instanceof Error ? e.message : "Lỗi") } } }} className="text-xs text-gray-500 hover:text-red-600">Xóa</button></span></li>
+          <li key={s.id} className="px-5 py-2.5 flex items-center justify-between gap-2 text-sm"><span><strong className="font-mono">{s.code}</strong> · {s.name} <span className="text-xs text-gray-500">{s.room}</span></span><span className="flex gap-3 items-center"><span className="text-xs text-gray-600">{s.count} quyển</span><a href={`#ke/${s.code}`} className="text-xs font-semibold text-[#1a3670] hover:underline">Xem</a><button onClick={() => setDlg({
+            title: "Xóa kệ sách",
+            message: `Xóa kệ ${s.code}?`,
+            danger: true,
+            confirmText: "Xóa",
+            onConfirm: async () => { try { await deleteShelf(s.id); load() } catch (e) { setError(e instanceof Error ? e.message : "Lỗi") } },
+          })} className="text-xs text-gray-500 hover:text-red-600">Xóa</button></span></li>
         ))}</ul>}
       </div>
+      <ConfirmDialog state={dlg} onClose={() => setDlg(null)} />
     </div>
   )
 }

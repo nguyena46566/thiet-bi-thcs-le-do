@@ -44,6 +44,7 @@ export function CirculationTab() {
   const [view, setView] = useState<"open" | "overdue" | "comp">("open")
   const [editRules, setEditRules] = useState(false)
   const [error, setError] = useState(""), [ok, setOk] = useState("")
+  const [dlg, setDlg] = useState<ConfirmDialogState | null>(null)
   const scanRef = useRef<HTMLInputElement>(null), retRef = useRef<HTMLInputElement>(null)
   const load = useCallback(() => { fetchLibRules().then(setRules).catch(() => {}); fetchReaders().then(setReaders).catch((e) => setError(e.message)); fetchLoans({ open: "1" }).then(setOpen).catch(() => {}); fetchLoans().then((all) => setComp(all.filter((l) => l.compensation && l.compensation.status === "Chưa xử lý"))).catch(() => {}) }, [])
   useEffect(() => { load() }, [load])
@@ -244,6 +245,7 @@ export function ReadingPeriodsTab() {
   const [d, setD] = useState<Awaited<ReturnType<typeof fetchReadingPeriods>> | null>(null)
   const [f, setF] = useState({ date: new Date().toLocaleDateString("sv-SE"), slot: "S1", className: "", topic: "", leader: "" })
   const [error, setError] = useState(""), [ok, setOk] = useState("")
+  const [dlg, setDlg] = useState<ConfirmDialogState | null>(null)
   const load = useCallback(() => { fetchReadingPeriods().then(setD).catch((e) => setError(e.message)) }, [])
   useEffect(() => { load() }, [load])
   if (!d) return <p className="text-sm text-gray-500">{error || "Đang tải…"}</p>
@@ -283,7 +285,18 @@ export function ReadingPeriodsTab() {
               <li key={p.id} className="px-5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-sm">
                 <div><strong>{p.className}</strong> · {vn(p.date)} · {p.slotName} · {p.term}<div className="text-xs text-gray-500">{p.topic}{p.leader ? ` · ${p.leader}` : ""}{p.attendance != null ? ` · ${p.attendance} HS` : ""}</div></div>
                 <div className="flex items-center gap-2"><span className={`text-xs font-bold ${p.status === "Đã dạy" ? "text-green-700" : p.status === "Hủy" ? "text-gray-500" : "text-amber-700"}`}>{p.status}</span>
-                  {p.status === "Kế hoạch" && <><button onClick={() => { const n = prompt("Sĩ số học sinh tham gia:", ""); if (n) act(async () => { await updateReadingPeriod(p.id, { status: "Đã dạy", attendance: Number(n) }); return "Đã ghi tiết đọc" }) }} className="text-xs font-semibold text-[#1a3670] hover:underline">Đã dạy</button>
+                  {p.status === "Kế hoạch" && <><button onClick={() => setDlg({
+                    title: "Ghi nhận tiết đọc đã dạy",
+                    inputLabel: "Sĩ số học sinh tham gia",
+                    inputType: "number",
+                    required: true,
+                    confirmText: "Lưu",
+                    onConfirm: async (n) => {
+                      const num = Number(n)
+                      if (!num || num <= 0) throw new Error("Sĩ số phải là số dương")
+                      await act(async () => { await updateReadingPeriod(p.id, { status: "Đã dạy", attendance: num }); return "Đã ghi tiết đọc" })
+                    },
+                  })} className="text-xs font-semibold text-[#1a3670] hover:underline">Đã dạy</button>
                     <button onClick={() => act(async () => { await updateReadingPeriod(p.id, { status: "Hủy" }); return "Đã hủy" })} className="text-xs text-gray-500 hover:underline">Hủy</button></>}
                   <button onClick={() => act(async () => { await deleteReadingPeriod(p.id); return "Đã xóa" })} className="text-xs text-gray-500 hover:text-red-600">Xóa</button></div>
               </li>
@@ -308,6 +321,7 @@ export function StocktakeTab() {
   const [sel, setSel] = useState<string[]>([])
   const [weed, setWeed] = useState({ reason: "Hư hỏng", decisionNo: "" })
   const [error, setError] = useState(""), [ok, setOk] = useState("")
+  const [dlg, setDlg] = useState<ConfirmDialogState | null>(null)
   const scanRef = useRef<HTMLInputElement>(null)
   const load = useCallback(async () => {
     fetchStocktakes().then(setList).catch((e) => setError(e.message)); fetchShelves().then(setShelves).catch(() => {})
@@ -342,7 +356,13 @@ export function StocktakeTab() {
             <form onSubmit={(e) => { e.preventDefault(); const c = cleanCode(scan); if (c) act(async () => { setCur(await scanStocktake(cur.id, [c])); setScan(""); scanRef.current?.focus(); return `Đã đếm ${c}` }) }} className="flex gap-2"><input ref={scanRef} autoFocus aria-label="Quét sách" className={field} placeholder="Quét lần lượt nhãn từng quyển trên giá" value={scan} onChange={(e) => setScan(e.target.value)} /><button className={btnGhost}>Thêm</button></form>
             <div className="flex flex-wrap justify-end gap-2 mt-3">
               <button onClick={() => act(async () => { setCur(await finishStocktake(cur.id, false)); return "Đã kết thúc kiểm kê (giữ nguyên tình trạng bản chưa tìm thấy)" })} className={btnGhost}>Kết thúc, tìm tiếp sau</button>
-              <button onClick={() => { if (confirm(`Chuyển ${cur.expected.length - cur.found.length} bản không tìm thấy sang tình trạng “Mất”?`)) act(async () => { setCur(await finishStocktake(cur.id, true)); return "Đã kết thúc kiểm kê" }) }} className={btnPrimary}>Kết thúc, ghi mất bản không tìm thấy</button>
+              <button onClick={() => setDlg({
+                title: "Kết thúc kiểm kê",
+                message: `Chuyển ${cur.expected.length - cur.found.length} bản không tìm thấy sang tình trạng “Mất”?`,
+                danger: true,
+                confirmText: "Xác nhận",
+                onConfirm: async () => { await act(async () => { setCur(await finishStocktake(cur.id, true)); return "Đã kết thúc kiểm kê" }) },
+              })} className={btnPrimary}>Kết thúc, ghi mất bản không tìm thấy</button>
             </div>
           </> : <div className="flex justify-end"><button onClick={() => printAudit(cur)} className={btnPrimary}>In biên bản kiểm kê</button></div>}
         </div>
@@ -364,7 +384,16 @@ export function StocktakeTab() {
           <div className="px-5 py-3 border-t border-gray-100 flex flex-wrap gap-2 items-center">
             <select aria-label="Lý do" className="border border-gray-200 rounded-lg px-2 py-2 text-sm" value={weed.reason} onChange={(e) => setWeed({ ...weed, reason: e.target.value })}>{["Hư hỏng", "Nội dung lạc hậu", "Mất", "Khác"].map((r) => <option key={r}>{r}</option>)}</select>
             <input aria-label="Số quyết định" className="border border-gray-200 rounded-lg px-3 py-2 text-sm" placeholder="Số quyết định thanh lý" value={weed.decisionNo} onChange={(e) => setWeed({ ...weed, decisionNo: e.target.value })} />
-            <button disabled={!sel.length} onClick={() => { const codes = [...sel]; if (confirm(`Thanh lọc ${codes.length} bản?`)) act(async () => { const r = await weedCopies(codes, weed.reason, weed.decisionNo); printWeed(r.weeded); setSel([]); return `Đã thanh lọc ${r.weeded.length} bản` }) }} className={`${btnPrimary} ml-auto`}>Thanh lọc và in biên bản ({sel.length})</button>
+            <button disabled={!sel.length} onClick={() => {
+              const codes = [...sel]
+              setDlg({
+                title: "Thanh lọc tài liệu",
+                message: `Thanh lọc ${codes.length} bản?`,
+                danger: true,
+                confirmText: "Thanh lọc",
+                onConfirm: async () => { await act(async () => { const r = await weedCopies(codes, weed.reason, weed.decisionNo); printWeed(r.weeded); setSel([]); return `Đã thanh lọc ${r.weeded.length} bản` }) },
+              })
+            }} className={`${btnPrimary} ml-auto`}>Thanh lọc và in biên bản ({sel.length})</button>
           </div>
         </>}
       </div>

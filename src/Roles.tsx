@@ -352,14 +352,21 @@ export function HeadPage({ WeekGrid }: { WeekGrid: (p: { records: BorrowRecord[]
   const [d, setD] = useState<{ group: string; subjects: { id: string; name: string }[]; records: BorrowRecord[]; proposals: Proposal[] } | null>(null)
   const [subject, setSubject] = useState("")
   const [error, setError] = useState("")
+  const [dlg, setDlg] = useState<ConfirmDialogState | null>(null)
   const loadHead = useCallback(() => { fetchHeadOverview().then(setD).catch((e) => setError(e.message)) }, [])
   useEffect(() => { loadHead() }, [loadHead])
   // Tổ trưởng cho ý kiến về đề xuất của tổ; Ban giám hiệu thấy ý kiến này khi duyệt
-  const review = async (id: string, opinion: "Đồng ý" | "Không đồng ý") => {
-    const note = opinion === "Không đồng ý" ? prompt("Lý do không đồng ý:", "") : prompt("Ghi chú (không bắt buộc):", "") ?? ""
-    if (note === null || (opinion === "Không đồng ý" && !note)) return
-    setError(""); try { await reviewProposal(id, opinion, note); loadHead() } catch (e) { setError(e instanceof Error ? e.message : "Lỗi") }
-  }
+  const review = (id: string, opinion: "Đồng ý" | "Không đồng ý") => setDlg({
+    title: opinion === "Không đồng ý" ? "Không đồng ý đề xuất" : "Đồng ý đề xuất",
+    inputLabel: opinion === "Không đồng ý" ? "Lý do không đồng ý" : "Ghi chú (không bắt buộc)",
+    required: opinion === "Không đồng ý",
+    danger: opinion === "Không đồng ý",
+    confirmText: opinion,
+    onConfirm: async (note) => {
+      setError("")
+      try { await reviewProposal(id, opinion, note || ""); loadHead() } catch (e) { setError(e instanceof Error ? e.message : "Lỗi") }
+    },
+  })
   const recs = useMemo(() => (d?.records || []).filter((r) => !subject || r.subjectId === subject), [d, subject])
   const byTeacher = useMemo(() => {
     const m = new Map<string, { n: number; late: number; practice: number }>()
@@ -424,6 +431,7 @@ export function HeadPage({ WeekGrid }: { WeekGrid: (p: { records: BorrowRecord[]
           </DashboardGrid>
         </div>
       )}
+      <ConfirmDialog state={dlg} onClose={() => setDlg(null)} />
     </div></main>
   )
 }

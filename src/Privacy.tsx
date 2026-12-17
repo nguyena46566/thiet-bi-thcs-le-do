@@ -1,5 +1,6 @@
 // Dữ liệu cá nhân: thông báo xử lý dữ liệu, đồng ý, hồ sơ của tôi, khách vãng lai, yêu cầu về dữ liệu
 import { useCallback, useEffect, useState } from "react"
+import { ConfirmDialog, type ConfirmDialogState } from "./ConfirmDialog"
 import { Avatar } from "@/Avatar"
 import { fetchCurrentUser } from "@/api"
 import {
@@ -283,6 +284,7 @@ export function GuestsTab() {
   const [d, setD] = useState<{ guests: Guest[]; retentionDays: number } | null>(null)
   const [adding, setAdding] = useState(false)
   const [error, setError] = useState(""), [ok, setOk] = useState("")
+  const [dlg, setDlg] = useState<ConfirmDialogState | null>(null)
   const load = useCallback(() => { fetchGuests(range.from, range.to).then(setD).catch((e) => setError(e.message)) }, [range])
   useEffect(() => { load() }, [load])
   if (!d || !meta) return <p className="text-sm text-gray-500">{error || "Đang tải…"}</p>
@@ -323,13 +325,20 @@ export function GuestsTab() {
                 <td className="px-3 py-2 text-xs">{g.purpose}{g.place ? ` · ${g.place}` : ""}</td>
                 <td className="px-3 py-2 text-xs whitespace-nowrap">{vnTime(g.checkInAt)}</td>
                 <td className="px-3 py-2 text-xs whitespace-nowrap">{g.checkOutAt ? vnTime(g.checkOutAt) : <button onClick={() => act(() => checkoutGuest(g.id), `${g.code} đã ra về`)} className="px-2.5 py-1 rounded-lg bg-[#1a3670] text-white text-xs font-semibold">Ra về</button>}</td>
-                <td className="px-3 py-2 text-right">{!g.anonymized && <button onClick={() => { if (confirm(`Xóa thông tin cá nhân của ${g.name}? (giữ lại số liệu thống kê)`)) act(() => anonymizeGuest(g.id), "Đã ẩn danh") }} className="text-xs text-gray-500 hover:text-red-600">Xóa thông tin</button>}</td>
+                <td className="px-3 py-2 text-right">{!g.anonymized && <button onClick={() => setDlg({
+                  title: "Ẩn danh thông tin khách",
+                  message: `Xóa thông tin cá nhân của ${g.name}? (giữ lại số liệu thống kê)`,
+                  danger: true,
+                  confirmText: "Xóa thông tin",
+                  onConfirm: async () => { await act(() => anonymizeGuest(g.id), "Đã ẩn danh") },
+                })} className="text-xs text-gray-500 hover:text-red-600">Xóa thông tin</button>}</td>
               </tr>
             ))}</tbody>
           </table></div>
         )}
       </div>
       <p className="text-xs text-gray-500">Thông tin khách tự động ẩn danh sau {d.retentionDays} ngày (đặt bằng biến GUEST_RETENTION_DAYS). Khách tự đăng ký tại <span className="font-mono">#khach</span> – in mã QR dán ở cổng, thư viện.</p>
+      <ConfirmDialog state={dlg} onClose={() => setDlg(null)} />
     </div>
   )
 }
@@ -340,10 +349,18 @@ export function GuestsTab() {
 export function DataRequestsTab() {
   const [list, setList] = useState<DataRequest[] | null>(null)
   const [error, setError] = useState("")
+  const [dlg, setDlg] = useState<ConfirmDialogState | null>(null)
   const load = useCallback(() => { fetchDataRequests().then(setList).catch((e) => setError(e.message)) }, [])
   useEffect(() => { load() }, [load])
   if (!list) return <p className="text-sm text-gray-500">{error || "Đang tải…"}</p>
-  const act = async (id: string, status: string) => { const resp = prompt(status === "Từ chối" ? "Lý do từ chối (bắt buộc):" : "Phản hồi cho người yêu cầu:", "") ?? ""; if (status === "Từ chối" && !resp) return; try { await handleDataRequest(id, status, resp); load() } catch (e) { setError(e instanceof Error ? e.message : "Lỗi") } }
+  const act = (id: string, status: string) => setDlg({
+    title: status === "Từ chối" ? "Từ chối yêu cầu dữ liệu" : "Phản hồi yêu cầu dữ liệu",
+    inputLabel: status === "Từ chối" ? "Lý do từ chối (bắt buộc)" : "Phản hồi cho người yêu cầu",
+    required: status === "Từ chối",
+    danger: status === "Từ chối",
+    confirmText: status === "Từ chối" ? "Từ chối" : "Xác nhận",
+    onConfirm: async (resp) => { try { await handleDataRequest(id, status, resp || ""); load() } catch (e) { setError(e instanceof Error ? e.message : "Lỗi") } },
+  })
   return (
     <div className="space-y-4">
       <Err msg={error} />
@@ -359,6 +376,7 @@ export function DataRequestsTab() {
           ))}</ul>
         )}
       </div>
+      <ConfirmDialog state={dlg} onClose={() => setDlg(null)} />
     </div>
   )
 }

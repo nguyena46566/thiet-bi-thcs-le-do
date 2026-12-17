@@ -165,7 +165,13 @@ export function MinlistTab({ subjects: siteSubjects }: { subjects: { id: string;
             <button onClick={() => bulk("none")} className={btnGhost} title="Các dòng chưa liên kết thiết bị được ghi là trường chưa có">Trường chưa có (cả môn)</button>
             <button onClick={() => bulk("na")} className={btnGhost} title="Môn, mô-đun nhà trường không dạy">Không áp dụng (cả môn)</button>
             <button onClick={autoLink} className={btnGhost} title="Ghép thiết bị trong kho với các dòng danh mục theo tên">Gợi ý liên kết tự động</button>
-            <button onClick={async () => { if (confirm(`Khôi phục danh mục gốc của ${mon} theo Thông tư 38/2021?\nCác dòng hiện có của môn này (kể cả liên kết thiết bị) sẽ bị thay thế.`)) { try { const r = await reseedMinlist(mon); setMsg(`Đã khôi phục ${r.imported} dòng của ${mon}.`); load() } catch (e) { setError(e instanceof Error ? e.message : "Lỗi") } } }} className={btnGhost}>Khôi phục danh mục gốc</button>
+            <button onClick={() => setDlg({
+              title: "Khôi phục danh mục gốc",
+              message: `Khôi phục danh mục gốc của ${mon} theo Thông tư 38/2021?\nCác dòng hiện có của môn này (kể cả liên kết thiết bị) sẽ bị thay thế.`,
+              danger: true,
+              confirmText: "Khôi phục",
+              onConfirm: async () => { try { const r = await reseedMinlist(mon); setMsg(`Đã khôi phục ${r.imported} dòng của ${mon}.`); load() } catch (e) { setError(e instanceof Error ? e.message : "Lỗi") } },
+            })} className={btnGhost}>Khôi phục danh mục gốc</button>
             <button onClick={printBook} disabled={!items.length} className={btnGhost}>In sổ phân định (Mẫu 3)</button>
           </div>
         </div>
@@ -194,7 +200,13 @@ export function MinlistTab({ subjects: siteSubjects }: { subjects: { id: string;
                   {i.siteState ? <button onClick={async () => { await setMinSiteState(i.id, ""); load() }} className="ml-1 px-2 py-1 rounded-lg text-xs text-gray-500 hover:underline">Bỏ đánh dấu</button> : <>
                     <button onClick={async () => { await setMinSiteState(i.id, "none"); load() }} className="ml-1 px-2 py-1 rounded-lg text-xs text-gray-500 hover:underline" title="Trường chưa có thiết bị này">Chưa có</button>
                     <button onClick={async () => { await setMinSiteState(i.id, "na"); load() }} className="ml-1 px-2 py-1 rounded-lg text-xs text-gray-500 hover:underline" title="Nhà trường không dạy, không áp dụng">K.áp dụng</button></>}
-                  <button onClick={async () => { if (confirm(`Xóa dòng “${i.name}” khỏi danh mục?`)) { await deleteMinItem(i.id); load() } }} className="ml-1 px-2 py-1 rounded-lg text-xs text-gray-500 hover:text-red-600">Xóa</button>
+                  <button onClick={() => setDlg({
+                    title: "Xóa dòng danh mục",
+                    message: `Xóa dòng “${i.name}” khỏi danh mục?`,
+                    danger: true,
+                    confirmText: "Xóa",
+                    onConfirm: async () => { await deleteMinItem(i.id); load() },
+                  })} className="ml-1 px-2 py-1 rounded-lg text-xs text-gray-500 hover:text-red-600">Xóa</button>
                 </td>
               </tr>
               </Fragment>
