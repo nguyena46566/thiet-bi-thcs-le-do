@@ -93,46 +93,52 @@ export function RoomsTab({ subjects }: { subjects: Subject[] }) {
 const emptyItem = (): ProposalItem => ({ name: "", subjectId: "", quantity: 1, estPrice: 0, reason: "" })
 
 /** Form giáo viên / tổ trưởng gửi đề xuất + danh sách đề xuất của mình */
-export function MyProposals({ subjects }: { subjects: Subject[] }) {
-  const [list, setList] = useState<Proposal[] | null>(null)
-  const [open, setOpen] = useState(false)
+function ProposalForm({ subjects, onCancel, onDone }: { subjects: Subject[]; onCancel: () => void; onDone: () => void }) {
   const [purpose, setPurpose] = useState("")
   const [items, setItems] = useState<ProposalItem[]>([emptyItem()])
   const [error, setError] = useState("")
-  const load = useCallback(() => { fetchProposals(true).then((r) => setList(r.proposals)).catch(() => setList([])) }, [])
-  useEffect(() => { load() }, [load])
+  const [busy, setBusy] = useState(false)
   const setItem = (i: number, p: Partial<ProposalItem>) => setItems(items.map((x, j) => (j === i ? { ...x, ...p } : x)))
   const send = async () => {
-    setError("")
-    try { await createProposal({ purpose, items: items.filter((x) => x.name.trim()) }); setOpen(false); setPurpose(""); setItems([emptyItem()]); load() }
+    setError(""); setBusy(true)
+    try { await createProposal({ purpose, items: items.filter((x) => x.name.trim()) }); onDone() }
     catch (e) { setError(e instanceof Error ? e.message : "Lỗi") }
+    finally { setBusy(false) }
   }
+  return (
+    <div className="border border-gray-100 rounded-xl p-4 mb-3 space-y-3 bg-white">
+      <Err msg={error} />
+      <div><label className={label} htmlFor="pp-purpose">Mục đích</label><input id="pp-purpose" className={field} value={purpose} onChange={(e) => setPurpose(e.target.value)} placeholder="VD: Bổ sung thiết bị thực hành Sinh học lớp 7" /></div>
+      {items.map((it, i) => (
+        <div key={i} className="grid grid-cols-2 sm:grid-cols-6 gap-2 items-end">
+          <div className="col-span-2"><label className={label}>Tên thiết bị *</label><input aria-label="Tên thiết bị" className={field} value={it.name} onChange={(e) => setItem(i, { name: e.target.value })} /></div>
+          <div><label className={label}>Môn</label><select aria-label="Môn" className={field} value={it.subjectId} onChange={(e) => setItem(i, { subjectId: e.target.value })}><option value="">—</option>{subjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></div>
+          <div><label className={label}>Số lượng</label><input aria-label="Số lượng" type="number" min={1} className={field} value={it.quantity} onChange={(e) => setItem(i, { quantity: Math.max(1, Math.floor(Number(e.target.value) || 1)) })} /></div>
+          <div><label className={label}>Đơn giá dự kiến</label><input aria-label="Đơn giá dự kiến" type="number" min={0} className={field} value={it.estPrice} onChange={(e) => setItem(i, { estPrice: Math.max(0, Math.floor(Number(e.target.value) || 0)) })} /></div>
+          <div><label className={label}>Lý do</label><input aria-label="Lý do" className={field} value={it.reason} onChange={(e) => setItem(i, { reason: e.target.value })} /></div>
+        </div>
+      ))}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <button type="button" onClick={() => setItems([...items, emptyItem()])} className="text-sm font-semibold text-[#1a3670] hover:underline">+ Thêm dòng</button>
+        <div className="flex items-center gap-2"><span className="text-sm">Dự kiến: <strong>{money(items.reduce((a, x) => a + x.quantity * x.estPrice, 0))}</strong></span>
+          <button type="button" disabled={busy} onClick={onCancel} className={btnGhost}>Hủy</button><button type="button" onClick={send} disabled={busy || !items.some((x) => x.name.trim())} className={btnPrimary}>{busy ? "Đang gửi…" : "Gửi đề xuất"}</button></div>
+      </div>
+    </div>
+  )
+}
+
+export function MyProposals({ subjects }: { subjects: Subject[] }) {
+  const [list, setList] = useState<Proposal[] | null>(null)
+  const [open, setOpen] = useState(false)
+  const load = useCallback(() => { fetchProposals(true).then((r) => setList(r.proposals)).catch(() => setList([])) }, [])
+  useEffect(() => { load() }, [load])
   return (
     <div className={`${card} p-4 sm:p-5 mt-6`}>
       <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
         <div><h2 className="font-bold text-gray-900">Đề xuất mua sắm thiết bị</h2><p className="text-xs text-gray-500">Thiếu hoặc hỏng thiết bị cho bài dạy? Gửi đề xuất để Ban giám hiệu xem xét.</p></div>
         {!open && <button onClick={() => setOpen(true)} className={btnPrimary}>+ Đề xuất mới</button>}
       </div>
-      {open && (
-        <div className="border border-gray-100 rounded-xl p-4 mb-3 space-y-3">
-          <Err msg={error} />
-          <div><label className={label} htmlFor="pp-purpose">Mục đích</label><input id="pp-purpose" className={field} value={purpose} onChange={(e) => setPurpose(e.target.value)} placeholder="VD: Bổ sung thiết bị thực hành Sinh học lớp 7" /></div>
-          {items.map((it, i) => (
-            <div key={i} className="grid grid-cols-2 sm:grid-cols-6 gap-2 items-end">
-              <div className="col-span-2"><label className={label}>Tên thiết bị *</label><input className={field} value={it.name} onChange={(e) => setItem(i, { name: e.target.value })} /></div>
-              <div><label className={label}>Môn</label><select className={field} value={it.subjectId} onChange={(e) => setItem(i, { subjectId: e.target.value })}><option value="">—</option>{subjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></div>
-              <div><label className={label}>Số lượng</label><input type="number" min={1} className={field} value={it.quantity} onChange={(e) => setItem(i, { quantity: Math.max(1, Math.floor(Number(e.target.value) || 1)) })} /></div>
-              <div><label className={label}>Đơn giá dự kiến</label><input type="number" min={0} className={field} value={it.estPrice} onChange={(e) => setItem(i, { estPrice: Math.max(0, Math.floor(Number(e.target.value) || 0)) })} /></div>
-              <div><label className={label}>Lý do</label><input className={field} value={it.reason} onChange={(e) => setItem(i, { reason: e.target.value })} /></div>
-            </div>
-          ))}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <button onClick={() => setItems([...items, emptyItem()])} className="text-sm font-semibold text-[#1a3670] hover:underline">+ Thêm dòng</button>
-            <div className="flex items-center gap-2"><span className="text-sm">Dự kiến: <strong>{money(items.reduce((a, x) => a + x.quantity * x.estPrice, 0))}</strong></span>
-              <button onClick={() => setOpen(false)} className={btnGhost}>Hủy</button><button onClick={send} disabled={!items.some((x) => x.name.trim())} className={btnPrimary}>Gửi đề xuất</button></div>
-          </div>
-        </div>
-      )}
+      {open && <ProposalForm subjects={subjects} onCancel={() => setOpen(false)} onDone={() => { setOpen(false); load() }} />}
       {list && list.length > 0 && (
         <ul className="divide-y divide-gray-50">{list.map((p) => (
           <li key={p.id} className="py-2.5 flex flex-wrap items-start justify-between gap-2 text-sm">
@@ -147,22 +153,29 @@ export function MyProposals({ subjects }: { subjects: Subject[] }) {
 }
 
 /** Trang quản trị: danh sách đề xuất, Ban giám hiệu duyệt, nhân viên thiết bị đánh dấu đã mua */
-export function ProposalsTab() {
+export function ProposalsTab({ subjects = [] }: { subjects?: Subject[] }) {
   const [d, setD] = useState<{ proposals: Proposal[]; canDecide: boolean } | null>(null)
   const [filter, setFilter] = useState("Chờ duyệt")
+  const [createOpen, setCreateOpen] = useState(false)
+  const [dlg, setDlg] = useState<{ kind: "decide"; p: Proposal; approve: boolean } | { kind: "bought"; p: Proposal } | null>(null)
+  const [dlgNote, setDlgNote] = useState("")
+  const [dlgBusy, setDlgBusy] = useState(false)
+  const [dlgErr, setDlgErr] = useState("")
   const [error, setError] = useState("")
   const load = useCallback(() => { fetchProposals().then(setD).catch((e) => setError(e.message)) }, [])
   useEffect(() => { load() }, [load])
-  const decide = async (p: Proposal, approve: boolean) => {
-    const note = prompt(approve ? "Ý kiến khi duyệt (có thể để trống):" : "Lý do không duyệt:", "")
-    if (note === null) return
-    try { await decideProposal(p.id, approve, note); load() } catch (e) { setError(e instanceof Error ? e.message : "Lỗi") }
+  const submitDlg = async () => {
+    if (!dlg) return
+    setDlgBusy(true); setDlgErr("")
+    try {
+      if (dlg.kind === "decide") await decideProposal(dlg.p.id, dlg.approve, dlgNote)
+      else await markProposalPurchased(dlg.p.id, dlgNote)
+      setDlg(null); load()
+    } catch (e) { setDlgErr(e instanceof Error ? e.message : "Lỗi") }
+    finally { setDlgBusy(false) }
   }
-  const bought = async (p: Proposal) => {
-    const note = prompt("Ghi chú mua sắm (số hợp đồng, ngày giao…). Nhớ lập phiếu Ghi tăng để cộng vào kho.", "")
-    if (note === null) return
-    try { await markProposalPurchased(p.id, note); load() } catch (e) { setError(e instanceof Error ? e.message : "Lỗi") }
-  }
+  const decide = (p: Proposal, approve: boolean) => { setDlgNote(""); setDlgErr(""); setDlg({ kind: "decide", p, approve }) }
+  const bought = (p: Proposal) => { setDlgNote(""); setDlgErr(""); setDlg({ kind: "bought", p }) }
   if (!d) return <p className="text-sm text-gray-500">{error || "Đang tải…"}</p>
   const shown = d.proposals.filter((p) => !filter || p.status === filter)
   const total = shown.reduce((a, p) => a + p.total, 0)
@@ -175,8 +188,29 @@ export function ProposalsTab() {
             {s || "Tất cả"} ({d.proposals.filter((p) => !s || p.status === s).length})
           </button>
         ))}
-        <span className="ml-auto text-sm text-gray-500">Tổng dự kiến: <strong className="text-gray-800">{money(total)}</strong></span>
+        {!createOpen && subjects.length > 0 && <button type="button" onClick={() => setCreateOpen(true)} className={`${btnPrimary} ml-auto`}>+ Lập đề xuất</button>}
       </div>
+      {createOpen && <ProposalForm subjects={subjects} onCancel={() => setCreateOpen(false)} onDone={() => { setCreateOpen(false); load() }} />}
+      {dlg && (
+        <div role="dialog" aria-modal="true" aria-labelledby="prop-dlg-title" className="fixed inset-0 z-[60] bg-black/40 backdrop-blur-[2px] flex items-center justify-center p-4" onKeyDown={(e) => { if (e.key === "Escape" && !dlgBusy) setDlg(null) }} onClick={(e) => { if (e.target === e.currentTarget && !dlgBusy) setDlg(null) }}>
+          <div className="bg-white rounded-2xl shadow-xl max-w-md w-full p-5 space-y-3">
+            <h3 id="prop-dlg-title" className="text-base font-bold text-gray-900">
+              {dlg.kind === "decide" ? (dlg.approve ? "Duyệt đề xuất mua sắm" : "Không duyệt đề xuất mua sắm") : "Đánh dấu đã mua sắm"}
+            </h3>
+            <div>
+              <label htmlFor="prop-dlg-note" className="block text-xs font-medium text-gray-700 mb-1">
+                {dlg.kind === "decide" ? (dlg.approve ? "Ý kiến khi duyệt (có thể để trống)" : "Lý do không duyệt") : "Ghi chú mua sắm (số hợp đồng, ngày giao…)"}
+              </label>
+              <input id="prop-dlg-note" className={field} value={dlgNote} onChange={(e) => setDlgNote(e.target.value)} />
+            </div>
+            {dlgErr && <div className="text-xs text-rose-600 font-medium">{dlgErr}</div>}
+            <div className="flex justify-end gap-2 pt-1">
+              <button type="button" disabled={dlgBusy} onClick={() => setDlg(null)} className={btnGhost}>Hủy</button>
+              <button type="button" disabled={dlgBusy} onClick={submitDlg} className={btnPrimary}>{dlgBusy ? "Đang xử lý…" : "Xác nhận"}</button>
+            </div>
+          </div>
+        </div>
+      )}
       {!d.canDecide && <p className="text-xs text-gray-500">Duyệt hoặc không duyệt do Ban giám hiệu thực hiện. Sau khi mua về, đánh dấu “Đã mua” và lập phiếu Ghi tăng.</p>}
       <div className={`${card} overflow-hidden`}>
         {shown.length === 0 ? <p className="p-8 text-center text-sm text-gray-500">Không có đề xuất</p> : (

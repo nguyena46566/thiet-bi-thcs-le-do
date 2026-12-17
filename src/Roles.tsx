@@ -182,6 +182,10 @@ export function ChangePassword() {
 export function PrincipalPage({ go }: { go: (p: string) => void }) {
   const [d, setD] = useState<{ losses: LossReport[]; proposals: Proposal[]; plans: Plan[]; special: BorrowRecord[]; disposals: import("@/api").Disposal[]; directEdits: { id: string; name: string; by: string; createdAt: string; diff: Record<string, number>; note: string }[]; stats: { monthRecords: number; borrowing: number; overdue: number; pending: number } } | null>(null)
   const [error, setError] = useState("")
+  const [pDlg, setPDlg] = useState<{ kind: "proposal"; id: string; approve: boolean } | { kind: "special"; id: string; approve: boolean } | null>(null)
+  const [pNote, setPNote] = useState("")
+  const [pBusy, setPBusy] = useState(false)
+  const [pErr, setPErr] = useState("")
   const load = useCallback(() => { fetchPrincipalOverview().then(setD).catch((e) => setError(e.message)) }, [])
   useEffect(() => { load() }, [load])
   const act = async (fn: () => Promise<unknown>) => { setError(""); try { await fn(); load() } catch (e) { setError(e instanceof Error ? e.message : "Lỗi") } }
@@ -232,7 +236,7 @@ export function PrincipalPage({ go }: { go: (p: string) => void }) {
                   {d.proposals.slice(0, 5).map((p) => (
                     <li key={p.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2">
                       <div className="min-w-0"><div className="font-medium text-gray-900 text-sm">{p.userName}: {p.items.map((i) => `${i.name} ×${i.quantity}`).join(", ")}</div>{(p.headReviews || []).map((h) => <div key={h.group} className="text-xs mt-0.5"><span className="text-gray-500">{h.group}:</span> <strong className={h.opinion === "Đồng ý" ? "text-green-700" : "text-red-700"}>{h.opinion}</strong>{h.note ? <span className="text-gray-600"> – {h.note}</span> : null}</div>)}<div className="text-xs text-gray-500">{p.total.toLocaleString("vi-VN")} đ{p.purpose ? ` · ${p.purpose}` : ""}</div></div>
-                      <div className="flex gap-2"><button onClick={() => { const n = prompt("Lý do không duyệt:", ""); if (n !== null) act(() => decideProposal(p.id, false, n)) }} className={btnGhost}>Không duyệt</button><button onClick={() => act(() => decideProposal(p.id, true, prompt("Ý kiến (có thể để trống):", "") || ""))} className={btnPrimary}>Duyệt</button></div>
+                      <div className="flex gap-2"><button onClick={() => { setPNote(""); setPErr(""); setPDlg({ kind: "proposal", id: p.id, approve: false }) }} className={btnGhost}>Không duyệt</button><button onClick={() => { setPNote(""); setPErr(""); setPDlg({ kind: "proposal", id: p.id, approve: true }) }} className={btnPrimary}>Duyệt</button></div>
                     </li>
                   ))}
                 </ul>
@@ -244,7 +248,7 @@ export function PrincipalPage({ go }: { go: (p: string) => void }) {
                   {d.special.slice(0, 5).map((r) => (
                     <li key={r.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2">
                       <div className="min-w-0"><div className="font-medium text-gray-900 text-sm">{r.teacherName} · lớp {r.className}</div><div className="text-xs text-gray-500">{r.equipment} · {r.borrowDate} → {r.returnDate}</div></div>
-                      <div className="flex gap-2"><button onClick={() => { const n = prompt("Lý do từ chối:", ""); if (n) act(() => updateRecordStatus(r.id, "Từ chối", n)) }} className={btnGhost}>Từ chối</button><button onClick={() => act(() => updateRecordStatus(r.id, "Mượn", undefined, prompt("Ghi chú duyệt:", "Ban giám hiệu đồng ý") || "Ban giám hiệu đồng ý"))} className={btnPrimary}>Duyệt</button></div>
+                      <div className="flex gap-2"><button onClick={() => { setPNote(""); setPErr(""); setPDlg({ kind: "special", id: r.id, approve: false }) }} className={btnGhost}>Từ chối</button><button onClick={() => { setPNote("Ban giám hiệu đồng ý"); setPErr(""); setPDlg({ kind: "special", id: r.id, approve: true }) }} className={btnPrimary}>Duyệt</button></div>
                     </li>
                   ))}
                 </ul>
@@ -295,6 +299,42 @@ export function PrincipalPage({ go }: { go: (p: string) => void }) {
               </Panel>
             </DashboardGrid>
           )}
+        </div>
+      )}
+      {pDlg && (
+        <div role="dialog" aria-modal="true" aria-labelledby="bgh-dlg-title" className="fixed inset-0 z-[60] bg-black/40 backdrop-blur-[2px] flex items-center justify-center p-4" onKeyDown={(e) => { if (e.key === "Escape" && !pBusy) setPDlg(null) }} onClick={(e) => { if (e.target === e.currentTarget && !pBusy) setPDlg(null) }}>
+          <div className="bg-white rounded-2xl shadow-xl max-w-md w-full p-5 space-y-3">
+            <h3 id="bgh-dlg-title" className="text-base font-bold text-gray-900">
+              {pDlg.kind === "proposal" ? (pDlg.approve ? "Duyệt đề xuất mua sắm" : "Không duyệt đề xuất mua sắm") : (pDlg.approve ? "Duyệt phiếu mượn dài ngày" : "Từ chối phiếu mượn dài ngày")}
+            </h3>
+            <div>
+              <label htmlFor="bgh-dlg-note" className="block text-xs font-medium text-gray-700 mb-1">
+                {pDlg.kind === "proposal" ? (pDlg.approve ? "Ý kiến (có thể để trống)" : "Lý do không duyệt") : (pDlg.approve ? "Ghi chú duyệt" : "Lý do từ chối")}
+              </label>
+              <input id="bgh-dlg-note" className={field} value={pNote} onChange={(e) => setPNote(e.target.value)} />
+            </div>
+            {pErr && <div className="text-xs text-rose-600 font-medium">{pErr}</div>}
+            <div className="flex justify-end gap-2 pt-1">
+              <button type="button" disabled={pBusy} onClick={() => setPDlg(null)} className={btnGhost}>Hủy</button>
+              <button
+                type="button"
+                disabled={pBusy}
+                onClick={async () => {
+                  setPBusy(true); setPErr("")
+                  try {
+                    if (pDlg.kind === "proposal") await decideProposal(pDlg.id, pDlg.approve, pNote)
+                    else if (pDlg.approve) await updateRecordStatus(pDlg.id, "Mượn", undefined, pNote.trim() || "Ban giám hiệu đồng ý")
+                    else await updateRecordStatus(pDlg.id, "Từ chối", pNote)
+                    setPDlg(null); load()
+                  } catch (e) { setPErr(e instanceof Error ? e.message : "Lỗi") }
+                  finally { setPBusy(false) }
+                }}
+                className={btnPrimary}
+              >
+                {pBusy ? "Đang xử lý…" : "Xác nhận"}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div></main>

@@ -751,6 +751,10 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
   const [rejectStaleReason, setRejectStaleReason] = useState("Quá ngày sử dụng nhưng chưa được duyệt")
   const [rejectStaleBusy, setRejectStaleBusy] = useState(false)
   const [rejectStaleErr, setRejectStaleErr] = useState("")
+  const [recDlg, setRecDlg] = useState<{ kind: "approve_special" | "reject" | "delete" | "error"; id?: string; title: string; label?: string; requireNote?: boolean; msg?: string } | null>(null)
+  const [recNote, setRecNote] = useState("")
+  const [recBusy, setRecBusy] = useState(false)
+  const [recErr, setRecErr] = useState("")
 
   const isAdmin = !!user?.isAdmin
   const latestRequest = useRef<AbortController | null>(null)
@@ -803,24 +807,23 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
   }
 
   const handleStatusChange = async (id: string, newStatus: RecordStatus) => {
-    let reason: string | undefined
-    let specialNote: string | undefined
     const rec = records.find((r) => r.id === id)
     if (newStatus === "Mượn" && rec?.needsSpecialApproval) {
-      const n = prompt(`${rec.specialReason}.\nGhi xác nhận đã được Ban giám hiệu đồng ý (bắt buộc):`, "")
-      if (!n || !n.trim()) return
-      specialNote = n.trim()
+      setRecNote(""); setRecErr("")
+      setRecDlg({ kind: "approve_special", id, title: "Xác nhận duyệt đặc biệt", label: `${rec.specialReason}. Ghi xác nhận đã được Ban giám hiệu đồng ý (bắt buộc):`, requireNote: true })
+      return
     }
     if (newStatus === "Từ chối") {
-      const r = prompt("Lý do từ chối (sẽ gửi cho giáo viên, có thể để trống):", "")
-      if (r === null) return // bấm Hủy
-      reason = r.trim()
+      setRecNote(""); setRecErr("")
+      setRecDlg({ kind: "reject", id, title: "Từ chối phiếu mượn", label: "Lý do từ chối (sẽ gửi cho giáo viên, có thể để trống):" })
+      return
     }
-    try { await updateRecordStatus(id, newStatus, reason, specialNote); loadData(); loadNotifs() } catch (err) { alert(err instanceof Error ? err.message : "Lỗi") }
+    try { await updateRecordStatus(id, newStatus); loadData(); loadNotifs() }
+    catch (err) { setRecErr(""); setRecDlg({ kind: "error", title: "Không thể cập nhật phiếu", msg: err instanceof Error ? err.message : "Lỗi" }) }
   }
-  const handleDelete = async (id: string) => {
-    if (!confirm("Xác nhận xóa?")) return
-    try { await deleteRecord(id); loadData() } catch (err) { alert(err instanceof Error ? err.message : "Lỗi") }
+  const handleDelete = (id: string) => {
+    setRecNote(""); setRecErr("")
+    setRecDlg({ kind: "delete", id, title: "Xác nhận xóa phiếu mượn", msg: "Phiếu mượn này sẽ bị xóa vĩnh viễn khỏi danh sách." })
   }
 
   const selectCls = "border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#1a3670]/50 bg-white text-gray-700"
@@ -870,7 +873,7 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
         {tab === "lib-shelves" && <ShelvesTab />}
         {tab === "lib-ledger" && <LibraryLedgerTab />}
         {tab === "users" && (user?.isSysadmin ? <UsersTab /> : <p className="text-sm text-gray-500">Chỉ quản trị hệ thống quản lý người dùng.</p>)}
-        {tab === "proposals" && <ProposalsTab />}
+        {tab === "proposals" && <ProposalsTab subjects={SUBJECTS} />}
         {tab === "records" && <AdminSummary onPick={(st) => { setFilterStatus(st); setFilterSubject(""); setSearch("") }} active={filterStatus} refreshKey={records} />}
         {tab === "records" && (
           <div className="flex justify-end -mt-2 mb-3">
@@ -1058,6 +1061,44 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
         </section>
         </div>
       </div>
+      {recDlg && (
+        <div role="dialog" aria-modal="true" aria-labelledby="rec-dlg-title" className="fixed inset-0 z-[60] bg-black/40 backdrop-blur-[2px] flex items-center justify-center p-4" onKeyDown={(e) => { if (e.key === "Escape" && !recBusy) setRecDlg(null) }} onClick={(e) => { if (e.target === e.currentTarget && !recBusy) setRecDlg(null) }}>
+          <div className="bg-white rounded-2xl shadow-xl max-w-md w-full p-5 space-y-3">
+            <h3 id="rec-dlg-title" className="text-base font-bold text-gray-900">{recDlg.title}</h3>
+            {recDlg.msg && <p className={`text-sm ${recDlg.kind === "error" ? "text-rose-600 font-medium" : "text-gray-600"}`}>{recDlg.msg}</p>}
+            {recDlg.label && (
+              <div>
+                <label htmlFor="rec-dlg-note" className="block text-xs font-medium text-gray-700 mb-1">{recDlg.label}</label>
+                <input id="rec-dlg-note" className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm" value={recNote} onChange={(e) => setRecNote(e.target.value)} />
+              </div>
+            )}
+            {recErr && <div className="text-xs text-rose-600 font-medium">{recErr}</div>}
+            <div className="flex justify-end gap-2 pt-1">
+              <button type="button" disabled={recBusy} onClick={() => setRecDlg(null)} className="px-3.5 py-2 rounded-xl border border-gray-200 text-sm font-medium hover:bg-gray-50">{recDlg.kind === "error" ? "Đóng" : "Hủy"}</button>
+              {recDlg.kind !== "error" && (
+                <button
+                  type="button"
+                  disabled={recBusy || (recDlg.requireNote && !recNote.trim())}
+                  onClick={async () => {
+                    if (!recDlg.id) return
+                    setRecBusy(true); setRecErr("")
+                    try {
+                      if (recDlg.kind === "delete") await deleteRecord(recDlg.id)
+                      else if (recDlg.kind === "reject") await updateRecordStatus(recDlg.id, "Từ chối", recNote.trim())
+                      else await updateRecordStatus(recDlg.id, "Mượn", undefined, recNote.trim())
+                      setRecDlg(null); loadData(); loadNotifs()
+                    } catch (e) { setRecErr(e instanceof Error ? e.message : "Lỗi") }
+                    finally { setRecBusy(false) }
+                  }}
+                  className={`px-3.5 py-2 rounded-xl text-white text-sm font-semibold disabled:opacity-50 ${recDlg.kind === "delete" || recDlg.kind === "reject" ? "bg-rose-600 hover:bg-rose-700" : "bg-[#1a3670] hover:bg-[#142a57]"}`}
+                >
+                  {recBusy ? "Đang xử lý…" : "Xác nhận"}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
       {rejectStaleIds && (
         <div role="dialog" aria-modal="true" aria-labelledby="reject-stale-title" className="fixed inset-0 z-[60] bg-black/40 backdrop-blur-[2px] flex items-center justify-center p-4" onKeyDown={(e) => { if (e.key === "Escape" && !rejectStaleBusy) setRejectStaleIds(null) }} onClick={(e) => { if (e.target === e.currentTarget && !rejectStaleBusy) setRejectStaleIds(null) }}>
           <div className="bg-white rounded-2xl shadow-xl max-w-md w-full p-5 space-y-3">
