@@ -146,7 +146,7 @@ function Sidebar({ page, setPage }: { page: Page; setPage: (p: Page) => void }) 
             <label className="relative block mt-3 mx-0.5">
               <span className="sr-only">Tìm chức năng</span>
               <SearchIcon aria-hidden="true" className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-white/50" />
-              <input value={menuQ} onChange={(e) => setMenuQ(e.target.value)} placeholder="Tìm chức năng…" className="w-full rounded-lg bg-white/10 placeholder-white/50 text-white text-sm pl-8 pr-2 py-1.5 focus:bg-white/15 focus:outline-none focus:ring-2 focus:ring-[#F5B841]/60" />
+              <input aria-label="Tìm chức năng" value={menuQ} onChange={(e) => setMenuQ(e.target.value)} placeholder="Tìm chức năng…" className="w-full rounded-lg bg-white/10 placeholder-white/50 text-white text-sm pl-8 pr-2 py-1.5 focus:bg-white/15 focus:outline-none focus:ring-2 focus:ring-[#F5B841]/60" />
             </label>
 
             {ADMIN_MENU.filter((g) => g.items.some((it) => menuAllowed(user, g.group, it.id))).map((g) => {
@@ -390,7 +390,7 @@ function HomePage({ setPage, onQuick }: { setPage: (p: Page) => void; onQuick: (
             <label className="block"><span className="block text-sm font-semibold text-gray-700 mb-1.5">Môn học</span>
               <select aria-label="Môn học" className={selectCls} value={quick.subjectId} onChange={(e) => setQuick({ ...quick, subjectId: e.target.value })}>{SUBJECTS.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
             <label className="block"><span className="block text-sm font-semibold text-gray-700 mb-1.5">Ngày sử dụng {quickDate && <span className="font-normal text-gray-500">· {dayLabel(quickDate)}</span>}</span>
-              <input type="date" className={selectCls} min={user?.isAdmin ? undefined : vnToIso(tomorrowVN())} value={quick.date} onChange={(e) => setQuick({ ...quick, date: e.target.value })} /></label>
+              <input aria-label="Ngày sử dụng" type="date" className={selectCls} min={user?.isAdmin ? undefined : vnToIso(tomorrowVN())} value={quick.date} onChange={(e) => setQuick({ ...quick, date: e.target.value })} /></label>
             <label className="block"><span className="block text-sm font-semibold text-gray-700 mb-1.5">Tiết học</span>
               <select aria-label="Tiết học" className={selectCls} value={quick.slot} onChange={(e) => setQuick({ ...quick, slot: e.target.value })}>{SLOT_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
             <button onClick={submitQuick} className="h-[46px] px-5 rounded-xl bg-[#1a3670] hover:bg-[#132d5e] text-white font-semibold text-[15px] whitespace-nowrap">{user ? "Tìm thiết bị còn trống" : "Đăng nhập để đăng ký"}</button>
@@ -900,7 +900,10 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
               <span className="text-sm text-gray-500 ml-auto">{loading ? "..." : `${records.length} kết quả`}</span>
             </div>
             {records.length === 0 ? (
-              <div className="text-center py-16 text-gray-500"><div className="text-5xl mb-3">📋</div><p className="text-sm">Trống</p></div>
+              <div className="text-center py-16 text-gray-500">
+                <svg aria-hidden="true" className="w-10 h-10 mx-auto mb-3 text-gray-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+                <p className="text-sm">Trống</p>
+              </div>
             ) : (() => {
               const btn = "px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap"
               const renderActions = (r: (typeof records)[number]) => (
@@ -948,13 +951,13 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
                                 </tr>
                               )}
                               <tr className={isOverdue(r) ? "bg-rose-50/50" : "hover:bg-gray-50/60"}>
-                              <td className="px-3 py-3 font-medium text-gray-900 whitespace-nowrap">{r.teacherName}{(r.code || r.roomName) && <div className="text-[10px] text-gray-500 font-normal">{[r.code, r.roomName].filter(Boolean).join(" · ")}</div>}{r.needsSpecialApproval && <div className="text-[10px] font-bold text-violet-700" title={r.specialReason}>{r.specialApproval ? "Đã duyệt đặc biệt" : "Cần duyệt đặc biệt"}</div>}</td>
+                              <td className="px-3 py-3 font-medium text-gray-900 whitespace-nowrap">{r.teacherName}{(r.code || r.roomName) && <div className="text-xs text-gray-500 font-normal">{[r.code, r.roomName].filter(Boolean).join(" · ")}</div>}{r.needsSpecialApproval && <div className="text-xs font-bold text-violet-700" title={r.specialReason}>{r.specialApproval ? "Đã duyệt đặc biệt" : "Cần duyệt đặc biệt"}</div>}</td>
                               <td className="px-3 py-3 text-gray-600">{r.className}</td>
-                              <td className="px-3 py-3"><span className="px-2 py-0.5 rounded-full text-[10px] font-bold text-white whitespace-nowrap" style={{ backgroundColor: badgeColor(sub?.color) }}>{r.subjectName}</span></td>
+                              <td className="px-3 py-3"><span className="px-2 py-0.5 rounded-full text-xs font-bold text-white whitespace-nowrap" style={{ backgroundColor: badgeColor(sub?.color) }}>{r.subjectName}</span></td>
                               <td className="px-3 py-3 text-gray-600 text-xs whitespace-nowrap">{r.period || "-"}</td>
                               <td className="px-3 py-3 text-gray-700 min-w-[180px] max-w-[280px]">
                                 <div className="line-clamp-2" title={r.equipment}>{r.equipment}</div>
-                                {r.notes && <div className="text-[11px] text-gray-500 truncate" title={r.notes}>Ghi chú: {r.notes}</div>}
+                                {r.notes && <div className="text-xs text-gray-500 truncate" title={r.notes}>Ghi chú: {r.notes}</div>}
                               </td>
                               <td className="px-3 py-3 text-gray-600 whitespace-nowrap text-xs">{r.borrowDate}</td>
                               <td className="px-3 py-3 text-gray-600 whitespace-nowrap text-xs">{r.returnDate}</td>
@@ -995,8 +998,8 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
                         </div>
                         <div className="text-xs text-gray-600">{[r.className, r.subjectName, r.code].filter(Boolean).join(" · ")}</div>
                         <div className="text-xs text-gray-500">Mượn: {r.borrowDate}{r.period ? ` · ${r.period}` : ""} · Trả: {r.returnDate}</div>
-                        <div className="text-xs text-gray-700">{r.equipment}{r.notes && <span className="block text-[11px] text-gray-500">Ghi chú: {r.notes}</span>}</div>
-                        <div className="flex flex-wrap gap-1.5 pt-1">{renderActions(r)}</div>
+                        <div className="text-xs text-gray-700">{r.equipment}{r.notes && <span className="block text-xs text-gray-500">Ghi chú: {r.notes}</span>}</div>
+                        <div className="flex flex-wrap gap-1.5 pt-1 [&_button]:min-h-[40px] [&_button]:px-3">{renderActions(r)}</div>
                       </div>
                       </Fragment>
                     ))}
@@ -1029,7 +1032,10 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
               {unreadCount > 0 && <button onClick={async () => { await markAllNotificationsRead(); loadNotifs() }} className="text-xs text-blue-600 hover:text-blue-800 font-medium">Đọc hết</button>}
             </div>
             {notifs.length === 0 ? (
-              <div className="text-center py-16 text-gray-500"><div className="text-5xl mb-3">🔔</div><p className="text-sm">Trống</p></div>
+              <div className="text-center py-16 text-gray-500">
+                <svg aria-hidden="true" className="w-10 h-10 mx-auto mb-3 text-gray-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path strokeLinecap="round" strokeLinejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0" /></svg>
+                <p className="text-sm">Trống</p>
+              </div>
             ) : (
               <div className="divide-y divide-gray-50">
                 {notifs.map((n) => (
@@ -1053,13 +1059,13 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
         </div>
       </div>
       {rejectStaleIds && (
-        <div role="dialog" aria-modal="true" aria-label="Từ chối các phiếu quá ngày" className="fixed inset-0 z-[60] bg-black/40 backdrop-blur-[2px] flex items-center justify-center p-4" onClick={(e) => { if (e.target === e.currentTarget && !rejectStaleBusy) setRejectStaleIds(null) }}>
+        <div role="dialog" aria-modal="true" aria-labelledby="reject-stale-title" className="fixed inset-0 z-[60] bg-black/40 backdrop-blur-[2px] flex items-center justify-center p-4" onKeyDown={(e) => { if (e.key === "Escape" && !rejectStaleBusy) setRejectStaleIds(null) }} onClick={(e) => { if (e.target === e.currentTarget && !rejectStaleBusy) setRejectStaleIds(null) }}>
           <div className="bg-white rounded-2xl shadow-xl max-w-md w-full p-5 space-y-3">
-            <h3 className="text-base font-bold text-gray-900">Từ chối {rejectStaleIds.length} phiếu quá ngày?</h3>
+            <h3 id="reject-stale-title" className="text-base font-bold text-gray-900">Từ chối {rejectStaleIds.length} phiếu quá ngày?</h3>
             <p className="text-xs text-gray-600">Các phiếu quá ngày đang hiển thị sẽ chuyển sang trạng thái Từ chối.</p>
             <div>
-              <label className="block text-xs font-medium text-gray-700 mb-1">Lý do từ chối</label>
-              <input className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm" value={rejectStaleReason} onChange={(e) => setRejectStaleReason(e.target.value)} />
+              <label htmlFor="reject-stale-reason" className="block text-xs font-medium text-gray-700 mb-1">Lý do từ chối</label>
+              <input id="reject-stale-reason" className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm" value={rejectStaleReason} onChange={(e) => setRejectStaleReason(e.target.value)} />
             </div>
             {rejectStaleErr && <div className="text-xs text-rose-600 font-medium">{rejectStaleErr}</div>}
             <div className="flex justify-end gap-2 pt-2">

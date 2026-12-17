@@ -139,8 +139,13 @@ export function PendingSummary({
         <ul className="divide-y divide-gray-100 -my-2">
           {items.map((it) => (
             <li key={it.label} className="py-2 flex items-center justify-between gap-2 text-sm">
-              <span className={it.count === 0 ? "text-emerald-700" : "text-gray-700"}>
-                {it.count === 0 ? `✓ ${it.label}: không có` : it.label}
+              <span className={it.count === 0 ? "text-emerald-700 inline-flex items-center gap-1.5" : "text-gray-700"}>
+                {it.count === 0 ? (
+                  <>
+                    <svg aria-hidden="true" className="w-4 h-4 shrink-0 text-emerald-600" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M16.704 4.153a.75.75 0 01.143 1.052l-8 10.5a.75.75 0 01-1.127.075l-4.5-4.5a.75.75 0 011.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 011.05-.143z" clipRule="evenodd" /></svg>
+                    {`${it.label}: không có`}
+                  </>
+                ) : it.label}
               </span>
               {it.count > 0 && (
                 it.onClick ? (
@@ -153,7 +158,10 @@ export function PendingSummary({
           ))}
         </ul>
       ) : active.length === 0 ? (
-        <p className="text-sm font-medium text-emerald-700">✓ Không có việc tồn đọng</p>
+        <p className="text-sm font-medium text-emerald-700 inline-flex items-center gap-1.5">
+          <svg aria-hidden="true" className="w-4 h-4 shrink-0 text-emerald-600" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M16.704 4.153a.75.75 0 01.143 1.052l-8 10.5a.75.75 0 01-1.127.075l-4.5-4.5a.75.75 0 011.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 011.05-.143z" clipRule="evenodd" /></svg>
+          Không có việc tồn đọng
+        </p>
       ) : (
         <ul className="divide-y divide-gray-100 -my-2">
           {active.map((it) => (
@@ -202,7 +210,7 @@ export function MiniBars({
                 {okH > 0 && <div className={`w-full bg-[#1a3670] ${failH > 0 ? "rounded-b" : "rounded"}`} style={{ height: `${Math.max(4, okH)}%` }} />}
                 {okH === 0 && failH === 0 && <div className="w-full h-0.5 bg-gray-200 rounded" />}
               </div>
-              <span className="text-[11px] text-gray-500 truncate">{d.label}</span>
+              <span className="text-xs text-gray-500 truncate">{d.label}</span>
             </div>
           )
         })}

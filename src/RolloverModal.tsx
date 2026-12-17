@@ -75,10 +75,10 @@ export function RolloverModal({ onClose, onDone }: { onClose: () => void; onDone
   };
   useEffect(() => { loadLast(); }, []);
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !busy && rows.length === 0) onClose(); };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [onClose, busy, rows.length]);
 
   const handleFile = async (file: File) => {
     setError(""); setOk(""); setApplied(null);
@@ -168,7 +168,7 @@ export function RolloverModal({ onClose, onDone }: { onClose: () => void; onDone
       role="dialog"
       aria-modal="true"
       aria-labelledby="rollover-modal-title"
-      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+      onClick={(e) => { if (e.target === e.currentTarget && !busy && rows.length === 0) onClose(); }}
       className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px] flex items-center justify-center p-4"
     >
       <div className="bg-white rounded-2xl shadow-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-4">

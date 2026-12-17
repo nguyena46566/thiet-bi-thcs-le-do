@@ -452,7 +452,7 @@ export function ReportsTab() {
             <div className={`${card} overflow-hidden`}>
               <div className="px-5 py-4 border-b border-gray-100"><h2 className="font-bold text-gray-900">Theo giáo viên</h2></div>
               <div className="overflow-x-auto max-h-80"><table className="w-full text-sm">
-                <thead className="sticky top-0"><tr className="bg-gray-50">{["Giáo viên", "Phiếu", "Trễ", "Hỏng", "Mất"].map((h) => <th key={h} className={th}>{h || <span className="sr-only">Thao tác</span>}</th>)}</tr></thead>
+                <thead className="sticky top-0 z-10 bg-gray-50"><tr className="bg-gray-50">{["Giáo viên", "Phiếu", "Trễ", "Hỏng", "Mất"].map((h) => <th key={h} className={th}>{h || <span className="sr-only">Thao tác</span>}</th>)}</tr></thead>
                 <tbody className="divide-y divide-gray-50">{r.byTeacher.map((t: Report) => <tr key={t.teacherName}><td className="px-3 py-2">{t.teacherName}</td><td className="px-3 py-2">{t.count}</td><td className={`px-3 py-2 ${t.late ? "text-rose-600 font-semibold" : "text-gray-500"}`}>{t.late}</td><td className="px-3 py-2">{t.damaged}</td><td className="px-3 py-2">{t.lost}</td></tr>)}</tbody>
               </table></div>
             </div>
@@ -1084,7 +1084,7 @@ export function EquipmentHistoryDialog({ id, onClose }: { id: string; onClose: (
           ) : tab === "changes" ? (
             h.changes.length === 0 ? <p className="text-sm text-gray-500">Chưa có thay đổi nào được ghi (nhật ký bắt đầu từ bản cập nhật này).</p> : (
               <div className="overflow-x-auto max-h-[28rem]"><table className="w-full text-sm">
-                <thead className="sticky top-0"><tr className="bg-gray-50">{["Thời gian", "Nghiệp vụ", "Thay đổi", "Người thực hiện", "Ghi chú"].map((x) => <th key={x} className={th}>{x}</th>)}</tr></thead>
+                <thead className="sticky top-0 z-10 bg-gray-50"><tr className="bg-gray-50">{["Thời gian", "Nghiệp vụ", "Thay đổi", "Người thực hiện", "Ghi chú"].map((x) => <th key={x} className={th}>{x}</th>)}</tr></thead>
                 <tbody className="divide-y divide-gray-50">{h.changes.map((c) => (
                   <tr key={c.id}><td className="px-3 py-2 text-xs whitespace-nowrap">{vnTime(c.createdAt)}</td><td className="px-3 py-2 font-medium whitespace-nowrap">{c.kind}</td><td className="px-3 py-2 text-xs">{diffText(c.diff) || "—"}</td><td className="px-3 py-2 text-xs">{c.by}</td><td className="px-3 py-2 text-xs text-gray-600">{c.note}</td></tr>
                 ))}</tbody>
@@ -1093,7 +1093,7 @@ export function EquipmentHistoryDialog({ id, onClose }: { id: string; onClose: (
           ) : (
             h.loans.length === 0 ? <p className="text-sm text-gray-500">Chưa có lượt mượn nào có mã thiết bị này.</p> : (
               <div className="overflow-x-auto max-h-[28rem]"><table className="w-full text-sm">
-                <thead className="sticky top-0"><tr className="bg-gray-50">{["Số phiếu", "Giáo viên", "Lớp", "Ngày", "Tiết", "SL", "Trạng thái", "Duyệt", "Trả"].map((x) => <th key={x} className={th}>{x}</th>)}</tr></thead>
+                <thead className="sticky top-0 z-10 bg-gray-50"><tr className="bg-gray-50">{["Số phiếu", "Giáo viên", "Lớp", "Ngày", "Tiết", "SL", "Trạng thái", "Duyệt", "Trả"].map((x) => <th key={x} className={th}>{x}</th>)}</tr></thead>
                 <tbody className="divide-y divide-gray-50">{h.loans.map((l) => (
                   <tr key={l.id}><td className="px-3 py-2 text-xs font-mono">{l.code}</td><td className="px-3 py-2">{l.teacherName}</td><td className="px-3 py-2">{l.className}</td><td className="px-3 py-2 text-xs whitespace-nowrap">{l.borrowDate}</td><td className="px-3 py-2 text-xs">{l.period}</td><td className="px-3 py-2">{l.quantity}</td><td className="px-3 py-2 text-xs">{l.status}</td><td className="px-3 py-2 text-xs whitespace-nowrap">{vnTime(l.approvedAt)}</td><td className="px-3 py-2 text-xs whitespace-nowrap">{vnTime(l.returnedAt)}</td></tr>
                 ))}</tbody>

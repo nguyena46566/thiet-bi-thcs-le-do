@@ -433,7 +433,7 @@ export function UsersTab() {
       <section className={`${card} overflow-hidden`}>
         <div className="px-5 py-3.5 border-b border-gray-100 flex flex-wrap gap-2 items-center justify-between">
           <h2 className="font-semibold text-gray-900">Người dùng ({others.length})</h2>
-          <div className="flex gap-2"><input type="search" className="border border-gray-200 rounded-lg px-3 py-1.5 text-sm" placeholder="Tìm tên, email…" value={q} onChange={(e) => { setQ(e.target.value); setLimit(20) }} />
+          <div className="flex gap-2"><input type="search" aria-label="Tìm người dùng" className="border border-gray-200 rounded-lg px-3 py-1.5 text-sm" placeholder="Tìm tên, email…" value={q} onChange={(e) => { setQ(e.target.value); setLimit(20) }} />
             <button onClick={() => { setNu({ name: "", username: "", email: "", password: randomPassword(), roles: ["teacher"], group: "", test: false }); setNuUserEdited(false); setNuTried(false); setNuErr(""); setCreated(null) }} className={btnPrimary}>+ Tạo tài khoản</button></div>
         </div>
         {nu && (() => {
@@ -474,16 +474,39 @@ export function UsersTab() {
             <div className="flex gap-2 mt-2"><button onClick={() => navigator.clipboard?.writeText(`Tên đăng nhập: ${created.username}\nMật khẩu: ${created.password}`)} className={btnGhost}>Chép</button><button onClick={() => setCreated(null)} className={btnGhost}>Đóng</button></div>
           </div>
         )}
-        <div className="overflow-x-auto"><table className="w-full text-sm">
+        <div className="sm:hidden divide-y divide-gray-100">
+          {others.slice(0, limit).map((u) => (
+            <div key={u.id} className={`p-4 space-y-2.5 ${u.status === "locked" ? "bg-gray-50 opacity-80" : ""}`}>
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <Avatar user={u} size={32} />
+                  <div className="min-w-0">
+                    <div className="font-medium text-gray-900 text-sm truncate">{u.name}{u.test && <span className="ml-1 text-xs font-bold text-amber-700">THỬ NGHIỆM</span>}{u.id === me?.id && <span className="ml-1 text-xs text-gray-500">(bạn)</span>}</div>
+                    <div className="text-xs text-gray-500 truncate">{u.email || u.username}</div>
+                  </div>
+                </div>
+                <span className={`px-2 py-0.5 rounded-full text-xs font-bold shrink-0 ${u.status === "active" ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700"}`}>{u.status === "active" ? "Hoạt động" : "Đã khóa"}</span>
+              </div>
+              <div>{roleBoxes(u.roles, (roles) => act(() => updateUser(u.id, { roles }), "Đã cập nhật vai trò"), `${u.name} di động`)}</div>
+              {u.roles.includes("head") && <div>{groupSel(u.group || "", (group) => act(() => updateUser(u.id, { group }), "Đã cập nhật tổ"))}</div>}
+              <div className="flex flex-wrap gap-2 pt-1">
+                {u.authType === "password" && <button onClick={() => { const p = prompt(`Mật khẩu mới cho ${u.name} (≥ 8 ký tự):`, ""); if (p) act(() => resetUserPassword(u.id, p), "Đã đặt lại mật khẩu") }} className="min-h-[40px] px-3 rounded-lg border border-gray-200 text-xs font-semibold text-[#1a3670]">Đặt lại mật khẩu</button>}
+                {u.avatar && <button onClick={() => act(async () => { const r = await fetch(`/api/users/${encodeURIComponent(u.id)}/avatar`, { method: "DELETE" }); if (!r.ok) throw new Error("Lỗi xóa ảnh") }, "Đã xóa ảnh đại diện")} className="min-h-[40px] px-3 rounded-lg border border-gray-200 text-xs font-semibold text-gray-600">Xóa ảnh</button>}
+                <button onClick={() => act(() => updateUser(u.id, { status: u.status === "active" ? "locked" : "active" }), u.status === "active" ? "Đã khóa tài khoản" : "Đã mở khóa")} className="min-h-[40px] px-3 rounded-lg border border-gray-200 text-xs font-semibold text-gray-700">{u.status === "active" ? "Khóa" : "Mở khóa"}</button>
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="hidden sm:block overflow-x-auto"><table className="w-full text-sm">
           <thead><tr className="bg-gray-50">{["Người dùng", "Đăng nhập", "Vai trò", "Tổ", "Trạng thái"].map((h) => <th key={h} className={th}>{h || <span className="sr-only">Thao tác</span>}</th>)}</tr></thead>
           <tbody className="divide-y divide-gray-50">{others.slice(0, limit).map((u) => (
             <tr key={u.id} className={u.status === "locked" ? "bg-gray-50 [&_.font-medium]:text-gray-500" : ""}>
-              <td className="px-3 py-2.5 min-w-[180px]"><div className="flex items-center gap-2.5"><Avatar user={u} size={32} /><div><div className="font-medium text-gray-900">{u.name}{u.test && <span className="ml-1 text-[10px] font-bold text-amber-700">THỬ NGHIỆM</span>}{u.id === me?.id && <span className="ml-1 text-[10px] text-gray-500">(bạn)</span>}</div><div className="text-xs text-gray-500">{u.email}</div></div></div></td>
+              <td className="px-3 py-2.5 min-w-[180px]"><div className="flex items-center gap-2.5"><Avatar user={u} size={32} /><div><div className="font-medium text-gray-900">{u.name}{u.test && <span className="ml-1 text-xs font-bold text-amber-700">THỬ NGHIỆM</span>}{u.id === me?.id && <span className="ml-1 text-xs text-gray-500">(bạn)</span>}</div><div className="text-xs text-gray-500">{u.email}</div></div></div></td>
               <td className="px-3 py-2.5 text-xs whitespace-nowrap">{u.authType === "google" ? "Google" : <>Mật khẩu · <span className="font-mono">{u.username}</span></>}<div className="text-gray-500">{u.lastLoginAt ? `lần cuối ${vnTime(u.lastLoginAt)}` : "chưa đăng nhập"}</div></td>
               <td className="px-3 py-2.5 min-w-[330px]">{roleBoxes(u.roles, (roles) => act(() => updateUser(u.id, { roles }), "Đã cập nhật vai trò"), u.name)}</td>
               <td className="px-3 py-2.5">{u.roles.includes("head") ? groupSel(u.group || "", (group) => act(() => updateUser(u.id, { group }), "Đã cập nhật tổ")) : <span className="text-xs text-gray-300">—</span>}</td>
 
-              <td className="px-3 py-2.5 whitespace-nowrap"><div className="flex flex-col items-start gap-1"><span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${u.status === "active" ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700"}`}>{u.status === "active" ? "Hoạt động" : "Đã khóa"}</span>
+              <td className="px-3 py-2.5 whitespace-nowrap"><div className="flex flex-col items-start gap-1"><span className={`px-2 py-0.5 rounded-full text-xs font-bold ${u.status === "active" ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700"}`}>{u.status === "active" ? "Hoạt động" : "Đã khóa"}</span>
                 {u.authType === "password" && <button onClick={() => { const p = prompt(`Mật khẩu mới cho ${u.name} (≥ 8 ký tự):`, ""); if (p) act(() => resetUserPassword(u.id, p), "Đã đặt lại mật khẩu") }} className="text-xs font-semibold text-[#1a3670] hover:underline">Đặt lại mật khẩu</button>}
                 {u.avatar && <button onClick={() => act(async () => { const r = await fetch(`/api/users/${encodeURIComponent(u.id)}/avatar`, { method: "DELETE" }); if (!r.ok) throw new Error("Lỗi xóa ảnh") }, "Đã xóa ảnh đại diện")} className="text-xs font-semibold text-gray-500 hover:text-red-600">Xóa ảnh</button>}
                 <button onClick={() => act(() => updateUser(u.id, { status: u.status === "active" ? "locked" : "active" }), u.status === "active" ? "Đã khóa tài khoản" : "Đã mở khóa")} className="text-xs font-semibold text-gray-500 hover:text-red-600">{u.status === "active" ? "Khóa" : "Mở khóa"}</button>
