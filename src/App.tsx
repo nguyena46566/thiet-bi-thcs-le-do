@@ -120,10 +120,7 @@ function Sidebar({ page, setPage }: { page: Page; setPage: (p: Page) => void }) 
   const [closed, setClosed] = useState<Record<string, boolean>>(() => { try { return JSON.parse(localStorage.getItem("menu-closed") || "{}") } catch { return {} } })
   const [personalOpen, setPersonalOpen] = useState(() => { try { return sessionStorage.getItem("menu-personal-open") === "1" } catch { return false } })
   const [menuQ, setMenuQ] = useState("")
-  useEffect(() => {
-    const uname = (user as { username?: string } | null)?.username
-    if (menuQ && ((uname && menuQ.trim().toLowerCase() === uname.toLowerCase()) || (user?.email && menuQ.trim().toLowerCase() === user.email.toLowerCase()))) setMenuQ("")
-  }, [menuQ, user])
+  useEffect(() => { setMenuQ("") }, [user?.id])
   const togglePersonal = () => { const next = !personalOpen; setPersonalOpen(next); try { sessionStorage.setItem("menu-personal-open", next ? "1" : "0") } catch { /* bỏ qua */ } }
   const toggleGroup = (g: string, nowClosed: boolean) => { const next = { ...closed, [g]: !nowClosed }; setClosed(next); try { localStorage.setItem("menu-closed", JSON.stringify(next)) } catch { /* bỏ qua */ } }
   const qf = fold(menuQ.trim())
@@ -147,11 +144,13 @@ function Sidebar({ page, setPage }: { page: Page; setPage: (p: Page) => void }) 
             {user?.isHead && item("to-truong", `Tổ trưởng – ${user.group?.replace(/^Tổ /, "") || "tổ"}`, page === "to-truong", () => go("to-truong"), "#9FD3B5")}
             {user?.isSysadmin && item("quan-tri", "Quản trị hệ thống", page === "quan-tri", () => go("quan-tri"), "#C4B5FD")}
 
-            <label className="relative block mt-3 mx-0.5">
-              <span className="sr-only">Tìm chức năng</span>
-              <SearchIcon aria-hidden="true" className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-white/50" />
-              <input type="search" name="menu-search" autoComplete="off" data-lpignore="true" data-1p-ignore spellCheck={false} aria-label="Tìm chức năng" value={menuQ} onChange={(e) => setMenuQ(e.target.value)} placeholder="Tìm chức năng…" className="w-full rounded-lg bg-white/10 placeholder-white/50 text-white text-sm pl-8 pr-2 py-1.5 focus:bg-white/15 focus:outline-none focus:ring-2 focus:ring-[#F5B841]/60" />
-            </label>
+            {user && (
+              <label key={user.id} className="relative block mt-3 mx-0.5">
+                <span className="sr-only">Tìm chức năng</span>
+                <SearchIcon aria-hidden="true" className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-white/50" />
+                <input type="search" name="menu-search" autoComplete="off" data-lpignore="true" data-1p-ignore spellCheck={false} aria-label="Tìm chức năng" value={menuQ} onChange={(e) => setMenuQ(e.target.value)} placeholder="Tìm chức năng…" className="w-full rounded-lg bg-white/10 placeholder-white/50 text-white text-sm pl-8 pr-2 py-1.5 focus:bg-white/15 focus:outline-none focus:ring-2 focus:ring-[#F5B841]/60" />
+              </label>
+            )}
 
             {ADMIN_MENU.filter((g) => g.items.some((it) => menuAllowed(user, g.group, it.id))).map((g) => {
               const name = g.group || "Điều hành"
@@ -221,7 +220,7 @@ function Sidebar({ page, setPage }: { page: Page; setPage: (p: Page) => void }) 
           <div className="flex items-center gap-2.5 px-2 py-1.5">
             <Avatar user={user} size={32} />
             <button onClick={() => go("ho-so")} title={`${user.name} · ${roleLabel}${user.test ? " · thử nghiệm" : ""}`} className="flex-1 min-w-0 text-left"><span className="block text-sm text-white font-medium truncate">{user.name}</span><span className="block text-xs text-white/70 truncate">{roleLabel}{user.test ? " · thử nghiệm" : ""} · Hồ sơ</span></button>
-            <button onClick={logout} className="text-xs text-white/70 hover:text-white px-2 py-1 rounded-lg hover:bg-white/10">Đăng xuất</button>
+            <button onClick={() => { setMenuQ(""); logout() }} className="text-xs text-white/70 hover:text-white px-2 py-1 rounded-lg hover:bg-white/10">Đăng xuất</button>
           </div>
           )
         })() : (
