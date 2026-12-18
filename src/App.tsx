@@ -3,6 +3,7 @@ import logoImg from "@/imports/Logo.jpg"
 import { AuthProvider, useAuth } from "@/AuthContext"
 import { ConfirmDialog, type ConfirmDialogState } from "./ConfirmDialog"
 import { ToastHost, showToast } from "./Toast"
+import { EmptyState } from "./UiHelpers"
 import { InventoryTab, PurchasesTab, PointsTab, ReturnDialog, MyPointsCard } from "./Inventory"
 import { AuditTab, MaintenanceTab, ReportsTab, YearEndReportTab, EquipmentPage, Dashboard, DisposalTab, BooksTab, LossTab, isOverduePending } from "./Operations"
 import { RoomsTab, ProposalsTab, MyProposals } from "./School"
@@ -1227,9 +1228,8 @@ function MyRecordsPage({ setPage }: { setPage: (p: Page) => void }) {
         {records === null ? (
           <p className="text-sm text-gray-500">Đang tải...</p>
         ) : list.length === 0 ? (
-          <div className="bg-white rounded-2xl border border-gray-100 text-center py-14 text-gray-500">
-            <p className="text-sm mb-3">Bạn chưa gửi yêu cầu mượn nào.</p>
-            <button onClick={() => setPage("home")} className="text-sm font-semibold text-[#1a3670] hover:underline">Chọn môn học để đăng ký</button>
+          <div className="bg-white rounded-2xl border border-gray-100">
+            <EmptyState title="Chưa có phiếu mượn nào" hint="Chọn thiết bị và tiết dạy để gửi yêu cầu mượn." action={<button onClick={() => setPage("muon")} className="px-4 py-2 rounded-xl bg-[#1a3670] text-white text-sm font-semibold hover:bg-[#142a57]">Đăng ký mượn</button>} />
           </div>
         ) : (
           <div className="space-y-3">

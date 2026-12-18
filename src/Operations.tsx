@@ -73,7 +73,7 @@ export function AuditTab({ subjects }: { subjects: Subject[] }) {
   const numOrNull = (v: string) => (v === "" ? null : Math.max(0, Math.floor(Number(v) || 0)))
   const payload = () => current!.items.map(({ equipmentId, countGood, countBroken, note }) => ({ equipmentId, countGood, countBroken, note }))
 
-  const save = async () => { if (!current) return; setBusy(true); setError(""); try { setCurrent(await saveAudit(current.id, payload())) } catch (e) { setError(e instanceof Error ? e.message : "Lỗi") } finally { setBusy(false) } }
+  const save = async () => { if (!current) return; setBusy(true); setError(""); try { setCurrent(await saveAudit(current.id, payload())); showToast("Đã lưu nháp kiểm kê") } catch (e) { setError(e instanceof Error ? e.message : "Lỗi") } finally { setBusy(false) } }
   const [dlg, setDlg] = useState<ConfirmDialogState | null>(null)
   const finish = () => {
     if (!current) return
@@ -83,7 +83,7 @@ export function AuditTab({ subjects }: { subjects: Subject[] }) {
       message: `Hoàn tất kiểm kê? Kho sẽ được cập nhật theo số đếm.${notCounted ? `\n${notCounted} thiết bị chưa đếm sẽ được giữ nguyên.` : ""}`,
       onConfirm: async () => {
         setBusy(true); setError("")
-        try { await saveAudit(current.id, payload()); setCurrent(await finishAudit(current.id)); load() } finally { setBusy(false) }
+        try { await saveAudit(current.id, payload()); setCurrent(await finishAudit(current.id)); showToast("Đã hoàn tất kiểm kê, kho đã cập nhật"); load() } finally { setBusy(false) }
       },
     })
   }
@@ -207,7 +207,7 @@ export function AuditTab({ subjects }: { subjects: Subject[] }) {
       </div>
       <div className={`${card} overflow-hidden`}>
         <div className="px-5 py-4 border-b border-gray-100"><h2 className="font-bold text-gray-900">Các đợt kiểm kê</h2></div>
-        {list === null ? <LoadingSkeleton /> : list.length === 0 ? <EmptyState title="Chưa có đợt kiểm kê nào" hint="Tạo đợt kiểm kê mới để đối chiếu số lượng thiết bị thực tế." action={<button onClick={start} disabled={busy} className={btnPrimary}>Bắt đầu kiểm kê</button>} /> : (
+        {list === null ? <LoadingSkeleton /> : list.length === 0 ? <EmptyState title="Chưa có đợt kiểm kê nào" hint="Chọn phạm vi phía trên rồi bấm Bắt đầu kiểm kê để đối chiếu số lượng thiết bị thực tế." action={<button onClick={() => { const el = document.getElementById("au-sub"); el?.scrollIntoView({ behavior: "smooth", block: "center" }); el?.focus() }} className={btnPrimary}>Bắt đầu kiểm kê</button>} /> : (
           <ul className="divide-y divide-gray-50">
             {list.map((a) => (
               <li key={a.id} className="px-5 py-3 flex flex-wrap items-center justify-between gap-2">
