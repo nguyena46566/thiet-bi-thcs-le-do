@@ -140,7 +140,7 @@ export async function seedDemo(opts = {}) {
   const rooms = [
     { name: "Phòng KHTN 1", kind: "Phòng học bộ môn", subjectIds: ["vat-li", "hoa-hoc", "sinh-hoc"], note: "Tầng 2 nhà B" },
     { name: "Phòng Công nghệ", kind: "Phòng học bộ môn", subjectIds: ["cong-nghe"], note: "" },
-    { name: "Phòng Tin học", kind: "Phòng Tin học", subjectIds: ["toan-hoc"], note: "23 máy học sinh" },
+    { name: "Phòng Tin học", kind: "Phòng Tin học", subjectIds: ["tin-hoc"], note: "23 máy học sinh" },
     { name: "Phòng Ngoại ngữ", kind: "Phòng học bộ môn", subjectIds: ["tieng-anh"], note: "" },
     { name: "Phòng đa năng", kind: "Phòng đa chức năng", subjectIds: [], note: "Dùng chung" },
   ].map((r) => ({ id: newId(), ...r, name: `${r.name} (mẫu)`, combined: r.subjectIds.length > 1, createdAt: now, demo: true }));

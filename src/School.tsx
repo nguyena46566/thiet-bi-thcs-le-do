@@ -38,7 +38,7 @@ export function RoomsTab({ subjects }: { subjects: Subject[] }) {
   const COMMON = [
     { name: "Phòng học bộ môn KHTN", kind: "Phòng học bộ môn", subjectIds: ["vat-li", "hoa-hoc", "sinh-hoc"], note: "Phòng ghép 3 phân môn" },
     { name: "Phòng học bộ môn Công nghệ", kind: "Phòng học bộ môn", subjectIds: ["cong-nghe"], note: "" },
-    { name: "Phòng Tin học", kind: "Phòng học bộ môn", subjectIds: ["toan-hoc"], note: "" },
+    { name: "Phòng Tin học", kind: "Phòng học bộ môn", subjectIds: ["tin-hoc"], note: "" },
     { name: "Phòng học bộ môn Ngoại ngữ", kind: "Phòng học bộ môn", subjectIds: ["tieng-anh"], note: "" },
     { name: "Phòng đa năng", kind: "Phòng học bộ môn", subjectIds: [], note: "Dùng chung" },
   ]

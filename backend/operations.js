@@ -689,6 +689,9 @@ export function registerOperationRoutes(app, { requireAuth, requireAdmin, wrap }
       if (m === "lịch sử và địa lí") return "lich-su-dia-li";
       if (m === "công nghệ") return "cong-nghe";
       if (m === "giáo dục thể chất") return "gdtc";
+      if (m === "tin học") return "tin-hoc";
+      if (m === "âm nhạc") return "am-nhac";
+      if (m === "mĩ thuật" || m === "mỹ thuật") return "mi-thuat";
       return "";
     };
     const raw = [];

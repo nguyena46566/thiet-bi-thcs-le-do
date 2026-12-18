@@ -9,6 +9,9 @@ export const SUBJECTS = [
   { id: "gdtc", group: "Tổ Nghệ thuật – Thể chất", name: "GDTC", color: "#0891b2", img: "https://images.unsplash.com/photo-1559369064-c4d65141e408?w=600&h=400&fit=crop&auto=format", desc: "Dụng cụ thể dục thể thao, bóng, lưới" },
   { id: "ngu-van-gdcd", group: "Tổ Khoa học xã hội", name: "Ngữ văn - GDCD", color: "#be185d", img: "https://images.unsplash.com/photo-1604866830893-c13cafa515d5?w=600&h=400&fit=crop&auto=format", desc: "Sách tham khảo, tranh ảnh minh họa, đồ dùng" },
   { id: "tieng-anh", group: "Tổ Ngoại ngữ", name: "Tiếng Anh", color: "#0e7490", img: "https://images.unsplash.com/photo-1543109740-4bdb38fda756?w=600&h=400&fit=crop&auto=format", desc: "Sách giáo khoa, thiết bị nghe nhìn, flash cards" },
+  { id: "tin-hoc", group: "Tổ Toán – Tin", name: "Tin học", color: "#4f46e5", img: "https://images.unsplash.com/photo-1509062522246-3755977927d7?w=600&h=400&fit=crop&auto=format", desc: "Máy tính, thiết bị mạng, phần mềm thực hành" },
+  { id: "am-nhac", group: "Tổ Nghệ thuật – Thể chất", name: "Âm nhạc", color: "#e11d48", img: "https://images.unsplash.com/photo-1559369064-c4d65141e408?w=600&h=400&fit=crop&auto=format", desc: "Nhạc cụ, thiết bị dạy học môn Âm nhạc" },
+  { id: "mi-thuat", group: "Tổ Nghệ thuật – Thể chất", name: "Mĩ thuật", color: "#ea580c", img: "https://images.unsplash.com/photo-1559369064-c4d65141e408?w=600&h=400&fit=crop&auto=format", desc: "Bảng pha màu, tranh ảnh, dụng cụ Mĩ thuật" },
 ]
 
 /** Màu nền cho nhãn chữ trắng: tối hơn màu môn 30% để đủ tương phản (≥ 4,5:1) */

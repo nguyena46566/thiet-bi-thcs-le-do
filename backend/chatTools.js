@@ -20,6 +20,9 @@ export const SUBJECTS = [
   { id: "gdtc", name: "GDTC", group: "Tổ Nghệ thuật – Thể chất" },
   { id: "ngu-van-gdcd", name: "Ngữ văn - GDCD", group: "Tổ Khoa học xã hội" },
   { id: "tieng-anh", name: "Tiếng Anh", group: "Tổ Ngoại ngữ" },
+  { id: "tin-hoc", name: "Tin học", group: "Tổ Toán – Tin" },
+  { id: "am-nhac", name: "Âm nhạc", group: "Tổ Nghệ thuật – Thể chất" },
+  { id: "mi-thuat", name: "Mĩ thuật", group: "Tổ Nghệ thuật – Thể chất" },
 ];
 const SUBJECT_IDS = SUBJECTS.map((s) => s.id);
 const PERIODS = ["Tiết 1", "Tiết 2", "Tiết 3", "Tiết 4", "Tiết 5"]; // khớp form mượn

@@ -18,7 +18,7 @@ export const TT38_SUBJECTS = ["Ngữ văn", "Toán", "Ngoại ngữ", "Giáo d�
   "Giáo dục thể chất", "Âm nhạc", "Mĩ thuật", "Hoạt động trải nghiệm, hướng nghiệp", "Thiết bị dùng chung"];
 // Môn trên website tương ứng (để gợi ý liên kết thiết bị)
 const SITE_SUBJECT = { "Ngữ văn": "ngu-van-gdcd", "Giáo dục công dân": "ngu-van-gdcd", "Toán": "toan-hoc", "Ngoại ngữ": "tieng-anh", "Lịch sử và Địa lí": "lich-su-dia-li",
-  "Công nghệ": "cong-nghe", "Giáo dục thể chất": "gdtc" };
+  "Công nghệ": "cong-nghe", "Giáo dục thể chất": "gdtc", "Tin học": "tin-hoc", "Âm nhạc": "am-nhac", "Mĩ thuật": "mi-thuat", "Mỹ thuật": "mi-thuat" };
 
 // Môn có danh mục tính cho 01 phòng học bộ môn: số lượng không ghi đơn vị là “/phòng”
 const PER_ROOM = new Set(["Khoa học tự nhiên", "Công nghệ", "Tin học", "Mĩ thuật", "Ngoại ngữ"]);
@@ -264,7 +264,7 @@ export function registerMinlistRoutes(app, { requireAdmin, wrap, getInventory })
   // Gợi ý liên kết tự động theo tên thiết bị (xem trước, bấm xác nhận mới lưu)
   app.post("/api/minlist/auto-link", requireAdmin, wrap(async (req, res) => {
     const { mon, apply } = req.body || {};
-    const groups = { "Toán": ["toan-hoc"], "Ngoại ngữ": ["tieng-anh"], "Ngữ văn": ["ngu-van-gdcd"], "Giáo dục công dân": ["ngu-van-gdcd"], "Lịch sử và Địa lí": ["lich-su-dia-li"], "Giáo dục thể chất": ["gdtc"], "Khoa học tự nhiên": ["vat-li", "hoa-hoc", "sinh-hoc"], "Công nghệ": ["cong-nghe"], "Tin học": ["toan-hoc"] };
+    const groups = { "Toán": ["toan-hoc"], "Ngoại ngữ": ["tieng-anh"], "Ngữ văn": ["ngu-van-gdcd"], "Giáo dục công dân": ["ngu-van-gdcd"], "Lịch sử và Địa lí": ["lich-su-dia-li"], "Giáo dục thể chất": ["gdtc"], "Khoa học tự nhiên": ["vat-li", "hoa-hoc", "sinh-hoc"], "Công nghệ": ["cong-nghe"], "Tin học": ["tin-hoc"], "Âm nhạc": ["am-nhac"], "Mĩ thuật": ["mi-thuat"], "Mỹ thuật": ["mi-thuat"] };
     const fold = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").toLowerCase();
     const words = (t) => [...new Set(fold(t).split(/[^a-z0-9]+/).filter((w) => w.length > 3))];
     const inv = (await getInventory()).filter((e) => !e.demo);
