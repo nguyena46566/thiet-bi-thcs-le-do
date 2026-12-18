@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { ConfirmDialog, type ConfirmDialogState } from "./ConfirmDialog"
 import { EmptyState } from "./UiHelpers"
 import { showToast } from "./Toast"
+import { printHtml, esc, table } from "./printing"
 import {
   fetchInventory, createEquipment, updateEquipment, deleteEquipment, fetchPurchases, createPurchase,
   fetchMyPoints, fetchAllPoints, fetchTeacherPoints, adjustPoints, unlockTeacher, returnRecord, fold, fetchCapabilities, importPrices,
@@ -415,6 +416,16 @@ export function PurchasesTab({ subjects }: { subjects: Subject[] }) {
     } catch (e) { setError(e instanceof Error ? e.message : "Lỗi") } finally { setBusy(false) }
   }
   const grandTotal = (list || []).reduce((s, p) => s + p.total, 0)
+  const suppliers = Array.from(new Set((list || []).map((p) => (p.supplier || "").trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b, "vi"))
+  const printAcceptance = (p: Purchase) => printHtml({
+    title: "Biên bản nghiệm thu thiết bị dạy học",
+    number: p.note || undefined,
+    body: `<p>Hôm nay, ngày ${esc(p.date)}, tại Trường THCS Lê Độ, Ban giám hiệu, nhân viên thiết bị và đại diện đơn vị cung cấp tiến hành nghiệm thu thiết bị nhập kho.</p>
+      <p><b>Đơn vị cung cấp:</b> ${esc(p.supplier || "Không ghi")}${p.note ? ` · <b>Chứng từ:</b> ${esc(p.note)}` : ""}</p>
+      ${table(["STT", "Tên thiết bị", "Số lượng", "Đơn giá (đ)", "Thành tiền (đ)"], p.items.map((it, i) => [i + 1, it.name || "", it.quantity || 0, (it.unitPrice || 0).toLocaleString("vi-VN"), (it.amount || 0).toLocaleString("vi-VN")]))}
+      <p><b>Tổng giá trị nghiệm thu:</b> ${esc(money(p.total))}. Các thiết bị đúng chủng loại, số lượng và đạt yêu cầu đưa vào sử dụng.</p>`,
+    signs: [["Đại diện nhà cung cấp", "(Ký, ghi rõ họ tên)"], ["Nhân viên thiết bị", "(Ký, ghi rõ họ tên)"], ["Ban giám hiệu", "(Ký, đóng dấu)"]],
+  })
 
   return (
     <div className="grid lg:grid-cols-5 gap-5 items-start">
@@ -425,7 +436,7 @@ export function PurchasesTab({ subjects }: { subjects: Subject[] }) {
         {ok && <div className="bg-green-50 border border-green-200 text-green-700 rounded-lg px-3 py-2 text-sm mb-3">{ok}</div>}
         <div className="grid grid-cols-2 gap-3 mb-3">
           <div><label className={label} htmlFor="p-date">Ngày nhập *</label><input id="p-date" type="date" className={field} value={date} onChange={(e) => setDate(e.target.value)} /></div>
-          <div><label className={label} htmlFor="p-sup">Nhà cung cấp</label><input id="p-sup" className={field} value={supplier} onChange={(e) => setSupplier(e.target.value)} /></div>
+          <div><label className={label} htmlFor="p-sup">Nhà cung cấp</label><input id="p-sup" list="sup-list" className={field} value={supplier} onChange={(e) => setSupplier(e.target.value)} placeholder="Chọn hoặc nhập tên nhà cung cấp" /><datalist id="sup-list">{suppliers.map((s) => <option key={s} value={s} />)}</datalist></div>
         </div>
         <div className="space-y-2 mb-2">
           {rows.map((r, i) => (
@@ -471,6 +482,7 @@ export function PurchasesTab({ subjects }: { subjects: Subject[] }) {
                   </table>
                 )}
                 {open === p.id && p.note && <p className="text-xs text-gray-500 mt-1">Ghi chú: {p.note}</p>}
+                {open === p.id && <div className="mt-2 flex justify-end"><button onClick={() => printAcceptance(p)} className={btnGhost}>In biên bản nghiệm thu</button></div>}
               </li>
             ))}
           </ul>
