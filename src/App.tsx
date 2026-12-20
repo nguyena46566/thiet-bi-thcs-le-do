@@ -365,7 +365,9 @@ function HomePage({ setPage, onQuick }: { setPage: (p: Page) => void; onQuick: (
   const sameDay = (s: string) => parseVN(s)?.getTime() === today.getTime()
   const lending = records.filter((r) => r.status === "Mượn").length
   const dueToday = records.filter((r) => r.status === "Mượn" && sameDay(r.returnDate)).length
-  const pending = records.filter((r) => r.status === "Chờ duyệt").length
+  const pendingAll = records.filter((r) => r.status === "Chờ duyệt")
+  const pendingStale = pendingAll.filter(isStalePending).length
+  const pending = pendingAll.length - pendingStale
   const overdue = records.filter(isOverdue).length
   const upcoming = (mine || [])
     .filter((r) => (r.status === "Chờ duyệt" || r.status === "Mượn") && (parseVN(r.returnDate)?.getTime() ?? 0) >= today.getTime())
@@ -381,16 +383,66 @@ function HomePage({ setPage, onQuick }: { setPage: (p: Page) => void; onQuick: (
   const selectCls = "w-full border border-gray-200 rounded-xl px-3.5 py-2.5 text-[15px] bg-white focus:outline-none focus:ring-2 focus:ring-[#1a3670]/50 focus:border-[#1a3670]"
 
   return (
-    <main className="pt-20 lg:pt-10 pb-24 px-4 lg:px-10">
-      <div className="max-w-6xl">
-        <PageHeader kicker={dayLabel(new Date())} title={user ? (user.isAdmin ? `Xin chào, ${user.name}` : `Xin chào thầy/cô ${firstName}`) : "Phòng thiết bị dạy học"}
-          right={<span className="flex items-center gap-2 text-sm text-gray-600"><span className="w-2 h-2 rounded-full bg-emerald-500" />Hệ thống đăng ký đang hoạt động</span>} />
+    <main className="pt-20 lg:pt-8 pb-24 px-4 lg:px-8">
+      <div className="max-w-[1440px] mx-auto space-y-6">
+        {/* Hero tổng quan Trường THCS Lê Độ */}
+        <section className="rounded-2xl bg-[#1a3670] text-white p-6 lg:p-8 shadow-sm border border-[#1a3670]">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+            <div className="space-y-2 max-w-2xl">
+              <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#F5B841]">
+                <span className="w-2 h-2 rounded-full bg-emerald-400" />
+                <span>{dayLabel(new Date())} · Hệ thống đăng ký đang hoạt động</span>
+              </div>
+              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
+                {user ? (user.isAdmin ? `Xin chào, ${user.name}` : `Xin chào thầy/cô ${firstName}`) : "Quản lý Thiết bị Dạy học & Thư viện THCS Lê Độ"}
+              </h1>
+              <p className="text-sm sm:text-[15px] text-blue-100/90 leading-relaxed">
+                Tra cứu thiết bị theo 12 môn học, đặt lịch mượn theo tiết dạy, hỏi Trợ lý AI và tra cứu sách thư viện trực tuyến.
+              </p>
+              <div className="flex flex-wrap gap-2.5 pt-2">
+                <button onClick={() => setPage(user ? "muon" : "login")} className="min-h-[40px] px-4 py-2 rounded-xl bg-[#F5B841] hover:bg-[#e5a830] text-[#1a3670] font-bold text-sm">
+                  {user ? "+ Đăng ký mượn thiết bị" : "Đăng nhập ngay"}
+                </button>
+                <button onClick={() => setPage("opac")} className="min-h-[40px] px-4 py-2 rounded-xl bg-white/12 hover:bg-white/20 text-white font-semibold text-sm border border-white/15">
+                  Tra cứu sách thư viện (OPAC)
+                </button>
+                <button onClick={() => setPage("rules")} className="min-h-[40px] px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-blue-100 font-medium text-sm border border-white/15">
+                  Nội quy mượn – trả
+                </button>
+              </div>
+            </div>
+
+            {/* 3 chỉ số sống tại phòng thiết bị */}
+            <div className="grid grid-cols-3 gap-3 lg:w-[390px] shrink-0">
+              <div className="rounded-xl bg-white/10 border border-white/15 px-4 py-3.5">
+                <div className="text-2xl sm:text-3xl font-bold tabular-nums text-white">{lending}</div>
+                <div className="text-xs text-blue-100 mt-1">Đang cho mượn</div>
+              </div>
+              <div className="rounded-xl bg-white/10 border border-white/15 px-4 py-3.5">
+                <div className="text-2xl sm:text-3xl font-bold tabular-nums text-[#F5B841]">{dueToday}</div>
+                <div className="text-xs text-blue-100 mt-1">Cần trả hôm nay</div>
+              </div>
+              <div className="rounded-xl bg-white/10 border border-white/15 px-4 py-3.5">
+                <div className="text-2xl sm:text-3xl font-bold tabular-nums text-white">{pending}</div>
+                <div className="text-xs text-blue-100 mt-1">Chờ duyệt{pendingStale > 0 ? ` (+${pendingStale})` : ""}</div>
+              </div>
+            </div>
+          </div>
+          {overdue > 0 && (
+            <div className="mt-4 pt-3 border-t border-white/15 text-xs text-amber-200 font-medium">
+              Lưu ý: Hiện có {overdue} phiếu đã quá hạn trả. Thầy/cô vui lòng hoàn trả thiết bị sớm tại phòng thiết bị.
+            </div>
+          )}
+        </section>
 
         {/* Đăng ký nhanh */}
-        <section className={`${card} mb-5`} aria-labelledby="quick-title">
+        <section className={card} aria-labelledby="quick-title">
           <div className="flex items-start gap-3 px-6 py-4 border-b border-gray-100">
-            <span className="w-9 h-9 rounded-xl bg-[#1a3670]/8 text-[#1a3670] flex items-center justify-center text-xl leading-none" aria-hidden="true">+</span>
-            <div><h2 id="quick-title" className="font-semibold text-gray-900">Đăng ký mượn nhanh</h2><p className="text-sm text-gray-500">Chọn môn, ngày và tiết để xem thiết bị còn trống rồi điền phiếu.</p></div>
+            <span className="w-9 h-9 rounded-xl bg-[#1a3670]/10 text-[#1a3670] flex items-center justify-center text-xl font-bold leading-none shrink-0" aria-hidden="true">+</span>
+            <div>
+              <h2 id="quick-title" className="font-semibold text-gray-900">Đăng ký mượn nhanh</h2>
+              <p className="text-sm text-gray-500">Chọn môn, ngày và tiết để xem thiết bị còn trống rồi điền phiếu.</p>
+            </div>
           </div>
           <div className="grid gap-3 px-6 py-5 md:grid-cols-[1.2fr_1fr_1fr_auto] md:items-end">
             <label className="block"><span className="block text-sm font-semibold text-gray-700 mb-1.5">Môn học</span>
@@ -403,86 +455,129 @@ function HomePage({ setPage, onQuick }: { setPage: (p: Page) => void; onQuick: (
           </div>
         </section>
 
-        <div className="grid gap-5 lg:grid-cols-2 mb-5">
-          {/* Phiếu sắp tới */}
-          <section className={`${card} p-6`}>
-            <div className="flex items-center justify-between mb-4"><h2 className="font-semibold text-gray-900">{user ? "Phiếu sắp tới của tôi" : "Mượn thiết bị như thế nào?"}</h2>{user && <span className="text-sm text-gray-500">{upcoming.length} phiếu</span>}</div>
-            {!user ? (
-              <ol className="space-y-2.5 text-[15px] text-gray-700 list-decimal pl-5">
-                <li>Đăng nhập bằng tài khoản Google của trường.</li>
-                <li>Chọn môn, ngày, tiết và thiết bị; đăng ký trước giờ dạy ít nhất 24 giờ.</li>
-                <li>Chờ phòng thiết bị duyệt, nhận email, đến lấy thiết bị và trả đúng hạn.</li>
-              </ol>
-            ) : mine === null ? <p className="text-sm text-gray-500">Đang tải…</p> : upcoming.length === 0 ? (
-              <div className="border border-dashed border-gray-300 rounded-xl py-8 text-center">
-                <p className="font-semibold text-gray-800">Chưa có phiếu sắp tới</p>
-                <p className="text-sm text-gray-500 mt-1">Dùng đăng ký nhanh ở trên để tạo phiếu đầu tiên.</p>
-              </div>
-            ) : (
-              <ul className="divide-y divide-gray-100">{upcoming.slice(0, 4).map((r) => {
-                const bd = parseVN(r.borrowDate)
-                return (
-                  <li key={r.id} className="py-3 flex items-start gap-3">
-                    <span className="w-12 flex-shrink-0 text-center rounded-lg bg-[#F6F7F9] py-1"><span className="block text-xs text-gray-500">{bd ? WEEKDAYS[bd.getDay()].replace("Thứ ", "T").replace("Chủ nhật", "CN") : ""}</span><span className="block font-bold text-[#1a3670] tabular-nums">{r.borrowDate.slice(0, 5)}</span></span>
-                    <span className="flex-1 min-w-0"><span className="block text-sm font-semibold text-gray-900 truncate">{r.equipment}</span><span className="block text-xs text-gray-500">{r.subjectName} · lớp {r.className} · {r.period || "chưa ghi tiết"}</span></span>
-                    <StatusBadge r={r} small />
-                  </li>
-                )
-              })}</ul>
-            )}
-            {user && upcoming.length > 0 && <button onClick={() => setPage("mine")} className="mt-3 text-sm font-semibold text-[#1a3670] hover:underline">Xem tất cả phiếu của tôi</button>}
-          </section>
-
-          {/* Hôm nay */}
-          <section className={`${card} p-6`}>
-            <h2 className="font-semibold text-gray-900 mb-4">Hôm nay ở phòng thiết bị</h2>
-            <div className="grid grid-cols-3 gap-3">
-              {([["Đang cho mượn", lending, "bg-[#F1F4F9] text-[#1a3670]"], ["Cần trả hôm nay", dueToday, "bg-amber-50 text-amber-700"], ["Chờ duyệt", pending, "bg-gray-50 text-gray-700"]] as const).map(([l, v, c]) => (
-                <div key={l} className={`rounded-xl px-4 py-3.5 ${c}`}><div className="text-3xl font-bold tabular-nums">{v}</div><div className="text-sm mt-0.5">{l}</div></div>
-              ))}
+        {/* Lưới 12 môn học trực quan */}
+        <section className={`${card} p-6`} aria-labelledby="subjects-title">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div>
+              <h2 id="subjects-title" className="font-semibold text-gray-900">Danh mục 12 môn học</h2>
+              <p className="text-sm text-gray-500">Chọn môn để xem thời khóa biểu sử dụng thiết bị trong tuần và đăng ký mượn.</p>
             </div>
-            {overdue > 0 ? <p className="mt-4 text-sm text-red-700">Có {overdue} phiếu đã quá hạn trả.</p>
-              : <p className="mt-4 text-sm text-gray-500">Kiểm tra thiết bị khi nhận và báo ngay cho phòng thiết bị nếu có hư hỏng.</p>}
-          </section>
-        </div>
-
-        {/* Môn học */}
-        <section className={`${card} p-6 mb-5`}>
-          <div className="flex items-center justify-between mb-4"><h2 className="font-semibold text-gray-900">Môn học</h2><span className="text-sm text-gray-500">Chọn môn để xem lịch tuần và đăng ký</span></div>
-          <div className="flex flex-wrap gap-2.5">
+            <span className="text-xs font-semibold text-[#1a3670] bg-[#1a3670]/8 px-3 py-1 rounded-full">{SUBJECTS.length} môn học</span>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {SUBJECTS.map((s) => {
               const busy = records.filter((r) => r.subjectId === s.id && r.status === "Mượn").length
               return (
-                <button key={s.id} onClick={() => setPage(s.id)} className="flex items-center gap-2.5 pl-3.5 pr-3 py-2 rounded-xl border border-gray-200 hover:border-[#1a3670]/40 hover:bg-[#F6F7F9] text-[15px] text-gray-800">
-                  <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: s.color }} />{s.name}
-                  {busy > 0 && <span className="text-xs text-gray-500">· {busy} đang mượn</span>}
-                  <span className="text-gray-500" aria-hidden="true">›</span>
+                <button
+                  key={s.id}
+                  onClick={() => setPage(s.id)}
+                  className="group text-left p-4 rounded-xl border border-gray-200/90 hover:border-[#1a3670]/50 hover:bg-[#F8FAFC] transition-colors flex flex-col justify-between gap-2"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: s.color }} aria-hidden="true" />
+                      <span className="font-semibold text-gray-900 group-hover:text-[#1a3670] truncate">{s.name}</span>
+                    </div>
+                    <span className="text-gray-400 group-hover:text-[#1a3670] text-base leading-none" aria-hidden="true">›</span>
+                  </div>
+                  <p className="text-xs text-gray-500 line-clamp-2">{s.desc}</p>
+                  <div className="flex items-center justify-between gap-2 pt-1 text-xs">
+                    <span className="text-gray-500 truncate">{s.group}</span>
+                    {busy > 0 ? (
+                      <span className="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 font-semibold whitespace-nowrap">{busy} đang mượn</span>
+                    ) : (
+                      <span className="text-emerald-700 font-medium whitespace-nowrap">Sẵn sàng</span>
+                    )}
+                  </div>
                 </button>
               )
             })}
           </div>
         </section>
 
-        {/* Đăng ký gần đây */}
-        <section className={`${card} overflow-hidden`}>
-          <div className="px-6 py-4 flex items-center justify-between border-b border-gray-100"><h2 className="font-semibold text-gray-900">Đăng ký gần đây</h2><span className="text-sm text-gray-500">{records.length} phiếu</span></div>
-          {records.length === 0 ? <p className="px-6 py-10 text-center text-sm text-gray-500">Chưa có đăng ký nào.</p> : (
-            <ul className="divide-y divide-gray-100">{records.slice(0, shown).map((r) => {
-              const sub = SUBJECTS.find((s) => s.id === r.subjectId)
-              return (
-                <li key={r.id} className="px-6 py-3 flex flex-wrap items-center gap-x-4 gap-y-1">
-                  <span className="w-2 h-2 rounded-full" style={{ backgroundColor: sub?.color }} aria-hidden="true" />
-                  <span className="font-medium text-gray-900 w-40 truncate">{r.teacherName}</span>
-                  <span className="text-sm text-gray-500 w-36">{r.subjectName} · {r.className}</span>
-                  <span className="text-sm text-gray-700 flex-1 min-w-[12rem] truncate" title={r.equipment}>{r.equipment}</span>
-                  <span className="text-sm text-gray-500 tabular-nums whitespace-nowrap">{r.borrowDate}{r.period ? ` · ${r.period}` : ""}</span>
-                  <StatusBadge r={r} small />
-                </li>
-              )
-            })}</ul>
-          )}
-          {records.length > shown && <div className="px-6 py-3 border-t border-gray-100 text-center"><button onClick={() => setShown(shown + 20)} className="text-sm font-semibold text-[#1a3670] hover:underline">Xem thêm ({records.length - shown} phiếu)</button></div>}
-        </section>
+        {/* Hàng dưới: Phiếu sắp tới / Quy trình (trái) + Đăng ký gần đây (phải) */}
+        <div className="grid gap-6 lg:grid-cols-12 items-start">
+          {/* Cột trái */}
+          <div className="lg:col-span-5 space-y-5">
+            <section className={`${card} p-6`}>
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="font-semibold text-gray-900">{user ? "Phiếu sắp tới của tôi" : "Quy trình mượn thiết bị"}</h2>
+                {user && <span className="text-xs font-semibold text-gray-500">{upcoming.length} phiếu</span>}
+              </div>
+              {!user ? (
+                <ol className="space-y-3 text-sm text-gray-700 list-decimal pl-5">
+                  <li><strong>Đăng nhập</strong> bằng tài khoản nhà trường hoặc Google.</li>
+                  <li><strong>Chọn môn, ngày, tiết &amp; thiết bị</strong> (hoặc nhờ Trợ lý AI soạn sẵn); đăng ký trước giờ dạy ít nhất 24 giờ.</li>
+                  <li><strong>Nhận thông báo duyệt</strong>, nhận thiết bị tại phòng thiết bị và hoàn trả đúng hạn.</li>
+                </ol>
+              ) : mine === null ? (
+                <p className="text-sm text-gray-500">Đang tải…</p>
+              ) : upcoming.length === 0 ? (
+                <div className="border border-dashed border-gray-300 rounded-xl py-8 px-4 text-center">
+                  <p className="font-semibold text-gray-800">Chưa có phiếu sắp tới</p>
+                  <p className="text-sm text-gray-500 mt-1">Dùng khung đăng ký nhanh ở trên để tạo phiếu đầu tiên.</p>
+                </div>
+              ) : (
+                <ul className="divide-y divide-gray-100">{upcoming.slice(0, 5).map((r) => {
+                  const bd = parseVN(r.borrowDate)
+                  return (
+                    <li key={r.id} className="py-3 flex items-start gap-3">
+                      <span className="w-12 flex-shrink-0 text-center rounded-lg bg-[#F6F7F9] py-1"><span className="block text-xs text-gray-500">{bd ? WEEKDAYS[bd.getDay()].replace("Thứ ", "T").replace("Chủ nhật", "CN") : ""}</span><span className="block font-bold text-[#1a3670] tabular-nums">{r.borrowDate.slice(0, 5)}</span></span>
+                      <span className="flex-1 min-w-0"><span className="block text-sm font-semibold text-gray-900 truncate">{r.equipment}</span><span className="block text-xs text-gray-500">{r.subjectName} · lớp {r.className} · {r.period || "chưa ghi tiết"}</span></span>
+                      <StatusBadge r={r} small />
+                    </li>
+                  )
+                })}</ul>
+              )}
+              {user && upcoming.length > 0 && <button onClick={() => setPage("mine")} className="mt-3 text-sm font-semibold text-[#1a3670] hover:underline">Xem tất cả phiếu của tôi</button>}
+            </section>
+
+            {/* Tiện ích nhanh Thư viện & Khách */}
+            <section className={`${card} p-5`}>
+              <h2 className="font-semibold text-gray-900 mb-3 text-sm">Tiện ích dùng chung</h2>
+              <div className="grid grid-cols-2 gap-2.5">
+                <button onClick={() => setPage("opac")} className="text-left p-3.5 rounded-xl bg-[#F6F7F9] hover:bg-[#eef2f8] border border-gray-200/70">
+                  <div className="font-semibold text-sm text-[#1a3670]">Thư viện (OPAC)</div>
+                  <div className="text-xs text-gray-500 mt-0.5">Tra cứu đầu sách &amp; vị trí kệ</div>
+                </button>
+                <button onClick={() => setPage("khach")} className="text-left p-3.5 rounded-xl bg-[#F6F7F9] hover:bg-[#eef2f8] border border-gray-200/70">
+                  <div className="font-semibold text-sm text-[#1a3670]">Khách vãng lai</div>
+                  <div className="text-xs text-gray-500 mt-0.5">Đăng ký vào trường / thư viện</div>
+                </button>
+              </div>
+            </section>
+          </div>
+
+          {/* Cột phải: Đăng ký gần đây */}
+          <section className={`lg:col-span-7 ${card} overflow-hidden`}>
+            <div className="px-6 py-4 flex items-center justify-between border-b border-gray-100">
+              <h2 className="font-semibold text-gray-900">Đăng ký gần đây</h2>
+              <span className="text-xs font-semibold text-gray-500">{records.length} phiếu</span>
+            </div>
+            {records.length === 0 ? (
+              <p className="px-6 py-12 text-center text-sm text-gray-500">Chưa có đăng ký nào.</p>
+            ) : (
+              <ul className="divide-y divide-gray-100">{records.slice(0, shown).map((r) => {
+                const sub = SUBJECTS.find((s) => s.id === r.subjectId)
+                return (
+                  <li key={r.id} className="px-6 py-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: sub?.color }} aria-hidden="true" />
+                    <span className="font-medium text-gray-900 w-36 truncate">{r.teacherName || "Đã có lịch"}</span>
+                    <span className="text-xs font-medium text-gray-500 w-32 truncate">{r.subjectName}{r.className ? ` · ${r.className}` : ""}</span>
+                    <span className="text-sm text-gray-700 flex-1 min-w-[10rem] truncate" title={r.equipment}>{r.equipment || "Thiết bị dạy học"}</span>
+                    <span className="text-xs text-gray-500 tabular-nums whitespace-nowrap">{r.borrowDate}{r.period ? ` · ${r.period}` : ""}</span>
+                    <StatusBadge r={r} small />
+                  </li>
+                )
+              })}</ul>
+            )}
+            {records.length > shown && (
+              <div className="px-6 py-3 border-t border-gray-100 text-center">
+                <button onClick={() => setShown(shown + 20)} className="text-sm font-semibold text-[#1a3670] hover:underline">Xem thêm ({records.length - shown} phiếu)</button>
+              </div>
+            )}
+          </section>
+        </div>
       </div>
     </main>
   )
