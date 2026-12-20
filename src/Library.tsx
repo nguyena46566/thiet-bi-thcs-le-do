@@ -38,7 +38,7 @@ export async function printBookLabels(list: (BookCopy & { title?: string; kind?:
   const w = window.open("", "_blank")
   if (!w) { alert("Trình duyệt chặn cửa sổ mới. Hãy cho phép pop-up để in nhãn."); return }
   w.document.write(`<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>Nhãn sách</title><style>
-    body{font-family:Arial,sans-serif;margin:10mm}h1{font-size:14px;margin:0 0 6px}p{font-size:11px;color:#555;margin:0 0 10px}
+    body{font-family:'Be Vietnam Pro',system-ui,sans-serif;margin:10mm}h1{font-size:14px;margin:0 0 6px}p{font-size:11px;color:#555;margin:0 0 10px}
     .g{display:grid;grid-template-columns:repeat(4,1fr);gap:3mm}.l{display:flex;gap:2mm;align-items:center;border:1px dashed #999;border-radius:2mm;padding:2mm;break-inside:avoid}
     .l img{width:18mm;height:18mm}.l code{display:block;font-size:12px;font-weight:bold;letter-spacing:.5px}.l b{display:block;font-size:8.5px;line-height:1.2;margin-top:.5mm}.l span{display:block;font-size:7.5px;color:#555;margin-top:.5mm}
     @media print{h1,p,button{display:none}body{margin:6mm}}</style></head><body>
@@ -52,7 +52,7 @@ async function printShelfLabels(list: Shelf[]) {
   const cells = await Promise.all(list.map(async (s) => `<div class="l"><img src="${await QR.toDataURL(base + encodeURIComponent(s.code), { margin: 1, width: 300 })}" alt=""><div><code>${esc(s.code)}</code><b>${esc(s.name)}</b><span>${esc(s.room)}</span></div></div>`))
   const w = window.open("", "_blank")
   if (!w) return
-  w.document.write(`<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>Nhãn kệ sách</title><style>body{font-family:Arial,sans-serif;margin:12mm}.g{display:grid;grid-template-columns:repeat(2,1fr);gap:6mm}.l{display:flex;gap:4mm;align-items:center;border:1px dashed #999;padding:4mm;break-inside:avoid}.l img{width:40mm;height:40mm}code{display:block;font-size:26px;font-weight:bold}b{display:block;font-size:14px}span{font-size:12px;color:#555}@media print{button{display:none}}</style></head><body><button onclick="window.print()">In</button><div class="g">${cells.join("")}</div></body></html>`)
+  w.document.write(`<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>Nhãn kệ sách</title><style>body{font-family:'Be Vietnam Pro',system-ui,sans-serif;margin:12mm}.g{display:grid;grid-template-columns:repeat(2,1fr);gap:6mm}.l{display:flex;gap:4mm;align-items:center;border:1px dashed #999;padding:4mm;break-inside:avoid}.l img{width:40mm;height:40mm}code{display:block;font-size:26px;font-weight:bold}b{display:block;font-size:14px}span{font-size:12px;color:#555}@media print{button{display:none}}</style></head><body><button onclick="window.print()">In</button><div class="g">${cells.join("")}</div></body></html>`)
   w.document.close()
 }
 /** Phụ lục kèm biên bản: tên, tác giả, giá từng quyển, số lượng hóa đơn – thực nhận, dải số ĐKCB */

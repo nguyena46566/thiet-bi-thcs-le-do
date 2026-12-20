@@ -515,7 +515,7 @@ export async function printQrLabels(items: Equipment[], subjects: Subject[]) {
   const w = window.open("", "_blank")
   if (!w) { alert("Trình duyệt chặn cửa sổ mới. Hãy cho phép pop-up để in nhãn."); return }
   w.document.write(`<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>Nhãn QR thiết bị</title><style>
-    body{font-family:Arial,sans-serif;margin:12mm}h1{font-size:14px;margin:0 0 8px}p{font-size:11px;color:#555;margin:0 0 12px}
+    body{font-family:'Be Vietnam Pro',system-ui,sans-serif;margin:12mm}h1{font-size:14px;margin:0 0 8px}p{font-size:11px;color:#555;margin:0 0 12px}
     .g{display:grid;grid-template-columns:repeat(3,1fr);gap:4mm}.l{display:flex;gap:3mm;align-items:center;border:1px dashed #999;border-radius:2mm;padding:2.5mm;break-inside:avoid}
     .l img{width:24mm;height:24mm}.l b{display:block;font-size:10.5px;line-height:1.25}.l span{display:block;font-size:9px;color:#444;margin-top:1mm}.l code{display:block;font-size:8px;color:#888;margin-top:1mm}
     @media print{h1,p,button{display:none}body{margin:8mm}}</style></head><body>
@@ -1300,7 +1300,7 @@ export function EquipmentHistoryDialog({ id, onClose }: { id: string; onClose: (
 export async function printLossMinutes(r: LossReport) {
   const w = window.open("", "_blank")
   if (!w) { alert("Trình duyệt chặn cửa sổ mới. Hãy cho phép pop-up để in."); return }
-  w.document.write("<p style='font-family:Arial;padding:20px'>Đang chuẩn bị biên bản…</p>")
+  w.document.write("<p style='font-family:'Be Vietnam Pro',system-ui,sans-serif;padding:20px'>Đang chuẩn bị biên bản…</p>")
   let h: EquipmentHistory | null = null
   try { h = await fetchEquipmentHistory(r.equipmentId) } catch { /* vẫn in phần đã có */ }
   const e = h?.equipment, v = r.verification

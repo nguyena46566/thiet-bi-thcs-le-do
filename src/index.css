@@ -20,6 +20,8 @@ table { font-variant-numeric: tabular-nums; }
 h1 { letter-spacing: -0.015em; }
 h1, h2, h3 { text-wrap: balance; }
 button:not(:disabled), [role="button"], select:not(:disabled) { cursor: pointer; }
+a, button { text-underline-offset: 3px; }
+input, textarea { caret-color: #1a3670; }
 button, a, select, input, textarea { transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease; }
 /* Hàng bảng: tô nhẹ khi rê chuột để dò theo hàng */
 tbody tr:hover > td { background: rgba(26, 54, 112, 0.025); }

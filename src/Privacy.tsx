@@ -296,7 +296,7 @@ export function GuestsTab() {
     const url = `${window.location.origin}${window.location.pathname}#khach`
     const img = await QR.toDataURL(url, { width: 600, margin: 1 })
     const w = window.open("", "_blank"); if (!w) return
-    w.document.write(`<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>Đăng ký khách</title><style>body{font-family:Arial,sans-serif;text-align:center;margin:20mm}h1{font-size:30px;margin:0}p{font-size:18px}img{width:110mm;height:110mm}@media print{button{display:none}}</style></head><body><button onclick="window.print()">In</button><h1>TRƯỜNG THCS LÊ ĐỘ</h1><p>Khách đến trường (phụ huynh, khách công tác, bạn đọc vãng lai)<br><b>quét mã để đăng ký</b></p><img src="${img}" alt=""><p>Đưa mã phiếu trên điện thoại cho nhân viên nhà trường</p></body></html>`)
+    w.document.write(`<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>Đăng ký khách</title><style>body{font-family:'Be Vietnam Pro',system-ui,sans-serif;text-align:center;margin:20mm}h1{font-size:30px;margin:0}p{font-size:18px}img{width:110mm;height:110mm}@media print{button{display:none}}</style></head><body><button onclick="window.print()">In</button><h1>TRƯỜNG THCS LÊ ĐỘ</h1><p>Khách đến trường (phụ huynh, khách công tác, bạn đọc vãng lai)<br><b>quét mã để đăng ký</b></p><img src="${img}" alt=""><p>Đưa mã phiếu trên điện thoại cho nhân viên nhà trường</p></body></html>`)
     w.document.close()
   }
   return (
