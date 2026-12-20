@@ -515,25 +515,25 @@ function HomePage({ setPage, onQuick }: { setPage: (p: Page) => void; onQuick: (
               <p className="px-6 py-12 text-center text-[15px] text-[#555b66]">Chưa có đăng ký nào.</p>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse text-[15px]">
+                <table className="w-full text-left border-collapse text-sm">
                   <thead>
                     <tr className="border-b border-[#e5e2da] text-sm font-semibold text-[#555b66]">
-                      <th className="py-3 px-6">Môn · Lớp</th>
-                      <th className="py-3 px-4">Thiết bị</th>
-                      <th className="py-3 px-4 whitespace-nowrap">Ngày · Tiết</th>
-                      <th className="py-3 px-6 text-right">Trạng thái</th>
+                      <th className="py-3 px-4">Môn · Lớp</th>
+                      <th className="py-3 px-3">Thiết bị</th>
+                      <th className="py-3 px-3 whitespace-nowrap">Ngày · Tiết</th>
+                      <th className="py-3 px-4 text-right whitespace-nowrap">Trạng thái</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#efede6]">
                     {records.slice(0, shown).map((r) => (
                       <tr key={r.id}>
-                        <td className="py-3.5 px-6 whitespace-nowrap">
+                        <td className="py-3.5 px-4 whitespace-nowrap">
                           <div className="font-medium text-[#181a1f]">{r.subjectName}</div>
-                          <div className="text-sm text-[#555b66]">{r.teacherName || "Đã có lịch"}{r.className ? ` · ${r.className}` : ""}</div>
+                          <div className="text-xs text-[#555b66]">{r.teacherName || "Đã có lịch"}{r.className ? ` · ${r.className}` : ""}</div>
                         </td>
-                        <td className="py-3.5 px-4 text-[15px] text-[#181a1f] max-w-[16rem] truncate" title={r.equipment}>{r.equipment || "Thiết bị dạy học"}</td>
-                        <td className="py-3.5 px-4 text-sm text-[#555b66] tabular-nums whitespace-nowrap">{r.borrowDate}{r.period ? ` · ${r.period}` : ""}</td>
-                        <td className="py-3.5 px-6 text-right whitespace-nowrap"><StatusBadge r={r} small /></td>
+                        <td className="py-3.5 px-3 text-sm text-[#181a1f] max-w-[12rem] truncate" title={r.equipment}>{r.equipment || "Thiết bị dạy học"}</td>
+                        <td className="py-3.5 px-3 text-xs text-[#555b66] tabular-nums whitespace-nowrap">{r.borrowDate}{r.period ? ` · ${r.period}` : ""}</td>
+                        <td className="py-3.5 px-4 text-right whitespace-nowrap"><StatusBadge r={r} small /></td>
                       </tr>
                     ))}
                   </tbody>
