@@ -12,9 +12,11 @@ const vnTime = (s: string | null | undefined) => (s ? new Date(s).toLocaleString
 const vnDay = (iso: string) => { const [y, m, d] = (iso || "").split("-"); return d ? `${d}/${m}/${y}` : iso }
 
 const Shell = ({ kicker, title, wide = false, children }: { kicker: string; title: string; wide?: boolean; children: ReactNode }) => (
-  <main className="pt-20 lg:pt-10 pb-24 px-4 lg:px-10"><div className={wide ? "max-w-[1600px] mx-auto" : "max-w-[1200px]"}>
-    <div className="text-sm font-semibold text-gray-500 mb-1">{kicker}</div>
-    <h1 className="text-[28px] sm:text-3xl font-bold text-[#1F2937] tracking-tight mb-5">{title}</h1>
+  <main className="pt-20 lg:pt-8 pb-24 px-4 lg:px-8"><div className={wide ? "max-w-[1600px] mx-auto" : "max-w-[1440px] mx-auto"}>
+    <div className="mb-6 bg-white rounded-2xl border border-gray-200/80 px-5 sm:px-6 py-4 sm:py-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+      <div className="text-xs font-semibold text-[#1a3670]/80 mb-1">{kicker}</div>
+      <h1 className="text-2xl sm:text-[28px] font-bold text-[#1F2937] tracking-tight">{title}</h1>
+    </div>
     {children}
   </div></main>
 )

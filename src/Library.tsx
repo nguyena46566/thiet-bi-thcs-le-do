@@ -475,7 +475,7 @@ export function BookCopyPage({ code }: { code: string }) {
   const cur = (() => { try { return localStorage.getItem("currentShelf") || "" } catch { return "" } })()
   const load = useCallback(() => { fetchCopy(code).then(setD).catch((e) => setError(e.message)) }, [code])
   useEffect(() => { if (user) load() }, [user, load])
-  const wrap = (c: React.ReactNode) => <main className="pt-20 lg:pt-10 pb-24 px-4 lg:px-10"><div className="max-w-lg">{c}</div></main>
+  const wrap = (c: React.ReactNode) => <main className="pt-20 lg:pt-8 pb-24 px-4 lg:px-8"><div className="max-w-xl mx-auto">{c}</div></main>
   if (!user) return wrap(<div className={`${card} p-6 text-center`}><p className="mb-3">Đăng nhập để xem thông tin quyển sách <strong className="font-mono">{code}</strong></p><button onClick={login} className={btnPrimary}>Đăng nhập</button></div>)
   if (!d) return wrap(<p className="text-sm text-gray-500">{error || "Đang tải…"}</p>)
   return wrap(
@@ -501,7 +501,7 @@ export function ShelfPage({ code }: { code: string }) {
   const [error, setError] = useState("")
   useEffect(() => { if (user) { fetchCopies({ shelf: code }).then(setList).catch((e) => setError(e.message)); fetchTitles().then(setTitles).catch(() => {}) } }, [user, code])
   const tMap = useMemo(() => new Map(titles.map((t) => [t.id, t.title])), [titles])
-  const wrap = (c: React.ReactNode) => <main className="pt-20 lg:pt-10 pb-24 px-4 lg:px-10"><div className="max-w-lg">{c}</div></main>
+  const wrap = (c: React.ReactNode) => <main className="pt-20 lg:pt-8 pb-24 px-4 lg:px-8"><div className="max-w-xl mx-auto">{c}</div></main>
   if (!user) return wrap(<div className={`${card} p-6 text-center`}><p className="mb-3">Đăng nhập để xem kệ <strong className="font-mono">{code}</strong></p><button onClick={login} className={btnPrimary}>Đăng nhập</button></div>)
   return wrap(
     <div className={`${card} p-6 space-y-3`}>

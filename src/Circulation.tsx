@@ -455,7 +455,7 @@ export function OpacPage() {
   const [error, setError] = useState("")
   useEffect(() => { const t = setTimeout(() => { searchOpac(q, kind).then(setD).catch((e) => setError(e.message)) }, 250); return () => clearTimeout(t) }, [q, kind])
   return (
-    <main className="pt-20 lg:pt-10 pb-24 px-4 lg:px-10"><div className="max-w-4xl">
+    <main className="pt-20 lg:pt-8 pb-24 px-4 lg:px-8"><div className="max-w-6xl mx-auto">
       <div className="mb-6"><div className="text-sm font-semibold text-gray-500 mb-1">Thư viện Trường THCS Lê Độ</div><h1 className="text-[28px] sm:text-3xl font-bold text-[#1F2937] tracking-tight">Tra cứu sách</h1></div>
       <div className="flex flex-wrap gap-2 mb-4">
         <input type="search" autoFocus aria-label="Tìm sách" className="flex-1 min-w-[240px] border border-gray-200 rounded-xl px-4 py-3 text-[15px]" placeholder="Tên sách, tác giả, chủ đề (không cần dấu)…" value={q} onChange={(e) => setQ(e.target.value)} />

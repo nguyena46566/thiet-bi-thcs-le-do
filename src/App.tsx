@@ -259,12 +259,12 @@ function Sidebar({ page, setPage }: { page: Page; setPage: (p: Page) => void }) 
 /** Tiêu đề trang thống nhất: dòng phụ nhỏ + tiêu đề lớn + nút bên phải */
 function PageHeader({ kicker, title, right, back }: { kicker?: React.ReactNode; title: string; right?: React.ReactNode; back?: { label: string; onClick: () => void } }) {
   return (
-    <div className="mb-6">
-      {back && <button onClick={back.onClick} className="text-sm text-gray-500 hover:text-[#1a3670] mb-3">‹ {back.label}</button>}
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          {kicker && <div className="text-sm font-semibold text-gray-500 mb-1">{kicker}</div>}
-          <h1 className="text-[28px] sm:text-3xl font-bold text-[#1F2937] tracking-tight">{title}</h1>
+    <div className="mb-6 bg-white rounded-2xl border border-gray-200/80 px-5 sm:px-6 py-4 sm:py-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+      {back && <button onClick={back.onClick} className="text-sm font-medium text-gray-500 hover:text-[#1a3670] mb-2 inline-flex items-center gap-1">‹ {back.label}</button>}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          {kicker && <div className="text-xs font-semibold text-[#1a3670]/80 mb-1">{kicker}</div>}
+          <h1 className="text-2xl sm:text-[28px] font-bold text-[#1F2937] tracking-tight">{title}</h1>
         </div>
         {right}
       </div>
@@ -715,8 +715,8 @@ function SubjectPage({ subjectId, setPage, refreshKey = 0, onBorrow }: {
   useEffect(() => { if (user) fetchAvailable(subjectId, "", "").then((l) => setEqCount(l.length)).catch(() => {}) }, [subjectId, user])
 
   return (
-    <main className="pt-20 lg:pt-10 pb-24 px-4 lg:px-10">
-      <div className="max-w-6xl">
+    <main className="pt-20 lg:pt-8 pb-24 px-4 lg:px-8">
+      <div className="max-w-[1440px] mx-auto">
         <PageHeader back={{ label: "Thiết bị theo môn", onClick: () => setPage("mon-hoc") }}
           kicker={<span className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: subject.color }} />{subject.group}{eqCount !== null ? ` · ${eqCount} loại thiết bị` : ""}</span>}
           title={subject.name}
@@ -1306,11 +1306,11 @@ function MyRecordsPage({ setPage }: { setPage: (p: Page) => void }) {
   const overdue = list.filter(isOverdue)
 
   return (
-    <main className="pt-20 lg:pt-10 pb-24 px-4 lg:px-10">
+    <main className="pt-20 lg:pt-8 pb-24 px-4 lg:px-8">
       <ConfirmDialog state={cancelDlg} onClose={() => setCancelDlg(null)} />
-      <div className="max-w-4xl">
-        <div className="mb-6">
-          <h1 className="text-[28px] sm:text-3xl font-bold text-[#1F2937] tracking-tight">Phiếu của tôi</h1>
+      <div className="max-w-5xl mx-auto">
+        <div className="mb-6 bg-white rounded-2xl border border-gray-200/80 px-5 sm:px-6 py-4 sm:py-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+          <h1 className="text-2xl sm:text-[28px] font-bold text-[#1F2937] tracking-tight">Phiếu của tôi</h1>
           <p className="text-gray-500 text-sm mt-1">Theo dõi các yêu cầu mượn thiết bị bạn đã gửi.</p>
         </div>
         <MyPointsCard />

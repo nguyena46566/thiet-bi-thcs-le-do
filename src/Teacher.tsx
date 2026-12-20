@@ -236,9 +236,9 @@ export function BorrowPage({ go, preset, onDone }: { go: (p: string) => void; pr
     if (kind === "term") setLongTo(d.getMonth() >= 7 ? `${d.getFullYear() + 1}-01-15` : `${d.getFullYear()}-05-31`)
   }
 
-  if (!user) return <main className="pt-20 lg:pt-10 px-4 lg:px-10"><div className={`${card} p-8 max-w-lg text-center`}><p className="mb-4">Đăng nhập để đăng ký mượn thiết bị</p><button onClick={login} className={btnPrimary}>Đăng nhập</button></div></main>
+  if (!user) return <main className="pt-20 lg:pt-10 px-4 lg:px-10"><div className={`${card} p-8 max-w-lg mx-auto text-center`}><p className="mb-4">Đăng nhập để đăng ký mượn thiết bị</p><button onClick={login} className={btnPrimary}>Đăng nhập</button></div></main>
   if (done) return (
-    <main className="pt-20 lg:pt-10 pb-24 px-4 lg:px-10"><div className={`${card} p-8 max-w-lg text-center`}>
+    <main className="pt-20 lg:pt-10 pb-24 px-4 lg:px-10"><div className={`${card} p-8 max-w-lg mx-auto text-center`}>
       <div className="w-14 h-14 rounded-full bg-emerald-100 text-emerald-700 text-2xl flex items-center justify-center mx-auto mb-3">✓</div>
       <h1 className="text-xl font-bold mb-1">Đã gửi phiếu {done.code || ""}</h1>
       <p className="text-sm text-gray-600 mb-5">{done.borrowDate}{done.borrowDate !== done.returnDate ? ` → ${done.returnDate}` : ""} · {slotText(done.periods)} · lớp {done.className}. Phòng thiết bị duyệt xong, thầy/cô sẽ nhận được thông báo.</p>
@@ -277,8 +277,8 @@ export function BorrowPage({ go, preset, onDone }: { go: (p: string) => void; pr
   const recent = mineAll.filter((r) => r.items?.length).slice(0, 8)
 
   return (
-    <main className="pt-20 lg:pt-10 pb-28 px-4 lg:px-10">
-      <div className="max-w-5xl">
+    <main className="pt-20 lg:pt-8 pb-28 px-4 lg:px-8">
+      <div className="max-w-6xl mx-auto">
         <div className="flex items-center gap-3 mb-5"><button onClick={() => go("home")} className="inline-flex items-center min-h-[40px] pr-3 text-sm text-gray-600 hover:text-gray-900">← Lịch của tôi</button></div>
         <h1 className="text-[28px] font-bold text-[#1F2937] tracking-tight mb-5">{preset?.clone ? "Nhân bản phiếu mượn" : "Đăng ký mượn thiết bị"}</h1>
         <div className="grid lg:grid-cols-5 gap-5 items-start">
@@ -363,8 +363,8 @@ export function BorrowPage({ go, preset, onDone }: { go: (p: string) => void; pr
 // ===================================================================
 export function SubjectsPage({ go }: { go: (p: string) => void }) {
   return (
-    <main className="pt-20 lg:pt-10 pb-24 px-4 lg:px-10">
-      <div className="max-w-5xl">
+    <main className="pt-20 lg:pt-8 pb-24 px-4 lg:px-8">
+      <div className="max-w-5xl mx-auto">
         <h1 className="text-[28px] font-bold text-[#1F2937] tracking-tight mb-1">Thiết bị theo môn</h1>
         <p className="text-sm text-gray-500 mb-5">Chọn môn để xem danh mục thiết bị và lịch sử dụng trong tuần.</p>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">{SUBJECTS.map((s) => (
@@ -389,8 +389,8 @@ export function InfoPage({ equipmentRules, libraryRules, pointsRules, isLibraria
     </details>
   )
   return (
-    <main className="pt-20 lg:pt-10 pb-24 px-4 lg:px-10">
-      <div className="max-w-3xl space-y-3">
+    <main className="pt-20 lg:pt-8 pb-24 px-4 lg:px-8">
+      <div className="max-w-4xl mx-auto space-y-3">
         <h1 className="text-[28px] font-bold text-[#1F2937] tracking-tight mb-2">Thông tin thêm</h1>
         <Sec t="Hướng dẫn nhanh cho thầy cô" open>
           <ol className="list-decimal pl-5 space-y-1">

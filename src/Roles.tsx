@@ -23,9 +23,9 @@ const Err = ({ msg }: { msg: string }) => (msg ? <div role="alert" className="bg
 const Ok = ({ msg }: { msg: string }) => (msg ? <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl px-4 py-3 text-sm mb-3">{msg}</div> : null)
 const vnTime = (iso?: string) => (iso ? new Date(iso).toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" }) : "")
 const ROLE_CLS: Record<string, string> = { librarian: "bg-cyan-50 text-cyan-700", sysadmin: "bg-violet-50 text-violet-700", equipment: "bg-blue-50 text-blue-700", principal: "bg-amber-50 text-amber-800", head: "bg-emerald-50 text-emerald-700", teacher: "bg-gray-100 text-gray-700" }
-const Main = ({ children }: { children: React.ReactNode }) => <main className="pt-20 lg:pt-10 pb-24 px-4 lg:px-10"><div className="max-w-6xl">{children}</div></main>
+const Main = ({ children }: { children: React.ReactNode }) => <main className="pt-20 lg:pt-8 pb-24 px-4 lg:px-8"><div className="max-w-[1440px] mx-auto">{children}</div></main>
 const Head = ({ kicker, title, right }: { kicker: string; title: string; right?: React.ReactNode }) => (
-  <div className="mb-6 flex flex-wrap items-end justify-between gap-3"><div><div className="text-sm font-semibold text-gray-500 mb-1">{kicker}</div><h1 className="text-[28px] sm:text-3xl font-bold text-[#1F2937] tracking-tight">{title}</h1></div>{right}</div>
+  <div className="mb-6 bg-white rounded-2xl border border-gray-200/80 px-5 sm:px-6 py-4 sm:py-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex flex-wrap items-center justify-between gap-3"><div><div className="text-xs font-semibold text-[#1a3670]/80 mb-1">{kicker}</div><h1 className="text-2xl sm:text-[28px] font-bold text-[#1F2937] tracking-tight">{title}</h1></div>{right}</div>
 )
 
 
