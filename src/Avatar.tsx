@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 const COLORS = [
-  "#1a3670", "#059669", "#2563eb", "#7c3aed",
+  "#14264b", "#059669", "#2563eb", "#7c3aed",
   "#d97706", "#dc2626", "#0891b2", "#be185d",
 ];
 
@@ -39,7 +39,7 @@ export function Avatar({
         width={size}
         height={size}
         onError={() => setErr(true)}
-        className={`shrink-0 rounded-full object-cover bg-gray-100 border border-gray-200 ${className}`}
+        className={`shrink-0 rounded-full object-cover bg-gray-100 border border-[#e5e2da] ${className}`}
         style={{ width: size, height: size }}
       />
     );

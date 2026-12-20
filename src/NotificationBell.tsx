@@ -102,7 +102,7 @@ export function NotificationBell({ go }: { go: (p: string) => void }) {
   return (
     <>
       <button onClick={() => setOpen(true)} aria-label={label} title={label} aria-haspopup="dialog"
-        className="fixed z-[45] top-2.5 right-14 w-9 h-9 rounded-full flex items-center justify-center text-white hover:bg-white/10 lg:top-3 lg:right-5 lg:w-10 lg:h-10 lg:bg-white lg:text-[#16305f] lg:border lg:border-gray-200 lg:shadow-sm lg:hover:bg-gray-50">
+        className="fixed z-[45] top-2.5 right-14 w-9 h-9 rounded-full flex items-center justify-center text-white hover:bg-white/10 lg:top-3 lg:right-5 lg:w-10 lg:h-10 lg:bg-white lg:text-[#14264b] lg:border lg:border-[#e5e2da] lg:shadow-sm lg:hover:bg-gray-50">
         <Bell aria-hidden="true" className="w-5 h-5" strokeWidth={1.9} />
         {unread > 0 && <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-xs font-bold leading-[18px] text-center">{unread > 99 ? "99+" : unread}</span>}
       </button>
@@ -114,7 +114,7 @@ export function NotificationBell({ go }: { go: (p: string) => void }) {
             <div className="px-5 pt-5 pb-3 border-b border-gray-100 flex items-center justify-between gap-2" style={{ paddingTop: "max(1.25rem, env(safe-area-inset-top))" }}>
               <div><h2 className="text-lg font-bold text-gray-900">Thông báo</h2><p className="text-xs text-gray-500">{unread > 0 ? `${unread} chưa đọc` : "Đã đọc hết"}</p></div>
               <div className="flex items-center gap-1">
-                {unread > 0 && <button onClick={markAll} className="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[#16305f] hover:bg-gray-100">Đánh dấu đã đọc tất cả</button>}
+                {unread > 0 && <button onClick={markAll} className="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[#14264b] hover:bg-gray-100">Đánh dấu đã đọc tất cả</button>}
                 <button onClick={() => setOpen(false)} aria-label="Đóng thông báo" className="w-9 h-9 rounded-lg flex items-center justify-center text-gray-500 hover:bg-gray-100"><X aria-hidden="true" className="w-5 h-5" /></button>
               </div>
             </div>
@@ -137,7 +137,7 @@ export function NotificationBell({ go }: { go: (p: string) => void }) {
                 ))}</ul>
               )}
             </div>
-            {server && <div className="px-5 py-3 border-t border-gray-100"><button onClick={() => { setOpen(false); go("admin/thong-bao") }} className="text-sm font-semibold text-[#16305f] hover:underline">Xem tất cả thông báo</button></div>}
+            {server && <div className="px-5 py-3 border-t border-gray-100"><button onClick={() => { setOpen(false); go("admin/thong-bao") }} className="text-sm font-semibold text-[#14264b] hover:underline">Xem tất cả thông báo</button></div>}
           </div>
         </div>
       )}

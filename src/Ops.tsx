@@ -9,9 +9,9 @@ import {
 import { exportExcel } from "./Operations"
 
 const card = "bg-white rounded-lg shadow-sm border border-gray-100"
-const btnPrimary = "px-4 py-2 rounded-lg bg-[#1a3670] hover:bg-[#132d5e] text-white text-sm font-semibold disabled:opacity-50"
+const btnPrimary = "px-4 py-2 rounded-lg bg-[#14264b] hover:bg-[#1d3566] text-white text-sm font-semibold disabled:opacity-50"
 const btnGhost = "px-4 py-2 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-semibold disabled:opacity-50"
-const th = "relative px-3 py-2.5 text-left text-[13px] font-semibold text-gray-600 bg-gray-50/70 whitespace-nowrap"
+const th = "relative px-3 py-2.5 text-left text-[13px] font-semibold text-gray-600 bg-[#faf9f5] whitespace-nowrap"
 const vnTime = (iso?: string | null) => (iso ? new Date(iso).toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" }) : "")
 const kb = (n: number) => (n > 1048576 ? `${(n / 1048576).toFixed(1).replace(".", ",")} MB` : `${Math.ceil(n / 1024).toLocaleString("vi-VN")} KB`)
 const Err = ({ msg }: { msg: string }) => (msg ? <div role="alert" className="bg-red-50 border border-red-200 text-red-700 rounded-lg px-3 py-2 text-sm mb-3">{msg}</div> : null)
@@ -68,7 +68,7 @@ export function SystemTab() {
               <table className="w-full text-sm mt-2"><thead><tr className="bg-gray-50">{["Dữ liệu", "Hiện tại", "Trong bản sao lưu"].map((h) => <th key={h} className={th}>{h || <span className="sr-only">Thao tác</span>}</th>)}</tr></thead>
                 <tbody className="divide-y divide-gray-50">{Object.keys(TABLE_NAMES).map((k) => <tr key={k}><td className="px-3 py-1.5">{TABLE_NAMES[k]}</td><td className="px-3 py-1.5">{preview.current?.[k] ?? 0}</td><td className={`px-3 py-1.5 font-semibold ${(preview.counts[k] ?? 0) < (preview.current?.[k] ?? 0) ? "text-red-700" : ""}`}>{preview.counts[k] ?? 0}</td></tr>)}</tbody></table>
               <label className="block text-xs font-semibold text-gray-600 mt-3 mb-1" htmlFor="rs-confirm">Gõ <code>KHOI-PHUC</code> để xác nhận</label>
-              <div className="flex gap-2"><input id="rs-confirm" className="border border-gray-200 rounded-lg px-3 py-2 text-sm flex-1" value={confirmText} onChange={(e) => setConfirmText(e.target.value)} />
+              <div className="flex gap-2"><input id="rs-confirm" className="border border-[#e5e2da] rounded-lg px-3 py-2 text-sm flex-1" value={confirmText} onChange={(e) => setConfirmText(e.target.value)} />
                 <button disabled={busy || confirmText !== "KHOI-PHUC"} onClick={() => act(async () => { const r = await restoreBackup(preview.file, false); setPreview(null); return `Đã khôi phục dữ liệu từ bản ${vnTime(r.restoredFrom)}. Người dùng nên tải lại trang.` })} className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-sm font-semibold disabled:opacity-50">Khôi phục</button></div>
             </div>
           )}
@@ -90,8 +90,8 @@ export function LoginLogTab() {
     <div className="space-y-4">
       <Err msg={error} />
       <div className={`${card} p-4 flex flex-wrap gap-2 items-center`}>
-        <input type="search" className="border border-gray-200 rounded-lg px-3 py-2 text-sm" placeholder="Tìm tên, email, IP…" value={q} onChange={(e) => setQ(e.target.value)} />
-        <select aria-label="Kết quả" className="border border-gray-200 rounded-lg px-2 py-2 text-sm" value={result} onChange={(e) => setResult(e.target.value)}><option value="">Mọi kết quả</option>{["Thành công", "Sai mật khẩu", "Không có tài khoản", "Tạm khóa do sai nhiều lần", "Chờ duyệt", "Tài khoản bị khóa", "Tài khoản thử nghiệm đã tắt"].map((r) => <option key={r}>{r}</option>)}</select>
+        <input type="search" className="border border-[#e5e2da] rounded-lg px-3 py-2 text-sm" placeholder="Tìm tên, email, IP…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <select aria-label="Kết quả" className="border border-[#e5e2da] rounded-lg px-2 py-2 text-sm" value={result} onChange={(e) => setResult(e.target.value)}><option value="">Mọi kết quả</option>{["Thành công", "Sai mật khẩu", "Không có tài khoản", "Tạm khóa do sai nhiều lần", "Chờ duyệt", "Tài khoản bị khóa", "Tài khoản thử nghiệm đã tắt"].map((r) => <option key={r}>{r}</option>)}</select>
         <button disabled={!list?.length} onClick={() => list && exportExcel("Nhat-ky-dang-nhap.xlsx", [{ name: "Đăng nhập", rows: list.map((x) => ({ "Thời gian": vnTime(x.at), "Người dùng": x.name || x.username || x.email || "", "Cách": x.method, "Kết quả": x.result, "IP": x.ip, "Thiết bị": x.ua || "" })) }])} className={`${btnGhost} ml-auto`}>Xuất Excel</button>
       </div>
       <div className={`${card} overflow-hidden`}>
@@ -199,7 +199,7 @@ export function EvidenceTab({ go }: { go: (section: string) => void }) {
           <tbody className="divide-y divide-gray-50">{rows.map(([c, req, ev, k, sec], i) => (
             <tr key={i}><td className="px-3 py-2 font-semibold whitespace-nowrap">{c}</td><td className="px-3 py-2 text-xs text-gray-600 min-w-[180px]">{req}</td><td className="px-3 py-2 min-w-[220px]">{ev}</td>
               <td className={`px-3 py-2 text-xs font-semibold min-w-[160px] ${d?.[k]?.have ? "text-green-700" : "text-amber-700"}`}>{d ? `${d[k].have ? "✓" : "✗"} ${d[k].text}` : "…"}{d && !d[k].have && <span className="block font-normal text-gray-600 mt-0.5">Cần làm: {HINT[k]}</span>}</td>
-              <td className="px-3 py-2">{canEdit ? <input aria-label={`Mã minh chứng ${ev}`} className="w-28 border border-gray-200 rounded-md px-2 py-1 text-xs" placeholder="VD: H1.3.5.02" value={codes[k] || ""} onChange={(e) => setCodes({ ...codes, [k]: e.target.value })} /> : <span className="text-xs text-gray-600">{codes[k] || "—"}</span>}</td><td className="px-3 py-2"><button onClick={() => go(sec)} className="text-xs font-semibold text-[#1a3670] hover:underline whitespace-nowrap">Mở để in</button></td></tr>
+              <td className="px-3 py-2">{canEdit ? <input aria-label={`Mã minh chứng ${ev}`} className="w-28 border border-[#e5e2da] rounded-md px-2 py-1 text-xs" placeholder="VD: H1.3.5.02" value={codes[k] || ""} onChange={(e) => setCodes({ ...codes, [k]: e.target.value })} /> : <span className="text-xs text-gray-600">{codes[k] || "—"}</span>}</td><td className="px-3 py-2"><button onClick={() => go(sec)} className="text-xs font-semibold text-[#14264b] hover:underline whitespace-nowrap">Mở để in</button></td></tr>
           ))}</tbody></table></div>
       </div>
     </div>
@@ -226,7 +226,7 @@ function DemoPanel({ onChange }: { onChange: () => void }) {
       <p className="text-sm text-gray-700 mb-3">Tạo dữ liệu đầy đủ cho mọi chức năng và <strong>tài khoản có sẵn từng vai trò</strong> (nhân viên thiết bị <code>tb.mau</code>, thủ thư <code>tv.mau</code>, Ban giám hiệu <code>bgh.mau</code>, tổ trưởng <code>tt.mau</code>, cùng 12 giáo viên mẫu), phiếu mượn đủ trạng thái, hóa chất sắp hết hạn, kiểm kê, bảo trì, thanh lý chờ Ban giám hiệu duyệt, đề xuất mua sắm, kế hoạch, thư viện (19 đầu sách, 96 học sinh, lượt mượn, quá hạn, tiết đọc), khách vãng lai… <strong>Dữ liệu thật không bị đụng tới</strong>: thiết bị, sách, phòng mẫu có chữ “(mẫu)” hoặc mã riêng (VD SGK-M0001, BD-M0001); bấm “Xóa dữ liệu mẫu” chỉ xóa đúng phần mẫu, dữ liệu thật nhập thêm trong lúc bật vẫn giữ nguyên. Trong lúc bật, các báo cáo và số liệu <strong>có lẫn dữ liệu mẫu</strong> nên chỉ dùng để trình chiếu.</p>
       {error && <div role="alert" className="bg-red-50 border border-red-200 text-red-700 rounded-lg px-3 py-2 text-sm mb-3">{error}</div>}
       {ok && <div className="bg-green-50 border border-green-200 text-green-700 rounded-lg px-3 py-2 text-sm mb-3">{ok}</div>}
-      {pw && <div className="bg-white border border-amber-300 rounded-xl p-3 mb-3">
+      {pw && <div className="bg-white border border-amber-300 rounded-md p-3 mb-3">
         <div className="flex flex-wrap justify-between gap-2 mb-1"><strong className="text-sm">Tài khoản giáo viên mẫu — mật khẩu chỉ hiện lúc này, hãy chép lại</strong><button onClick={copyAll} className={btnGhost}>Chép tất cả</button></div>
         <ul className="grid sm:grid-cols-2 md:grid-cols-3 gap-x-4 gap-y-0.5 text-xs font-mono">{Object.entries(pw).map(([u, p]) => <li key={u} className={ROLE_OF[u] ? "font-bold" : ""}>{u} · {p}{ROLE_OF[u] ? ` (${ROLE_OF[u]})` : ""}</li>)}</ul>
       </div>}

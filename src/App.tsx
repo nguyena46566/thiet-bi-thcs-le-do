@@ -274,8 +274,8 @@ function NoiQuyContent() {
     <div className="space-y-6 text-sm text-gray-700 leading-relaxed">
 
             <section>
-              <h2 className="text-lg font-bold text-[#1a3670] mb-3 flex items-center gap-2">
-                <span className="w-7 h-7 bg-[#1a3670] text-white rounded-full flex items-center justify-center text-xs font-bold">1</span>
+              <h2 className="text-lg font-bold text-[#14264b] mb-3 flex items-center gap-2">
+                <span className="w-7 h-7 bg-[#14264b] text-white rounded-full flex items-center justify-center text-xs font-bold">1</span>
                 Quy định chung
               </h2>
               <ul className="space-y-2 ml-9">
@@ -287,8 +287,8 @@ function NoiQuyContent() {
             </section>
 
             <section>
-              <h2 className="text-lg font-bold text-[#1a3670] mb-3 flex items-center gap-2">
-                <span className="w-7 h-7 bg-[#1a3670] text-white rounded-full flex items-center justify-center text-xs font-bold">2</span>
+              <h2 className="text-lg font-bold text-[#14264b] mb-3 flex items-center gap-2">
+                <span className="w-7 h-7 bg-[#14264b] text-white rounded-full flex items-center justify-center text-xs font-bold">2</span>
                 Quy trình đăng ký mượn
               </h2>
               <ul className="space-y-2 ml-9">
@@ -301,8 +301,8 @@ function NoiQuyContent() {
             </section>
 
             <section>
-              <h2 className="text-lg font-bold text-[#1a3670] mb-3 flex items-center gap-2">
-                <span className="w-7 h-7 bg-[#1a3670] text-white rounded-full flex items-center justify-center text-xs font-bold">3</span>
+              <h2 className="text-lg font-bold text-[#14264b] mb-3 flex items-center gap-2">
+                <span className="w-7 h-7 bg-[#14264b] text-white rounded-full flex items-center justify-center text-xs font-bold">3</span>
                 Quy định trả thiết bị
               </h2>
               <ul className="space-y-2 ml-9">
@@ -314,8 +314,8 @@ function NoiQuyContent() {
             </section>
 
             <section>
-              <h2 className="text-lg font-bold text-[#1a3670] mb-3 flex items-center gap-2">
-                <span className="w-7 h-7 bg-[#1a3670] text-white rounded-full flex items-center justify-center text-xs font-bold">4</span>
+              <h2 className="text-lg font-bold text-[#14264b] mb-3 flex items-center gap-2">
+                <span className="w-7 h-7 bg-[#14264b] text-white rounded-full flex items-center justify-center text-xs font-bold">4</span>
                 Xử lý vi phạm
               </h2>
               <ul className="space-y-2 ml-9">
@@ -325,7 +325,7 @@ function NoiQuyContent() {
               </ul>
             </section>
 
-            <div className="bg-amber-50 border border-amber-200 rounded-xl p-5 mt-6">
+            <div className="bg-amber-50 border border-amber-200 rounded-md p-5 mt-6">
               <h3 className="font-bold text-amber-800 mb-2 flex items-center gap-2">
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z" /></svg>
                 Lưu ý quan trọng
@@ -648,14 +648,14 @@ function WeekGrid({ records }: { records: BorrowRecord[] }) {
   const isToday = (d: Date) => d.getTime() === todayStart().getTime()
 
   return (
-    <section className="bg-white rounded-lg border border-gray-200/80 mb-6" aria-labelledby="week-title">
+    <section className="bg-white rounded-lg border border-[#e5e2da] mb-6" aria-labelledby="week-title">
       <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-b border-gray-100">
         <div>
           <h2 id="week-title" className="font-semibold text-gray-900">Lịch sử dụng {offset === 0 ? "tuần này" : offset === 1 ? "tuần sau" : offset === -1 ? "tuần trước" : "tuần " + fmt(days[0])}</h2>
           <p className="text-sm text-gray-500">Tuần {fmt(days[0])}–{fmt(days[4])}. Chọn ô có lớp để xem thiết bị.</p>
         </div>
         <div className="flex items-center gap-2">
-          <span className="hidden sm:flex items-center gap-3 text-xs text-gray-500 mr-2"><span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded bg-[#1a3670]" />Đã có lớp</span><span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded bg-amber-300" />Chờ duyệt</span><span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded bg-[#1a3670]/15 border border-[#1a3670]/30" />Đang giữ (mượn nhiều ngày)</span></span>
+          <span className="hidden sm:flex items-center gap-3 text-xs text-gray-500 mr-2"><span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded bg-[#14264b]" />Đã có lớp</span><span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded bg-amber-300" />Chờ duyệt</span><span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded bg-[#14264b]/15 border border-[#14264b]/30" />Đang giữ (mượn nhiều ngày)</span></span>
           <button onClick={() => setOffset(offset - 1)} className="w-9 h-9 rounded-lg bg-gray-100 hover:bg-gray-200" aria-label="Tuần trước">‹</button>
           {offset !== 0 && <button onClick={() => setOffset(0)} className="px-3 h-9 rounded-lg bg-gray-100 hover:bg-gray-200 text-sm">Tuần này</button>}
           <button onClick={() => setOffset(offset + 1)} className="w-9 h-9 rounded-lg bg-gray-100 hover:bg-gray-200" aria-label="Tuần sau">›</button>
@@ -671,7 +671,7 @@ function WeekGrid({ records }: { records: BorrowRecord[] }) {
         <table className="w-full min-w-[34rem] border-separate border-spacing-1.5 table-fixed">
           <thead><tr>
             <th className="w-20" />
-            {days.map((d) => <th key={d.getTime()} className={`text-sm font-semibold pb-1 ${isToday(d) ? "text-[#1a3670]" : "text-gray-700"}`}>{WEEKDAYS[d.getDay()].replace("Thứ ", "Thứ ")}<span className="block text-xs font-normal text-gray-500">{fmt(d)}</span></th>)}
+            {days.map((d) => <th key={d.getTime()} className={`text-sm font-semibold pb-1 ${isToday(d) ? "text-[#14264b]" : "text-gray-700"}`}>{WEEKDAYS[d.getDay()].replace("Thứ ", "Thứ ")}<span className="block text-xs font-normal text-gray-500">{fmt(d)}</span></th>)}
           </tr></thead>
           <tbody>
             {rows.map((slot) => (
@@ -686,16 +686,16 @@ function WeekGrid({ records }: { records: BorrowRecord[] }) {
                     <td key={key} className="p-0">
                       {list.length ? (
                         <button onClick={() => setPicked(picked?.key === key ? null : { key, list })} aria-expanded={picked?.key === key}
-                          className={`w-full h-11 rounded-lg text-sm font-semibold truncate px-2 ${pending ? "bg-amber-100 text-amber-900 hover:bg-amber-200" : "bg-[#1a3670] text-white hover:bg-[#23468e]"} ${picked?.key === key ? "ring-2 ring-offset-1 ring-[#F5B841]" : ""}`}>
+                          className={`w-full h-11 rounded-lg text-sm font-semibold truncate px-2 ${pending ? "bg-amber-100 text-amber-900 hover:bg-amber-200" : "bg-[#14264b] text-white hover:bg-[#23468e]"} ${picked?.key === key ? "ring-2 ring-offset-1 ring-[#F5B841]" : ""}`}>
                           {[...new Set(list.map((r) => r.className))].join(", ")}
                         </button>
                       ) : holding.length ? (
                         <button onClick={() => setPicked(picked?.key === key ? null : { key, list: holding })} aria-expanded={picked?.key === key}
                           title="Thiết bị đang ở chỗ giáo viên (mượn nhiều ngày), không phải tiết dạy"
-                          className={`w-full h-11 rounded-lg text-xs font-medium truncate px-2 bg-[#1a3670]/10 text-[#1a3670] border border-dashed border-[#1a3670]/30 hover:bg-[#1a3670]/15 ${picked?.key === key ? "ring-2 ring-offset-1 ring-[#F5B841]" : ""}`}>
+                          className={`w-full h-11 rounded-lg text-xs font-medium truncate px-2 bg-[#14264b]/10 text-[#14264b] border border-dashed border-[#14264b]/30 hover:bg-[#14264b]/15 ${picked?.key === key ? "ring-2 ring-offset-1 ring-[#F5B841]" : ""}`}>
                           đang giữ
                         </button>
-                      ) : <div className={`h-11 rounded-lg ${isToday(d) ? "bg-[#1a3670]/[.06]" : "bg-[#F1F3F6]"}`} />}
+                      ) : <div className={`h-11 rounded-lg ${isToday(d) ? "bg-[#14264b]/[.06]" : "bg-[#efede6]"}`} />}
                     </td>
                   )
                 })}
@@ -703,9 +703,9 @@ function WeekGrid({ records }: { records: BorrowRecord[] }) {
             ))}
           </tbody>
         </table>
-        {!hasAfternoon && <button onClick={() => setShowPM(!showPM)} className="mt-2 text-sm text-[#1a3670] font-semibold hover:underline">{showPM ? "Ẩn buổi chiều" : "Hiện buổi chiều"}</button>}
+        {!hasAfternoon && <button onClick={() => setShowPM(!showPM)} className="mt-2 text-sm text-[#14264b] font-semibold hover:underline">{showPM ? "Ẩn buổi chiều" : "Hiện buổi chiều"}</button>}
         {picked && (
-          <div className="mt-4 rounded-xl border border-gray-200 divide-y divide-gray-100">
+          <div className="mt-4 rounded-md border border-[#e5e2da] divide-y divide-gray-100">
             {picked.list.map((r) => (
               <div key={r.id} className="px-4 py-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
                 <span className="font-semibold text-gray-900">{r.className} · {r.teacherName}</span>
@@ -743,13 +743,13 @@ function SubjectPage({ subjectId, setPage, refreshKey = 0, onBorrow }: {
         <PageHeader back={{ label: "Thiết bị theo môn", onClick: () => setPage("mon-hoc") }}
           kicker={<span className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: subject.color }} />{subject.group}{eqCount !== null ? ` · ${eqCount} loại thiết bị` : ""}</span>}
           title={subject.name}
-          right={<button onClick={() => onBorrow(subjectId)} className="px-5 py-3 rounded-xl bg-[#1a3670] hover:bg-[#132d5e] text-white font-semibold text-[15px]">+ Đăng ký mượn</button>} />
+          right={<button onClick={() => onBorrow(subjectId)} className="px-5 py-3 rounded-md bg-[#14264b] hover:bg-[#1d3566] text-white font-semibold text-[15px]">+ Đăng ký mượn</button>} />
 
         <WeekGrid records={records} />
 
 
         {records.length > 0 && (
-          <section className="bg-white rounded-lg border border-gray-200/80 overflow-hidden">
+          <section className="bg-white rounded-lg border border-[#e5e2da] overflow-hidden">
             <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between"><h2 className="font-semibold text-gray-900">Lịch sử mượn – trả</h2><span className="text-sm text-gray-500">{records.length} phiếu</span></div>
             <ul className="divide-y divide-gray-100">{records.slice(0, shown).map((r) => (
               <li key={r.id} className="px-6 py-3 flex flex-wrap items-center gap-x-4 gap-y-1">
@@ -760,7 +760,7 @@ function SubjectPage({ subjectId, setPage, refreshKey = 0, onBorrow }: {
                 <StatusBadge r={r} small />
               </li>
             ))}</ul>
-            {records.length > shown && <div className="px-6 py-3 border-t border-gray-100 text-center"><button onClick={() => setShown(shown + 20)} className="text-sm font-semibold text-[#1a3670] hover:underline">Xem thêm ({records.length - shown} phiếu)</button></div>}
+            {records.length > shown && <div className="px-6 py-3 border-t border-gray-100 text-center"><button onClick={() => setShown(shown + 20)} className="text-sm font-semibold text-[#14264b] hover:underline">Xem thêm ({records.length - shown} phiếu)</button></div>}
           </section>
         )}
       </div>
@@ -823,7 +823,7 @@ function DemoBanner({ go }: { go: (section: string) => void }) {
   useEffect(() => { let on = true; fetchDemoActive().then((r) => { if (on) setActive(r.active) }).catch(() => {}); return () => { on = false } }, [])
   if (!active) return null
   return (
-    <div role="status" className="mb-4 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 px-4 py-2.5 text-sm flex flex-wrap items-center justify-between gap-2">
+    <div role="status" className="mb-4 rounded-md bg-amber-50 border border-amber-300 text-amber-900 px-4 py-2.5 text-sm flex flex-wrap items-center justify-between gap-2">
       <span><strong>Đang bật dữ liệu mẫu.</strong> Số liệu và báo cáo trên các trang này có lẫn dữ liệu mẫu (tên có “(mẫu)”), chỉ dùng để trình chiếu, không dùng cho báo cáo chính thức.</span>
       {user?.isSysadmin && <button onClick={() => go("he-thong")} className="font-semibold underline">Quản lý dữ liệu mẫu</button>}
     </div>
@@ -952,7 +952,7 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
     setRecDlg({ kind: "delete", id, title: "Xác nhận xóa phiếu mượn", msg: "Phiếu mượn này sẽ bị xóa vĩnh viễn khỏi danh sách." })
   }
 
-  const selectCls = "border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#1a3670]/50 bg-white text-gray-700"
+  const selectCls = "border border-[#e5e2da] rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#14264b]/50 bg-white text-gray-700"
 
   return (
     <main className="pt-20 lg:pt-10 pb-24 px-4 lg:px-10">
@@ -963,9 +963,9 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
         <div className="mb-5 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
           <div>
             <nav aria-label="Vị trí" className="flex items-center gap-1.5 text-sm text-gray-500 mb-1"><span>Trung tâm điều hành</span><ChevronDown aria-hidden="true" className="w-3.5 h-3.5 -rotate-90" /><span className="font-medium text-gray-600">{ADMIN_MENU.find((g) => g.items.includes(current))?.group || "Tổng quan"}</span></nav>
-            <h1 className="text-[28px] sm:text-3xl font-bold text-[#1F2937] tracking-tight">{current.label}</h1>
+            <h1 className="text-[28px] sm:text-3xl font-bold text-[#181a1f] tracking-tight">{current.label}</h1>
           </div>
-          <select aria-label="Chọn chức năng" className="lg:hidden w-full sm:w-auto border border-gray-200 rounded-xl px-3 py-2 text-sm bg-white" value={current.id} onChange={(e) => go(e.target.value)}>
+          <select aria-label="Chọn chức năng" className="lg:hidden w-full sm:w-auto border border-[#e5e2da] rounded-md px-3 py-2 text-sm bg-white" value={current.id} onChange={(e) => go(e.target.value)}>
             {ADMIN_MENU.filter((g) => g.items.some((it) => menuAllowed(user, g.group, it.id))).map((g) => (
               <optgroup key={g.group || "home"} label={g.group || "Chung"}>
                 {g.items.filter((it) => menuAllowed(user, g.group, it.id)).map((it) => <option key={it.id} value={it.id}>{it.label}</option>)}
@@ -1006,14 +1006,14 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
             <button onClick={async () => {
               try { const r = await sendRemindersNow(); setRecDlg({ kind: "info", title: "Kết quả gửi email nhắc hạn", msg: `Đã kiểm tra: ${r.due} phiếu sắp đến hạn, ${r.overdue} phiếu quá hạn. Đã gửi ${r.sent} email nhắc.${r.sent < r.due + r.overdue ? "\nMột số phiếu không gửi được (chưa cấu hình email hoặc phiếu cũ không có email giáo viên)." : ""}` }) }
               catch (e) { setRecDlg({ kind: "error", title: "Lỗi gửi email nhắc hạn", msg: e instanceof Error ? e.message : "Lỗi" }) }
-            }} className="text-xs font-semibold text-[#1a3670] hover:underline">Gửi email nhắc hạn trả ngay</button>
+            }} className="text-xs font-semibold text-[#14264b] hover:underline">Gửi email nhắc hạn trả ngay</button>
           </div>
         )}
 
         {tab === "records" && (
           <div className="bg-white rounded-lg shadow-sm border border-gray-100 overflow-hidden">
             <div className="p-4 border-b border-gray-100 flex flex-wrap gap-3 items-center">
-              <input type="search" aria-label="Tìm kiếm" placeholder="Tìm giáo viên, lớp, đồ dùng..." className="border border-gray-200 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#1a3670]/50 bg-white w-full sm:w-64 placeholder:text-gray-500" value={search} onChange={(e) => setSearch(e.target.value)} />
+              <input type="search" aria-label="Tìm kiếm" placeholder="Tìm giáo viên, lớp, đồ dùng..." className="border border-[#e5e2da] rounded-md px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#14264b]/50 bg-white w-full sm:w-64 placeholder:text-gray-500" value={search} onChange={(e) => setSearch(e.target.value)} />
               <select aria-label="Lọc theo môn" className={selectCls} value={filterSubject} onChange={(e) => setFilterSubject(e.target.value)}>
                 <option value="">Tất cả môn</option>
                 {SUBJECTS.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
@@ -1039,7 +1039,7 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
                 <>
                   {r.status === "Chờ duyệt" && <button onClick={() => handleStatusChange(r.id, "Mượn")} className={`${btn} bg-green-700 hover:bg-green-800 text-white`}>Duyệt</button>}
                   {r.status === "Chờ duyệt" && <button onClick={() => handleStatusChange(r.id, "Từ chối")} className={`${btn} bg-red-50 hover:bg-red-100 text-red-700`}>Từ chối</button>}
-                  {r.status === "Mượn" && <button onClick={() => setReturning(r)} className={`${btn} bg-[#1a3670] hover:bg-[#132d5e] text-white`}>Đã trả</button>}
+                  {r.status === "Mượn" && <button onClick={() => setReturning(r)} className={`${btn} bg-[#14264b] hover:bg-[#1d3566] text-white`}>Đã trả</button>}
                   {r.status === "Trả" && <button onClick={() => handleStatusChange(r.id, "Mượn")} className={`${btn} bg-gray-100 hover:bg-gray-200 text-gray-700`}>Hoàn tác</button>}
                   <button onClick={() => handleDelete(r.id)} className={`${btn} text-gray-500 hover:text-red-600 hover:bg-red-50`} aria-label="Xóa phiếu" title="Xóa phiếu">Xóa</button>
                 </>
@@ -1058,7 +1058,7 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
                   <div className="hidden sm:block overflow-x-auto">
                     <table className="w-full text-sm">
                       <thead><tr className="bg-gray-50 border-b border-gray-100">
-                        {["Giáo viên", "Lớp", "Môn", "Tiết", "Đồ dùng", "Mượn", "Trả", "Trạng thái", "Thao tác"].map((h) => <th key={h} className="px-3 py-2.5 text-left text-[13px] font-semibold text-gray-600 bg-gray-50/70 whitespace-nowrap">{h}</th>)}
+                        {["Giáo viên", "Lớp", "Môn", "Tiết", "Đồ dùng", "Mượn", "Trả", "Trạng thái", "Thao tác"].map((h) => <th key={h} className="px-3 py-2.5 text-left text-[13px] font-semibold text-gray-600 bg-[#faf9f5] whitespace-nowrap">{h}</th>)}
                       </tr></thead>
                       <tbody className="divide-y divide-gray-50">
                         {shownRecords.map((r, idx) => {
@@ -1120,7 +1120,7 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
                             )}
                           </div>
                         )}
-                        <div className={`rounded-xl border border-gray-200 p-3 space-y-1.5 ${isOverdue(r) ? "bg-rose-50/50" : "bg-white"}`}>
+                        <div className={`rounded-md border border-[#e5e2da] p-3 space-y-1.5 ${isOverdue(r) ? "bg-rose-50/50" : "bg-white"}`}>
                         <div className="flex items-start justify-between gap-2">
                           <div className="font-bold text-gray-900 text-sm">{r.teacherName}</div>
                           <StatusBadge r={r} small />
@@ -1135,7 +1135,7 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
                   </div>
                   {records.length > recordLimit && (
                     <div className="p-3 border-t border-gray-100 text-center">
-                      <button onClick={() => setRecordLimit((n) => n + 20)} className="px-4 py-2 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-xs font-semibold text-[#1a3670]">
+                      <button onClick={() => setRecordLimit((n) => n + 20)} className="px-4 py-2 rounded-md border border-[#e5e2da] bg-white hover:bg-gray-50 text-xs font-semibold text-[#14264b]">
                         Xem thêm {Math.min(20, records.length - recordLimit)} phiếu (còn {records.length - recordLimit})
                       </button>
                     </div>
@@ -1196,12 +1196,12 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
             {recDlg.label && (
               <div>
                 <label htmlFor="rec-dlg-note" className="block text-xs font-medium text-gray-700 mb-1">{recDlg.label}</label>
-                <input id="rec-dlg-note" className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm" value={recNote} onChange={(e) => setRecNote(e.target.value)} />
+                <input id="rec-dlg-note" className="w-full border border-[#e5e2da] rounded-md px-3 py-2 text-sm" value={recNote} onChange={(e) => setRecNote(e.target.value)} />
               </div>
             )}
             {recErr && <div className="text-xs text-rose-600 font-medium">{recErr}</div>}
             <div className="flex justify-end gap-2 pt-1">
-              <button type="button" disabled={recBusy} onClick={() => setRecDlg(null)} className="px-3.5 py-2 rounded-xl border border-gray-200 text-sm font-medium hover:bg-gray-50">{recDlg.kind === "error" || recDlg.kind === "info" ? "Đóng" : "Hủy"}</button>
+              <button type="button" disabled={recBusy} onClick={() => setRecDlg(null)} className="px-3.5 py-2 rounded-md border border-[#e5e2da] text-sm font-medium hover:bg-gray-50">{recDlg.kind === "error" || recDlg.kind === "info" ? "Đóng" : "Hủy"}</button>
               {recDlg.kind !== "error" && recDlg.kind !== "info" && (
                 <button
                   type="button"
@@ -1217,7 +1217,7 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
                     } catch (e) { setRecErr(e instanceof Error ? e.message : "Lỗi") }
                     finally { setRecBusy(false) }
                   }}
-                  className={`px-3.5 py-2 rounded-xl text-white text-sm font-semibold disabled:opacity-50 ${recDlg.kind === "delete" || recDlg.kind === "reject" ? "bg-rose-600 hover:bg-rose-700" : "bg-[#1a3670] hover:bg-[#142a57]"}`}
+                  className={`px-3.5 py-2 rounded-md text-white text-sm font-semibold disabled:opacity-50 ${recDlg.kind === "delete" || recDlg.kind === "reject" ? "bg-rose-600 hover:bg-rose-700" : "bg-[#14264b] hover:bg-[#1d3566]"}`}
                 >
                   {recBusy ? "Đang xử lý…" : "Xác nhận"}
                 </button>
@@ -1233,11 +1233,11 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
             <p className="text-xs text-gray-600">Các phiếu quá ngày đang hiển thị sẽ chuyển sang trạng thái Từ chối.</p>
             <div>
               <label htmlFor="reject-stale-reason" className="block text-xs font-medium text-gray-700 mb-1">Lý do từ chối</label>
-              <input id="reject-stale-reason" className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm" value={rejectStaleReason} onChange={(e) => setRejectStaleReason(e.target.value)} />
+              <input id="reject-stale-reason" className="w-full border border-[#e5e2da] rounded-md px-3 py-2 text-sm" value={rejectStaleReason} onChange={(e) => setRejectStaleReason(e.target.value)} />
             </div>
             {rejectStaleErr && <div className="text-xs text-rose-600 font-medium">{rejectStaleErr}</div>}
             <div className="flex justify-end gap-2 pt-2">
-              <button type="button" disabled={rejectStaleBusy} onClick={() => setRejectStaleIds(null)} className="px-3.5 py-2 rounded-xl border border-gray-200 text-sm font-medium hover:bg-gray-50">Hủy</button>
+              <button type="button" disabled={rejectStaleBusy} onClick={() => setRejectStaleIds(null)} className="px-3.5 py-2 rounded-md border border-[#e5e2da] text-sm font-medium hover:bg-gray-50">Hủy</button>
               <button
                 type="button"
                 disabled={rejectStaleBusy}
@@ -1254,7 +1254,7 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
                     setRejectStaleBusy(false)
                   }
                 }}
-                className="px-3.5 py-2 rounded-xl bg-rose-600 text-white text-sm font-semibold hover:bg-rose-700 disabled:opacity-50"
+                className="px-3.5 py-2 rounded-md bg-rose-600 text-white text-sm font-semibold hover:bg-rose-700 disabled:opacity-50"
               >
                 {rejectStaleBusy ? "Đang xử lý…" : `Xác nhận từ chối (${rejectStaleIds.length})`}
               </button>
@@ -1275,13 +1275,13 @@ function AdminSummary({ onPick, active, refreshKey }: { onPick: (status: string)
     { key: "Chờ duyệt", label: "Chờ duyệt", value: all.filter((r) => r.status === "Chờ duyệt" && !isOverduePending(r)).length, cls: "border-amber-200 bg-amber-50 text-amber-800", sub: stalePending > 0 ? `+${stalePending} quá ngày` : undefined },
     { key: "overdue", label: "Quá hạn trả", value: all.filter(isOverdue).length, cls: "border-rose-200 bg-rose-50 text-rose-800" },
     { key: "Mượn", label: "Đang mượn", value: all.filter((r) => r.status === "Mượn").length, cls: "border-blue-200 bg-blue-50 text-blue-800" },
-    { key: "", label: "Tất cả phiếu", value: all.length, cls: "border-gray-200 bg-white text-gray-700" },
+    { key: "", label: "Tất cả phiếu", value: all.length, cls: "border-[#e5e2da] bg-white text-gray-700" },
   ]
   return (
     <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
       {items.map((it) => (
         <button key={it.label} onClick={() => onPick(it.key)} aria-pressed={active === it.key}
-          className={`text-left border rounded-xl px-4 py-3 transition-shadow hover:shadow-md ${it.cls} ${active === it.key ? "ring-2 ring-[#1a3670]/40" : ""}`}>
+          className={`text-left border rounded-md px-4 py-3 transition-shadow hover:shadow-md ${it.cls} ${active === it.key ? "ring-2 ring-[#14264b]/40" : ""}`}>
           <div className="text-2xl font-bold">{it.value}</div>
           <div className="text-xs font-medium">{it.label}</div>
           {it.sub && <div className="text-xs opacity-80">{it.sub}</div>}
@@ -1308,7 +1308,7 @@ function MyRecordsPage({ setPage }: { setPage: (p: Page) => void }) {
       <main className="pt-20 lg:pt-10 pb-24 px-4 lg:px-10">
         <div className="max-w-md mx-auto text-center py-16">
           <h2 className="text-xl font-bold text-gray-900 mb-2">Đăng nhập để xem phiếu của bạn</h2>
-          <button onClick={login} className="mt-3 px-6 py-3 rounded-xl bg-[#1a3670] text-white font-semibold text-sm">Đăng nhập bằng Google</button>
+          <button onClick={login} className="mt-3 px-6 py-3 rounded-md bg-[#14264b] text-white font-semibold text-sm">Đăng nhập bằng Google</button>
         </div>
       </main>
     )
@@ -1332,14 +1332,14 @@ function MyRecordsPage({ setPage }: { setPage: (p: Page) => void }) {
     <main className="pt-20 lg:pt-8 pb-24 px-4 lg:px-8">
       <ConfirmDialog state={cancelDlg} onClose={() => setCancelDlg(null)} />
       <div className="max-w-5xl mx-auto">
-        <div className="mb-6 bg-white rounded-lg border border-gray-200/80 px-5 sm:px-6 py-4 sm:py-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
-          <h1 className="text-2xl sm:text-[28px] font-bold text-[#1F2937] tracking-tight">Phiếu của tôi</h1>
+        <div className="mb-6 bg-white rounded-lg border border-[#e5e2da] px-5 sm:px-6 py-4 sm:py-5">
+          <h1 className="text-2xl sm:text-[28px] font-bold text-[#181a1f] tracking-tight">Phiếu của tôi</h1>
           <p className="text-gray-500 text-sm mt-1">Theo dõi các yêu cầu mượn thiết bị bạn đã gửi.</p>
         </div>
         <MyPointsCard />
-        {error && <div className="bg-red-50 border border-red-200 text-red-700 rounded-xl px-4 py-3 text-sm mb-4">{error}</div>}
+        {error && <div className="bg-red-50 border border-red-200 text-red-700 rounded-md px-4 py-3 text-sm mb-4">{error}</div>}
         {overdue.length > 0 && (
-          <div className="bg-rose-50 border border-rose-200 text-rose-800 rounded-xl px-4 py-3 text-sm mb-4">
+          <div className="bg-rose-50 border border-rose-200 text-rose-800 rounded-md px-4 py-3 text-sm mb-4">
             Bạn có <strong>{overdue.length}</strong> phiếu đã quá ngày trả. Vui lòng mang thiết bị trả phòng thiết bị sớm.
           </div>
         )}
@@ -1347,7 +1347,7 @@ function MyRecordsPage({ setPage }: { setPage: (p: Page) => void }) {
           <p className="text-sm text-gray-500">Đang tải...</p>
         ) : list.length === 0 ? (
           <div className="bg-white rounded-lg border border-gray-100">
-            <EmptyState title="Chưa có phiếu mượn nào" hint="Chọn thiết bị và tiết dạy để gửi yêu cầu mượn." action={<button onClick={() => setPage("muon")} className="px-4 py-2 rounded-xl bg-[#1a3670] text-white text-sm font-semibold hover:bg-[#142a57]">Đăng ký mượn</button>} />
+            <EmptyState title="Chưa có phiếu mượn nào" hint="Chọn thiết bị và tiết dạy để gửi yêu cầu mượn." action={<button onClick={() => setPage("muon")} className="px-4 py-2 rounded-md bg-[#14264b] text-white text-sm font-semibold hover:bg-[#1d3566]">Đăng ký mượn</button>} />
           </div>
         ) : (
           <div className="space-y-3">
@@ -1380,7 +1380,7 @@ function MyRecordsPage({ setPage }: { setPage: (p: Page) => void }) {
                   )}
                   {r.status === "Chờ duyệt" && (
                     <div className="mt-3">
-                      <button onClick={() => cancel(r)} className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-gray-200 text-gray-700 hover:border-red-300 hover:text-red-700">Hủy yêu cầu</button>
+                      <button onClick={() => cancel(r)} className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-[#e5e2da] text-gray-700 hover:border-red-300 hover:text-red-700">Hủy yêu cầu</button>
                     </div>
                   )}
                 </div>
@@ -1437,7 +1437,7 @@ function AppContent() {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50">
         <div className="text-center">
-          <div className="w-10 h-10 border-4 border-[#1a3670] border-t-transparent rounded-full animate-spin mx-auto mb-3" />
+          <div className="w-10 h-10 border-4 border-[#14264b] border-t-transparent rounded-full animate-spin mx-auto mb-3" />
           <p className="text-sm text-gray-500">Đang tải...</p>
           {slow && <p className="text-sm text-gray-500 mt-3 max-w-xs mx-auto">Máy chủ đang khởi động lại sau thời gian không có người dùng. Lần mở đầu có thể mất đến 1 phút, trang sẽ tự hiện khi sẵn sàng.</p>}
         </div>

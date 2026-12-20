@@ -11,11 +11,11 @@ import {
 import { printHtml, esc, para, table, dots } from "./printing"
 
 const card = "bg-white rounded-lg shadow-sm border border-gray-100"
-const field = "w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#1a3670]/50 focus:border-[#1a3670] bg-white"
+const field = "w-full border border-[#e5e2da] rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#14264b]/50 focus:border-[#14264b] bg-white"
 const label = "block text-xs font-semibold text-gray-600 mb-1"
-const btnPrimary = "px-4 py-2 rounded-lg bg-[#1a3670] hover:bg-[#132d5e] text-white text-sm font-semibold disabled:opacity-50"
+const btnPrimary = "px-4 py-2 rounded-lg bg-[#14264b] hover:bg-[#1d3566] text-white text-sm font-semibold disabled:opacity-50"
 const btnGhost = "px-4 py-2 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-semibold disabled:opacity-50"
-const th = "relative px-3 py-2.5 text-left text-[13px] font-semibold text-gray-600 bg-gray-50/70 whitespace-nowrap"
+const th = "relative px-3 py-2.5 text-left text-[13px] font-semibold text-gray-600 bg-[#faf9f5] whitespace-nowrap"
 const todayIso = () => new Date().toLocaleDateString("sv-SE")
 const isoToVn = (d: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || ""); return m ? `${m[3]}/${m[2]}/${m[1]}` : "" }
 const Err = ({ msg }: { msg: string }) => (msg ? <div role="alert" className="bg-red-50 border border-red-200 text-red-700 rounded-lg px-3 py-2 text-sm mb-3">{msg}</div> : null)
@@ -39,7 +39,7 @@ export function ChemicalsTab({ go }: { go: (s: string) => void }) {
   const consumables = inv.filter((e) => e.kind === "Hóa chất" || e.kind === "Vật tư tiêu hao")
   const sel = consumables.find((e) => e.id === f.equipmentId)
   const box = (title: string, items: Equipment[], cls: string, extra: (e: Equipment) => string) => (
-    <div className={`border rounded-xl p-4 ${cls}`}>
+    <div className={`border rounded-md p-4 ${cls}`}>
       <div className="font-semibold mb-1">{title} ({items.length})</div>
       {items.length === 0 ? <p className="text-xs opacity-70">Không có</p> : <ul className="text-sm space-y-0.5">{items.slice(0, 8).map((e) => <li key={e.id}>{e.name} <span className="text-xs opacity-80">· {extra(e)}</span></li>)}</ul>}
     </div>
@@ -51,7 +51,7 @@ export function ChemicalsTab({ go }: { go: (s: string) => void }) {
           {box("Đã hết hạn", al.expired, "bg-red-50 border-red-200 text-red-800", (e) => `hạn ${e.expiry}, còn ${e.qtyGood} ${e.unit || ""}`)}
           {box("Sắp hết hạn (30 ngày)", al.expiringSoon, "bg-amber-50 border-amber-200 text-amber-900", (e) => `hạn ${e.expiry}`)}
           {box("Dưới mức tồn tối thiểu", al.lowStock, "bg-orange-50 border-orange-200 text-orange-900", (e) => `còn ${e.qtyGood}/${e.minStock}`)}
-          {box("Hóa chất chưa ghi hạn dùng", al.noExpiry, "bg-gray-50 border-gray-200 text-gray-700", (e) => e.location || "")}
+          {box("Hóa chất chưa ghi hạn dùng", al.noExpiry, "bg-gray-50 border-[#e5e2da] text-gray-700", (e) => e.location || "")}
         </div>
       )}
       <div className="grid lg:grid-cols-5 gap-5 items-start">
@@ -166,7 +166,7 @@ export function PlansTab() {
             <div className="sm:col-span-2"><label className={label}>Tên kế hoạch</label><input disabled={!editable} className={field} value={cur.title} onChange={(e) => setCur({ ...cur, title: e.target.value })} /></div>
             <div><label className={label}>Số kế hoạch</label><input disabled={!editable} className={field} value={cur.number} placeholder="VD: 15/KH-THCSLĐ" onChange={(e) => setCur({ ...cur, number: e.target.value })} /></div>
           </div>
-          {editable && <button onClick={async () => { const s = await autoSituation(); setCur({ ...cur, sections: { ...cur.sections, ...Object.fromEntries(Object.entries(s).filter(([k]) => !cur.sections[k])) } }) }} className="text-sm font-semibold text-[#1a3670] hover:underline">Điền gợi ý phần tình hình từ số liệu trên web</button>}
+          {editable && <button onClick={async () => { const s = await autoSituation(); setCur({ ...cur, sections: { ...cur.sections, ...Object.fromEntries(Object.entries(s).filter(([k]) => !cur.sections[k])) } }) }} className="text-sm font-semibold text-[#14264b] hover:underline">Điền gợi ý phần tình hình từ số liệu trên web</button>}
           {SECTIONS.map(([k, l, ph]) => (
             <div key={k}><label className={label}>{l}</label><textarea disabled={!editable} rows={k === "canCu" || k === "chiTieu" ? 3 : 2} className={field} placeholder={ph} value={cur.sections[k] || ""} onChange={(e) => setCur({ ...cur, sections: { ...cur.sections, [k]: e.target.value } })} /></div>
           ))}
@@ -186,7 +186,7 @@ export function PlansTab() {
               </tr>
             ))}</tbody>
           </table></div>
-          {editable && <div className="px-5 py-3 border-t border-gray-100"><button onClick={() => setCur({ ...cur, tasks: [...cur.tasks, { id: `new-${Date.now()}`, name: "", start: todayIso(), end: todayIso(), owner: "", done: false }] })} className="text-sm font-semibold text-[#1a3670] hover:underline">+ Thêm việc</button></div>}
+          {editable && <div className="px-5 py-3 border-t border-gray-100"><button onClick={() => setCur({ ...cur, tasks: [...cur.tasks, { id: `new-${Date.now()}`, name: "", start: todayIso(), end: todayIso(), owner: "", done: false }] })} className="text-sm font-semibold text-[#14264b] hover:underline">+ Thêm việc</button></div>}
         </div>
       </div>
     )
@@ -292,7 +292,7 @@ export function DecisionsTab() {
                 <button onClick={() => setF({ ...f, members: (f.members || []).filter((_, j) => j !== i) })} className="col-span-1 text-gray-500 hover:text-red-600" aria-label="Xóa thành viên">✕</button>
               </div>
             ))}
-            <button onClick={() => setF({ ...f, members: [...(f.members || []), { name: "", position: "", duty: "Thành viên" }] })} className="text-sm font-semibold text-[#1a3670] hover:underline">+ Thêm thành viên</button>
+            <button onClick={() => setF({ ...f, members: [...(f.members || []), { name: "", position: "", duty: "Thành viên" }] })} className="text-sm font-semibold text-[#14264b] hover:underline">+ Thêm thành viên</button>
           </div>
           <div><label className={label}>Nhiệm vụ (Điều 2)</label><textarea rows={3} className={field} value={f.duties} onChange={(e) => setF({ ...f, duties: e.target.value })} /></div>
           <div className="flex justify-end gap-2"><button onClick={() => setF(null)} className={btnGhost}>Hủy</button>

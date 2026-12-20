@@ -7,11 +7,11 @@ import { fetchMinlist, saveMinSettings, linkMinItem, deleteMinItem, importMinlis
 import { exportExcel, printDoc } from "./Operations"
 
 const card = "bg-white rounded-lg shadow-sm border border-gray-100"
-const field = "w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#1a3670]/50 focus:border-[#1a3670] bg-white"
+const field = "w-full border border-[#e5e2da] rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#14264b]/50 focus:border-[#14264b] bg-white"
 const label = "block text-xs font-semibold text-gray-600 mb-1"
-const btnPrimary = "px-4 py-2 rounded-lg bg-[#1a3670] hover:bg-[#132d5e] text-white text-sm font-semibold disabled:opacity-50"
+const btnPrimary = "px-4 py-2 rounded-lg bg-[#14264b] hover:bg-[#1d3566] text-white text-sm font-semibold disabled:opacity-50"
 const btnGhost = "px-4 py-2 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-semibold disabled:opacity-50"
-const th = "relative px-3 py-2.5 text-left text-[13px] font-semibold text-gray-600 bg-gray-50/70 whitespace-nowrap"
+const th = "relative px-3 py-2.5 text-left text-[13px] font-semibold text-gray-600 bg-[#faf9f5] whitespace-nowrap"
 const normText = (i: MinItem) => i.norm || `${String(i.normQty).padStart(2, "0")}${i.normPer === "trường" ? "" : "/" + i.normPer}`
 const target = (i: MinItem) => [i.forTeacher && "GV", i.forStudent && "HS"].filter(Boolean).join(", ")
 
@@ -115,10 +115,10 @@ export function MinlistTab({ subjects: siteSubjects }: { subjects: { id: string;
       {msg && <div className="bg-green-50 border border-green-200 text-green-700 rounded-lg px-3 py-2 text-sm">{msg}</div>}
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <div className="bg-white border border-gray-200 rounded-xl px-4 py-3"><div className="text-2xl font-bold">{all ? Math.round((ok / all) * 100) : 0}%</div><div className="text-xs text-gray-500">Dòng danh mục đã đủ ({ok}/{all})</div></div>
-        <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 text-amber-800"><div className="text-2xl font-bold">{d.items.filter((i) => i.status === "Thiếu").length}</div><div className="text-xs">Đang thiếu</div></div>
-        <div className="bg-red-50 border border-red-200 rounded-xl px-4 py-3 text-red-800"><div className="text-2xl font-bold">{d.items.filter((i) => i.status === "Chưa có").length}</div><div className="text-xs">Chưa có</div></div>
-        <div className="bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-gray-700"><div className="text-2xl font-bold">{d.items.filter((i) => i.status === "Chưa liên kết" || i.status === "Chưa khai báo số GV").length}</div><div className="text-xs">Chưa liên kết / khai báo</div></div>
+        <div className="bg-white border border-[#e5e2da] rounded-md px-4 py-3"><div className="text-2xl font-bold">{all ? Math.round((ok / all) * 100) : 0}%</div><div className="text-xs text-gray-500">Dòng danh mục đã đủ ({ok}/{all})</div></div>
+        <div className="bg-amber-50 border border-amber-200 rounded-md px-4 py-3 text-amber-800"><div className="text-2xl font-bold">{d.items.filter((i) => i.status === "Thiếu").length}</div><div className="text-xs">Đang thiếu</div></div>
+        <div className="bg-red-50 border border-red-200 rounded-md px-4 py-3 text-red-800"><div className="text-2xl font-bold">{d.items.filter((i) => i.status === "Chưa có").length}</div><div className="text-xs">Chưa có</div></div>
+        <div className="bg-gray-50 border border-[#e5e2da] rounded-md px-4 py-3 text-gray-700"><div className="text-2xl font-bold">{d.items.filter((i) => i.status === "Chưa liên kết" || i.status === "Chưa khai báo số GV").length}</div><div className="text-xs">Chưa liên kết / khai báo</div></div>
       </div>
 
       <div className={`${card} p-4 flex flex-wrap gap-2 items-center`}>
@@ -152,7 +152,7 @@ export function MinlistTab({ subjects: siteSubjects }: { subjects: { id: string;
 
       <div className="flex flex-wrap gap-2">
         {d.subjects.map((m) => (
-          <button key={m} onClick={() => setMon(m)} aria-pressed={mon === m} className={`px-3 py-1.5 rounded-lg text-sm font-medium ${mon === m ? "bg-[#1a3670] text-white" : summary[m] ? "bg-gray-100 text-gray-800 hover:bg-gray-200" : "bg-white border border-dashed border-gray-300 text-gray-500"}`}>
+          <button key={m} onClick={() => setMon(m)} aria-pressed={mon === m} className={`px-3 py-1.5 rounded-lg text-sm font-medium ${mon === m ? "bg-[#14264b] text-white" : summary[m] ? "bg-gray-100 text-gray-800 hover:bg-gray-200" : "bg-white border border-dashed border-gray-300 text-gray-500"}`}>
             {m}{summary[m] ? ` (${summary[m].ok}/${summary[m].total})` : ""}
           </button>
         ))}
@@ -181,14 +181,14 @@ export function MinlistTab({ subjects: siteSubjects }: { subjects: { id: string;
             <thead><tr className="bg-gray-50">{["STT", "Chủ đề", "Tên thiết bị", "Đối tượng", "ĐVT", "Định mức", "Cần có", "Đang có", "Trạng thái", ""].map((h) => <th key={h} className={th}>{h || <span className="sr-only">Thao tác</span>}</th>)}</tr></thead>
             <tbody className="divide-y divide-gray-50">{items.map((i, k) => (
               <Fragment key={i.id}>
-              {(k === 0 || items[k - 1].group !== i.group) && i.group && <tr className="bg-[#F6F7F9]"><td colSpan={10} className="px-3 py-2 text-xs font-bold text-[#1a3670]">{i.group}</td></tr>}
+              {(k === 0 || items[k - 1].group !== i.group) && i.group && <tr className="bg-[#f7f6f2]"><td colSpan={10} className="px-3 py-2 text-xs font-bold text-[#14264b]">{i.group}</td></tr>}
               <tr>
                 <td className="px-3 py-2 text-xs text-gray-500 whitespace-nowrap">{i.stt}</td>
                 <td className="px-3 py-2 text-xs text-gray-600 min-w-[160px]">{i.topic}</td>
                 <td className="px-3 py-2 min-w-[220px]"><div className="font-medium text-gray-900">{i.name}</div>
                   <div className="text-xs text-gray-500">{[i.grades.length ? `Lớp ${i.grades.join(", ")}` : "", i.note].filter(Boolean).join(" · ")}</div>
                   {i.amendedBy && <div className="text-xs font-semibold text-amber-800 bg-amber-50 rounded px-1.5 py-0.5 mt-0.5 inline-block" title={i.amendedBy}>Sửa đổi theo TT 26/2023</div>}
-                  {i.linkedEquipmentIds.length > 0 && <div className="mt-1 space-y-1">{i.linkedEquipmentIds.map((id) => { const eq = inv.find((e) => e.id === id); return <div key={id} className="flex items-center gap-2 text-xs text-[#1a3670]"><EqImg name={eq?.name || id} imageUrl={eq?.imageUrl} size={40} /><span>↳ {eq?.name || id}</span></div> })}</div>}</td>
+                  {i.linkedEquipmentIds.length > 0 && <div className="mt-1 space-y-1">{i.linkedEquipmentIds.map((id) => { const eq = inv.find((e) => e.id === id); return <div key={id} className="flex items-center gap-2 text-xs text-[#14264b]"><EqImg name={eq?.name || id} imageUrl={eq?.imageUrl} size={40} /><span>↳ {eq?.name || id}</span></div> })}</div>}</td>
                 <td className="px-3 py-2 text-xs">{target(i)}</td>
                 <td className="px-3 py-2 text-xs">{i.unit}</td>
                 <td className="px-3 py-2 text-xs whitespace-nowrap">{normText(i)}</td>
@@ -234,9 +234,9 @@ function LinkDialog({ item, inv, siteSubjects, onClose, onSaved }: { item: MinIt
         <p className="text-sm text-gray-600 mb-3">{item.mon} · {item.name} · định mức {normText(item)}</p>
         <div className="flex gap-2 mb-3">
           <input type="search" className={field} placeholder="Tìm (không cần dấu)…" value={q} onChange={(e) => setQ(e.target.value)} />
-          <select aria-label="Môn" className="border border-gray-200 rounded-lg px-2 text-sm" value={subject} onChange={(e) => setSubject(e.target.value)}><option value="">Mọi môn</option>{siteSubjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
+          <select aria-label="Môn" className="border border-[#e5e2da] rounded-lg px-2 text-sm" value={subject} onChange={(e) => setSubject(e.target.value)}><option value="">Mọi môn</option>{siteSubjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
         </div>
-        <ul className="max-h-80 overflow-y-auto divide-y divide-gray-50 border border-gray-100 rounded-xl">
+        <ul className="max-h-80 overflow-y-auto divide-y divide-gray-50 border border-gray-100 rounded-md">
           {list.length === 0 && <li className="px-4 py-3 text-sm text-gray-500">Không có thiết bị phù hợp. Có thể thêm thiết bị ở mục Danh mục thiết bị.</li>}
           {list.map((e) => (
             <li key={e.id}><label className="flex items-center gap-3 px-4 py-2.5 text-sm cursor-pointer hover:bg-gray-50">

@@ -3,7 +3,7 @@ import type { ReactNode } from "react"
 export type StatTone = "neutral" | "warn" | "danger" | "ok"
 
 const TONE_CLS: Record<StatTone, string> = {
-  neutral: "text-[#1a3670]",
+  neutral: "text-[#14264b]",
   warn: "text-amber-600",
   danger: "text-red-600",
   ok: "text-emerald-700",
@@ -53,7 +53,7 @@ export function StatCard({
         {sub && !isLoading && <div className="mt-1 text-xs text-slate-500 truncate">{sub}</div>}
       </div>
       {icon && (
-        <div className="shrink-0 text-slate-400 group-hover:text-[#1a3670] pt-0.5">
+        <div className="shrink-0 text-slate-400 group-hover:text-[#14264b] pt-0.5">
           {icon}
         </div>
       )}
@@ -105,11 +105,11 @@ export function Panel({
         </div>
         {(href || onMore) && (
           onMore ? (
-            <button type="button" onClick={onMore} className="text-xs font-semibold text-[#1a3670] hover:underline shrink-0">
+            <button type="button" onClick={onMore} className="text-xs font-semibold text-[#14264b] hover:underline shrink-0">
               Xem tất cả{typeof count === "number" && count > 5 ? ` (${count})` : ""}
             </button>
           ) : (
-            <a href={href} className="text-xs font-semibold text-[#1a3670] hover:underline shrink-0">
+            <a href={href} className="text-xs font-semibold text-[#14264b] hover:underline shrink-0">
               Xem tất cả{typeof count === "number" && count > 5 ? ` (${count})` : ""}
             </a>
           )
@@ -207,7 +207,7 @@ export function MiniBars({
             <div key={d.label} className="flex-1 flex flex-col items-center gap-1 min-w-0" title={`${d.label}: ${d.ok} thành công${d.fail ? `, ${d.fail} lỗi` : ""}`}>
               <div className="w-full max-w-[28px] h-24 flex flex-col justify-end gap-0.5">
                 {failH > 0 && <div className="w-full rounded-t bg-red-500" style={{ height: `${Math.max(4, failH)}%` }} />}
-                {okH > 0 && <div className={`w-full bg-[#1a3670] ${failH > 0 ? "rounded-b" : "rounded"}`} style={{ height: `${Math.max(4, okH)}%` }} />}
+                {okH > 0 && <div className={`w-full bg-[#14264b] ${failH > 0 ? "rounded-b" : "rounded"}`} style={{ height: `${Math.max(4, okH)}%` }} />}
                 {okH === 0 && failH === 0 && <div className="w-full h-0.5 bg-gray-200 rounded" />}
               </div>
               <span className="text-xs text-gray-500 truncate">{d.label}</span>
@@ -216,7 +216,7 @@ export function MiniBars({
         })}
       </div>
       <div className="flex items-center gap-4 text-xs text-gray-500">
-        <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-[#1a3670]" /> Thành công</span>
+        <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-[#14264b]" /> Thành công</span>
         <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-red-500" /> Lỗi</span>
       </div>
     </div>

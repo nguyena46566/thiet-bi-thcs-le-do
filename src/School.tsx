@@ -12,9 +12,9 @@ import type { Subject } from "./Inventory"
 
 const money = (n: number) => `${(n || 0).toLocaleString("vi-VN")} đ`
 const th = "text-left text-xs font-semibold text-gray-500 uppercase tracking-wider px-2 py-2.5"
-const field = "w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#1a3670]/50 focus:border-[#1a3670] bg-white"
+const field = "w-full border border-[#e5e2da] rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#14264b]/50 focus:border-[#14264b] bg-white"
 const label = "block text-xs font-semibold text-gray-600 mb-1"
-const btnPrimary = "px-4 py-2 rounded-lg bg-[#1a3670] hover:bg-[#132d5e] text-white text-sm font-semibold disabled:opacity-50"
+const btnPrimary = "px-4 py-2 rounded-lg bg-[#14264b] hover:bg-[#1d3566] text-white text-sm font-semibold disabled:opacity-50"
 const btnGhost = "px-4 py-2 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-semibold disabled:opacity-50"
 const card = "bg-white rounded-lg shadow-sm border border-gray-100"
 const fmt = (iso?: string) => (iso ? new Date(iso).toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" }) : "")
@@ -85,7 +85,7 @@ export function RoomsTab({ subjects }: { subjects: Subject[] }) {
       </div>
       <div className={`lg:col-span-3 ${card} overflow-hidden`}>
         <div className="px-5 py-4 border-b border-gray-100"><h2 className="font-bold text-gray-900">Danh sách phòng ({list?.length ?? 0})</h2></div>
-        {list === null ? <p className="p-6 text-sm text-gray-500">Đang tải…</p> : list.length === 0 ? <div className="p-8 text-center"><p className="text-sm text-gray-500 mb-3">Chưa có phòng nào</p><button onClick={quickCreate} className="px-4 py-2 rounded-lg bg-[#1a3670] hover:bg-[#132d5e] text-white text-sm font-semibold">Tạo nhanh 5 phòng thường gặp</button></div> : (
+        {list === null ? <p className="p-6 text-sm text-gray-500">Đang tải…</p> : list.length === 0 ? <div className="p-8 text-center"><p className="text-sm text-gray-500 mb-3">Chưa có phòng nào</p><button onClick={quickCreate} className="px-4 py-2 rounded-lg bg-[#14264b] hover:bg-[#1d3566] text-white text-sm font-semibold">Tạo nhanh 5 phòng thường gặp</button></div> : (
           <ul className="divide-y divide-gray-50">{list.map((r) => (
             <li key={r.id} className="px-5 py-3 flex flex-wrap items-center justify-between gap-2">
               <div><div className="font-medium text-gray-900">{r.name} <span className="text-xs text-gray-500 font-normal">· {r.kind}</span>{r.subjectIds.length > 1 && <span className="ml-1.5 px-1.5 py-0.5 rounded text-xs font-bold bg-violet-100 text-violet-700" title="Thông tư 23/2024/TT-BGDĐT cho phép ghép phòng học bộ môn có chức năng tương đồng, phải bảo đảm đủ thiết bị và thời gian dạy học">Phòng ghép {r.subjectIds.length} môn</span>}</div>
@@ -118,7 +118,7 @@ function ProposalForm({ subjects, initialItems, initialPurpose = "", onCancel, o
     finally { setBusy(false) }
   }
   return (
-    <div className="border border-gray-100 rounded-xl p-4 mb-3 space-y-3 bg-white">
+    <div className="border border-gray-100 rounded-md p-4 mb-3 space-y-3 bg-white">
       <Err msg={error} />
       <div><label className={label} htmlFor="pp-purpose">Mục đích</label><input id="pp-purpose" className={field} value={purpose} onChange={(e) => setPurpose(e.target.value)} placeholder="VD: Bổ sung thiết bị thực hành Sinh học lớp 7" /></div>
       {items.map((it, i) => (
@@ -131,9 +131,9 @@ function ProposalForm({ subjects, initialItems, initialPurpose = "", onCancel, o
         </div>
       ))}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <button type="button" onClick={() => setItems([...items, emptyItem()])} className="text-sm font-semibold text-[#1a3670] hover:underline">+ Thêm dòng</button>
+        <button type="button" onClick={() => setItems([...items, emptyItem()])} className="text-sm font-semibold text-[#14264b] hover:underline">+ Thêm dòng</button>
       </div>
-      <div className="sticky bottom-0 sm:static bg-white sm:bg-transparent border-t sm:border-0 border-gray-200 -mx-4 px-4 -mb-4 py-3 sm:mx-0 sm:px-0 sm:mb-0 sm:py-0 pb-[max(0.75rem,env(safe-area-inset-bottom))] pr-20 sm:pr-0 flex flex-wrap items-center justify-end gap-2">
+      <div className="sticky bottom-0 sm:static bg-white sm:bg-transparent border-t sm:border-0 border-[#e5e2da] -mx-4 px-4 -mb-4 py-3 sm:mx-0 sm:px-0 sm:mb-0 sm:py-0 pb-[max(0.75rem,env(safe-area-inset-bottom))] pr-20 sm:pr-0 flex flex-wrap items-center justify-end gap-2">
         <span className="text-sm w-full sm:w-auto">Dự kiến: <strong>{money(items.reduce((a, x) => a + x.quantity * x.estPrice, 0))}</strong></span>
         <button type="button" disabled={busy} onClick={onCancel} className={btnGhost}>Hủy</button>
         <button type="button" onClick={send} disabled={busy || !items.some((x) => x.name.trim())} className={btnPrimary}>{busy ? "Đang gửi…" : "Gửi đề xuất"}</button>
@@ -218,7 +218,7 @@ export function ProposalsTab({ subjects = [] }: { subjects?: Subject[] }) {
       <Err msg={error} />
       <div className="flex flex-wrap gap-2 items-center">
         {["Chờ duyệt", "Đã duyệt", "Đã mua", "Từ chối", ""].map((s) => (
-          <button key={s || "all"} onClick={() => setFilter(s)} aria-pressed={filter === s} className={`px-3 py-1.5 rounded-lg text-sm font-medium ${filter === s ? "bg-[#1a3670] text-white" : "bg-gray-100 text-gray-700 hover:bg-gray-200"}`}>
+          <button key={s || "all"} onClick={() => setFilter(s)} aria-pressed={filter === s} className={`px-3 py-1.5 rounded-lg text-sm font-medium ${filter === s ? "bg-[#14264b] text-white" : "bg-gray-100 text-gray-700 hover:bg-gray-200"}`}>
             {s || "Tất cả"} ({d.proposals.filter((p) => !s || p.status === s).length})
           </button>
         ))}
@@ -248,11 +248,11 @@ export function ProposalsTab({ subjects = [] }: { subjects?: Subject[] }) {
                 <button type="button" onClick={() => setSugOpen(false)} aria-label="Đóng" className="min-w-[36px] min-h-[36px] rounded-lg hover:bg-gray-100 text-gray-500">✕</button>
               </div>
               <div className="px-5 py-3 border-b border-gray-100 flex flex-wrap gap-2 items-center bg-gray-50">
-                <select aria-label="Lọc theo nguồn" className="border border-gray-200 rounded-lg px-2.5 py-1.5 text-sm bg-white" value={sugSrc} onChange={(e) => setSugSrc(e.target.value)}>
+                <select aria-label="Lọc theo nguồn" className="border border-[#e5e2da] rounded-lg px-2.5 py-1.5 text-sm bg-white" value={sugSrc} onChange={(e) => setSugSrc(e.target.value)}>
                   <option value="">Mọi nguồn</option>
                   {["TT38 thiếu", "TT38 chưa có", "Hỏng chưa sửa", "Kiểm kê thiếu"].map((s) => <option key={s} value={s}>{s}</option>)}
                 </select>
-                <select aria-label="Lọc theo môn" className="border border-gray-200 rounded-lg px-2.5 py-1.5 text-sm bg-white" value={sugSubj} onChange={(e) => setSugSubj(e.target.value)}>
+                <select aria-label="Lọc theo môn" className="border border-[#e5e2da] rounded-lg px-2.5 py-1.5 text-sm bg-white" value={sugSubj} onChange={(e) => setSugSubj(e.target.value)}>
                   <option value="">Mọi môn</option>
                   {subjOpts.map((k) => <option key={k} value={k}>{k.startsWith("mon:") ? k.slice(4) : (subjects.find((s) => s.id === k.slice(3))?.name || k.slice(3))}</option>)}
                 </select>
@@ -269,7 +269,7 @@ export function ProposalsTab({ subjects = [] }: { subjects?: Subject[] }) {
                           <td className="px-2 py-2"><input type="checkbox" aria-label={`Chọn ${x.name}`} checked={!!sugSel[i]} onChange={(e) => setSugSel({ ...sugSel, [i]: e.target.checked })} /></td>
                           <td className="px-2 py-2 font-medium text-gray-900">{x.name}{x.mon ? <div className="text-xs text-gray-500">{x.mon}</div> : null}</td>
                           <td className="px-2 py-2 text-xs text-gray-600"><span className="inline-block px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 font-semibold mr-1">{(x.sources || [x.source]).join(", ")}</span>{x.reason}</td>
-                          <td className="px-2 py-2 text-right"><input type="number" min={1} aria-label={`Số lượng ${x.name}`} className="w-20 border border-gray-200 rounded-lg px-2 py-1 text-sm text-right" value={sugQty[i] ?? x.quantity} onChange={(e) => setSugQty({ ...sugQty, [i]: Math.max(1, Math.floor(Number(e.target.value) || 1)) })} /></td>
+                          <td className="px-2 py-2 text-right"><input type="number" min={1} aria-label={`Số lượng ${x.name}`} className="w-20 border border-[#e5e2da] rounded-lg px-2 py-1 text-sm text-right" value={sugQty[i] ?? x.quantity} onChange={(e) => setSugQty({ ...sugQty, [i]: Math.max(1, Math.floor(Number(e.target.value) || 1)) })} /></td>
                           <td className="px-2 py-2 text-right tabular-nums whitespace-nowrap text-xs">{x.estPrice ? money(x.estPrice) : <span className="text-gray-500 italic">chưa có giá</span>}</td>
                         </tr>
                       ))}

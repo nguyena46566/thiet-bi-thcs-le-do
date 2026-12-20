@@ -33,7 +33,7 @@ export function EqImg({
         const img = e.currentTarget;
         if (!img.src.endsWith("/thiet-bi/mac-dinh.webp")) img.src = "/thiet-bi/mac-dinh.webp";
       }}
-      className={`shrink-0 rounded-lg object-cover bg-gray-100 border border-gray-200 ${className}`}
+      className={`shrink-0 rounded-lg object-cover bg-gray-100 border border-[#e5e2da] ${className}`}
       style={{ width: size, height: size }}
     />
   );

@@ -13,19 +13,25 @@ import { useAuth } from "./AuthContext"
 import { printDoc } from "./Operations"
 import { DashboardGrid, StatCard, Panel, PendingSummary } from "@/Dashboard"
 
-const card = "bg-white rounded-lg border border-gray-200/80"
-const field = "w-full border border-gray-200 rounded-xl px-3.5 py-2.5 text-[15px] focus:outline-none focus:ring-2 focus:ring-[#1a3670]/50 focus:border-[#1a3670] bg-white"
-const label = "block text-sm font-semibold text-gray-700 mb-1.5"
-const btnPrimary = "px-4 py-2.5 rounded-xl bg-[#1a3670] hover:bg-[#132d5e] text-white text-sm font-semibold disabled:opacity-50"
-const btnGhost = "px-4 py-2.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-semibold disabled:opacity-50"
-const th = "relative px-3 py-2.5 text-left text-[13px] font-semibold text-gray-600 bg-gray-50/70 whitespace-nowrap"
-const Err = ({ msg }: { msg: string }) => (msg ? <div role="alert" className="bg-red-50 border border-red-200 text-red-700 rounded-xl px-4 py-3 text-sm mb-3">{msg}</div> : null)
-const Ok = ({ msg }: { msg: string }) => (msg ? <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl px-4 py-3 text-sm mb-3">{msg}</div> : null)
+const card = "bg-white rounded-lg border border-[#e5e2da]"
+const field = "w-full border border-[#d6d2c8] rounded-md px-3 py-2 text-sm focus:outline-none focus:border-[#14264b] focus:ring-1 focus:ring-[#14264b] bg-white"
+const label = "block text-xs font-semibold text-[#5b616e] mb-1"
+const btnPrimary = "px-4 py-2 rounded-md bg-[#14264b] hover:bg-[#1d3566] text-white text-sm font-medium disabled:opacity-50"
+const btnGhost = "px-3.5 py-2 rounded-md border border-[#d6d2c8] bg-white hover:bg-[#faf9f5] text-[#181a1f] text-sm font-medium disabled:opacity-50"
+const th = "relative px-3 py-2.5 text-left text-xs font-semibold text-[#5b616e] bg-[#faf9f5] whitespace-nowrap"
+const Err = ({ msg }: { msg: string }) => (msg ? <div role="alert" className="bg-rose-50 border border-rose-200 text-rose-700 rounded-md px-4 py-2.5 text-sm mb-3">{msg}</div> : null)
+const Ok = ({ msg }: { msg: string }) => (msg ? <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-md px-4 py-2.5 text-sm mb-3">{msg}</div> : null)
 const vnTime = (iso?: string) => (iso ? new Date(iso).toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" }) : "")
-const ROLE_CLS: Record<string, string> = { librarian: "bg-cyan-50 text-cyan-700", sysadmin: "bg-violet-50 text-violet-700", equipment: "bg-blue-50 text-blue-700", principal: "bg-amber-50 text-amber-800", head: "bg-emerald-50 text-emerald-700", teacher: "bg-gray-100 text-gray-700" }
-const Main = ({ children }: { children: React.ReactNode }) => <main className="pt-20 lg:pt-8 pb-24 px-4 lg:px-8"><div className="max-w-[1440px] mx-auto">{children}</div></main>
+const ROLE_CLS: Record<string, string> = { librarian: "bg-cyan-50 text-cyan-800 border border-cyan-200", sysadmin: "bg-violet-50 text-violet-800 border border-violet-200", equipment: "bg-blue-50 text-blue-800 border border-blue-200", principal: "bg-amber-50 text-amber-800 border border-amber-200", head: "bg-emerald-50 text-emerald-800 border border-emerald-200", teacher: "bg-[#faf9f5] text-[#5b616e] border border-[#e5e2da]" }
+const Main = ({ children }: { children: React.ReactNode }) => <main className="pt-18 lg:pt-7 pb-20 px-4 lg:px-8"><div className="max-w-[1380px] mx-auto">{children}</div></main>
 const Head = ({ kicker, title, right }: { kicker: string; title: string; right?: React.ReactNode }) => (
-  <div className="mb-6 bg-white rounded-lg border border-gray-200/80 px-5 sm:px-6 py-4 sm:py-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex flex-wrap items-center justify-between gap-3"><div><div className="text-xs font-semibold text-[#1a3670]/80 mb-1">{kicker}</div><h1 className="text-2xl sm:text-[28px] font-bold text-[#1F2937] tracking-tight">{title}</h1></div>{right}</div>
+  <div className="mb-6 pb-4 border-b border-[#e5e2da] flex flex-wrap items-baseline justify-between gap-3">
+    <div className="min-w-0 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+      <h1 className="text-2xl font-bold text-[#181a1f] tracking-tight">{title}</h1>
+      <span className="text-xs text-[#5b616e]">{kicker}</span>
+    </div>
+    {right}
+  </div>
 )
 
 
@@ -79,27 +85,24 @@ export function LoginPage({ go }: { go: (p: string) => void }) {
   }
   return (
     <Main>
-      <div className="mb-6 rounded-lg bg-[#16305f] text-white px-6 py-6 sm:px-8 flex flex-wrap items-center gap-5 relative overflow-hidden">
-        <span aria-hidden="true" className="absolute right-0 top-0 h-full w-2 bg-[#F5B841]" />
-        <img src={logoImg} alt="Logo Trường THCS Lê Độ" className="h-16 w-16 rounded-lg bg-white object-cover" />
+      <header className="mb-6 pb-5 border-b border-[#e5e2da] flex flex-wrap items-center gap-4">
+        <img src={logoImg} alt="Logo Trường THCS Lê Độ" className="h-12 w-12 rounded-md border border-[#e5e2da] bg-white object-cover" />
         <div className="min-w-0">
-          <div className="text-sm text-white/70">Trường THCS Lê Độ</div>
-          <h1 className="text-2xl sm:text-[28px] font-bold leading-tight">Thiết bị dạy học và thư viện</h1>
-          <p className="text-sm text-white/75 mt-1 max-w-[60ch]">Đăng ký mượn thiết bị theo tiết, tra cứu sách, quản lý kho và sổ sách của nhà trường.</p>
+          <h1 className="text-2xl font-bold text-[#181a1f] tracking-tight">Đăng nhập hệ thống thiết bị dạy học</h1>
+          <p className="text-sm text-[#5b616e] mt-0.5">Trường THCS Lê Độ · Đăng ký mượn thiết bị theo tiết, tra cứu tồn kho 12 môn và hỏi Trợ lý AI.</p>
         </div>
-      </div>
-      <h2 className="text-xl font-bold text-[#1F2937] mb-4">Đăng nhập</h2>
-      <div className="grid lg:grid-cols-5 gap-5 items-start">
+      </header>
+      <div className="grid lg:grid-cols-5 gap-6 items-start">
         <section className={`min-w-0 lg:col-span-3 ${card} p-6`}>
-          <div className="flex gap-2 mb-5" role="tablist">
+          <div className="flex gap-1.5 mb-5 border-b border-[#e5e2da] pb-3" role="tablist">
             {([["login", "Đăng nhập"], ["register", "Đăng ký tài khoản"]] as const).map(([k, l]) => (
-              <button key={k} role="tab" aria-selected={tab === k} onClick={() => { setTab(k); setError("") }} className={`px-4 py-2 rounded-xl text-sm font-semibold ${tab === k ? "bg-[#1a3670] text-white" : "bg-gray-100 text-gray-700"}`}>{l}</button>
+              <button key={k} role="tab" aria-selected={tab === k} onClick={() => { setTab(k); setError("") }} className={`px-3.5 py-1.5 rounded-md text-sm font-medium ${tab === k ? "bg-[#14264b] text-white" : "text-[#5b616e] hover:bg-[#faf9f5] hover:text-[#181a1f]"}`}>{l}</button>
             ))}
           </div>
           <Err msg={error} /><Ok msg={ok} />
           {tab === "login" ? (
             <div className="space-y-4">
-              {opt?.google !== false && <button onClick={loginGoogle} className="w-full flex items-center justify-center gap-3 px-4 py-3 rounded-xl border border-gray-300 hover:bg-gray-50 font-semibold text-gray-800">
+              {opt?.google !== false && <button onClick={loginGoogle} className="w-full flex items-center justify-center gap-3 px-4 py-3 rounded-md border border-gray-300 hover:bg-gray-50 font-semibold text-gray-800">
                 <svg className="w-5 h-5" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
                 Đăng nhập bằng Google</button>}
               <div className="flex items-center gap-3 text-xs text-gray-500"><span className="flex-1 h-px bg-gray-200" />hoặc tên đăng nhập<span className="flex-1 h-px bg-gray-200" /></div>
@@ -122,7 +125,7 @@ export function LoginPage({ go }: { go: (p: string) => void }) {
               </div>
               <div><span className={label}>Vai trò đề nghị (quản trị hệ thống sẽ xem xét)</span>
                 <div className="flex flex-wrap gap-2">{Object.entries(opt?.roles || {}).filter(([k]) => k !== "sysadmin").map(([k, l]) => (
-                  <label key={k} className="flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg border border-gray-200"><input type="checkbox" checked={r.requestedRoles.includes(k)} onChange={(e) => setR({ ...r, requestedRoles: e.target.checked ? [...r.requestedRoles, k] : r.requestedRoles.filter((x) => x !== k) })} />{l}</label>
+                  <label key={k} className="flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg border border-[#e5e2da]"><input type="checkbox" checked={r.requestedRoles.includes(k)} onChange={(e) => setR({ ...r, requestedRoles: e.target.checked ? [...r.requestedRoles, k] : r.requestedRoles.filter((x) => x !== k) })} />{l}</label>
                 ))}</div></div>
               {r.requestedRoles.includes("head") && <div><label className={label} htmlFor="rg-g">Tổ chuyên môn</label><select id="rg-g" className={field} value={r.group} onChange={(e) => setR({ ...r, group: e.target.value })}><option value="">Chọn tổ…</option>{opt?.groups.map((g) => <option key={g}>{g}</option>)}</select></div>}
               <button type="submit" disabled={busy || !r.name || !r.username || !r.password} className={`${btnPrimary} w-full`}>Gửi yêu cầu tài khoản</button>
@@ -134,11 +137,11 @@ export function LoginPage({ go }: { go: (p: string) => void }) {
             <h2 className="font-semibold text-gray-900 mb-1">Tài khoản thử nghiệm</h2>
             <p className="text-xs text-gray-600 mb-3">Đang bật chế độ thử nghiệm (TEST_ACCOUNTS=1). Mật khẩu chung: <code className="font-mono font-bold">{opt.testPassword}</code>. Tắt biến này trên máy chủ khi đưa vào sử dụng thật.</p>
             <ul className="space-y-2">{opt.testAccounts.map((t) => (
-              <li key={t.username}><button disabled={busy} onClick={() => doLogin(t.username, opt.testPassword || "")} className="w-full text-left px-3 py-2.5 rounded-xl bg-white border border-gray-200 hover:border-[#1a3670] text-sm">
-                <span className="font-mono font-semibold text-[#1a3670]">{t.username}</span><span className="block text-xs text-gray-500">{t.label}</span></button></li>
+              <li key={t.username}><button disabled={busy} onClick={() => doLogin(t.username, opt.testPassword || "")} className="w-full text-left px-3 py-2.5 rounded-md bg-white border border-[#e5e2da] hover:border-[#14264b] text-sm">
+                <span className="font-mono font-semibold text-[#14264b]">{t.username}</span><span className="block text-xs text-gray-500">{t.label}</span></button></li>
             ))}</ul>
-            {opt.demoAccounts && opt.demoAccounts.length > 0 && <details className="mt-3"><summary className="text-sm font-semibold text-[#1a3670] cursor-pointer">Giáo viên trong dữ liệu mẫu ({opt.demoAccounts.length})</summary>
-              <ul className="mt-2 space-y-1">{opt.demoAccounts.map((t) => <li key={t.username}><button disabled={busy} onClick={() => doLogin(t.username, opt.testPassword || "")} className="w-full text-left px-3 py-1.5 rounded-lg bg-white border border-gray-200 hover:border-[#1a3670] text-xs"><span className="font-mono font-semibold text-[#1a3670]">{t.username}</span> · {t.label}</button></li>)}</ul></details>}
+            {opt.demoAccounts && opt.demoAccounts.length > 0 && <details className="mt-3"><summary className="text-sm font-semibold text-[#14264b] cursor-pointer">Giáo viên trong dữ liệu mẫu ({opt.demoAccounts.length})</summary>
+              <ul className="mt-2 space-y-1">{opt.demoAccounts.map((t) => <li key={t.username}><button disabled={busy} onClick={() => doLogin(t.username, opt.testPassword || "")} className="w-full text-left px-3 py-1.5 rounded-lg bg-white border border-[#e5e2da] hover:border-[#14264b] text-xs"><span className="font-mono font-semibold text-[#14264b]">{t.username}</span> · {t.label}</button></li>)}</ul></details>}
           </aside>
         )}
       </div>
@@ -227,7 +230,7 @@ export function PrincipalPage({ go }: { go: (p: string) => void }) {
                   {d.losses.slice(0, 5).map((x) => (
                     <li key={x.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2">
                       <div className="min-w-0"><div className="font-medium text-gray-900 text-sm">{x.name} × {x.quantity}</div><div className="text-xs text-gray-500">{x.source === "audit" ? `Kiểm kê: ${x.auditTitle}` : `Phiếu mượn của ${x.teacherName}`}{x.verification ? ` · đã xác minh: ${x.verification.findings || x.verification.searchScope}` : " · chưa ghi xác minh"}</div></div>
-                      <div className="flex gap-2"><button onClick={() => setCDlg({ title: "Tìm thấy thiết bị", inputLabel: "Ghi chú (tìm thấy ở đâu…)", onConfirm: async (n) => { await rejectLoss(x.id, n); load() } })} className={`${btnGhost} min-h-[40px]`}>Tìm thấy</button><button onClick={() => setCDlg({ title: "Xác nhận mất thiết bị", inputLabel: "Ghi chú xác nhận mất (không bắt buộc)", danger: true, confirmText: "Xác nhận mất", onConfirm: async (n) => { await confirmLoss(x.id, n); load() } })} className="min-h-[40px] px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold">Xác nhận mất</button></div>
+                      <div className="flex gap-2"><button onClick={() => setCDlg({ title: "Tìm thấy thiết bị", inputLabel: "Ghi chú (tìm thấy ở đâu…)", onConfirm: async (n) => { await rejectLoss(x.id, n); load() } })} className={`${btnGhost} min-h-[40px]`}>Tìm thấy</button><button onClick={() => setCDlg({ title: "Xác nhận mất thiết bị", inputLabel: "Ghi chú xác nhận mất (không bắt buộc)", danger: true, confirmText: "Xác nhận mất", onConfirm: async (n) => { await confirmLoss(x.id, n); load() } })} className="min-h-[40px] px-3.5 py-2 rounded-md bg-red-600 hover:bg-red-700 text-white text-xs font-semibold">Xác nhận mất</button></div>
                     </li>
                   ))}
                 </ul>
@@ -394,8 +397,8 @@ export function HeadPage({ WeekGrid }: { WeekGrid: (p: { records: BorrowRecord[]
       {d && (
         <div className="space-y-4">
           <div className="flex flex-wrap gap-2">
-            <button onClick={() => setSubject("")} aria-pressed={!subject} className={`px-3 py-1.5 rounded-lg text-sm font-medium ${!subject ? "bg-[#1a3670] text-white" : "bg-gray-100 text-gray-700"}`}>Cả tổ</button>
-            {d.subjects.map((s) => <button key={s.id} onClick={() => setSubject(s.id)} aria-pressed={subject === s.id} className={`px-3 py-1.5 rounded-lg text-sm font-medium ${subject === s.id ? "bg-[#1a3670] text-white" : "bg-gray-100 text-gray-700"}`}>{s.name}</button>)}
+            <button onClick={() => setSubject("")} aria-pressed={!subject} className={`px-3 py-1.5 rounded-lg text-sm font-medium ${!subject ? "bg-[#14264b] text-white" : "bg-gray-100 text-gray-700"}`}>Cả tổ</button>
+            {d.subjects.map((s) => <button key={s.id} onClick={() => setSubject(s.id)} aria-pressed={subject === s.id} className={`px-3 py-1.5 rounded-lg text-sm font-medium ${subject === s.id ? "bg-[#14264b] text-white" : "bg-gray-100 text-gray-700"}`}>{s.name}</button>)}
           </div>
 
           <DashboardGrid className="!grid-cols-2 md:!grid-cols-2 xl:!grid-cols-12">
@@ -440,7 +443,7 @@ export function HeadPage({ WeekGrid }: { WeekGrid: (p: { records: BorrowRecord[]
                           <div className="text-xs"><strong className={mine.opinion === "Đồng ý" ? "text-green-700" : "text-red-700"}>{mine.opinion}</strong>{mine.note ? ` – ${mine.note}` : ""}</div>
                         ) : p.status === "Chờ duyệt" ? (
                           <div className="flex gap-2 pt-1">
-                            <button onClick={() => review(p.id, "Đồng ý")} className="min-h-[40px] flex-1 px-3 py-2 rounded-lg bg-[#1a3670] text-white text-xs font-semibold">Đồng ý</button>
+                            <button onClick={() => review(p.id, "Đồng ý")} className="min-h-[40px] flex-1 px-3 py-2 rounded-lg bg-[#14264b] text-white text-xs font-semibold">Đồng ý</button>
                             <button onClick={() => review(p.id, "Không đồng ý")} className="min-h-[40px] flex-1 px-3 py-2 rounded-lg bg-gray-100 text-gray-700 text-xs font-semibold">Không đồng ý</button>
                           </div>
                         ) : null}
@@ -449,7 +452,7 @@ export function HeadPage({ WeekGrid }: { WeekGrid: (p: { records: BorrowRecord[]
                   })}
                 </div>
                 <div className="hidden sm:block overflow-x-auto"><table className="w-full text-sm"><thead><tr className="bg-gray-50">{["Người đề xuất", "Thiết bị", "Dự kiến", "Trạng thái", "Ý kiến của tổ"].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
-                  <tbody className="divide-y divide-gray-50">{d.proposals.map((p) => <tr key={p.id}><td className="px-3 py-2">{p.userName}</td><td className="px-3 py-2">{p.items.map((i) => `${i.name} ×${i.quantity}`).join(", ")}</td><td className="px-3 py-2 whitespace-nowrap">{p.total.toLocaleString("vi-VN")} đ</td><td className="px-3 py-2 text-xs font-semibold">{p.status}</td><td className="px-3 py-2 text-xs">{(() => { const mine = (p.headReviews || []).find((x) => x.group === d.group); return mine ? <span><strong className={mine.opinion === "Đồng ý" ? "text-green-700" : "text-red-700"}>{mine.opinion}</strong>{mine.note ? ` – ${mine.note}` : ""}</span> : p.status === "Chờ duyệt" ? <span className="flex gap-1.5"><button onClick={() => review(p.id, "Đồng ý")} className="px-2 py-1 rounded-md bg-[#1a3670] text-white font-semibold">Đồng ý</button><button onClick={() => review(p.id, "Không đồng ý")} className="px-2 py-1 rounded-md bg-gray-100 font-semibold">Không đồng ý</button></span> : "—" })()}</td></tr>)}</tbody></table></div>
+                  <tbody className="divide-y divide-gray-50">{d.proposals.map((p) => <tr key={p.id}><td className="px-3 py-2">{p.userName}</td><td className="px-3 py-2">{p.items.map((i) => `${i.name} ×${i.quantity}`).join(", ")}</td><td className="px-3 py-2 whitespace-nowrap">{p.total.toLocaleString("vi-VN")} đ</td><td className="px-3 py-2 text-xs font-semibold">{p.status}</td><td className="px-3 py-2 text-xs">{(() => { const mine = (p.headReviews || []).find((x) => x.group === d.group); return mine ? <span><strong className={mine.opinion === "Đồng ý" ? "text-green-700" : "text-red-700"}>{mine.opinion}</strong>{mine.note ? ` – ${mine.note}` : ""}</span> : p.status === "Chờ duyệt" ? <span className="flex gap-1.5"><button onClick={() => review(p.id, "Đồng ý")} className="px-2 py-1 rounded-md bg-[#14264b] text-white font-semibold">Đồng ý</button><button onClick={() => review(p.id, "Không đồng ý")} className="px-2 py-1 rounded-md bg-gray-100 font-semibold">Không đồng ý</button></span> : "—" })()}</td></tr>)}</tbody></table></div>
               </>)}
             </Panel>
           </DashboardGrid>
@@ -482,14 +485,14 @@ export function UsersTab() {
   const others = d.users.filter((u) => u.status !== "pending" && (!q || fold(`${u.name} ${u.email} ${u.username || ""}`).includes(fold(q))))
   const roleBoxes = (val: string[], set: (r: string[]) => void, idp: string) => (
     <div className="flex flex-wrap gap-1.5">{Object.entries(d.roles).map(([k, l]) => (
-      <label key={k} className={`flex items-center gap-1 text-xs px-2 py-1 rounded-lg border ${val.includes(k) ? "border-[#1a3670] bg-[#1a3670]/5" : "border-gray-200"}`}><input type="checkbox" aria-label={`${l} ${idp}`} checked={val.includes(k)} onChange={(e) => set(e.target.checked ? [...val, k] : val.filter((x) => x !== k))} />{l}</label>
+      <label key={k} className={`flex items-center gap-1 text-xs px-2 py-1 rounded-lg border ${val.includes(k) ? "border-[#14264b] bg-[#14264b]/5" : "border-[#e5e2da]"}`}><input type="checkbox" aria-label={`${l} ${idp}`} checked={val.includes(k)} onChange={(e) => set(e.target.checked ? [...val, k] : val.filter((x) => x !== k))} />{l}</label>
     ))}</div>
   )
-  const groupSel = (val: string, set: (g: string) => void) => <select aria-label="Tổ chuyên môn" className="border border-gray-200 rounded-lg px-2 py-1.5 text-xs" value={val} onChange={(e) => set(e.target.value)}><option value="">— Tổ —</option>{d.groups.map((g) => <option key={g}>{g}</option>)}</select>
+  const groupSel = (val: string, set: (g: string) => void) => <select aria-label="Tổ chuyên môn" className="border border-[#e5e2da] rounded-lg px-2 py-1.5 text-xs" value={val} onChange={(e) => set(e.target.value)}><option value="">— Tổ —</option>{d.groups.map((g) => <option key={g}>{g}</option>)}</select>
   return (
     <div className="space-y-5">
       <Err msg={error} /><Ok msg={ok} />
-      {d.testAccounts && <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 text-sm text-amber-900">Đang bật <strong>tài khoản thử nghiệm</strong> (biến TEST_ACCOUNTS=1). Xóa biến này trên Render khi đưa vào sử dụng thật: các tài khoản thử nghiệm sẽ không đăng nhập được nữa.</div>}
+      {d.testAccounts && <div className="bg-amber-50 border border-amber-200 rounded-md px-4 py-3 text-sm text-amber-900">Đang bật <strong>tài khoản thử nghiệm</strong> (biến TEST_ACCOUNTS=1). Xóa biến này trên Render khi đưa vào sử dụng thật: các tài khoản thử nghiệm sẽ không đăng nhập được nữa.</div>}
       <section className={`${card} overflow-hidden`}>
         <div className="px-5 py-3.5 border-b border-gray-100"><h2 className="font-semibold text-gray-900">Yêu cầu chờ duyệt ({pending.length})</h2></div>
         {pending.length === 0 ? <p className="px-5 py-6 text-sm text-gray-500">Không có yêu cầu</p> : (
@@ -509,7 +512,7 @@ export function UsersTab() {
       <section className={`${card} overflow-hidden`}>
         <div className="px-5 py-3.5 border-b border-gray-100 flex flex-wrap gap-2 items-center justify-between">
           <h2 className="font-semibold text-gray-900">Người dùng ({others.length})</h2>
-          <div className="flex gap-2"><input type="search" name="user-search" autoComplete="off" data-lpignore="true" data-1p-ignore aria-label="Tìm người dùng" className="border border-gray-200 rounded-lg px-3 py-1.5 text-sm" placeholder="Tìm tên, email…" value={q} onChange={(e) => { setQ(e.target.value); setLimit(20) }} />
+          <div className="flex gap-2"><input type="search" name="user-search" autoComplete="off" data-lpignore="true" data-1p-ignore aria-label="Tìm người dùng" className="border border-[#e5e2da] rounded-lg px-3 py-1.5 text-sm" placeholder="Tìm tên, email…" value={q} onChange={(e) => { setQ(e.target.value); setLimit(20) }} />
             <button onClick={() => { setNu({ name: "", username: "", email: "", password: randomPassword(), roles: ["teacher"], group: "", test: false }); setNuUserEdited(false); setNuTried(false); setNuErr(""); setCreated(null) }} className={btnPrimary}>+ Tạo tài khoản</button></div>
         </div>
         {nu && (() => {
@@ -523,7 +526,7 @@ export function UsersTab() {
             catch (e) { setNuErr(e instanceof Error ? e.message : "Lỗi") }
           }
           return (
-          <div className="px-5 py-4 border-b border-gray-100 bg-[#F6F7F9] space-y-3" role="group" aria-label="Tạo tài khoản mới">
+          <div className="px-5 py-4 border-b border-gray-100 bg-[#f7f6f2] space-y-3" role="group" aria-label="Tạo tài khoản mới">
             <p className="text-sm text-gray-600">Dùng cho người <strong>không đăng nhập bằng Google</strong>. Ai có Gmail thì chỉ cần bảo họ bấm “Đăng nhập bằng Google”, rồi duyệt ở mục “Yêu cầu chờ duyệt” phía trên.</p>
             <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <div><label htmlFor="nu-name" className={label}>Họ và tên *</label>
@@ -531,7 +534,7 @@ export function UsersTab() {
               <div><label htmlFor="nu-user" className={label}>Tên đăng nhập *</label>
                 <input id="nu-user" className={field} placeholder="VD: maitt" autoComplete="off" value={nu.username} onChange={(e) => { setNuUserEdited(true); setNu({ ...nu, username: toUsername(e.target.value) }) }} />{hint("username", "Tự bỏ dấu, viết liền; chỉ chữ thường, số, dấu chấm")}</div>
               <div><label htmlFor="nu-pass" className={label}>Mật khẩu *</label>
-                <div className="flex gap-1.5"><input id="nu-pass" className={field} value={nu.password} autoComplete="new-password" onChange={(e) => setNu({ ...nu, password: e.target.value })} /><button type="button" onClick={() => setNu({ ...nu, password: randomPassword() })} className="px-2.5 rounded-xl bg-white border border-gray-200 text-xs font-semibold text-[#1a3670] whitespace-nowrap">Tạo ngẫu nhiên</button></div>{hint("password", "Tối thiểu 8 ký tự")}</div>
+                <div className="flex gap-1.5"><input id="nu-pass" className={field} value={nu.password} autoComplete="new-password" onChange={(e) => setNu({ ...nu, password: e.target.value })} /><button type="button" onClick={() => setNu({ ...nu, password: randomPassword() })} className="px-2.5 rounded-md bg-white border border-[#e5e2da] text-xs font-semibold text-[#14264b] whitespace-nowrap">Tạo ngẫu nhiên</button></div>{hint("password", "Tối thiểu 8 ký tự")}</div>
               <div><label htmlFor="nu-mail" className={label}>Email</label>
                 <input id="nu-mail" className={field} placeholder="Không bắt buộc" value={nu.email} onChange={(e) => setNu({ ...nu, email: e.target.value.trim() })} />{hint("email", "Để nhận email nhắc hạn trả")}</div>
             </div>
@@ -539,7 +542,7 @@ export function UsersTab() {
               <div className="flex flex-wrap items-center gap-2">{roleBoxes(nu.roles, (roles) => setNu({ ...nu, roles }), "tài khoản mới")}{nu.roles.includes("head") && groupSel(nu.group, (group) => setNu({ ...nu, group }))}
                 <label className="text-xs flex items-center gap-1"><input type="checkbox" checked={nu.test} onChange={(e) => setNu({ ...nu, test: e.target.checked })} />Tài khoản thử nghiệm</label></div>
               {(errs.roles || errs.group) && nuTried && <p className="text-xs mt-1 text-red-600">{errs.roles || errs.group}</p>}</div>
-            {(nuErr || (nuTried && firstErr)) && <div role="alert" className="bg-red-50 border border-red-200 text-red-700 rounded-xl px-4 py-2.5 text-sm">{nuErr || `Chưa tạo được: ${firstErr}`}</div>}
+            {(nuErr || (nuTried && firstErr)) && <div role="alert" className="bg-red-50 border border-red-200 text-red-700 rounded-md px-4 py-2.5 text-sm">{nuErr || `Chưa tạo được: ${firstErr}`}</div>}
             <div className="flex gap-2 justify-end"><button onClick={() => { setNu(null); setNuErr(""); setNuTried(false) }} className={btnGhost}>Hủy</button><button onClick={submit} className={btnPrimary}>Tạo tài khoản</button></div>
           </div>)
         })()}
@@ -566,9 +569,9 @@ export function UsersTab() {
               <div>{roleBoxes(u.roles, (roles) => act(() => updateUser(u.id, { roles }), "Đã cập nhật vai trò"), `${u.name} di động`)}</div>
               {u.roles.includes("head") && <div>{groupSel(u.group || "", (group) => act(() => updateUser(u.id, { group }), "Đã cập nhật tổ"))}</div>}
               <div className="flex flex-wrap gap-2 pt-1">
-                {u.authType === "password" && <button onClick={() => setUDlg({ title: `Đặt lại mật khẩu cho ${u.name}`, inputLabel: "Mật khẩu mới (≥ 8 ký tự)", inputType: "password", minLength: 8, required: true, onConfirm: (p) => act(() => resetUserPassword(u.id, p), "Đã đặt lại mật khẩu") })} className="min-h-[40px] px-3 rounded-lg border border-gray-200 text-xs font-semibold text-[#1a3670]">Đặt lại mật khẩu</button>}
-                {u.avatar && <button onClick={() => act(async () => { const r = await fetch(`/api/users/${encodeURIComponent(u.id)}/avatar`, { method: "DELETE" }); if (!r.ok) throw new Error("Lỗi xóa ảnh") }, "Đã xóa ảnh đại diện")} className="min-h-[40px] px-3 rounded-lg border border-gray-200 text-xs font-semibold text-gray-600">Xóa ảnh</button>}
-                <button onClick={() => act(() => updateUser(u.id, { status: u.status === "active" ? "locked" : "active" }), u.status === "active" ? "Đã khóa tài khoản" : "Đã mở khóa")} className="min-h-[40px] px-3 rounded-lg border border-gray-200 text-xs font-semibold text-gray-700">{u.status === "active" ? "Khóa" : "Mở khóa"}</button>
+                {u.authType === "password" && <button onClick={() => setUDlg({ title: `Đặt lại mật khẩu cho ${u.name}`, inputLabel: "Mật khẩu mới (≥ 8 ký tự)", inputType: "password", minLength: 8, required: true, onConfirm: (p) => act(() => resetUserPassword(u.id, p), "Đã đặt lại mật khẩu") })} className="min-h-[40px] px-3 rounded-lg border border-[#e5e2da] text-xs font-semibold text-[#14264b]">Đặt lại mật khẩu</button>}
+                {u.avatar && <button onClick={() => act(async () => { const r = await fetch(`/api/users/${encodeURIComponent(u.id)}/avatar`, { method: "DELETE" }); if (!r.ok) throw new Error("Lỗi xóa ảnh") }, "Đã xóa ảnh đại diện")} className="min-h-[40px] px-3 rounded-lg border border-[#e5e2da] text-xs font-semibold text-gray-600">Xóa ảnh</button>}
+                <button onClick={() => act(() => updateUser(u.id, { status: u.status === "active" ? "locked" : "active" }), u.status === "active" ? "Đã khóa tài khoản" : "Đã mở khóa")} className="min-h-[40px] px-3 rounded-lg border border-[#e5e2da] text-xs font-semibold text-gray-700">{u.status === "active" ? "Khóa" : "Mở khóa"}</button>
               </div>
             </div>
           ))}
@@ -583,7 +586,7 @@ export function UsersTab() {
               <td className="px-3 py-2.5">{u.roles.includes("head") ? groupSel(u.group || "", (group) => act(() => updateUser(u.id, { group }), "Đã cập nhật tổ")) : <span className="text-xs text-gray-300">—</span>}</td>
 
               <td className="px-3 py-2.5 whitespace-nowrap"><div className="flex flex-col items-start gap-1"><span className={`px-2 py-0.5 rounded-full text-xs font-bold ${u.status === "active" ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700"}`}>{u.status === "active" ? "Hoạt động" : "Đã khóa"}</span>
-                {u.authType === "password" && <button onClick={() => setUDlg({ title: `Đặt lại mật khẩu cho ${u.name}`, inputLabel: "Mật khẩu mới (≥ 8 ký tự)", inputType: "password", minLength: 8, required: true, onConfirm: (p) => act(() => resetUserPassword(u.id, p), "Đã đặt lại mật khẩu") })} className="text-xs font-semibold text-[#1a3670] hover:underline">Đặt lại mật khẩu</button>}
+                {u.authType === "password" && <button onClick={() => setUDlg({ title: `Đặt lại mật khẩu cho ${u.name}`, inputLabel: "Mật khẩu mới (≥ 8 ký tự)", inputType: "password", minLength: 8, required: true, onConfirm: (p) => act(() => resetUserPassword(u.id, p), "Đã đặt lại mật khẩu") })} className="text-xs font-semibold text-[#14264b] hover:underline">Đặt lại mật khẩu</button>}
                 {u.avatar && <button onClick={() => act(async () => { const r = await fetch(`/api/users/${encodeURIComponent(u.id)}/avatar`, { method: "DELETE" }); if (!r.ok) throw new Error("Lỗi xóa ảnh") }, "Đã xóa ảnh đại diện")} className="text-xs font-semibold text-gray-500 hover:text-red-600">Xóa ảnh</button>}
                 <button onClick={() => act(() => updateUser(u.id, { status: u.status === "active" ? "locked" : "active" }), u.status === "active" ? "Đã khóa tài khoản" : "Đã mở khóa")} className="text-xs font-semibold text-gray-500 hover:text-red-600">{u.status === "active" ? "Khóa" : "Mở khóa"}</button>
               </div></td>
@@ -592,7 +595,7 @@ export function UsersTab() {
         </table></div>
         {others.length > limit && (
           <div className="px-5 py-3 border-t border-gray-100 text-center">
-            <button onClick={() => setLimit((n) => n + 20)} className="px-4 py-2 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-xs font-semibold text-[#1a3670]">
+            <button onClick={() => setLimit((n) => n + 20)} className="px-4 py-2 rounded-md border border-[#e5e2da] bg-white hover:bg-gray-50 text-xs font-semibold text-[#14264b]">
               Xem thêm {Math.min(20, others.length - limit)} người (còn {others.length - limit})
             </button>
           </div>

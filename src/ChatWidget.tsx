@@ -75,7 +75,7 @@ function DraftCard({
   }
   return (
     <div className="mt-2 rounded-md border border-slate-200 bg-slate-50 p-3">
-      <p className="text-xs font-semibold text-[#1a3670] mb-2">Bản nháp phiếu mượn</p>
+      <p className="text-xs font-semibold text-[#14264b] mb-2">Bản nháp phiếu mượn</p>
       <dl className="grid grid-cols-[5.5rem_1fr] gap-x-2 gap-y-1 text-xs">
         {rows.map(([k, v]) => (
           <div key={k} className="contents">
@@ -99,7 +99,7 @@ function DraftCard({
               <button
                 onClick={onFill}
                 disabled={msg.draftState === "sending"}
-                className={`flex-1 rounded-lg px-3 py-2 text-xs font-semibold disabled:opacity-60 ${complete ? "border border-[#1a3670] text-[#1a3670] hover:bg-white" : "bg-[#1a3670] text-white hover:bg-[#15295a]"}`}
+                className={`flex-1 rounded-lg px-3 py-2 text-xs font-semibold disabled:opacity-60 ${complete ? "border border-[#14264b] text-[#14264b] hover:bg-white" : "bg-[#14264b] text-white hover:bg-[#1d3566]"}`}
                 title="Đưa thông tin vào form đăng ký để kiểm tra và sửa trước khi gửi"
               >
                 Điền vào form
@@ -109,7 +109,7 @@ function DraftCard({
               <button
                 onClick={onSend}
                 disabled={msg.draftState === "sending"}
-                className="flex-1 rounded-lg bg-[#1a3670] px-3 py-2 text-xs font-semibold text-white hover:bg-[#15295a] disabled:opacity-60"
+                className="flex-1 rounded-lg bg-[#14264b] px-3 py-2 text-xs font-semibold text-white hover:bg-[#1d3566] disabled:opacity-60"
               >
                 {msg.draftState === "sending" ? "Đang gửi..." : "Gửi yêu cầu"}
               </button>
@@ -224,7 +224,7 @@ export default function ChatWidget({
         onClick={() => setOpen((o) => !o)}
         aria-label={open ? "Đóng trợ lý thiết bị" : "Mở trợ lý thiết bị"}
         aria-expanded={open}
-        className="fixed bottom-4 right-4 sm:bottom-5 sm:right-5 z-50 flex items-center gap-2 h-10 px-3.5 rounded-md border border-[#1a3670] bg-[#1a3670] text-white text-sm font-medium shadow-sm hover:bg-[#132954]"
+        className="fixed bottom-4 right-4 sm:bottom-5 sm:right-5 z-50 flex items-center gap-2 h-10 px-3.5 rounded-md border border-[#14264b] bg-[#14264b] text-white text-sm font-medium shadow-sm hover:bg-[#132954]"
       >
         {open ? (
           <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
@@ -255,7 +255,7 @@ export default function ChatWidget({
             <div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
               <p className="text-sm font-semibold text-slate-900">Đăng nhập để dùng Trợ lý AI</p>
               <p className="mt-1 mb-4 text-xs text-slate-500">Cần xác thực tài khoản giáo viên để kiểm tra tồn kho và soạn phiếu mượn đúng tên.</p>
-              <button onClick={login} className="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 hover:border-[#1a3670] hover:text-[#1a3670]">
+              <button onClick={login} className="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 hover:border-[#14264b] hover:text-[#14264b]">
                 Đăng nhập tài khoản
               </button>
             </div>
@@ -267,7 +267,7 @@ export default function ChatWidget({
                     <p className="mb-2 text-xs text-slate-500">Câu hỏi mẫu:</p>
                     <div className="flex flex-col gap-1.5">
                       {SUGGESTIONS.map((s) => (
-                        <button key={s} onClick={() => submit(s)} className="rounded-md border border-slate-200 px-3 py-2 text-left text-xs text-slate-700 hover:border-[#1a3670] hover:text-[#1a3670] hover:bg-slate-50">
+                        <button key={s} onClick={() => submit(s)} className="rounded-md border border-slate-200 px-3 py-2 text-left text-xs text-slate-700 hover:border-[#14264b] hover:text-[#14264b] hover:bg-slate-50">
                           {s}
                         </button>
                       ))}
@@ -277,7 +277,7 @@ export default function ChatWidget({
 
                 {messages.map((m) => (
                   <div key={m.id} className={m.role === "user" ? "flex justify-end" : "flex justify-start"}>
-                    <div className={m.role === "user" ? "max-w-[85%] rounded-lg bg-[#1a3670] px-3 py-2 text-sm text-white" : "max-w-[92%] rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm text-slate-800"}>
+                    <div className={m.role === "user" ? "max-w-[85%] rounded-lg bg-[#14264b] px-3 py-2 text-sm text-white" : "max-w-[92%] rounded-lg border border-slate-200 bg-[#faf9f5] px-3 py-2 text-sm text-slate-800"}>
                       <p className="whitespace-pre-wrap break-words"><Rich text={m.content} /></p>
                       {m.draft && (
                         <DraftCard
@@ -325,13 +325,13 @@ export default function ChatWidget({
                     }}
                     placeholder="Hỏi thiết bị theo bài dạy, tồn kho, nội quy..."
                     aria-label="Tin nhắn"
-                    className="min-h-[2.5rem] flex-1 resize-none rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-[#1a3670] focus:outline-none"
+                    className="min-h-[2.5rem] flex-1 resize-none rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-[#14264b] focus:outline-none"
                   />
                   <button
                     type="submit"
                     disabled={loading || !input.trim()}
                     aria-label="Gửi tin nhắn"
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-[#1a3670] text-white hover:bg-[#132954] disabled:opacity-40"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-[#14264b] text-white hover:bg-[#132954] disabled:opacity-40"
                   >
                     <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19V5m0 0l-6 6m6-6l6 6" /></svg>
                   </button>

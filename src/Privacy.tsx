@@ -13,17 +13,17 @@ import { useAuth } from "./AuthContext"
 import { ChangePassword } from "./Roles"
 import { exportExcel } from "./Operations"
 
-const card = "bg-white rounded-lg border border-gray-200/80"
-const field = "w-full border border-gray-200 rounded-xl px-3.5 py-2.5 text-[15px] focus:outline-none focus:ring-2 focus:ring-[#1a3670]/50 focus:border-[#1a3670] bg-white"
+const card = "bg-white rounded-lg border border-[#e5e2da]"
+const field = "w-full border border-[#e5e2da] rounded-md px-3.5 py-2.5 text-[15px] focus:outline-none focus:ring-2 focus:ring-[#14264b]/50 focus:border-[#14264b] bg-white"
 const label = "block text-sm font-semibold text-gray-700 mb-1.5"
-const btnPrimary = "px-4 py-2.5 rounded-xl bg-[#1a3670] hover:bg-[#132d5e] text-white text-sm font-semibold disabled:opacity-50"
-const btnGhost = "px-4 py-2.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-semibold disabled:opacity-50"
-const th = "relative px-3 py-2.5 text-left text-[13px] font-semibold text-gray-600 bg-gray-50/70 whitespace-nowrap"
+const btnPrimary = "px-4 py-2.5 rounded-md bg-[#14264b] hover:bg-[#1d3566] text-white text-sm font-semibold disabled:opacity-50"
+const btnGhost = "px-4 py-2.5 rounded-md bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-semibold disabled:opacity-50"
+const th = "relative px-3 py-2.5 text-left text-[13px] font-semibold text-gray-600 bg-[#faf9f5] whitespace-nowrap"
 const vnTime = (iso?: string | null) => (iso ? new Date(iso).toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" }) : "")
-const Err = ({ msg }: { msg: string }) => (msg ? <div role="alert" className="bg-red-50 border border-red-200 text-red-700 rounded-xl px-4 py-3 text-sm mb-3">{msg}</div> : null)
-const Ok = ({ msg }: { msg: string }) => (msg ? <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl px-4 py-3 text-sm mb-3">{msg}</div> : null)
+const Err = ({ msg }: { msg: string }) => (msg ? <div role="alert" className="bg-red-50 border border-red-200 text-red-700 rounded-md px-4 py-3 text-sm mb-3">{msg}</div> : null)
+const Ok = ({ msg }: { msg: string }) => (msg ? <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-md px-4 py-3 text-sm mb-3">{msg}</div> : null)
 const Main = ({ children, narrow }: { children: React.ReactNode; narrow?: boolean }) => <main className="pt-20 lg:pt-8 pb-24 px-4 lg:px-8"><div className={narrow ? "max-w-2xl mx-auto" : "max-w-6xl mx-auto"}>{children}</div></main>
-const Head = ({ kicker, title }: { kicker: string; title: string }) => <div className="mb-6 bg-white rounded-lg border border-gray-200/80 px-5 sm:px-6 py-4 sm:py-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]"><div className="text-xs font-semibold text-[#1a3670]/80 mb-1">{kicker}</div><h1 className="text-2xl sm:text-[28px] font-bold text-[#1F2937] tracking-tight">{title}</h1></div>
+const Head = ({ kicker, title }: { kicker: string; title: string }) => <div className="mb-6 bg-white rounded-lg border border-[#e5e2da] px-5 sm:px-6 py-4 sm:py-5"><div className="text-xs font-semibold text-[#14264b]/80 mb-1">{kicker}</div><h1 className="text-2xl sm:text-[28px] font-bold text-[#181a1f] tracking-tight">{title}</h1></div>
 const useMeta = () => { const [m, setM] = useState<PrivacyMeta | null>(null); useEffect(() => { fetchPrivacyMeta().then(setM).catch(() => {}) }, []); return m }
 
 // ===================================================================
@@ -90,7 +90,7 @@ export function ConsentGate() {
       <div role="dialog" aria-modal="true" aria-labelledby="consent-title" className="bg-white rounded-lg shadow-2xl w-full max-w-xl max-h-[90vh] overflow-y-auto p-6">
         <h2 id="consent-title" className="text-xl font-bold text-gray-900 mb-2">Đồng ý xử lý dữ liệu cá nhân</h2>
         <p className="text-[15px] text-gray-700">Để dùng website, nhà trường cần bạn đồng ý cho việc xử lý dữ liệu cá nhân (họ tên, email, phiếu mượn – trả, nhật ký thao tác) nhằm quản lý thiết bị, thư viện và lập sổ sách. Dữ liệu lưu trên máy chủ thuê ngoài (Render, Supabase) và dịch vụ Google; bạn có thể xem, tải, yêu cầu sửa hoặc xóa ở trang “Hồ sơ của tôi”.</p>
-        <button onClick={() => setOpen(!open)} className="mt-2 text-sm font-semibold text-[#1a3670] hover:underline">{open ? "Thu gọn" : "Đọc toàn văn thông báo"}</button>
+        <button onClick={() => setOpen(!open)} className="mt-2 text-sm font-semibold text-[#14264b] hover:underline">{open ? "Thu gọn" : "Đọc toàn văn thông báo"}</button>
         {open && <div className="mt-3 border-t border-gray-100 pt-3"><NoticeBody retention={meta.guestRetentionDays} /></div>}
         <Err msg={error} />
         <div className="flex flex-wrap justify-end gap-2 mt-4">
@@ -180,13 +180,13 @@ export function ProfilePage({ go }: { go: (p: string) => void }) {
           <section className={`${card} p-5`}>
             <h2 className="font-semibold text-gray-900 mb-3">Hoạt động</h2>
             <div className="grid grid-cols-2 gap-3 text-center">
-              {([["Phiếu đã đăng ký", p.stats.records], ["Đang mượn", p.stats.borrowing], ["Chờ duyệt", p.stats.pending], ["Đề xuất mua sắm", p.stats.proposals]] as const).map(([l, v]) => <div key={l} className="rounded-xl bg-[#F6F7F9] py-3"><div className="text-2xl font-bold">{v}</div><div className="text-xs text-gray-500">{l}</div></div>)}
+              {([["Phiếu đã đăng ký", p.stats.records], ["Đang mượn", p.stats.borrowing], ["Chờ duyệt", p.stats.pending], ["Đề xuất mua sắm", p.stats.proposals]] as const).map(([l, v]) => <div key={l} className="rounded-md bg-[#f7f6f2] py-3"><div className="text-2xl font-bold">{v}</div><div className="text-xs text-gray-500">{l}</div></div>)}
             </div>
-            <button onClick={() => go("mine")} className="mt-3 text-sm font-semibold text-[#1a3670] hover:underline">Xem phiếu của tôi →</button>
+            <button onClick={() => go("mine")} className="mt-3 text-sm font-semibold text-[#14264b] hover:underline">Xem phiếu của tôi →</button>
           </section>
           <section className={`${card} p-5`}>
             <h2 className="font-semibold text-gray-900 mb-2">Quyền riêng tư</h2>
-            <p className="text-sm text-gray-600">{p.consent ? `Bạn đã đồng ý thông báo xử lý dữ liệu phiên bản ${p.consent.version} lúc ${vnTime(p.consent.at)}.` : "Chưa ghi nhận đồng ý."} <button onClick={() => go("bao-mat")} className="font-semibold text-[#1a3670] hover:underline">Đọc thông báo</button></p>
+            <p className="text-sm text-gray-600">{p.consent ? `Bạn đã đồng ý thông báo xử lý dữ liệu phiên bản ${p.consent.version} lúc ${vnTime(p.consent.at)}.` : "Chưa ghi nhận đồng ý."} <button onClick={() => go("bao-mat")} className="font-semibold text-[#14264b] hover:underline">Đọc thông báo</button></p>
             <button onClick={download} className={`${btnGhost} mt-3 w-full`}>Tải toàn bộ dữ liệu của tôi</button>
           </section>
         </aside>
@@ -231,9 +231,9 @@ function GuestForm({ meta, onSubmit, submitLabel }: { meta: PrivacyMeta; onSubmi
         <div><label className={label} htmlFor="g-place">Nơi đến</label><input id="g-place" className={field} value={g.place} placeholder="VD: Thư viện, phòng KHTN" onChange={(e) => setG({ ...g, place: e.target.value })} /></div>
         <div><label className={label} htmlFor="g-phone">Số điện thoại (không bắt buộc)</label><input id="g-phone" inputMode="tel" className={field} value={g.phone} onChange={(e) => setG({ ...g, phone: e.target.value })} /></div>
       </div>
-      <label className="flex items-start gap-2 text-sm text-gray-700 bg-[#F6F7F9] rounded-xl p-3">
+      <label className="flex items-start gap-2 text-sm text-gray-700 bg-[#f7f6f2] rounded-md p-3">
         <input type="checkbox" className="mt-1" checked={g.consent} onChange={(e) => setG({ ...g, consent: e.target.checked })} />
-        <span>Tôi đồng ý để Trường THCS Lê Độ ghi các thông tin trên vào sổ khách nhằm bảo đảm an ninh trường học. Thông tin được tự động ẩn danh sau {meta.guestRetentionDays} ngày; tôi có thể đề nghị xóa sớm với nhân viên nhà trường. <a href="#bao-mat" className="font-semibold text-[#1a3670] underline">Thông báo xử lý dữ liệu</a></span>
+        <span>Tôi đồng ý để Trường THCS Lê Độ ghi các thông tin trên vào sổ khách nhằm bảo đảm an ninh trường học. Thông tin được tự động ẩn danh sau {meta.guestRetentionDays} ngày; tôi có thể đề nghị xóa sớm với nhân viên nhà trường. <a href="#bao-mat" className="font-semibold text-[#14264b] underline">Thông báo xử lý dữ liệu</a></span>
       </label>
       <button type="submit" disabled={busy || !g.name || !g.kind || !g.purpose || !g.consent} className={`${btnPrimary} w-full py-3`}>{submitLabel}</button>
     </form>
@@ -260,7 +260,7 @@ function SlipCard({ s }: { s: { code: string; name: string; checkInAt: string; c
   return (
     <section className={`${card} p-6 text-center`}>
       <div className="text-sm text-gray-500">Mã phiếu</div>
-      <div className="font-mono text-4xl font-bold text-[#1a3670] my-2">{s.code}</div>
+      <div className="font-mono text-4xl font-bold text-[#14264b] my-2">{s.code}</div>
       <div className="text-lg font-semibold">{s.name}</div>
       <div className="text-sm text-gray-600 mt-1">{s.purpose}{s.place ? ` · ${s.place}` : ""}</div>
       <div className="text-sm text-gray-600">Vào lúc {vnTime(s.checkInAt)}{s.checkOutAt ? ` · ra lúc ${vnTime(s.checkOutAt)}` : ""}</div>
@@ -306,8 +306,8 @@ export function GuestsTab() {
         {([["Lượt khách", d.guests.length], ["Đang ở trong trường", inside], ["Đã ra về", d.guests.length - inside]] as const).map(([l, v]) => <div key={l} className={`${card} px-4 py-3`}><div className="text-2xl font-bold">{v}</div><div className="text-xs text-gray-500">{l}</div></div>)}
       </div>
       <div className={`${card} p-4 flex flex-wrap gap-2 items-end`}>
-        <div><label className="block text-xs font-semibold text-gray-600 mb-1">Từ ngày</label><input type="date" className="border border-gray-200 rounded-lg px-3 py-2 text-sm" value={range.from} onChange={(e) => setRange({ ...range, from: e.target.value })} /></div>
-        <div><label className="block text-xs font-semibold text-gray-600 mb-1">Đến ngày</label><input type="date" className="border border-gray-200 rounded-lg px-3 py-2 text-sm" value={range.to} onChange={(e) => setRange({ ...range, to: e.target.value })} /></div>
+        <div><label className="block text-xs font-semibold text-gray-600 mb-1">Từ ngày</label><input type="date" className="border border-[#e5e2da] rounded-lg px-3 py-2 text-sm" value={range.from} onChange={(e) => setRange({ ...range, from: e.target.value })} /></div>
+        <div><label className="block text-xs font-semibold text-gray-600 mb-1">Đến ngày</label><input type="date" className="border border-[#e5e2da] rounded-lg px-3 py-2 text-sm" value={range.to} onChange={(e) => setRange({ ...range, to: e.target.value })} /></div>
         <div className="flex gap-2 ml-auto">
           <button onClick={printPoster} className={btnGhost}>In mã QR đăng ký khách</button>
           <button onClick={() => exportExcel("So-khach-vang-lai.xlsx", [{ name: "Sổ khách", rows: d.guests.map((g) => ({ "Mã": g.code, "Họ tên": g.name, "Đối tượng": g.kind, "Đơn vị": g.org, "SĐT": g.phone, "Mục đích": g.purpose, "Nơi đến": g.place, "Vào": vnTime(g.checkInAt), "Ra": vnTime(g.checkOutAt), "Người ghi": g.createdBy })) }])} className={btnGhost}>Xuất Excel</button>
@@ -325,7 +325,7 @@ export function GuestsTab() {
                 <td className="px-3 py-2"><div className="font-medium">{g.name}</div><div className="text-xs text-gray-500">{[g.kind, g.org, g.phone].filter(Boolean).join(" · ")}</div></td>
                 <td className="px-3 py-2 text-xs">{g.purpose}{g.place ? ` · ${g.place}` : ""}</td>
                 <td className="px-3 py-2 text-xs whitespace-nowrap">{vnTime(g.checkInAt)}</td>
-                <td className="px-3 py-2 text-xs whitespace-nowrap">{g.checkOutAt ? vnTime(g.checkOutAt) : <button onClick={() => act(() => checkoutGuest(g.id), `${g.code} đã ra về`)} className="px-2.5 py-1 rounded-lg bg-[#1a3670] text-white text-xs font-semibold">Ra về</button>}</td>
+                <td className="px-3 py-2 text-xs whitespace-nowrap">{g.checkOutAt ? vnTime(g.checkOutAt) : <button onClick={() => act(() => checkoutGuest(g.id), `${g.code} đã ra về`)} className="px-2.5 py-1 rounded-lg bg-[#14264b] text-white text-xs font-semibold">Ra về</button>}</td>
                 <td className="px-3 py-2 text-right">{!g.anonymized && <button onClick={() => setDlg({
                   title: "Ẩn danh thông tin khách",
                   message: `Xóa thông tin cá nhân của ${g.name}? (giữ lại số liệu thống kê)`,

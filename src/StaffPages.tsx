@@ -5,38 +5,38 @@ import { ConfirmDialog, type ConfirmDialogState } from "./ConfirmDialog"
 import { fetchStaffOverview, fetchLibraryOverview, fetchAdminOverview, fetchLoginLog, fetchUsers, fetchBackups, downloadBackup, fetchRecords, resolveIssue, updateRecordStatus, type StaffOverview, type LibraryOverview, type AdminOverview, type StaffRecord, type LoginEntry, type AppUser, type BackupEntry, type BorrowRecord } from "@/api"
 import { DashboardGrid, StatCard, Panel, PendingSummary, MiniBars } from "@/Dashboard"
 
-const card = "bg-white rounded-lg border border-gray-200/80"
-const btnPrimary = "px-3.5 py-2 rounded-lg bg-[#1a3670] hover:bg-[#132d5e] text-white text-xs font-semibold"
-const btnGhost = "px-3.5 py-2 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-semibold"
+const card = "bg-white rounded-lg border border-[#e5e2da]"
+const btnPrimary = "px-3.5 py-2 rounded-md bg-[#14264b] hover:bg-[#1d3566] text-white text-xs font-medium"
+const btnGhost = "px-3.5 py-2 rounded-md border border-[#d6d2c8] bg-white hover:bg-[#faf9f5] text-[#181a1f] text-xs font-medium"
 const vnTime = (s: string | null | undefined) => (s ? new Date(s).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric" }) : "")
 const vnDay = (iso: string) => { const [y, m, d] = (iso || "").split("-"); return d ? `${d}/${m}/${y}` : iso }
 
 const Shell = ({ kicker, title, wide = false, children }: { kicker: string; title: string; wide?: boolean; children: ReactNode }) => (
-  <main className="pt-20 lg:pt-8 pb-24 px-4 lg:px-8"><div className={wide ? "max-w-[1600px] mx-auto" : "max-w-[1440px] mx-auto"}>
-    <div className="mb-6 bg-white rounded-lg border border-gray-200/80 px-5 sm:px-6 py-4 sm:py-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
-      <div className="text-xs font-semibold text-[#1a3670]/80 mb-1">{kicker}</div>
-      <h1 className="text-2xl sm:text-[28px] font-bold text-[#1F2937] tracking-tight">{title}</h1>
+  <main className="pt-18 lg:pt-7 pb-20 px-4 lg:px-8"><div className={wide ? "max-w-[1440px] mx-auto" : "max-w-[1380px] mx-auto"}>
+    <div className="mb-6 pb-4 border-b border-[#e5e2da] flex flex-wrap items-baseline gap-x-3 gap-y-1">
+      <h1 className="text-2xl font-bold text-[#181a1f] tracking-tight">{title}</h1>
+      <span className="text-xs text-[#5b616e]">{kicker}</span>
     </div>
     {children}
   </div></main>
 )
 const Stats = ({ items }: { items: [string, number | string, string?][] }) => (
-  <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">{items.map(([l, v, c]) => <div key={l} className={`${card} px-4 py-3`}><div className={`text-2xl font-bold tabular-nums ${c || ""}`}>{v}</div><div className="text-xs text-gray-500">{l}</div></div>)}</div>
+  <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">{items.map(([l, v, c]) => <div key={l} className={`${card} px-4 py-3`}><div className={`text-2xl font-bold tabular-nums ${c || ""}`}>{v}</div><div className="text-xs text-[#5b616e]">{l}</div></div>)}</div>
 )
 const Box = ({ title, n, children, empty = "Không có việc chờ", tone = "amber" }: { title: string; n: number; children?: ReactNode; empty?: string; tone?: "amber" | "red" }) => (
   <section className={`${card} overflow-hidden`}>
-    <div className="px-5 py-3.5 border-b border-gray-100 flex items-center justify-between"><h2 className="font-semibold text-gray-900">{title}</h2>
-      <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${n ? (tone === "red" ? "bg-red-100 text-red-800" : "bg-amber-100 text-amber-800") : "bg-gray-100 text-gray-500"}`}>{n}</span></div>
-    {n === 0 ? <p className="px-5 py-5 text-sm text-gray-500">{empty}</p> : <ul className="divide-y divide-gray-50">{children}</ul>}
+    <div className="px-5 py-3 bg-[#faf9f5] border-b border-[#e5e2da] flex items-center justify-between"><h2 className="text-sm font-semibold text-[#181a1f]">{title}</h2>
+      <span className={`px-2 py-0.5 rounded border text-xs font-semibold tabular-nums ${n ? (tone === "red" ? "bg-rose-50 text-rose-700 border-rose-200" : "bg-amber-50 text-amber-800 border-amber-200") : "bg-white text-[#5b616e] border-[#e5e2da]"}`}>{n}</span></div>
+    {n === 0 ? <p className="px-5 py-5 text-sm text-[#5b616e]">{empty}</p> : <ul className="divide-y divide-[#efede6]">{children}</ul>}
   </section>
 )
 const Row = ({ main, sub, children }: { main: ReactNode; sub?: ReactNode; children?: ReactNode }) => (
-  <li className="px-5 py-3 flex flex-wrap items-center justify-between gap-2 text-sm"><div className="min-w-0"><div className="font-medium text-gray-900">{main}</div>{sub && <div className="text-xs text-gray-500">{sub}</div>}</div>{children && <div className="flex gap-2">{children}</div>}</li>
+  <li className="px-5 py-3 flex flex-wrap items-center justify-between gap-2 text-sm"><div className="min-w-0"><div className="font-medium text-[#181a1f]">{main}</div>{sub && <div className="text-xs text-[#5b616e]">{sub}</div>}</div>{children && <div className="flex gap-2">{children}</div>}</li>
 )
 const Shortcuts = ({ items, go }: { items: [string, string][]; go: (p: string) => void }) => (
-  <section className="mt-5"><h2 className="font-semibold text-gray-900 mb-2 text-sm">Đi nhanh tới</h2><div className="flex flex-wrap gap-2">{items.map(([l, p]) => <button key={p} onClick={() => go(p)} className={btnGhost}>{l}</button>)}</div></section>
+  <section className="mt-5"><h2 className="font-semibold text-[#181a1f] mb-2 text-sm">Đi nhanh tới</h2><div className="flex flex-wrap gap-2">{items.map(([l, p]) => <button key={p} onClick={() => go(p)} className={btnGhost}>{l}</button>)}</div></section>
 )
-const Err = ({ msg }: { msg: string }) => (msg ? <div role="alert" className="mb-4 rounded-xl bg-red-50 border border-red-200 text-red-700 px-4 py-3 text-sm">{msg}</div> : null)
+const Err = ({ msg }: { msg: string }) => (msg ? <div role="alert" className="mb-4 rounded-md bg-rose-50 border border-rose-200 text-rose-700 px-4 py-2.5 text-sm">{msg}</div> : null)
 const slotOf = (r: StaffRecord) => (r.periods?.length ? r.periods.join(", ") : r.period || "")
 
 // ===================================================================
@@ -347,7 +347,7 @@ export function SysadminPage({ go }: { go: (p: string) => void }) {
       {d && (
         <div className="space-y-4">
           {d.demoActive && (
-            <div role="status" className="rounded-xl bg-amber-50 border border-amber-300 text-amber-900 px-4 py-2.5 text-sm">
+            <div role="status" className="rounded-md bg-amber-50 border border-amber-300 text-amber-900 px-4 py-2.5 text-sm">
               Đang bật dữ liệu mẫu. <button onClick={() => go("admin/he-thong")} className="font-semibold underline">Quản lý dữ liệu mẫu</button>
             </div>
           )}
@@ -382,7 +382,7 @@ export function SysadminPage({ go }: { go: (p: string) => void }) {
                       <span className="text-gray-600 font-semibold">{r.count}</span>
                     </div>
                     <div className="h-1.5 rounded-full bg-gray-100 overflow-hidden">
-                      <div className="h-full rounded-full bg-[#1a3670]" style={{ width: `${r.pct}%` }} />
+                      <div className="h-full rounded-full bg-[#14264b]" style={{ width: `${r.pct}%` }} />
                     </div>
                   </li>
                 ))}
@@ -447,10 +447,10 @@ export function SysadminPage({ go }: { go: (p: string) => void }) {
                 </button>
               </div>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
-                <div className="rounded-xl bg-gray-50 p-3"><span className="text-gray-500 block">Lưu trữ</span><strong className="text-gray-900 inline-flex items-center gap-1"><svg aria-hidden="true" className="w-3.5 h-3.5 text-emerald-600 shrink-0" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M16.704 4.153a.75.75 0 01.143 1.052l-8 10.5a.75.75 0 01-1.127.075l-4.5-4.5a.75.75 0 011.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 011.05-.143z" clipRule="evenodd" /></svg>{d.storage}</strong></div>
-                <div className="rounded-xl bg-gray-50 p-3"><span className="text-gray-500 block">Sao lưu mã hóa</span><strong className="text-gray-900 inline-flex items-center gap-1">{d.backupEncrypted ? <><svg aria-hidden="true" className="w-3.5 h-3.5 text-emerald-600 shrink-0" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M16.704 4.153a.75.75 0 01.143 1.052l-8 10.5a.75.75 0 01-1.127.075l-4.5-4.5a.75.75 0 011.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 011.05-.143z" clipRule="evenodd" /></svg>Có</> : "Chưa (BACKUP_KEY)"}</strong></div>
-                <div className="rounded-xl bg-gray-50 p-3"><span className="text-gray-500 block">Máy chủ đã chạy</span><strong className="text-gray-900 inline-flex items-center gap-1"><svg aria-hidden="true" className="w-3.5 h-3.5 text-emerald-600 shrink-0" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M16.704 4.153a.75.75 0 01.143 1.052l-8 10.5a.75.75 0 01-1.127.075l-4.5-4.5a.75.75 0 011.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 011.05-.143z" clipRule="evenodd" /></svg>{d.uptimeMinutes} phút</strong></div>
-                <div className="rounded-xl bg-gray-50 p-3"><span className="text-gray-500 block">Tài khoản</span><strong className="text-gray-900">{d.users.active} hoạt động · {d.users.locked} khóa · {d.users.pending} chờ duyệt</strong></div>
+                <div className="rounded-md bg-gray-50 p-3"><span className="text-gray-500 block">Lưu trữ</span><strong className="text-gray-900 inline-flex items-center gap-1"><svg aria-hidden="true" className="w-3.5 h-3.5 text-emerald-600 shrink-0" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M16.704 4.153a.75.75 0 01.143 1.052l-8 10.5a.75.75 0 01-1.127.075l-4.5-4.5a.75.75 0 011.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 011.05-.143z" clipRule="evenodd" /></svg>{d.storage}</strong></div>
+                <div className="rounded-md bg-gray-50 p-3"><span className="text-gray-500 block">Sao lưu mã hóa</span><strong className="text-gray-900 inline-flex items-center gap-1">{d.backupEncrypted ? <><svg aria-hidden="true" className="w-3.5 h-3.5 text-emerald-600 shrink-0" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M16.704 4.153a.75.75 0 01.143 1.052l-8 10.5a.75.75 0 01-1.127.075l-4.5-4.5a.75.75 0 011.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 011.05-.143z" clipRule="evenodd" /></svg>Có</> : "Chưa (BACKUP_KEY)"}</strong></div>
+                <div className="rounded-md bg-gray-50 p-3"><span className="text-gray-500 block">Máy chủ đã chạy</span><strong className="text-gray-900 inline-flex items-center gap-1"><svg aria-hidden="true" className="w-3.5 h-3.5 text-emerald-600 shrink-0" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M16.704 4.153a.75.75 0 01.143 1.052l-8 10.5a.75.75 0 01-1.127.075l-4.5-4.5a.75.75 0 011.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 011.05-.143z" clipRule="evenodd" /></svg>{d.uptimeMinutes} phút</strong></div>
+                <div className="rounded-md bg-gray-50 p-3"><span className="text-gray-500 block">Tài khoản</span><strong className="text-gray-900">{d.users.active} hoạt động · {d.users.locked} khóa · {d.users.pending} chờ duyệt</strong></div>
               </div>
               {backups.length > 0 && (
                 <div>

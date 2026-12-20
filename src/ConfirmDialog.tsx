@@ -72,7 +72,7 @@ export function ConfirmDialog({ state, onClose }: { state: ConfirmDialogState | 
     }
   }
 
-  const inputCls = "w-full border border-slate-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-[#1a3670] focus:ring-1 focus:ring-[#1a3670]"
+  const inputCls = "w-full border border-slate-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-[#14264b] focus:ring-1 focus:ring-[#14264b]"
 
   return (
     <div
@@ -121,7 +121,7 @@ export function ConfirmDialog({ state, onClose }: { state: ConfirmDialogState | 
             </button>
           )}
           {state.altText && state.onAlt && (
-            <button type="button" disabled={busy} onClick={runAlt} className="min-h-[38px] px-3.5 py-2 rounded-md border border-[#1a3670] text-sm font-semibold text-[#1a3670] hover:bg-[#1a3670]/5">
+            <button type="button" disabled={busy} onClick={runAlt} className="min-h-[38px] px-3.5 py-2 rounded-md border border-[#14264b] text-sm font-semibold text-[#14264b] hover:bg-[#14264b]/5">
               {state.altText}
             </button>
           )}
@@ -130,7 +130,7 @@ export function ConfirmDialog({ state, onClose }: { state: ConfirmDialogState | 
             type="button"
             disabled={busy}
             onClick={submit}
-            className={`min-h-[38px] px-3.5 py-2 rounded-md text-white text-sm font-semibold disabled:opacity-50 ${state.danger ? "bg-rose-600 hover:bg-rose-700" : "bg-[#1a3670] hover:bg-[#142a57]"}`}
+            className={`min-h-[38px] px-3.5 py-2 rounded-md text-white text-sm font-semibold disabled:opacity-50 ${state.danger ? "bg-rose-600 hover:bg-rose-700" : "bg-[#14264b] hover:bg-[#1d3566]"}`}
           >
             {busy ? "Đang xử lý…" : state.infoOnly ? "Đóng" : (state.confirmText || "Xác nhận")}
           </button>
