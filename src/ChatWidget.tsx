@@ -158,7 +158,11 @@ export default function ChatWidget({
   useEffect(() => { if (open && user) inputRef.current?.focus() }, [open, user])
   useEffect(() => { saveMessages(userKey, messages) }, [userKey, messages])
   useEffect(() => {
-    const onOpen = () => setOpen(true)
+    const onOpen = (e: Event) => {
+      setOpen(true)
+      const prompt = (e as CustomEvent<string>).detail
+      if (typeof prompt === "string" && prompt.trim()) setInput(prompt.trim())
+    }
     window.addEventListener("open-chat-widget", onOpen)
     return () => window.removeEventListener("open-chat-widget", onOpen)
   }, [])

@@ -39,8 +39,8 @@ export function StatCard({
   const isLoading = loading || value === undefined || value === null
   const interactive = Boolean(href || onClick)
   const cls = interactive
-    ? "group block w-full text-left bg-white rounded-lg border border-slate-200 p-4 hover:border-[#1a3670]/50 hover:bg-slate-50/50 transition-colors"
-    : "block w-full text-left bg-white rounded-lg border border-slate-200 p-4"
+    ? "group block w-full text-left bg-white rounded-lg border border-[#e5e2da] p-4 hover:border-[#14264b]/45 hover:bg-[#faf9f5] transition-colors"
+    : "block w-full text-left bg-white rounded-lg border border-[#e5e2da] p-4"
   const inner = (
     <div className="flex items-start justify-between gap-3">
       <div className="min-w-0">
@@ -95,12 +95,12 @@ export function Panel({
 }) {
   const hasChildren = Array.isArray(children) ? children.length > 0 : Boolean(children)
   return (
-    <section className={`bg-white rounded-lg border border-slate-200 overflow-hidden flex flex-col ${className}`}>
-      <div className="px-4 py-2.5 bg-slate-50/70 border-b border-slate-200 flex items-center justify-between gap-2">
+    <section className={`bg-white rounded-lg border border-[#e5e2da] overflow-hidden flex flex-col ${className}`}>
+      <div className="px-4 py-2.5 bg-[#faf9f5] border-b border-[#e5e2da] flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
-          <h2 className="font-semibold text-slate-900 text-sm truncate">{title}</h2>
+          <h2 className="font-semibold text-[#181a1f] text-sm truncate">{title}</h2>
           {typeof count === "number" && (
-            <span className="px-1.5 py-0.5 rounded border border-slate-200 bg-white text-xs font-semibold tabular-nums text-slate-700">{count}</span>
+            <span className="px-1.5 py-0.5 rounded border border-[#e5e2da] bg-white text-xs font-semibold tabular-nums text-[#5b616e]">{count}</span>
           )}
         </div>
         {(href || onMore) && (
