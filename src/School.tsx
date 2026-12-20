@@ -12,13 +12,13 @@ import type { Subject } from "./Inventory"
 
 const money = (n: number) => `${(n || 0).toLocaleString("vi-VN")} đ`
 const th = "text-left text-xs font-semibold text-gray-500 uppercase tracking-wider px-2 py-2.5"
-const field = "w-full border border-[#e5e2da] rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#14264b]/50 focus:border-[#14264b] bg-white"
+const field = "w-full border border-[#e5e2da] rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#14264b]/50 focus:border-[#14264b] bg-white"
 const label = "block text-xs font-semibold text-gray-600 mb-1"
 const btnPrimary = "px-4 py-2 rounded-lg bg-[#14264b] hover:bg-[#1d3566] text-white text-sm font-semibold disabled:opacity-50"
 const btnGhost = "px-4 py-2 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-semibold disabled:opacity-50"
 const card = "bg-white rounded-lg shadow-sm border border-gray-100"
 const fmt = (iso?: string) => (iso ? new Date(iso).toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" }) : "")
-const Err = ({ msg }: { msg: string }) => (msg ? <div role="alert" className="bg-red-50 border border-red-200 text-red-700 rounded-lg px-3 py-2 text-sm mb-3">{msg}</div> : null)
+const Err = ({ msg }: { msg: string }) => (msg ? <div role="alert" className="bg-red-50 border border-red-200 text-red-700 rounded-lg px-4 py-3 text-sm mb-3">{msg}</div> : null)
 
 // ===================================================================
 // PHÒNG BỘ MÔN (danh mục)
@@ -214,7 +214,7 @@ export function ProposalsTab({ subjects = [] }: { subjects?: Subject[] }) {
   const shown = d.proposals.filter((p) => !filter || p.status === filter)
   const total = shown.reduce((a, p) => a + p.total, 0)
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       <Err msg={error} />
       <div className="flex flex-wrap gap-2 items-center">
         {["Chờ duyệt", "Đã duyệt", "Đã mua", "Từ chối", ""].map((s) => (
@@ -248,11 +248,11 @@ export function ProposalsTab({ subjects = [] }: { subjects?: Subject[] }) {
                 <button type="button" onClick={() => setSugOpen(false)} aria-label="Đóng" className="min-w-[36px] min-h-[36px] rounded-lg hover:bg-gray-100 text-gray-500">✕</button>
               </div>
               <div className="px-5 py-3 border-b border-gray-100 flex flex-wrap gap-2 items-center bg-gray-50">
-                <select aria-label="Lọc theo nguồn" className="border border-[#e5e2da] rounded-lg px-2.5 py-1.5 text-sm bg-white" value={sugSrc} onChange={(e) => setSugSrc(e.target.value)}>
+                <select aria-label="Lọc theo nguồn" className="border border-[#e5e2da] rounded-lg px-3.5 py-2.5 text-sm bg-white" value={sugSrc} onChange={(e) => setSugSrc(e.target.value)}>
                   <option value="">Mọi nguồn</option>
                   {["TT38 thiếu", "TT38 chưa có", "Hỏng chưa sửa", "Kiểm kê thiếu"].map((s) => <option key={s} value={s}>{s}</option>)}
                 </select>
-                <select aria-label="Lọc theo môn" className="border border-[#e5e2da] rounded-lg px-2.5 py-1.5 text-sm bg-white" value={sugSubj} onChange={(e) => setSugSubj(e.target.value)}>
+                <select aria-label="Lọc theo môn" className="border border-[#e5e2da] rounded-lg px-3.5 py-2.5 text-sm bg-white" value={sugSubj} onChange={(e) => setSugSubj(e.target.value)}>
                   <option value="">Mọi môn</option>
                   {subjOpts.map((k) => <option key={k} value={k}>{k.startsWith("mon:") ? k.slice(4) : (subjects.find((s) => s.id === k.slice(3))?.name || k.slice(3))}</option>)}
                 </select>

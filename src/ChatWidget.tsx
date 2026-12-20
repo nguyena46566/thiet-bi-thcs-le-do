@@ -99,7 +99,7 @@ function DraftCard({
               <button
                 onClick={onFill}
                 disabled={msg.draftState === "sending"}
-                className={`flex-1 rounded-lg px-3 py-2 text-xs font-semibold disabled:opacity-60 ${complete ? "border border-[#14264b] text-[#14264b] hover:bg-white" : "bg-[#14264b] text-white hover:bg-[#1d3566]"}`}
+                className={`flex-1 rounded-lg px-4 py-3 text-xs font-semibold disabled:opacity-60 ${complete ? "border border-[#14264b] text-[#14264b] hover:bg-white" : "bg-[#14264b] text-white hover:bg-[#1d3566]"}`}
                 title="Đưa thông tin vào form đăng ký để kiểm tra và sửa trước khi gửi"
               >
                 Điền vào form
@@ -109,7 +109,7 @@ function DraftCard({
               <button
                 onClick={onSend}
                 disabled={msg.draftState === "sending"}
-                className="flex-1 rounded-lg bg-[#14264b] px-3 py-2 text-xs font-semibold text-white hover:bg-[#1d3566] disabled:opacity-60"
+                className="flex-1 rounded-lg bg-[#14264b] px-4 py-3 text-xs font-semibold text-white hover:bg-[#1d3566] disabled:opacity-60"
               >
                 {msg.draftState === "sending" ? "Đang gửi..." : "Gửi yêu cầu"}
               </button>
@@ -117,7 +117,7 @@ function DraftCard({
             <button
               onClick={onDismiss}
               disabled={msg.draftState === "sending"}
-              className="rounded-lg border border-gray-300 px-3 py-2 text-xs font-medium text-gray-600 hover:bg-white disabled:opacity-60"
+              className="rounded-lg border border-gray-300 px-4 py-3 text-xs font-medium text-gray-600 hover:bg-white disabled:opacity-60"
             >
               Bỏ
             </button>
@@ -267,7 +267,7 @@ export default function ChatWidget({
                     <p className="mb-2 text-xs text-slate-500">Câu hỏi mẫu:</p>
                     <div className="flex flex-col gap-1.5">
                       {SUGGESTIONS.map((s) => (
-                        <button key={s} onClick={() => submit(s)} className="rounded-md border border-slate-200 px-3 py-2 text-left text-xs text-slate-700 hover:border-[#14264b] hover:text-[#14264b] hover:bg-slate-50">
+                        <button key={s} onClick={() => submit(s)} className="rounded-md border border-slate-200 px-4 py-3 text-left text-sm text-slate-700 hover:border-[#14264b] hover:text-[#14264b] hover:bg-slate-50">
                           {s}
                         </button>
                       ))}
@@ -277,7 +277,7 @@ export default function ChatWidget({
 
                 {messages.map((m) => (
                   <div key={m.id} className={m.role === "user" ? "flex justify-end" : "flex justify-start"}>
-                    <div className={m.role === "user" ? "max-w-[85%] rounded-lg bg-[#14264b] px-3 py-2 text-sm text-white" : "max-w-[92%] rounded-lg border border-slate-200 bg-[#faf9f5] px-3 py-2 text-sm text-slate-800"}>
+                    <div className={m.role === "user" ? "max-w-[85%] rounded-lg bg-[#14264b] px-4 py-3 text-sm text-white" : "max-w-[92%] rounded-lg border border-slate-200 bg-[#faf9f5] px-4 py-3 text-sm text-slate-800"}>
                       <p className="whitespace-pre-wrap break-words"><Rich text={m.content} /></p>
                       {m.draft && (
                         <DraftCard
@@ -293,14 +293,14 @@ export default function ChatWidget({
 
                 {loading && (
                   <div className="flex justify-start" aria-label="Trợ lý đang soạn câu trả lời">
-                    <div className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-500">
+                    <div className="rounded-md border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-500">
                       Đang tra cứu dữ liệu kho…
                     </div>
                   </div>
                 )}
 
                 {error && (
-                  <div role="alert" className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+                  <div role="alert" className="rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-700">
                     {error}{" "}
                     <button onClick={() => run(messages)} disabled={loading} className="font-semibold underline">Thử lại</button>
                   </div>
@@ -325,7 +325,7 @@ export default function ChatWidget({
                     }}
                     placeholder="Hỏi thiết bị theo bài dạy, tồn kho, nội quy..."
                     aria-label="Tin nhắn"
-                    className="min-h-[2.5rem] flex-1 resize-none rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-[#14264b] focus:outline-none"
+                    className="min-h-[2.5rem] flex-1 resize-none rounded-md border border-slate-300 px-4 py-3 text-sm focus:border-[#14264b] focus:outline-none"
                   />
                   <button
                     type="submit"

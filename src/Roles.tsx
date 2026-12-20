@@ -14,21 +14,21 @@ import { printDoc } from "./Operations"
 import { DashboardGrid, StatCard, Panel, PendingSummary } from "@/Dashboard"
 
 const card = "bg-white rounded-lg border border-[#e5e2da]"
-const field = "w-full border border-[#d6d2c8] rounded-md px-3 py-2 text-sm focus:outline-none focus:border-[#14264b] focus:ring-1 focus:ring-[#14264b] bg-white"
-const label = "block text-xs font-semibold text-[#5b616e] mb-1"
+const field = "w-full border border-[#d6d2c8] rounded-md px-4 py-3 text-sm focus:outline-none focus:border-[#14264b] focus:ring-1 focus:ring-[#14264b] bg-white"
+const label = "block text-sm font-medium text-[#555b66] mb-1.5"
 const btnPrimary = "px-4 py-2 rounded-md bg-[#14264b] hover:bg-[#1d3566] text-white text-sm font-medium disabled:opacity-50"
 const btnGhost = "px-3.5 py-2 rounded-md border border-[#d6d2c8] bg-white hover:bg-[#faf9f5] text-[#181a1f] text-sm font-medium disabled:opacity-50"
-const th = "relative px-3 py-2.5 text-left text-xs font-semibold text-[#5b616e] bg-[#faf9f5] whitespace-nowrap"
+const th = "relative px-4 py-3 text-left text-sm font-semibold text-[#555b66] bg-[#faf9f5] whitespace-nowrap"
 const Err = ({ msg }: { msg: string }) => (msg ? <div role="alert" className="bg-rose-50 border border-rose-200 text-rose-700 rounded-md px-4 py-2.5 text-sm mb-3">{msg}</div> : null)
 const Ok = ({ msg }: { msg: string }) => (msg ? <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-md px-4 py-2.5 text-sm mb-3">{msg}</div> : null)
 const vnTime = (iso?: string) => (iso ? new Date(iso).toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" }) : "")
-const ROLE_CLS: Record<string, string> = { librarian: "bg-cyan-50 text-cyan-800 border border-cyan-200", sysadmin: "bg-violet-50 text-violet-800 border border-violet-200", equipment: "bg-blue-50 text-blue-800 border border-blue-200", principal: "bg-amber-50 text-amber-800 border border-amber-200", head: "bg-emerald-50 text-emerald-800 border border-emerald-200", teacher: "bg-[#faf9f5] text-[#5b616e] border border-[#e5e2da]" }
+const ROLE_CLS: Record<string, string> = { librarian: "bg-cyan-50 text-cyan-800 border border-cyan-200", sysadmin: "bg-violet-50 text-violet-800 border border-violet-200", equipment: "bg-blue-50 text-blue-800 border border-blue-200", principal: "bg-amber-50 text-amber-800 border border-amber-200", head: "bg-emerald-50 text-emerald-800 border border-emerald-200", teacher: "bg-[#faf9f5] text-[#555b66] border border-[#e5e2da]" }
 const Main = ({ children }: { children: React.ReactNode }) => <main className="pt-18 lg:pt-7 pb-20 px-4 lg:px-8"><div className="max-w-[1380px] mx-auto">{children}</div></main>
 const Head = ({ kicker, title, right }: { kicker: string; title: string; right?: React.ReactNode }) => (
   <div className="mb-6 pb-4 border-b border-[#e5e2da] flex flex-wrap items-baseline justify-between gap-3">
     <div className="min-w-0 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-      <h1 className="text-2xl font-bold text-[#181a1f] tracking-tight">{title}</h1>
-      <span className="text-xs text-[#5b616e]">{kicker}</span>
+      <h1 className="text-[26px] font-bold text-[#181a1f] tracking-tight">{title}</h1>
+      <span className="text-xs text-[#555b66]">{kicker}</span>
     </div>
     {right}
   </div>
@@ -88,20 +88,20 @@ export function LoginPage({ go }: { go: (p: string) => void }) {
       <header className="mb-6 pb-5 border-b border-[#e5e2da] flex flex-wrap items-center gap-4">
         <img src={logoImg} alt="Logo Trường THCS Lê Độ" className="h-12 w-12 rounded-md border border-[#e5e2da] bg-white object-cover" />
         <div className="min-w-0">
-          <h1 className="text-2xl font-bold text-[#181a1f] tracking-tight">Đăng nhập hệ thống thiết bị dạy học</h1>
-          <p className="text-sm text-[#5b616e] mt-0.5">Trường THCS Lê Độ · Đăng ký mượn thiết bị theo tiết, tra cứu tồn kho 12 môn và hỏi Trợ lý AI.</p>
+          <h1 className="text-[26px] font-bold text-[#181a1f] tracking-tight">Đăng nhập hệ thống thiết bị dạy học</h1>
+          <p className="text-sm text-[#555b66] mt-0.5">Trường THCS Lê Độ · Đăng ký mượn thiết bị theo tiết, tra cứu tồn kho 12 môn và hỏi Trợ lý AI.</p>
         </div>
       </header>
       <div className="grid lg:grid-cols-5 gap-6 items-start">
         <section className={`min-w-0 lg:col-span-3 ${card} p-6`}>
           <div className="flex gap-1.5 mb-5 border-b border-[#e5e2da] pb-3" role="tablist">
             {([["login", "Đăng nhập"], ["register", "Đăng ký tài khoản"]] as const).map(([k, l]) => (
-              <button key={k} role="tab" aria-selected={tab === k} onClick={() => { setTab(k); setError("") }} className={`px-3.5 py-1.5 rounded-md text-sm font-medium ${tab === k ? "bg-[#14264b] text-white" : "text-[#5b616e] hover:bg-[#faf9f5] hover:text-[#181a1f]"}`}>{l}</button>
+              <button key={k} role="tab" aria-selected={tab === k} onClick={() => { setTab(k); setError("") }} className={`px-3.5 py-1.5 rounded-md text-sm font-medium ${tab === k ? "bg-[#14264b] text-white" : "text-[#555b66] hover:bg-[#faf9f5] hover:text-[#181a1f]"}`}>{l}</button>
             ))}
           </div>
           <Err msg={error} /><Ok msg={ok} />
           {tab === "login" ? (
-            <div className="space-y-4">
+            <div className="space-y-6">
               {opt?.google !== false && <button onClick={loginGoogle} className="w-full flex items-center justify-center gap-3 px-4 py-3 rounded-md border border-gray-300 hover:bg-gray-50 font-semibold text-gray-800">
                 <svg className="w-5 h-5" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
                 Đăng nhập bằng Google</button>}
@@ -215,7 +215,7 @@ export function PrincipalPage({ go }: { go: (p: string) => void }) {
         </DashboardGrid>
       )}
       {d && (
-        <div className="space-y-4">
+        <div className="space-y-6">
           <DashboardGrid className="!grid-cols-2 md:!grid-cols-2 xl:!grid-cols-12">
             <div className="xl:col-span-3"><StatCard label="Lượt mượn tháng này" value={d.stats.monthRecords} tone="neutral" onClick={() => go("admin/bao-cao")} /></div>
             <div className="xl:col-span-3"><StatCard label="Đang cho mượn" value={d.stats.borrowing} tone="neutral" onClick={() => go("admin/muon-tra")} /></div>
@@ -395,7 +395,7 @@ export function HeadPage({ WeekGrid }: { WeekGrid: (p: { records: BorrowRecord[]
         </DashboardGrid>
       )}
       {d && (
-        <div className="space-y-4">
+        <div className="space-y-6">
           <div className="flex flex-wrap gap-2">
             <button onClick={() => setSubject("")} aria-pressed={!subject} className={`px-3 py-1.5 rounded-lg text-sm font-medium ${!subject ? "bg-[#14264b] text-white" : "bg-gray-100 text-gray-700"}`}>Cả tổ</button>
             {d.subjects.map((s) => <button key={s.id} onClick={() => setSubject(s.id)} aria-pressed={subject === s.id} className={`px-3 py-1.5 rounded-lg text-sm font-medium ${subject === s.id ? "bg-[#14264b] text-white" : "bg-gray-100 text-gray-700"}`}>{s.name}</button>)}
@@ -415,7 +415,7 @@ export function HeadPage({ WeekGrid }: { WeekGrid: (p: { records: BorrowRecord[]
               <Panel title="Sử dụng thiết bị theo giáo viên" count={byTeacher.length} emptyText="Chưa có lượt mượn">
                 {byTeacher.length > 0 && (
                   <table className="w-full text-sm"><thead><tr className="bg-gray-50">{["Giáo viên", "Lượt mượn", "Tiết thực hành"].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
-                    <tbody className="divide-y divide-gray-50">{byTeacher.slice(0, 5).map(([n, x]) => <tr key={n}><td className="px-3 py-2">{n}</td><td className="px-3 py-2 font-semibold">{x.n}</td><td className="px-3 py-2">{x.practice}</td></tr>)}</tbody></table>
+                    <tbody className="divide-y divide-gray-50">{byTeacher.slice(0, 5).map(([n, x]) => <tr key={n}><td className="px-3 py-2">{n}</td><td className="px-4 py-3 font-semibold">{x.n}</td><td className="px-3 py-2">{x.practice}</td></tr>)}</tbody></table>
                 )}
               </Panel>
             </div>
@@ -443,8 +443,8 @@ export function HeadPage({ WeekGrid }: { WeekGrid: (p: { records: BorrowRecord[]
                           <div className="text-xs"><strong className={mine.opinion === "Đồng ý" ? "text-green-700" : "text-red-700"}>{mine.opinion}</strong>{mine.note ? ` – ${mine.note}` : ""}</div>
                         ) : p.status === "Chờ duyệt" ? (
                           <div className="flex gap-2 pt-1">
-                            <button onClick={() => review(p.id, "Đồng ý")} className="min-h-[40px] flex-1 px-3 py-2 rounded-lg bg-[#14264b] text-white text-xs font-semibold">Đồng ý</button>
-                            <button onClick={() => review(p.id, "Không đồng ý")} className="min-h-[40px] flex-1 px-3 py-2 rounded-lg bg-gray-100 text-gray-700 text-xs font-semibold">Không đồng ý</button>
+                            <button onClick={() => review(p.id, "Đồng ý")} className="min-h-[40px] flex-1 px-4 py-3 rounded-lg bg-[#14264b] text-white text-xs font-semibold">Đồng ý</button>
+                            <button onClick={() => review(p.id, "Không đồng ý")} className="min-h-[40px] flex-1 px-4 py-3 rounded-lg bg-gray-100 text-gray-700 text-xs font-semibold">Không đồng ý</button>
                           </div>
                         ) : null}
                       </div>
@@ -452,7 +452,7 @@ export function HeadPage({ WeekGrid }: { WeekGrid: (p: { records: BorrowRecord[]
                   })}
                 </div>
                 <div className="hidden sm:block overflow-x-auto"><table className="w-full text-sm"><thead><tr className="bg-gray-50">{["Người đề xuất", "Thiết bị", "Dự kiến", "Trạng thái", "Ý kiến của tổ"].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
-                  <tbody className="divide-y divide-gray-50">{d.proposals.map((p) => <tr key={p.id}><td className="px-3 py-2">{p.userName}</td><td className="px-3 py-2">{p.items.map((i) => `${i.name} ×${i.quantity}`).join(", ")}</td><td className="px-3 py-2 whitespace-nowrap">{p.total.toLocaleString("vi-VN")} đ</td><td className="px-3 py-2 text-xs font-semibold">{p.status}</td><td className="px-3 py-2 text-xs">{(() => { const mine = (p.headReviews || []).find((x) => x.group === d.group); return mine ? <span><strong className={mine.opinion === "Đồng ý" ? "text-green-700" : "text-red-700"}>{mine.opinion}</strong>{mine.note ? ` – ${mine.note}` : ""}</span> : p.status === "Chờ duyệt" ? <span className="flex gap-1.5"><button onClick={() => review(p.id, "Đồng ý")} className="px-2 py-1 rounded-md bg-[#14264b] text-white font-semibold">Đồng ý</button><button onClick={() => review(p.id, "Không đồng ý")} className="px-2 py-1 rounded-md bg-gray-100 font-semibold">Không đồng ý</button></span> : "—" })()}</td></tr>)}</tbody></table></div>
+                  <tbody className="divide-y divide-gray-50">{d.proposals.map((p) => <tr key={p.id}><td className="px-3 py-2">{p.userName}</td><td className="px-3 py-2">{p.items.map((i) => `${i.name} ×${i.quantity}`).join(", ")}</td><td className="px-4 py-3 whitespace-nowrap">{p.total.toLocaleString("vi-VN")} đ</td><td className="px-4 py-3 text-xs font-semibold">{p.status}</td><td className="px-4 py-3 text-xs">{(() => { const mine = (p.headReviews || []).find((x) => x.group === d.group); return mine ? <span><strong className={mine.opinion === "Đồng ý" ? "text-green-700" : "text-red-700"}>{mine.opinion}</strong>{mine.note ? ` – ${mine.note}` : ""}</span> : p.status === "Chờ duyệt" ? <span className="flex gap-1.5"><button onClick={() => review(p.id, "Đồng ý")} className="px-2 py-1 rounded-md bg-[#14264b] text-white font-semibold">Đồng ý</button><button onClick={() => review(p.id, "Không đồng ý")} className="px-2 py-1 rounded-md bg-gray-100 font-semibold">Không đồng ý</button></span> : "—" })()}</td></tr>)}</tbody></table></div>
               </>)}
             </Panel>
           </DashboardGrid>
@@ -488,7 +488,7 @@ export function UsersTab() {
       <label key={k} className={`flex items-center gap-1 text-xs px-2 py-1 rounded-lg border ${val.includes(k) ? "border-[#14264b] bg-[#14264b]/5" : "border-[#e5e2da]"}`}><input type="checkbox" aria-label={`${l} ${idp}`} checked={val.includes(k)} onChange={(e) => set(e.target.checked ? [...val, k] : val.filter((x) => x !== k))} />{l}</label>
     ))}</div>
   )
-  const groupSel = (val: string, set: (g: string) => void) => <select aria-label="Tổ chuyên môn" className="border border-[#e5e2da] rounded-lg px-2 py-1.5 text-xs" value={val} onChange={(e) => set(e.target.value)}><option value="">— Tổ —</option>{d.groups.map((g) => <option key={g}>{g}</option>)}</select>
+  const groupSel = (val: string, set: (g: string) => void) => <select aria-label="Tổ chuyên môn" className="border border-[#e5e2da] rounded-lg px-3.5 py-2.5 text-xs" value={val} onChange={(e) => set(e.target.value)}><option value="">— Tổ —</option>{d.groups.map((g) => <option key={g}>{g}</option>)}</select>
   return (
     <div className="space-y-5">
       <Err msg={error} /><Ok msg={ok} />

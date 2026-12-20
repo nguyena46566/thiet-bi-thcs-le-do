@@ -6,32 +6,32 @@ import { fetchStaffOverview, fetchLibraryOverview, fetchAdminOverview, fetchLogi
 import { DashboardGrid, StatCard, Panel, PendingSummary, MiniBars } from "@/Dashboard"
 
 const card = "bg-white rounded-lg border border-[#e5e2da]"
-const btnPrimary = "px-3.5 py-2 rounded-md bg-[#14264b] hover:bg-[#1d3566] text-white text-xs font-medium"
-const btnGhost = "px-3.5 py-2 rounded-md border border-[#d6d2c8] bg-white hover:bg-[#faf9f5] text-[#181a1f] text-xs font-medium"
+const btnPrimary = "px-4 py-2.5 rounded-md bg-[#14264b] hover:bg-[#1d3566] text-white text-sm font-medium"
+const btnGhost = "px-4 py-2.5 rounded-md border border-[#d6d2c8] bg-white hover:bg-[#faf9f5] text-[#181a1f] text-sm font-medium"
 const vnTime = (s: string | null | undefined) => (s ? new Date(s).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric" }) : "")
 const vnDay = (iso: string) => { const [y, m, d] = (iso || "").split("-"); return d ? `${d}/${m}/${y}` : iso }
 
 const Shell = ({ kicker, title, wide = false, children }: { kicker: string; title: string; wide?: boolean; children: ReactNode }) => (
   <main className="pt-18 lg:pt-7 pb-20 px-4 lg:px-8"><div className={wide ? "max-w-[1440px] mx-auto" : "max-w-[1380px] mx-auto"}>
     <div className="mb-6 pb-4 border-b border-[#e5e2da] flex flex-wrap items-baseline gap-x-3 gap-y-1">
-      <h1 className="text-2xl font-bold text-[#181a1f] tracking-tight">{title}</h1>
-      <span className="text-xs text-[#5b616e]">{kicker}</span>
+      <h1 className="text-[26px] font-bold text-[#181a1f] tracking-tight">{title}</h1>
+      <span className="text-xs text-[#555b66]">{kicker}</span>
     </div>
     {children}
   </div></main>
 )
 const Stats = ({ items }: { items: [string, number | string, string?][] }) => (
-  <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">{items.map(([l, v, c]) => <div key={l} className={`${card} px-4 py-3`}><div className={`text-2xl font-bold tabular-nums ${c || ""}`}>{v}</div><div className="text-xs text-[#5b616e]">{l}</div></div>)}</div>
+  <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">{items.map(([l, v, c]) => <div key={l} className={`${card} px-4 py-3`}><div className={`text-2xl font-bold tabular-nums ${c || ""}`}>{v}</div><div className="text-xs text-[#555b66]">{l}</div></div>)}</div>
 )
 const Box = ({ title, n, children, empty = "Không có việc chờ", tone = "amber" }: { title: string; n: number; children?: ReactNode; empty?: string; tone?: "amber" | "red" }) => (
   <section className={`${card} overflow-hidden`}>
     <div className="px-5 py-3 bg-[#faf9f5] border-b border-[#e5e2da] flex items-center justify-between"><h2 className="text-sm font-semibold text-[#181a1f]">{title}</h2>
-      <span className={`px-2 py-0.5 rounded border text-xs font-semibold tabular-nums ${n ? (tone === "red" ? "bg-rose-50 text-rose-700 border-rose-200" : "bg-amber-50 text-amber-800 border-amber-200") : "bg-white text-[#5b616e] border-[#e5e2da]"}`}>{n}</span></div>
-    {n === 0 ? <p className="px-5 py-5 text-sm text-[#5b616e]">{empty}</p> : <ul className="divide-y divide-[#efede6]">{children}</ul>}
+      <span className={`px-2 py-0.5 rounded border text-xs font-semibold tabular-nums ${n ? (tone === "red" ? "bg-rose-50 text-rose-700 border-rose-200" : "bg-amber-50 text-amber-800 border-amber-200") : "bg-white text-[#555b66] border-[#e5e2da]"}`}>{n}</span></div>
+    {n === 0 ? <p className="px-5 py-5 text-sm text-[#555b66]">{empty}</p> : <ul className="divide-y divide-[#efede6]">{children}</ul>}
   </section>
 )
 const Row = ({ main, sub, children }: { main: ReactNode; sub?: ReactNode; children?: ReactNode }) => (
-  <li className="px-5 py-3 flex flex-wrap items-center justify-between gap-2 text-sm"><div className="min-w-0"><div className="font-medium text-[#181a1f]">{main}</div>{sub && <div className="text-xs text-[#5b616e]">{sub}</div>}</div>{children && <div className="flex gap-2">{children}</div>}</li>
+  <li className="px-5 py-3 flex flex-wrap items-center justify-between gap-2 text-sm"><div className="min-w-0"><div className="font-medium text-[#181a1f]">{main}</div>{sub && <div className="text-xs text-[#555b66]">{sub}</div>}</div>{children && <div className="flex gap-2">{children}</div>}</li>
 )
 const Shortcuts = ({ items, go }: { items: [string, string][]; go: (p: string) => void }) => (
   <section className="mt-5"><h2 className="font-semibold text-[#181a1f] mb-2 text-sm">Đi nhanh tới</h2><div className="flex flex-wrap gap-2">{items.map(([l, p]) => <button key={p} onClick={() => go(p)} className={btnGhost}>{l}</button>)}</div></section>
@@ -86,7 +86,7 @@ export function EquipmentStaffPage({ go }: { go: (p: string) => void }) {
         </DashboardGrid>
       )}
       {d && (
-        <div className="space-y-4">
+        <div className="space-y-6">
           <DashboardGrid className="!grid-cols-2 md:!grid-cols-2 xl:!grid-cols-12">
             <div className="xl:col-span-3"><StatCard label="Phiếu mượn thiết bị chờ duyệt" value={pendingValid} tone={pendingValid > 0 ? "warn" : "ok"} sub={pendingStale > 0 ? `+${pendingStale} quá ngày` : undefined} onClick={() => go("admin/muon-tra")} /></div>
             <div className="xl:col-span-3"><StatCard label="Đến hạn trả hôm nay" value={d.dueToday.length} tone="neutral" onClick={() => go("admin/muon-tra")} /></div>
@@ -187,7 +187,7 @@ export function LibrarianPage({ go }: { go: (p: string) => void }) {
         </DashboardGrid>
       )}
       {d && (
-        <div className="space-y-4">
+        <div className="space-y-6">
           <DashboardGrid className="!grid-cols-2 md:!grid-cols-2 xl:!grid-cols-12">
             <div className="xl:col-span-3"><StatCard label="Đang mượn về nhà" value={d.stats.borrowing} tone="neutral" onClick={() => go("admin/muon-tra-sach")} /></div>
             <div className="xl:col-span-3"><StatCard label="Sách quá hạn" value={d.overdue.length} tone={d.overdue.length > 0 ? "danger" : "ok"} onClick={() => go("admin/muon-tra-sach")} /></div>
@@ -345,7 +345,7 @@ export function SysadminPage({ go }: { go: (p: string) => void }) {
         </DashboardGrid>
       )}
       {d && (
-        <div className="space-y-4">
+        <div className="space-y-6">
           {d.demoActive && (
             <div role="status" className="rounded-md bg-amber-50 border border-amber-300 text-amber-900 px-4 py-2.5 text-sm">
               Đang bật dữ liệu mẫu. <button onClick={() => go("admin/he-thong")} className="font-semibold underline">Quản lý dữ liệu mẫu</button>
@@ -426,7 +426,7 @@ export function SysadminPage({ go }: { go: (p: string) => void }) {
 
           {/* Hàng 4: Tình trạng hệ thống + Tải bản sao lưu + 3 lần sao lưu gần nhất */}
           <DashboardGrid>
-            <section className="md:col-span-2 xl:col-span-12 bg-white rounded-lg border border-gray-100 shadow-sm p-4 space-y-4">
+            <section className="md:col-span-2 xl:col-span-12 bg-white rounded-lg border border-gray-100 shadow-sm p-4 space-y-6">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="font-semibold text-gray-900 text-sm">Tình trạng hệ thống</h2>
                 <button

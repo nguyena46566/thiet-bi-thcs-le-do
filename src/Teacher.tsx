@@ -10,8 +10,8 @@ import { DashboardGrid, StatCard } from "@/Dashboard"
 import { EqImg } from "@/EqImage"
 
 const card = "bg-white rounded-lg border border-slate-200"
-const field = "w-full border border-slate-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-[#14264b] focus:ring-1 focus:ring-[#14264b] bg-white"
-const label = "block text-xs font-semibold text-slate-700 mb-1"
+const field = "w-full border border-slate-300 rounded-md px-4 py-3 text-sm focus:outline-none focus:border-[#14264b] focus:ring-1 focus:ring-[#14264b] bg-white"
+const label = "block text-sm font-medium text-[#555b66] mb-1.5"
 const btnPrimary = "px-4 py-2 rounded-md bg-[#14264b] hover:bg-[#132954] text-white text-sm font-medium disabled:opacity-50"
 const btnGhost = "px-3.5 py-2 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-medium disabled:opacity-50"
 const MORNING = ["S1", "S2", "S3", "S4", "S5"], AFTERNOON = ["C1", "C2", "C3", "C4", "C5"], ALL_SLOTS = [...MORNING, ...AFTERNOON]
@@ -86,8 +86,8 @@ export function TeacherHome({ go, onBorrow }: { go: (p: string) => void; onBorro
       <div className="max-w-[1380px] mx-auto">
         <div className="flex flex-wrap items-baseline justify-between gap-3 mb-5 pb-4 border-b border-[#e5e2da]">
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <h1 className="text-2xl font-bold text-[#181a1f] tracking-tight">Lịch mượn của tôi</h1>
-            <span className="text-sm text-[#5b616e]">{user?.name}</span>
+            <h1 className="text-[26px] font-bold text-[#181a1f] tracking-tight">Lịch mượn của tôi</h1>
+            <span className="text-sm text-[#555b66]">{user?.name}</span>
           </div>
           <button onClick={() => onBorrow({})} className={btnPrimary}>Đăng ký mượn thiết bị</button>
         </div>
@@ -106,7 +106,7 @@ export function TeacherHome({ go, onBorrow }: { go: (p: string) => void; onBorro
             <button onClick={() => setWeek(addDays(week, -7))} aria-label="Tuần trước" className="w-9 h-9 rounded-lg hover:bg-gray-100 text-lg">‹</button>
             <div className="text-sm font-semibold text-gray-700">Tuần {ddmm(days[0])} – {ddmm(days[5])}{pending ? <span className="ml-2 text-xs font-normal text-amber-700">· {pending} phiếu chờ duyệt</span> : null}</div>
             <div className="flex items-center gap-1">
-              <button onClick={() => { const d = initialDay(); setDay(d); setWeek(mondayOf(d)) }} className="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[#14264b] hover:bg-gray-100">Hôm nay</button>
+              <button onClick={() => { const d = initialDay(); setDay(d); setWeek(mondayOf(d)) }} className="px-3.5 py-2.5 rounded-lg text-xs font-semibold text-[#14264b] hover:bg-gray-100">Hôm nay</button>
               <button onClick={() => setWeek(addDays(week, 7))} aria-label="Tuần sau" className="w-9 h-9 rounded-lg hover:bg-gray-100 text-lg">›</button>
             </div>
           </div>
@@ -149,8 +149,8 @@ export function TeacherHome({ go, onBorrow }: { go: (p: string) => void; onBorro
                   </div>
                   <div className="flex items-center gap-2">
                     <span className={`px-2.5 py-1 rounded-full text-xs font-semibold ring-1 ${cls}`}>{st}</span>
-                    <button onClick={() => onBorrow({ clone: r })} className="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-[#e5e2da] hover:border-[#14264b]">Nhân bản</button>
-                    {r.status === "Chờ duyệt" && <button onClick={() => cancel(r)} className="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-[#e5e2da] hover:border-red-300 hover:text-red-700">Hủy</button>}
+                    <button onClick={() => onBorrow({ clone: r })} className="px-3.5 py-2.5 rounded-lg text-xs font-semibold border border-[#e5e2da] hover:border-[#14264b]">Nhân bản</button>
+                    {r.status === "Chờ duyệt" && <button onClick={() => cancel(r)} className="px-3.5 py-2.5 rounded-lg text-xs font-semibold border border-[#e5e2da] hover:border-red-300 hover:text-red-700">Hủy</button>}
                   </div>
                 </li>
               )
@@ -331,7 +331,7 @@ export function BorrowPage({ go, preset, onDone }: { go: (p: string) => void; pr
             </section>
           </div>
 
-          <aside aria-label="Phiếu mượn" className="lg:col-span-2 min-w-0 lg:sticky lg:top-6 space-y-4">
+          <aside aria-label="Phiếu mượn" className="lg:col-span-2 min-w-0 lg:sticky lg:top-6 space-y-6">
             <section className={`${card} p-5`}>
               <h2 className="font-semibold text-gray-900 mb-3">Phiếu mượn</h2>
               <dl className="text-sm space-y-1 mb-3">
@@ -343,7 +343,7 @@ export function BorrowPage({ go, preset, onDone }: { go: (p: string) => void; pr
                 <ul className="border-t border-gray-100 pt-2 space-y-1.5">{picked.map(([id, n]) => <li key={id} className="flex items-center justify-between gap-2 text-sm"><span className="min-w-0 truncate">{nameOf(id)}</span><span className="flex items-center gap-2 shrink-0"><strong>×{n}</strong><button onClick={() => setN(id, 0)} aria-label={`Bỏ ${nameOf(id)}`} className="text-gray-500 hover:text-red-600">✕</button></span></li>)}</ul>
               )}
               <label className="block mt-3"><span className="sr-only">Ghi chú</span><input className={`${field} py-2 text-sm`} placeholder="Ghi chú cho phòng thiết bị (nếu có)" value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
-              {error && <div role="alert" className="mt-3 rounded-lg bg-red-50 border border-red-200 text-red-700 px-3 py-2 text-sm">{error}</div>}
+              {error && <div role="alert" className="mt-3 rounded-lg bg-red-50 border border-red-200 text-red-700 px-4 py-3 text-sm">{error}</div>}
               <div className="sticky bottom-0 sm:static bg-white sm:bg-transparent border-t sm:border-0 border-[#e5e2da] -mx-5 px-5 py-3 sm:mx-0 sm:p-0 pb-[max(0.75rem,env(safe-area-inset-bottom))] pr-20 sm:pr-0 mt-3">
                 <button disabled={busy} onClick={submit} className={`${btnPrimary} w-full py-3 text-base`}>{busy ? "Đang gửi…" : "Gửi phiếu mượn"}</button>
               </div>
@@ -351,7 +351,7 @@ export function BorrowPage({ go, preset, onDone }: { go: (p: string) => void; pr
             {recent.length > 0 && (
               <section className={`${card} p-5`}>
                 <h2 className="font-semibold text-gray-900 mb-2 text-sm">Lấy lại thiết bị từ phiếu trước</h2>
-                <ul className="space-y-1">{recent.map((r) => <li key={r.id}><button onClick={() => { setSubjectId(r.subjectId); setQty((s) => ({ ...s, ...Object.fromEntries((r.items || []).map((it) => [it.equipmentId, it.quantity])) })) }} className="w-full text-left text-xs px-2.5 py-1.5 rounded-lg hover:bg-gray-50"><span className="text-gray-500">{r.borrowDate} · {r.className}</span><span className="block truncate text-gray-800">{r.equipment}</span></button></li>)}</ul>
+                <ul className="space-y-1">{recent.map((r) => <li key={r.id}><button onClick={() => { setSubjectId(r.subjectId); setQty((s) => ({ ...s, ...Object.fromEntries((r.items || []).map((it) => [it.equipmentId, it.quantity])) })) }} className="w-full text-left text-xs px-3.5 py-2.5 rounded-lg hover:bg-gray-50"><span className="text-gray-500">{r.borrowDate} · {r.className}</span><span className="block truncate text-gray-800">{r.equipment}</span></button></li>)}</ul>
               </section>
             )}
           </aside>
@@ -369,13 +369,13 @@ export function SubjectsPage({ go }: { go: (p: string) => void }) {
     <main className="pt-18 lg:pt-7 pb-20 px-4 lg:px-8">
       <div className="max-w-[1380px] mx-auto">
         <div className="mb-6 pb-4 border-b border-[#e5e2da] flex flex-wrap items-baseline justify-between gap-3">
-          <h1 className="text-2xl font-bold text-[#181a1f] tracking-tight">Thiết bị theo môn</h1>
-          <span className="text-xs text-[#5b616e]">Chọn môn để xem danh mục thiết bị và lịch sử dụng trong tuần</span>
+          <h1 className="text-[26px] font-bold text-[#181a1f] tracking-tight">Thiết bị theo môn</h1>
+          <span className="text-xs text-[#555b66]">Chọn môn để xem danh mục thiết bị và lịch sử dụng trong tuần</span>
         </div>
         <section className={`${card} overflow-hidden`}>
           <table className="w-full text-left border-collapse text-sm">
             <thead>
-              <tr className="bg-[#faf9f5] border-b border-[#e5e2da] text-xs font-semibold text-[#5b616e]">
+              <tr className="bg-[#faf9f5] border-b border-[#e5e2da] text-xs font-semibold text-[#555b66]">
                 <th className="py-2.5 px-5 w-48">Môn học</th>
                 <th className="py-2.5 px-4 w-48">Tổ chuyên môn</th>
                 <th className="py-2.5 px-4">Nhóm thiết bị chính</th>
@@ -386,8 +386,8 @@ export function SubjectsPage({ go }: { go: (p: string) => void }) {
               {SUBJECTS.map((s) => (
                 <tr key={s.id} className="group cursor-pointer" onClick={() => go(s.id)}>
                   <td className="py-3 px-5 font-semibold text-[#181a1f] group-hover:text-[#14264b]">{s.name}</td>
-                  <td className="py-3 px-4 text-xs text-[#5b616e]">{s.group}</td>
-                  <td className="py-3 px-4 text-xs text-[#5b616e]">{s.desc}</td>
+                  <td className="py-3 px-4 text-xs text-[#555b66]">{s.group}</td>
+                  <td className="py-3 px-4 text-xs text-[#555b66]">{s.desc}</td>
                   <td className="py-3 px-5 text-right"><button type="button" onClick={(e) => { e.stopPropagation(); go(s.id) }} className="text-xs font-semibold text-[#14264b] hover:underline">Xem lịch →</button></td>
                 </tr>
               ))}
@@ -412,7 +412,7 @@ export function InfoPage({ equipmentRules, pointsRules, go }: { equipmentRules: 
   return (
     <main className="pt-18 lg:pt-7 pb-20 px-4 lg:px-8">
       <div className="max-w-4xl mx-auto space-y-3">
-        <h1 className="text-2xl font-bold text-[#181a1f] tracking-tight pb-4 mb-4 border-b border-[#e5e2da]">Nội quy &amp; hướng dẫn sử dụng</h1>
+        <h1 className="text-[26px] font-bold text-[#181a1f] tracking-tight pb-4 mb-4 border-b border-[#e5e2da]">Nội quy &amp; hướng dẫn sử dụng</h1>
         <Sec t="Hướng dẫn nhanh cho thầy cô" open>
           <ol className="list-decimal pl-5 space-y-1">
             <li>Bấm <strong>Đăng ký mượn</strong> (hoặc hỏi <strong>Trợ lý AI</strong> ở góc phải dưới để soạn phiếu tự động).</li>
@@ -465,9 +465,9 @@ function RolesMatrix() {
   return (
     <div>
       <p className="text-sm text-gray-600 mb-3">Mỗi người chỉ thấy và làm được việc của vai trò mình. Một người có nhiều vai trò (ví dụ nhân viên thiết bị kiêm thủ thư) thì được cộng quyền các vai trò đó.</p>
-      <div className="overflow-x-auto"><table className="w-full text-xs">
+      <div className="overflow-x-auto"><table className="w-full text-sm">
         <thead><tr className="bg-gray-50"><th className="text-left px-2 py-2 font-semibold text-gray-600">Việc</th>{ROLE_COLS.map((c) => <th key={c} className="px-2 py-2 font-semibold text-gray-600 whitespace-nowrap">{c}</th>)}</tr></thead>
-        <tbody className="divide-y divide-gray-100">{ROLE_ROWS.map(([name, v]) => <tr key={name}><td className="px-2 py-1.5 text-gray-800 min-w-[220px]">{name}</td>{v.map((x, i) => <td key={i} className="px-2 py-1.5 text-center whitespace-nowrap">{cell(x)}</td>)}</tr>)}</tbody>
+        <tbody className="divide-y divide-gray-100">{ROLE_ROWS.map(([name, v]) => <tr key={name}><td className="px-3.5 py-2.5 text-gray-800 min-w-[220px]">{name}</td>{v.map((x, i) => <td key={i} className="px-3.5 py-2.5 text-center whitespace-nowrap">{cell(x)}</td>)}</tr>)}</tbody>
       </table></div>
       <ul className="list-disc pl-5 mt-3 text-sm text-gray-700 space-y-1">
         <li><strong>Người làm không tự duyệt việc của mình:</strong> phiếu mượn của chính mình phải do người khác duyệt; thanh lý, xác nhận mất, mua sắm do Ban giám hiệu duyệt.</li>
@@ -492,7 +492,7 @@ function DayRibbon({ records, canBook, onBook }: { records: BorrowRecord[]; canB
       {slots.map((s) => {
         const rs = bySlot(s)
         return rs.length ? (
-          <div key={s} className={`rounded-lg ring-1 px-2 py-1.5 min-h-[58px] ${tone(rs[0])}`} title={rs.map((r) => `${r.className} · ${r.equipment}`).join("\n")}>
+          <div key={s} className={`rounded-lg ring-1 px-3.5 py-2.5 min-h-[58px] ${tone(rs[0])}`} title={rs.map((r) => `${r.className} · ${r.equipment}`).join("\n")}>
             <div className="text-xs font-semibold">Tiết {s.slice(1)}</div>
             <div className="text-[13px] font-semibold leading-tight truncate">{rs[0].className}</div>
             <div className="text-xs leading-tight truncate">{rs[0].subjectName}{rs.length > 1 ? ` +${rs.length - 1}` : ""}</div>

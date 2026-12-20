@@ -16,3 +16,10 @@ logs/
 # Backend
 backend/node_modules/
 backend/data/
+
+# Local agent skills & design notes
+.agents/
+PRODUCT.md
+design-system/
+CLAUDE.md
+AGENTS.md

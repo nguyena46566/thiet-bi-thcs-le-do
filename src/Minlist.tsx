@@ -7,11 +7,11 @@ import { fetchMinlist, saveMinSettings, linkMinItem, deleteMinItem, importMinlis
 import { exportExcel, printDoc } from "./Operations"
 
 const card = "bg-white rounded-lg shadow-sm border border-gray-100"
-const field = "w-full border border-[#e5e2da] rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#14264b]/50 focus:border-[#14264b] bg-white"
+const field = "w-full border border-[#e5e2da] rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#14264b]/50 focus:border-[#14264b] bg-white"
 const label = "block text-xs font-semibold text-gray-600 mb-1"
 const btnPrimary = "px-4 py-2 rounded-lg bg-[#14264b] hover:bg-[#1d3566] text-white text-sm font-semibold disabled:opacity-50"
 const btnGhost = "px-4 py-2 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-semibold disabled:opacity-50"
-const th = "relative px-3 py-2.5 text-left text-[13px] font-semibold text-gray-600 bg-[#faf9f5] whitespace-nowrap"
+const th = "relative px-4 py-3 text-left text-sm font-semibold text-gray-600 bg-[#faf9f5] whitespace-nowrap"
 const normText = (i: MinItem) => i.norm || `${String(i.normQty).padStart(2, "0")}${i.normPer === "trường" ? "" : "/" + i.normPer}`
 const target = (i: MinItem) => [i.forTeacher && "GV", i.forStudent && "HS"].filter(Boolean).join(", ")
 
@@ -110,9 +110,9 @@ export function MinlistTab({ subjects: siteSubjects }: { subjects: { id: string;
     items.map((i) => [i.stt, i.topic, i.name, target(i), i.unit, normText(i), i.required, i.have, [i.grades.length ? `Lớp ${i.grades.join(", ")}` : "", i.note].filter(Boolean).join(". ")]), true, { cover: true })
 
   return (
-    <div className="space-y-4">
-      {error && <div role="alert" className="bg-red-50 border border-red-200 text-red-700 rounded-lg px-3 py-2 text-sm">{error}</div>}
-      {msg && <div className="bg-green-50 border border-green-200 text-green-700 rounded-lg px-3 py-2 text-sm">{msg}</div>}
+    <div className="space-y-6">
+      {error && <div role="alert" className="bg-red-50 border border-red-200 text-red-700 rounded-lg px-4 py-3 text-sm">{error}</div>}
+      {msg && <div className="bg-green-50 border border-green-200 text-green-700 rounded-lg px-4 py-3 text-sm">{msg}</div>}
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <div className="bg-white border border-[#e5e2da] rounded-md px-4 py-3"><div className="text-2xl font-bold">{all ? Math.round((ok / all) * 100) : 0}%</div><div className="text-xs text-gray-500">Dòng danh mục đã đủ ({ok}/{all})</div></div>
@@ -181,21 +181,21 @@ export function MinlistTab({ subjects: siteSubjects }: { subjects: { id: string;
             <thead><tr className="bg-gray-50">{["STT", "Chủ đề", "Tên thiết bị", "Đối tượng", "ĐVT", "Định mức", "Cần có", "Đang có", "Trạng thái", ""].map((h) => <th key={h} className={th}>{h || <span className="sr-only">Thao tác</span>}</th>)}</tr></thead>
             <tbody className="divide-y divide-gray-50">{items.map((i, k) => (
               <Fragment key={i.id}>
-              {(k === 0 || items[k - 1].group !== i.group) && i.group && <tr className="bg-[#f7f6f2]"><td colSpan={10} className="px-3 py-2 text-xs font-bold text-[#14264b]">{i.group}</td></tr>}
+              {(k === 0 || items[k - 1].group !== i.group) && i.group && <tr className="bg-[#f7f6f2]"><td colSpan={10} className="px-4 py-3 text-xs font-bold text-[#14264b]">{i.group}</td></tr>}
               <tr>
-                <td className="px-3 py-2 text-xs text-gray-500 whitespace-nowrap">{i.stt}</td>
-                <td className="px-3 py-2 text-xs text-gray-600 min-w-[160px]">{i.topic}</td>
-                <td className="px-3 py-2 min-w-[220px]"><div className="font-medium text-gray-900">{i.name}</div>
+                <td className="px-4 py-3 text-xs text-gray-500 whitespace-nowrap">{i.stt}</td>
+                <td className="px-4 py-3 text-xs text-gray-600 min-w-[160px]">{i.topic}</td>
+                <td className="px-4 py-3 min-w-[220px]"><div className="font-medium text-gray-900">{i.name}</div>
                   <div className="text-xs text-gray-500">{[i.grades.length ? `Lớp ${i.grades.join(", ")}` : "", i.note].filter(Boolean).join(" · ")}</div>
                   {i.amendedBy && <div className="text-xs font-semibold text-amber-800 bg-amber-50 rounded px-1.5 py-0.5 mt-0.5 inline-block" title={i.amendedBy}>Sửa đổi theo TT 26/2023</div>}
                   {i.linkedEquipmentIds.length > 0 && <div className="mt-1 space-y-1">{i.linkedEquipmentIds.map((id) => { const eq = inv.find((e) => e.id === id); return <div key={id} className="flex items-center gap-2 text-xs text-[#14264b]"><EqImg name={eq?.name || id} imageUrl={eq?.imageUrl} size={40} /><span>↳ {eq?.name || id}</span></div> })}</div>}</td>
-                <td className="px-3 py-2 text-xs">{target(i)}</td>
-                <td className="px-3 py-2 text-xs">{i.unit}</td>
-                <td className="px-3 py-2 text-xs whitespace-nowrap">{normText(i)}</td>
-                <td className="px-3 py-2 font-semibold">{i.required}</td>
-                <td className="px-3 py-2 font-semibold">{i.have}</td>
+                <td className="px-4 py-3 text-xs">{target(i)}</td>
+                <td className="px-4 py-3 text-xs">{i.unit}</td>
+                <td className="px-4 py-3 text-xs whitespace-nowrap">{normText(i)}</td>
+                <td className="px-4 py-3 font-semibold">{i.required}</td>
+                <td className="px-4 py-3 font-semibold">{i.have}</td>
                 <td className="px-3 py-2"><GenericStatusBadge status={i.status} label={`${i.status}${i.status === "Thiếu" ? ` ${i.missing}` : ""}`} /></td>
-                <td className="px-3 py-2 whitespace-nowrap">
+                <td className="px-4 py-3 whitespace-nowrap">
                   <button onClick={() => setLinking(i)} className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-gray-100 hover:bg-gray-200">Liên kết</button>
                   {i.siteState ? <button onClick={async () => { await setMinSiteState(i.id, ""); load() }} className="ml-1 px-2 py-1 rounded-lg text-xs text-gray-500 hover:underline">Bỏ đánh dấu</button> : <>
                     <button onClick={async () => { await setMinSiteState(i.id, "none"); load() }} className="ml-1 px-2 py-1 rounded-lg text-xs text-gray-500 hover:underline" title="Trường chưa có thiết bị này">Chưa có</button>

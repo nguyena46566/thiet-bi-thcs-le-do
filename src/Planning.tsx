@@ -11,14 +11,14 @@ import {
 import { printHtml, esc, para, table, dots } from "./printing"
 
 const card = "bg-white rounded-lg shadow-sm border border-gray-100"
-const field = "w-full border border-[#e5e2da] rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#14264b]/50 focus:border-[#14264b] bg-white"
+const field = "w-full border border-[#e5e2da] rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#14264b]/50 focus:border-[#14264b] bg-white"
 const label = "block text-xs font-semibold text-gray-600 mb-1"
 const btnPrimary = "px-4 py-2 rounded-lg bg-[#14264b] hover:bg-[#1d3566] text-white text-sm font-semibold disabled:opacity-50"
 const btnGhost = "px-4 py-2 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-semibold disabled:opacity-50"
-const th = "relative px-3 py-2.5 text-left text-[13px] font-semibold text-gray-600 bg-[#faf9f5] whitespace-nowrap"
+const th = "relative px-4 py-3 text-left text-sm font-semibold text-gray-600 bg-[#faf9f5] whitespace-nowrap"
 const todayIso = () => new Date().toLocaleDateString("sv-SE")
 const isoToVn = (d: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || ""); return m ? `${m[3]}/${m[2]}/${m[1]}` : "" }
-const Err = ({ msg }: { msg: string }) => (msg ? <div role="alert" className="bg-red-50 border border-red-200 text-red-700 rounded-lg px-3 py-2 text-sm mb-3">{msg}</div> : null)
+const Err = ({ msg }: { msg: string }) => (msg ? <div role="alert" className="bg-red-50 border border-red-200 text-red-700 rounded-lg px-4 py-3 text-sm mb-3">{msg}</div> : null)
 
 // ===================================================================
 // HÓA CHẤT – VẬT TƯ TIÊU HAO
@@ -45,7 +45,7 @@ export function ChemicalsTab({ go }: { go: (s: string) => void }) {
     </div>
   )
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       {al && (
         <div className="grid md:grid-cols-2 xl:grid-cols-4 gap-3">
           {box("Đã hết hạn", al.expired, "bg-red-50 border-red-200 text-red-800", (e) => `hạn ${e.expiry}, còn ${e.qtyGood} ${e.unit || ""}`)}
@@ -59,7 +59,7 @@ export function ChemicalsTab({ go }: { go: (s: string) => void }) {
           <h2 className="font-bold text-gray-900 mb-1">Phiếu xuất dùng</h2>
           <p className="text-xs text-gray-500 mb-4">Xuất hóa chất, vật tư cho tiết thực hành mà không phải trả lại. Khi giáo viên mượn qua phiếu, phần đã dùng được ghi lúc xác nhận trả.</p>
           <Err msg={error} />
-          {ok && <div className="bg-green-50 border border-green-200 text-green-700 rounded-lg px-3 py-2 text-sm mb-3">{ok}</div>}
+          {ok && <div className="bg-green-50 border border-green-200 text-green-700 rounded-lg px-4 py-3 text-sm mb-3">{ok}</div>}
           <div className="space-y-3">
             <div><label className={label} htmlFor="c-eq">Hóa chất / vật tư *</label>
               <select id="c-eq" className={field} value={f.equipmentId} onChange={(e) => setF({ ...f, equipmentId: e.target.value })}>
@@ -82,7 +82,7 @@ export function ChemicalsTab({ go }: { go: (s: string) => void }) {
           {list.length === 0 ? <p className="p-8 text-center text-sm text-gray-500">Chưa có phiếu xuất dùng</p> : (
             <div className="overflow-x-auto"><table className="w-full text-sm">
               <thead><tr className="bg-gray-50">{["Ngày", "Hóa chất / vật tư", "SL", "Người nhận", "Dùng cho", "Người xuất"].map((h) => <th key={h} className={th}>{h || <span className="sr-only">Thao tác</span>}</th>)}</tr></thead>
-              <tbody className="divide-y divide-gray-50">{list.map((c) => <tr key={c.id}><td className="px-3 py-2 text-xs whitespace-nowrap">{c.date}</td><td className="px-3 py-2">{c.name}</td><td className="px-3 py-2">{c.quantity} {c.unit}</td><td className="px-3 py-2">{c.receiver}</td><td className="px-3 py-2 text-xs">{c.purpose}</td><td className="px-3 py-2 text-xs">{c.createdBy}</td></tr>)}</tbody>
+              <tbody className="divide-y divide-gray-50">{list.map((c) => <tr key={c.id}><td className="px-4 py-3 text-xs whitespace-nowrap">{c.date}</td><td className="px-3 py-2">{c.name}</td><td className="px-3 py-2">{c.quantity} {c.unit}</td><td className="px-3 py-2">{c.receiver}</td><td className="px-4 py-3 text-xs">{c.purpose}</td><td className="px-4 py-3 text-xs">{c.createdBy}</td></tr>)}</tbody>
             </table></div>
           )}
         </div>
@@ -144,7 +144,7 @@ export function PlansTab() {
   if (cur) {
     const done = cur.tasks.filter((t) => t.done).length
     return (
-      <div className="space-y-4">
+      <div className="space-y-6">
         <div className={`${card} p-5 flex flex-wrap items-center justify-between gap-3`}>
           <div className="min-w-0"><div className="text-xs text-gray-500 flex items-center gap-1.5 flex-wrap"><span>Năm học {cur.schoolYear} ·</span><GenericStatusBadge status={cur.status} />{cur.decisionNote ? <span>· Ý kiến: {cur.decisionNote}</span> : null}</div>
             <h2 className="font-bold text-gray-900">{cur.title}</h2></div>
@@ -160,7 +160,7 @@ export function PlansTab() {
           </div>
         </div>
         <Err msg={error} />
-        {saved && <div className="bg-green-50 border border-green-200 text-green-700 rounded-lg px-3 py-2 text-sm">{saved}</div>}
+        {saved && <div className="bg-green-50 border border-green-200 text-green-700 rounded-lg px-4 py-3 text-sm">{saved}</div>}
         <div className={`${card} p-5 space-y-3`}>
           <div className="grid sm:grid-cols-3 gap-3">
             <div className="sm:col-span-2"><label className={label}>Tên kế hoạch</label><input disabled={!editable} className={field} value={cur.title} onChange={(e) => setCur({ ...cur, title: e.target.value })} /></div>
@@ -178,10 +178,10 @@ export function PlansTab() {
             <tbody className="divide-y divide-gray-50">{cur.tasks.map((t, i) => (
               <tr key={t.id}>
                 <td className="px-3 py-2"><input type="checkbox" aria-label={`Đã xong: ${t.name}`} checked={t.done} disabled={cur.status !== "Đã duyệt"} onChange={(e) => setTask(i, { done: e.target.checked })} /></td>
-                <td className="px-3 py-2 min-w-[240px]">{editable ? <input className={field} value={t.name} onChange={(e) => setTask(i, { name: e.target.value })} /> : t.name}</td>
+                <td className="px-4 py-3 min-w-[240px]">{editable ? <input className={field} value={t.name} onChange={(e) => setTask(i, { name: e.target.value })} /> : t.name}</td>
                 <td className="px-3 py-2">{editable ? <input type="date" className={field} value={t.start} onChange={(e) => setTask(i, { start: e.target.value })} /> : isoToVn(t.start)}</td>
                 <td className="px-3 py-2">{editable ? <input type="date" className={field} value={t.end} onChange={(e) => setTask(i, { end: e.target.value })} /> : isoToVn(t.end)}</td>
-                <td className="px-3 py-2 min-w-[150px]">{editable ? <input className={field} value={t.owner} onChange={(e) => setTask(i, { owner: e.target.value })} /> : t.owner}</td>
+                <td className="px-4 py-3 min-w-[150px]">{editable ? <input className={field} value={t.owner} onChange={(e) => setTask(i, { owner: e.target.value })} /> : t.owner}</td>
                 <td className="px-3 py-2">{editable && <button onClick={() => setCur({ ...cur, tasks: cur.tasks.filter((_, j) => j !== i) })} className="text-xs text-gray-500 hover:text-red-600">Xóa</button>}</td>
               </tr>
             ))}</tbody>
@@ -192,7 +192,7 @@ export function PlansTab() {
     )
   }
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       <Err msg={error} />
       <div className="flex justify-between items-center flex-wrap gap-2">
         <p className="text-sm text-gray-600">Nhân viên thiết bị lập kế hoạch, trình duyệt; Hiệu trưởng duyệt hoặc trả lại kèm ý kiến; sau khi duyệt, đánh dấu từng việc đã xong.</p>
@@ -252,7 +252,7 @@ export function DecisionsTab() {
   useEffect(() => { load() }, [load])
   const setM = (i: number, p: Partial<Decision["members"][number]>) => f && setF({ ...f, members: (f.members || []).map((m, j) => (j === i ? { ...m, ...p } : m)) })
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       <Err msg={error} />
       {!f ? (
         <>

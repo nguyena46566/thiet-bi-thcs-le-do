@@ -109,14 +109,14 @@ function Sidebar({ page, setPage }: { page: Page; setPage: (p: Page) => void }) 
     const Icon = NAV_ICON[key]
     return (
       <button key={key} onClick={onClick} aria-current={active ? "page" : undefined} hidden={hidden}
-        className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-sm text-left transition-colors ${active ? "bg-[#233d73] text-white font-semibold" : "text-[#d4dce9] hover:bg-white/8 hover:text-white"}`}>
-        {Icon && <Icon aria-hidden="true" className={`w-4 h-4 flex-shrink-0 ${active ? "text-[#f2c45a]" : "text-[#8ea1c4]"}`} strokeWidth={1.8} />}
+        className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-md text-[15px] text-left transition-colors ${active ? "bg-[#233d73] text-white font-semibold" : "text-[#d4dce9] hover:bg-white/8 hover:text-white"}`}>
+        {Icon && <Icon aria-hidden="true" className={`w-[18px] h-[18px] flex-shrink-0 ${active ? "text-[#f2c45a]" : "text-[#8ea1c4]"}`} strokeWidth={1.8} />}
         <span className="flex-1 min-w-0 truncate">{label}</span>
         {extra}
       </button>
     )
   }
-  const groupTitle = (t: string) => <div className="px-3 pt-5 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#8ea1c4]">{t}</div>
+  const groupTitle = (t: string) => <div className="px-3.5 pt-6 pb-2 text-xs font-semibold uppercase tracking-wider text-[#95a8ca]">{t}</div>
   // Khu quản lý: nhóm thu gọn được (mở sẵn nhóm đang làm việc), có ô tìm chức năng
   const [closed, setClosed] = useState<Record<string, boolean>>(() => { try { return JSON.parse(localStorage.getItem("menu-closed") || "{}") } catch { return {} } })
   const [personalOpen, setPersonalOpen] = useState(() => { try { return sessionStorage.getItem("menu-personal-open") === "1" } catch { return false } })
@@ -222,7 +222,7 @@ function Sidebar({ page, setPage }: { page: Page; setPage: (p: Page) => void }) 
           </div>
           )
         })() : (
-          <button onClick={login} className="w-full px-3 py-2 rounded-md bg-[#d99b26] text-[#14264b] font-semibold text-sm hover:bg-[#e3a935]">Đăng nhập</button>
+          <button onClick={login} className="w-full px-4 py-3 rounded-md bg-[#d99b26] text-[#14264b] font-semibold text-sm hover:bg-[#e3a935]">Đăng nhập</button>
         )}
       </div>
     </div>
@@ -230,7 +230,7 @@ function Sidebar({ page, setPage }: { page: Page; setPage: (p: Page) => void }) 
 
   return (
     <>
-      <aside aria-label="Menu chính" className="hidden lg:block fixed inset-y-0 left-0 w-60 bg-[#14264b] z-40">{content}</aside>
+      <aside aria-label="Menu chính" className="hidden lg:block fixed inset-y-0 left-0 w-64 bg-[#14264b] z-40">{content}</aside>
       <header className="lg:hidden fixed top-0 inset-x-0 z-40 h-14 bg-[#14264b] text-white flex items-center px-3 gap-2">
         <button onClick={() => go("home")} className="flex items-center gap-2 flex-1 min-w-0" aria-label="THCS Lê Độ – Trang chủ">
           <img src={logoImg} alt="" className="h-8 w-8 rounded-md object-cover bg-white" />
@@ -254,12 +254,12 @@ function Sidebar({ page, setPage }: { page: Page; setPage: (p: Page) => void }) 
 /** Tiêu đề trang thống nhất: không dùng kicker phía trên h1 */
 function PageHeader({ kicker, title, right, back }: { kicker?: React.ReactNode; title: string; right?: React.ReactNode; back?: { label: string; onClick: () => void } }) {
   return (
-    <div className="mb-6 pb-4 border-b border-[#e5e2da]">
-      {back && <button onClick={back.onClick} className="text-xs font-medium text-[#5b616e] hover:text-[#14264b] mb-1.5 inline-flex items-center gap-1">‹ {back.label}</button>}
-      <div className="flex flex-wrap items-baseline justify-between gap-3">
+    <div className="mb-7 pb-5 border-b border-[#e5e2da]">
+      {back && <button onClick={back.onClick} className="text-sm font-medium text-[#555b66] hover:text-[#14264b] mb-2 inline-flex items-center gap-1">‹ {back.label}</button>}
+      <div className="flex flex-wrap items-baseline justify-between gap-4">
         <div className="min-w-0 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h1 className="text-2xl font-bold text-[#181a1f] tracking-tight">{title}</h1>
-          {kicker && <span className="text-xs text-[#5b616e]">{kicker}</span>}
+          <h1 className="text-[26px] font-bold text-[#181a1f] tracking-tight">{title}</h1>
+          {kicker && <span className="text-sm text-[#555b66]">{kicker}</span>}
         </div>
         {right}
       </div>
@@ -380,7 +380,7 @@ function HomePage({ setPage, onQuick }: { setPage: (p: Page) => void; onQuick: (
     onQuick({ subjectId: s.id, subjectName: s.name, teacherName: "", className: "", equipment: "", items: [], borrowDate: isoToVn(quick.date), returnDate: isoToVn(quick.date), period: "", periods: [quick.slot], periodPPCT: "", notes: "", missing: [] })
   }
   const openAI = (prompt?: string) => window.dispatchEvent(new CustomEvent("open-chat-widget", { detail: prompt || "" }))
-  const selectCls = "w-full border border-[#d6d2c8] rounded-md px-3 py-2 text-sm bg-white text-[#181a1f] focus:outline-none focus:border-[#14264b] focus:ring-1 focus:ring-[#14264b]"
+  const selectCls = "w-full border border-[#d6d2c8] rounded-md px-3.5 py-2.5 text-[15px] bg-white text-[#181a1f] focus:outline-none focus:border-[#14264b] focus:ring-1 focus:ring-[#14264b]"
 
   const aiPrompts = [
     "Bài Áp suất chất lỏng (Vật lí 8) cần những thiết bị nào?",
@@ -389,15 +389,14 @@ function HomePage({ setPage, onQuick }: { setPage: (p: Page) => void; onQuick: (
   ]
 
   return (
-    <main className="pt-18 lg:pt-7 pb-20 px-4 lg:px-8">
-      <div className="max-w-[1380px] mx-auto space-y-6">
-        {/* Đầu trang làm việc: tiêu đề trực tiếp (không kicker), trạng thái inline, hành động rõ ràng */}
-        <header className="pb-5 border-b border-[#e5e2da] flex flex-wrap items-end justify-between gap-4">
-          <div className="space-y-1.5 min-w-0">
-            <h1 className="text-2xl font-bold text-[#181a1f] tracking-tight">
+    <main className="pt-18 lg:pt-9 pb-24 px-5 lg:px-10">
+      <div className="max-w-[1380px] mx-auto space-y-8">
+        <header className="pb-6 border-b border-[#e5e2da] flex flex-wrap items-end justify-between gap-5">
+          <div className="space-y-2 min-w-0">
+            <h1 className="text-[28px] font-bold text-[#181a1f] tracking-tight">
               {user ? (user.isAdmin ? `Xin chào, ${user.name}` : `Xin chào thầy/cô ${firstName}`) : "Sổ theo dõi & đăng ký mượn thiết bị dạy học"}
             </h1>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-[#5b616e] tabular-nums">
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[15px] text-[#555b66] tabular-nums">
               <span>{dayLabel(new Date())}</span>
               <span aria-hidden="true" className="text-[#d6d2c8]">·</span>
               <span><strong className="text-[#181a1f] font-semibold">{lending}</strong> đang cho mượn</span>
@@ -406,60 +405,58 @@ function HomePage({ setPage, onQuick }: { setPage: (p: Page) => void; onQuick: (
               {overdue > 0 && <span className="text-rose-700 font-semibold">{overdue} quá hạn trả</span>}
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <button onClick={() => setPage(user ? "muon" : "dang-nhap")} className="px-4 py-2 rounded-md bg-[#14264b] hover:bg-[#1d3566] text-white font-medium text-sm">
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <button onClick={() => setPage(user ? "muon" : "dang-nhap")} className="px-5 py-2.5 rounded-md bg-[#14264b] hover:bg-[#1d3566] text-white font-medium text-[15px]">
               {user ? "Đăng ký mượn thiết bị" : "Đăng nhập"}
             </button>
-            <button onClick={() => openAI()} className="px-3.5 py-2 rounded-md border border-[#d6d2c8] bg-white hover:bg-[#faf9f5] text-[#181a1f] font-medium text-sm">
+            <button onClick={() => openAI()} className="px-4 py-2.5 rounded-md border border-[#d6d2c8] bg-white hover:bg-[#faf9f5] text-[#181a1f] font-medium text-[15px]">
               Hỏi Trợ lý AI
             </button>
-            <button onClick={() => setPage("noiquy")} className="px-3 py-2 rounded-md text-[#5b616e] hover:text-[#14264b] text-sm font-medium">
+            <button onClick={() => setPage("noiquy")} className="px-3.5 py-2.5 rounded-md text-[#555b66] hover:text-[#14264b] text-[15px] font-medium">
               Nội quy
             </button>
           </div>
         </header>
 
-        {/* Thanh đăng ký nhanh: 1 dải công cụ phẳng */}
-        <section className={`${card} px-5 py-4`} aria-labelledby="quick-title">
-          <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
-            <h2 id="quick-title" className="text-sm font-semibold text-[#181a1f]">Đăng ký mượn nhanh theo tiết dạy</h2>
-            <span className="text-xs text-[#5b616e]">Đăng ký trước giờ dạy tối thiểu 24 giờ</span>
+        <section className={`${card} px-6 py-5`} aria-labelledby="quick-title">
+          <div className="flex flex-wrap items-baseline justify-between gap-2 mb-4">
+            <h2 id="quick-title" className="text-base font-semibold text-[#181a1f]">Đăng ký mượn nhanh theo tiết dạy</h2>
+            <span className="text-sm text-[#555b66]">Đăng ký trước giờ dạy tối thiểu 24 giờ</span>
           </div>
-          <div className="grid gap-3 md:grid-cols-[1.2fr_1fr_1fr_auto] md:items-end">
+          <div className="grid gap-4 md:grid-cols-[1.2fr_1fr_1fr_auto] md:items-end">
             <label className="block">
-              <span className="block text-xs font-medium text-[#5b616e] mb-1">Môn học</span>
+              <span className="block text-sm font-medium text-[#555b66] mb-1.5">Môn học</span>
               <select aria-label="Môn học" className={selectCls} value={quick.subjectId} onChange={(e) => setQuick({ ...quick, subjectId: e.target.value })}>
                 {SUBJECTS.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
               </select>
             </label>
             <label className="block">
-              <span className="block text-xs font-medium text-[#5b616e] mb-1">Ngày sử dụng {quickDate && <span className="font-normal">({dayLabel(quickDate)})</span>}</span>
+              <span className="block text-sm font-medium text-[#555b66] mb-1.5">Ngày sử dụng {quickDate && <span className="font-normal">({dayLabel(quickDate)})</span>}</span>
               <input aria-label="Ngày sử dụng" type="date" className={selectCls} min={user?.isAdmin ? undefined : vnToIso(tomorrowVN())} value={quick.date} onChange={(e) => setQuick({ ...quick, date: e.target.value })} />
             </label>
             <label className="block">
-              <span className="block text-xs font-medium text-[#5b616e] mb-1">Tiết học</span>
+              <span className="block text-sm font-medium text-[#555b66] mb-1.5">Tiết học</span>
               <select aria-label="Tiết học" className={selectCls} value={quick.slot} onChange={(e) => setQuick({ ...quick, slot: e.target.value })}>
                 {SLOT_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
               </select>
             </label>
-            <button onClick={submitQuick} className="h-[38px] px-4 rounded-md bg-[#14264b] hover:bg-[#1d3566] text-white font-medium text-sm whitespace-nowrap">
+            <button onClick={submitQuick} className="h-[44px] px-5 rounded-md bg-[#14264b] hover:bg-[#1d3566] text-white font-medium text-[15px] whitespace-nowrap">
               {user ? "Xem thiết bị trống" : "Đăng nhập để đăng ký"}
             </button>
           </div>
         </section>
 
-        {/* Bảng sổ danh mục 12 môn học theo Tổ chuyên môn – thay cho lưới 12 thẻ lặp lại */}
         <section className={`${card} overflow-hidden`} aria-labelledby="subjects-title">
-          <div className="px-5 py-3 bg-[#faf9f5] border-b border-[#e5e2da] flex flex-wrap items-center justify-between gap-3">
-            <h2 id="subjects-title" className="text-sm font-semibold text-[#181a1f]">Danh mục thiết bị theo 12 môn học</h2>
-            <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label="Lọc theo tổ chuyên môn">
+          <div className="px-6 py-4 bg-[#faf9f5] border-b border-[#e5e2da] flex flex-wrap items-center justify-between gap-3">
+            <h2 id="subjects-title" className="text-base font-semibold text-[#181a1f]">Danh mục thiết bị theo 12 môn học</h2>
+            <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Lọc theo tổ chuyên môn">
               {groups.map((g) => (
                 <button
                   key={g}
                   role="tab"
                   aria-selected={groupFilter === g}
                   onClick={() => setGroupFilter(g)}
-                  className={`px-2.5 py-1 rounded text-xs font-medium transition-colors ${groupFilter === g ? "bg-[#14264b] text-white" : "text-[#5b616e] hover:bg-[#efede6] hover:text-[#181a1f]"}`}
+                  className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${groupFilter === g ? "bg-[#14264b] text-white" : "text-[#555b66] hover:bg-[#efede6] hover:text-[#181a1f]"}`}
                 >
                   {g.replace(/^Tổ /, "")}
                 </button>
@@ -467,14 +464,14 @@ function HomePage({ setPage, onQuick }: { setPage: (p: Page) => void; onQuick: (
             </div>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-sm">
+            <table className="w-full text-left border-collapse text-[15px]">
               <thead>
-                <tr className="border-b border-[#e5e2da] text-xs font-semibold text-[#5b616e] bg-white">
-                  <th className="py-2.5 px-5 w-44">Môn học</th>
-                  <th className="py-2.5 px-4 w-44">Tổ chuyên môn</th>
-                  <th className="py-2.5 px-4">Nhóm thiết bị chính</th>
-                  <th className="py-2.5 px-4 w-36 text-right">Hiện trạng</th>
-                  <th className="py-2.5 px-5 w-28 text-right">Lịch tuần</th>
+                <tr className="border-b border-[#e5e2da] text-sm font-semibold text-[#555b66] bg-white">
+                  <th className="py-3.5 px-6 w-48">Môn học</th>
+                  <th className="py-3.5 px-4 w-52">Tổ chuyên môn</th>
+                  <th className="py-3.5 px-4">Nhóm thiết bị chính</th>
+                  <th className="py-3.5 px-4 w-40 text-right">Hiện trạng</th>
+                  <th className="py-3.5 px-6 w-32 text-right">Lịch tuần</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#efede6]">
@@ -483,10 +480,10 @@ function HomePage({ setPage, onQuick }: { setPage: (p: Page) => void; onQuick: (
                   const pend = records.filter((r) => r.subjectId === s.id && r.status === "Chờ duyệt").length
                   return (
                     <tr key={s.id} className="group cursor-pointer" onClick={() => setPage(s.id)}>
-                      <td className="py-2.5 px-5 font-semibold text-[#181a1f] group-hover:text-[#14264b] whitespace-nowrap">{s.name}</td>
-                      <td className="py-2.5 px-4 text-xs text-[#5b616e] whitespace-nowrap">{s.group}</td>
-                      <td className="py-2.5 px-4 text-xs text-[#5b616e] max-w-md truncate">{s.desc}</td>
-                      <td className="py-2.5 px-4 text-right text-xs tabular-nums whitespace-nowrap">
+                      <td className="py-3.5 px-6 font-semibold text-[#181a1f] group-hover:text-[#14264b] whitespace-nowrap">{s.name}</td>
+                      <td className="py-3.5 px-4 text-sm text-[#555b66] whitespace-nowrap">{s.group}</td>
+                      <td className="py-3.5 px-4 text-sm text-[#555b66] max-w-md truncate">{s.desc}</td>
+                      <td className="py-3.5 px-4 text-right text-sm tabular-nums whitespace-nowrap">
                         {busy > 0 ? (
                           <span className="font-semibold text-[#14264b]">{busy} đang mượn</span>
                         ) : pend > 0 ? (
@@ -495,8 +492,8 @@ function HomePage({ setPage, onQuick }: { setPage: (p: Page) => void; onQuick: (
                           <span className="text-[#8a8f9b]">Trống lịch</span>
                         )}
                       </td>
-                      <td className="py-2.5 px-5 text-right whitespace-nowrap">
-                        <button type="button" onClick={(e) => { e.stopPropagation(); setPage(s.id) }} className="text-xs font-semibold text-[#14264b] hover:underline">
+                      <td className="py-3.5 px-6 text-right whitespace-nowrap">
+                        <button type="button" onClick={(e) => { e.stopPropagation(); setPage(s.id) }} className="text-sm font-semibold text-[#14264b] hover:underline">
                           Xem lịch →
                         </button>
                       </td>
@@ -508,36 +505,35 @@ function HomePage({ setPage, onQuick }: { setPage: (p: Page) => void; onQuick: (
           </div>
         </section>
 
-        {/* Bố cục bất đối xứng 7:5: Sổ đăng ký gần đây (trái) + Trợ lý AI & Quy định (phải) */}
-        <div className="grid gap-6 lg:grid-cols-12 items-start">
+        <div className="grid gap-7 lg:grid-cols-12 items-start">
           <section className={`lg:col-span-7 ${card} overflow-hidden`}>
-            <div className="px-5 py-3 flex items-center justify-between border-b border-[#e5e2da] bg-[#faf9f5]">
-              <h2 className="text-sm font-semibold text-[#181a1f]">Sổ đăng ký gần đây</h2>
-              <span className="text-xs text-[#5b616e] tabular-nums">{records.length} phiếu</span>
+            <div className="px-6 py-4 flex items-center justify-between border-b border-[#e5e2da] bg-[#faf9f5]">
+              <h2 className="text-base font-semibold text-[#181a1f]">Sổ đăng ký gần đây</h2>
+              <span className="text-sm text-[#555b66] tabular-nums">{records.length} phiếu</span>
             </div>
             {records.length === 0 ? (
-              <p className="px-5 py-10 text-center text-sm text-[#5b616e]">Chưa có đăng ký nào.</p>
+              <p className="px-6 py-12 text-center text-[15px] text-[#555b66]">Chưa có đăng ký nào.</p>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse text-sm">
+                <table className="w-full text-left border-collapse text-[15px]">
                   <thead>
-                    <tr className="border-b border-[#e5e2da] text-xs font-semibold text-[#5b616e]">
-                      <th className="py-2 px-5">Môn · Lớp</th>
-                      <th className="py-2 px-3">Thiết bị</th>
-                      <th className="py-2 px-3 whitespace-nowrap">Ngày · Tiết</th>
-                      <th className="py-2 px-5 text-right">Trạng thái</th>
+                    <tr className="border-b border-[#e5e2da] text-sm font-semibold text-[#555b66]">
+                      <th className="py-3 px-6">Môn · Lớp</th>
+                      <th className="py-3 px-4">Thiết bị</th>
+                      <th className="py-3 px-4 whitespace-nowrap">Ngày · Tiết</th>
+                      <th className="py-3 px-6 text-right">Trạng thái</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#efede6]">
                     {records.slice(0, shown).map((r) => (
                       <tr key={r.id}>
-                        <td className="py-2.5 px-5 whitespace-nowrap">
+                        <td className="py-3.5 px-6 whitespace-nowrap">
                           <div className="font-medium text-[#181a1f]">{r.subjectName}</div>
-                          <div className="text-xs text-[#5b616e]">{r.teacherName || "Đã có lịch"}{r.className ? ` · ${r.className}` : ""}</div>
+                          <div className="text-sm text-[#555b66]">{r.teacherName || "Đã có lịch"}{r.className ? ` · ${r.className}` : ""}</div>
                         </td>
-                        <td className="py-2.5 px-3 text-sm text-[#181a1f] max-w-[16rem] truncate" title={r.equipment}>{r.equipment || "Thiết bị dạy học"}</td>
-                        <td className="py-2.5 px-3 text-xs text-[#5b616e] tabular-nums whitespace-nowrap">{r.borrowDate}{r.period ? ` · ${r.period}` : ""}</td>
-                        <td className="py-2.5 px-5 text-right whitespace-nowrap"><StatusBadge r={r} small /></td>
+                        <td className="py-3.5 px-4 text-[15px] text-[#181a1f] max-w-[16rem] truncate" title={r.equipment}>{r.equipment || "Thiết bị dạy học"}</td>
+                        <td className="py-3.5 px-4 text-sm text-[#555b66] tabular-nums whitespace-nowrap">{r.borrowDate}{r.period ? ` · ${r.period}` : ""}</td>
+                        <td className="py-3.5 px-6 text-right whitespace-nowrap"><StatusBadge r={r} small /></td>
                       </tr>
                     ))}
                   </tbody>
@@ -545,27 +541,27 @@ function HomePage({ setPage, onQuick }: { setPage: (p: Page) => void; onQuick: (
               </div>
             )}
             {records.length > shown && (
-              <div className="px-5 py-2.5 border-t border-[#e5e2da] bg-[#faf9f5] text-center">
-                <button onClick={() => setShown(shown + 20)} className="text-xs font-semibold text-[#14264b] hover:underline">Xem thêm ({records.length - shown} phiếu)</button>
+              <div className="px-6 py-3.5 border-t border-[#e5e2da] bg-[#faf9f5] text-center">
+                <button onClick={() => setShown(shown + 20)} className="text-sm font-semibold text-[#14264b] hover:underline">Xem thêm ({records.length - shown} phiếu)</button>
               </div>
             )}
           </section>
 
-          <div className="lg:col-span-5 space-y-5">
+          <div className="lg:col-span-5 space-y-6">
             <section className={`${card} overflow-hidden`}>
-              <div className="px-5 py-3 border-b border-[#e5e2da] bg-[#faf9f5] flex items-center justify-between">
-                <h2 className="text-sm font-semibold text-[#181a1f]">Trợ lý AI soạn phiếu nhanh</h2>
-                <button onClick={() => openAI()} className="text-xs font-semibold text-[#14264b] hover:underline">Mở khung chat</button>
+              <div className="px-6 py-4 border-b border-[#e5e2da] bg-[#faf9f5] flex items-center justify-between">
+                <h2 className="text-base font-semibold text-[#181a1f]">Trợ lý AI soạn phiếu nhanh</h2>
+                <button onClick={() => openAI()} className="text-sm font-semibold text-[#14264b] hover:underline">Mở khung chat</button>
               </div>
-              <div className="p-4 space-y-2">
-                <p className="text-xs text-[#5b616e] leading-relaxed mb-2">
+              <div className="p-5 space-y-2.5">
+                <p className="text-sm text-[#555b66] leading-relaxed mb-3">
                   Chọn nhanh một câu hỏi mẫu hoặc nhập tên bài dạy — Trợ lý AI tra cứu tồn kho thực tế và điền sẵn phiếu mượn.
                 </p>
                 {aiPrompts.map((q) => (
                   <button
                     key={q}
                     onClick={() => openAI(q)}
-                    className="w-full text-left px-3 py-2 rounded-md border border-[#e5e2da] bg-[#faf9f5] hover:bg-[#f0eee6] hover:border-[#14264b]/40 text-xs text-[#181a1f] transition-colors flex items-center justify-between gap-2"
+                    className="w-full text-left px-4 py-3 rounded-md border border-[#e5e2da] bg-[#faf9f5] hover:bg-[#f0eee6] hover:border-[#14264b]/40 text-sm text-[#181a1f] transition-colors flex items-center justify-between gap-3"
                   >
                     <span className="truncate">{q}</span>
                     <span className="text-[#14264b] shrink-0" aria-hidden="true">→</span>
@@ -574,30 +570,30 @@ function HomePage({ setPage, onQuick }: { setPage: (p: Page) => void; onQuick: (
               </div>
             </section>
 
-            <section className={`${card} p-5`}>
-              <h2 className="text-sm font-semibold text-[#181a1f] mb-2.5">{user ? "Phiếu sắp tới của tôi" : "Lưu ý khi mượn thiết bị"}</h2>
+            <section className={`${card} p-6`}>
+              <h2 className="text-base font-semibold text-[#181a1f] mb-3">{user ? "Phiếu sắp tới của tôi" : "Lưu ý khi mượn thiết bị"}</h2>
               {!user ? (
-                <ul className="space-y-2 text-xs text-[#5b616e] leading-relaxed list-disc pl-4">
+                <ul className="space-y-2.5 text-sm text-[#555b66] leading-relaxed list-disc pl-5">
                   <li>Đăng nhập bằng tài khoản nhà trường hoặc Google để gửi phiếu mượn.</li>
                   <li>Đăng ký trước giờ dạy tối thiểu 24 giờ để nhân viên thiết bị chuẩn bị dụng cụ.</li>
                   <li>Nhận và hoàn trả thiết bị đúng hạn tại phòng thiết bị; báo hỏng qua mã QR nếu phát sinh sự cố.</li>
                 </ul>
               ) : mine === null ? (
-                <p className="text-xs text-[#5b616e]">Đang tải…</p>
+                <p className="text-sm text-[#555b66]">Đang tải…</p>
               ) : upcoming.length === 0 ? (
-                <p className="text-xs text-[#5b616e]">Chưa có phiếu sắp tới. Dùng thanh đăng ký nhanh ở trên để tạo phiếu.</p>
+                <p className="text-sm text-[#555b66]">Chưa có phiếu sắp tới. Dùng thanh đăng ký nhanh ở trên để tạo phiếu.</p>
               ) : (
                 <ul className="divide-y divide-[#efede6]">{upcoming.slice(0, 5).map((r) => (
-                  <li key={r.id} className="py-2 flex items-center justify-between gap-3 text-xs">
+                  <li key={r.id} className="py-3 flex items-center justify-between gap-3 text-sm">
                     <div className="min-w-0">
                       <div className="font-medium text-[#181a1f] truncate">{r.equipment}</div>
-                      <div className="text-[#5b616e] tabular-nums">{r.borrowDate} · {r.subjectName} · {r.className}</div>
+                      <div className="text-sm text-[#555b66] tabular-nums">{r.borrowDate} · {r.subjectName} · {r.className}</div>
                     </div>
                     <StatusBadge r={r} small />
                   </li>
                 ))}</ul>
               )}
-              {user && upcoming.length > 0 && <button onClick={() => setPage("mine")} className="mt-3 text-xs font-semibold text-[#14264b] hover:underline">Xem tất cả phiếu của tôi →</button>}
+              {user && upcoming.length > 0 && <button onClick={() => setPage("mine")} className="mt-4 text-sm font-semibold text-[#14264b] hover:underline">Xem tất cả phiếu của tôi →</button>}
             </section>
           </div>
         </div>
@@ -952,7 +948,7 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
     setRecDlg({ kind: "delete", id, title: "Xác nhận xóa phiếu mượn", msg: "Phiếu mượn này sẽ bị xóa vĩnh viễn khỏi danh sách." })
   }
 
-  const selectCls = "border border-[#e5e2da] rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#14264b]/50 bg-white text-gray-700"
+  const selectCls = "border border-[#e5e2da] rounded-md px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#14264b]/50 bg-white text-gray-700"
 
   return (
     <main className="pt-20 lg:pt-10 pb-24 px-4 lg:px-10">
@@ -965,7 +961,7 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
             <nav aria-label="Vị trí" className="flex items-center gap-1.5 text-sm text-gray-500 mb-1"><span>Trung tâm điều hành</span><ChevronDown aria-hidden="true" className="w-3.5 h-3.5 -rotate-90" /><span className="font-medium text-gray-600">{ADMIN_MENU.find((g) => g.items.includes(current))?.group || "Tổng quan"}</span></nav>
             <h1 className="text-[28px] sm:text-3xl font-bold text-[#181a1f] tracking-tight">{current.label}</h1>
           </div>
-          <select aria-label="Chọn chức năng" className="lg:hidden w-full sm:w-auto border border-[#e5e2da] rounded-md px-3 py-2 text-sm bg-white" value={current.id} onChange={(e) => go(e.target.value)}>
+          <select aria-label="Chọn chức năng" className="lg:hidden w-full sm:w-auto border border-[#e5e2da] rounded-md px-4 py-3 text-sm bg-white" value={current.id} onChange={(e) => go(e.target.value)}>
             {ADMIN_MENU.filter((g) => g.items.some((it) => menuAllowed(user, g.group, it.id))).map((g) => (
               <optgroup key={g.group || "home"} label={g.group || "Chung"}>
                 {g.items.filter((it) => menuAllowed(user, g.group, it.id)).map((it) => <option key={it.id} value={it.id}>{it.label}</option>)}
@@ -1058,7 +1054,7 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
                   <div className="hidden sm:block overflow-x-auto">
                     <table className="w-full text-sm">
                       <thead><tr className="bg-gray-50 border-b border-gray-100">
-                        {["Giáo viên", "Lớp", "Môn", "Tiết", "Đồ dùng", "Mượn", "Trả", "Trạng thái", "Thao tác"].map((h) => <th key={h} className="px-3 py-2.5 text-left text-[13px] font-semibold text-gray-600 bg-[#faf9f5] whitespace-nowrap">{h}</th>)}
+                        {["Giáo viên", "Lớp", "Môn", "Tiết", "Đồ dùng", "Mượn", "Trả", "Trạng thái", "Thao tác"].map((h) => <th key={h} className="px-4 py-3 text-left text-sm font-semibold text-gray-600 bg-[#faf9f5] whitespace-nowrap">{h}</th>)}
                       </tr></thead>
                       <tbody className="divide-y divide-gray-50">
                         {shownRecords.map((r, idx) => {
@@ -1067,7 +1063,7 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
                             <Fragment key={r.id}>
                               {idx === firstStaleIdx && (
                                 <tr className="bg-amber-50/70">
-                                  <td colSpan={9} className="px-3 py-2 text-xs font-bold text-amber-900">
+                                  <td colSpan={9} className="px-4 py-3 text-xs font-bold text-amber-900">
                                     <div className="flex flex-wrap items-center gap-2">
                                       <span>Quá ngày, chưa duyệt ({stalePendingCount})</span>
                                       {(user?.isEquipment || user?.isPrincipal) && (
@@ -1196,7 +1192,7 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
             {recDlg.label && (
               <div>
                 <label htmlFor="rec-dlg-note" className="block text-xs font-medium text-gray-700 mb-1">{recDlg.label}</label>
-                <input id="rec-dlg-note" className="w-full border border-[#e5e2da] rounded-md px-3 py-2 text-sm" value={recNote} onChange={(e) => setRecNote(e.target.value)} />
+                <input id="rec-dlg-note" className="w-full border border-[#e5e2da] rounded-md px-4 py-3 text-sm" value={recNote} onChange={(e) => setRecNote(e.target.value)} />
               </div>
             )}
             {recErr && <div className="text-xs text-rose-600 font-medium">{recErr}</div>}
@@ -1233,7 +1229,7 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
             <p className="text-xs text-gray-600">Các phiếu quá ngày đang hiển thị sẽ chuyển sang trạng thái Từ chối.</p>
             <div>
               <label htmlFor="reject-stale-reason" className="block text-xs font-medium text-gray-700 mb-1">Lý do từ chối</label>
-              <input id="reject-stale-reason" className="w-full border border-[#e5e2da] rounded-md px-3 py-2 text-sm" value={rejectStaleReason} onChange={(e) => setRejectStaleReason(e.target.value)} />
+              <input id="reject-stale-reason" className="w-full border border-[#e5e2da] rounded-md px-4 py-3 text-sm" value={rejectStaleReason} onChange={(e) => setRejectStaleReason(e.target.value)} />
             </div>
             {rejectStaleErr && <div className="text-xs text-rose-600 font-medium">{rejectStaleErr}</div>}
             <div className="flex justify-end gap-2 pt-2">
@@ -1278,7 +1274,7 @@ function AdminSummary({ onPick, active, refreshKey }: { onPick: (status: string)
     { key: "", label: "Tất cả phiếu", value: all.length, cls: "border-[#e5e2da] bg-white text-gray-700" },
   ]
   return (
-    <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
+    <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
       {items.map((it) => (
         <button key={it.label} onClick={() => onPick(it.key)} aria-pressed={active === it.key}
           className={`text-left border rounded-md px-4 py-3 transition-shadow hover:shadow-md ${it.cls} ${active === it.key ? "ring-2 ring-[#14264b]/40" : ""}`}>
@@ -1448,11 +1444,11 @@ function AppContent() {
   const currentSubjectId = SUBJECTS.find((s) => s.id === page)?.id
 
   return (
-    <div className="min-h-screen bg-[#f7f6f2] font-sans lg:pl-60">
+    <div className="min-h-screen bg-[#f7f6f2] font-sans lg:pl-64">
       <Sidebar page={page} setPage={setPage} />
       <NotificationBell go={setPage} />
       {offline && (
-        <div role="alert" className="fixed top-14 lg:top-0 inset-x-0 lg:left-60 z-30 bg-amber-50 border-b border-amber-200 text-amber-900 text-sm px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+        <div role="alert" className="fixed top-14 lg:top-0 inset-x-0 lg:left-64 z-30 bg-amber-50 border-b border-amber-200 text-amber-900 text-sm px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
           <span>Chưa kết nối được máy chủ (có thể đang khởi động hoặc cơ sở dữ liệu đang tạm dừng). Bạn đang xem ở chế độ khách.</span>
           <button onClick={() => window.location.reload()} className="font-semibold underline">Tải lại</button>
         </div>

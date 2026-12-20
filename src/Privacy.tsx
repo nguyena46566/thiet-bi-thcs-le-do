@@ -18,7 +18,7 @@ const field = "w-full border border-[#e5e2da] rounded-md px-3.5 py-2.5 text-[15p
 const label = "block text-sm font-semibold text-gray-700 mb-1.5"
 const btnPrimary = "px-4 py-2.5 rounded-md bg-[#14264b] hover:bg-[#1d3566] text-white text-sm font-semibold disabled:opacity-50"
 const btnGhost = "px-4 py-2.5 rounded-md bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-semibold disabled:opacity-50"
-const th = "relative px-3 py-2.5 text-left text-[13px] font-semibold text-gray-600 bg-[#faf9f5] whitespace-nowrap"
+const th = "relative px-4 py-3 text-left text-sm font-semibold text-gray-600 bg-[#faf9f5] whitespace-nowrap"
 const vnTime = (iso?: string | null) => (iso ? new Date(iso).toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" }) : "")
 const Err = ({ msg }: { msg: string }) => (msg ? <div role="alert" className="bg-red-50 border border-red-200 text-red-700 rounded-md px-4 py-3 text-sm mb-3">{msg}</div> : null)
 const Ok = ({ msg }: { msg: string }) => (msg ? <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-md px-4 py-3 text-sm mb-3">{msg}</div> : null)
@@ -300,14 +300,14 @@ export function GuestsTab() {
     w.document.close()
   }
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       <Err msg={error} /><Ok msg={ok} />
       <div className="grid grid-cols-3 gap-3">
         {([["Lượt khách", d.guests.length], ["Đang ở trong trường", inside], ["Đã ra về", d.guests.length - inside]] as const).map(([l, v]) => <div key={l} className={`${card} px-4 py-3`}><div className="text-2xl font-bold">{v}</div><div className="text-xs text-gray-500">{l}</div></div>)}
       </div>
       <div className={`${card} p-4 flex flex-wrap gap-2 items-end`}>
-        <div><label className="block text-xs font-semibold text-gray-600 mb-1">Từ ngày</label><input type="date" className="border border-[#e5e2da] rounded-lg px-3 py-2 text-sm" value={range.from} onChange={(e) => setRange({ ...range, from: e.target.value })} /></div>
-        <div><label className="block text-xs font-semibold text-gray-600 mb-1">Đến ngày</label><input type="date" className="border border-[#e5e2da] rounded-lg px-3 py-2 text-sm" value={range.to} onChange={(e) => setRange({ ...range, to: e.target.value })} /></div>
+        <div><label className="block text-xs font-semibold text-gray-600 mb-1">Từ ngày</label><input type="date" className="border border-[#e5e2da] rounded-lg px-4 py-3 text-sm" value={range.from} onChange={(e) => setRange({ ...range, from: e.target.value })} /></div>
+        <div><label className="block text-xs font-semibold text-gray-600 mb-1">Đến ngày</label><input type="date" className="border border-[#e5e2da] rounded-lg px-4 py-3 text-sm" value={range.to} onChange={(e) => setRange({ ...range, to: e.target.value })} /></div>
         <div className="flex gap-2 ml-auto">
           <button onClick={printPoster} className={btnGhost}>In mã QR đăng ký khách</button>
           <button onClick={() => exportExcel("So-khach-vang-lai.xlsx", [{ name: "Sổ khách", rows: d.guests.map((g) => ({ "Mã": g.code, "Họ tên": g.name, "Đối tượng": g.kind, "Đơn vị": g.org, "SĐT": g.phone, "Mục đích": g.purpose, "Nơi đến": g.place, "Vào": vnTime(g.checkInAt), "Ra": vnTime(g.checkOutAt), "Người ghi": g.createdBy })) }])} className={btnGhost}>Xuất Excel</button>
@@ -321,12 +321,12 @@ export function GuestsTab() {
             <thead><tr className="bg-gray-50">{["Mã", "Khách", "Mục đích", "Vào", "Ra", ""].map((h) => <th key={h} className={th}>{h || <span className="sr-only">Thao tác</span>}</th>)}</tr></thead>
             <tbody className="divide-y divide-gray-50">{d.guests.map((g) => (
               <tr key={g.id} className={g.anonymized ? "opacity-60" : ""}>
-                <td className="px-3 py-2 font-mono text-xs whitespace-nowrap">{g.code}</td>
+                <td className="px-4 py-3 font-mono text-xs whitespace-nowrap">{g.code}</td>
                 <td className="px-3 py-2"><div className="font-medium">{g.name}</div><div className="text-xs text-gray-500">{[g.kind, g.org, g.phone].filter(Boolean).join(" · ")}</div></td>
-                <td className="px-3 py-2 text-xs">{g.purpose}{g.place ? ` · ${g.place}` : ""}</td>
-                <td className="px-3 py-2 text-xs whitespace-nowrap">{vnTime(g.checkInAt)}</td>
-                <td className="px-3 py-2 text-xs whitespace-nowrap">{g.checkOutAt ? vnTime(g.checkOutAt) : <button onClick={() => act(() => checkoutGuest(g.id), `${g.code} đã ra về`)} className="px-2.5 py-1 rounded-lg bg-[#14264b] text-white text-xs font-semibold">Ra về</button>}</td>
-                <td className="px-3 py-2 text-right">{!g.anonymized && <button onClick={() => setDlg({
+                <td className="px-4 py-3 text-xs">{g.purpose}{g.place ? ` · ${g.place}` : ""}</td>
+                <td className="px-4 py-3 text-xs whitespace-nowrap">{vnTime(g.checkInAt)}</td>
+                <td className="px-4 py-3 text-xs whitespace-nowrap">{g.checkOutAt ? vnTime(g.checkOutAt) : <button onClick={() => act(() => checkoutGuest(g.id), `${g.code} đã ra về`)} className="px-2.5 py-1 rounded-lg bg-[#14264b] text-white text-xs font-semibold">Ra về</button>}</td>
+                <td className="px-4 py-3 text-right">{!g.anonymized && <button onClick={() => setDlg({
                   title: "Ẩn danh thông tin khách",
                   message: `Xóa thông tin cá nhân của ${g.name}? (giữ lại số liệu thống kê)`,
                   danger: true,
@@ -363,7 +363,7 @@ export function DataRequestsTab() {
     onConfirm: async (resp) => { try { await handleDataRequest(id, status, resp || ""); load() } catch (e) { setError(e instanceof Error ? e.message : "Lỗi") } },
   })
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       <Err msg={error} />
       <p className="text-sm text-gray-600">Yêu cầu sửa, xóa dữ liệu, rút lại đồng ý của người dùng. Sửa thông tin tài khoản tại “Người dùng và phân quyền”; dữ liệu nhà trường phải lưu theo quy định (sổ mượn trả, biên bản tài sản) thì giải thích khi từ chối.</p>
       <div className={`${card} overflow-hidden`}>

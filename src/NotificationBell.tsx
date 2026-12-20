@@ -114,7 +114,7 @@ export function NotificationBell({ go }: { go: (p: string) => void }) {
             <div className="px-5 pt-5 pb-3 border-b border-gray-100 flex items-center justify-between gap-2" style={{ paddingTop: "max(1.25rem, env(safe-area-inset-top))" }}>
               <div><h2 className="text-lg font-bold text-gray-900">Thông báo</h2><p className="text-xs text-gray-500">{unread > 0 ? `${unread} chưa đọc` : "Đã đọc hết"}</p></div>
               <div className="flex items-center gap-1">
-                {unread > 0 && <button onClick={markAll} className="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[#14264b] hover:bg-gray-100">Đánh dấu đã đọc tất cả</button>}
+                {unread > 0 && <button onClick={markAll} className="px-3.5 py-2.5 rounded-lg text-xs font-semibold text-[#14264b] hover:bg-gray-100">Đánh dấu đã đọc tất cả</button>}
                 <button onClick={() => setOpen(false)} aria-label="Đóng thông báo" className="w-9 h-9 rounded-lg flex items-center justify-center text-gray-500 hover:bg-gray-100"><X aria-hidden="true" className="w-5 h-5" /></button>
               </div>
             </div>

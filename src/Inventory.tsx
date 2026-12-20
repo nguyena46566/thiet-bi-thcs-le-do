@@ -17,7 +17,7 @@ import { printQrLabels, exportExcel, EquipmentHistoryDialog } from "./Operations
 export type Subject = { id: string; name: string; color: string }
 
 const money = (n: number) => `${(n || 0).toLocaleString("vi-VN")} đ`
-const fieldBase = "border border-[#e5e2da] rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#14264b]/50 focus:border-[#14264b] bg-white"
+const fieldBase = "border border-[#e5e2da] rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#14264b]/50 focus:border-[#14264b] bg-white"
 const field = `w-full ${fieldBase}`
 const label = "block text-xs font-semibold text-gray-600 mb-1"
 const btnPrimary = "px-4 py-2 rounded-lg bg-[#14264b] hover:bg-[#1d3566] text-white text-sm font-semibold disabled:opacity-50"
@@ -45,7 +45,7 @@ function Modal({ title, onClose, children, wide }: { title: string; onClose: () 
   )
 }
 
-const ErrorBox = ({ msg }: { msg: string }) => (msg ? <div role="alert" className="bg-red-50 border border-red-200 text-red-700 rounded-lg px-3 py-2 text-sm mb-3">{msg}</div> : null)
+const ErrorBox = ({ msg }: { msg: string }) => (msg ? <div role="alert" className="bg-red-50 border border-red-200 text-red-700 rounded-lg px-4 py-3 text-sm mb-3">{msg}</div> : null)
 
 function useRules() {
   const [rules, setRules] = useState<PointRules | null>(null)
@@ -103,13 +103,13 @@ export function ReturnDialog({ record, subjects, onClose, onDone }: { record: Bo
       <div className="text-xs font-semibold text-gray-600 mb-2">Thiết bị hỏng / mất khi trả (để 0 nếu đầy đủ, nguyên vẹn)</div>
       <div className="border border-gray-100 rounded-md overflow-hidden mb-3">
         <table className="w-full text-sm">
-          <thead className="bg-gray-50 text-xs text-gray-500"><tr><th className="text-left px-3 py-2">Thiết bị</th><th className="px-3 py-2 w-20">Mượn</th><th className="px-3 py-2 w-24">Hỏng</th><th className="px-3 py-2 w-24">Mất</th><th className="px-3 py-2 w-24">Đã dùng hết</th><th className="w-8" /></tr></thead>
+          <thead className="bg-gray-50 text-xs text-gray-500"><tr><th className="text-left px-3 py-2">Thiết bị</th><th className="px-4 py-3 w-20">Mượn</th><th className="px-4 py-3 w-24">Hỏng</th><th className="px-4 py-3 w-24">Mất</th><th className="px-4 py-3 w-24">Đã dùng hết</th><th className="w-8" /></tr></thead>
           <tbody className="divide-y divide-gray-50">
             {rows.length === 0 && <tr><td colSpan={5} className="px-3 py-3 text-gray-500 text-center text-xs">Phiếu nhập tay không có mã thiết bị. Nếu có hỏng/mất, thêm thiết bị ở ô bên dưới.</td></tr>}
             {rows.map((r, i) => (
               <tr key={r.equipmentId}>
                 <td className="px-3 py-2">{byId.get(r.equipmentId)?.name || r.equipmentId}</td>
-                <td className="px-3 py-2 text-center text-gray-500">{r.borrowed ?? "–"}</td>
+                <td className="px-4 py-3 text-center text-gray-500">{r.borrowed ?? "–"}</td>
                 {(["damaged", "lost"] as const).map((k) => (
                   <td key={k} className="px-3 py-2"><input type="number" min={0} max={r.borrowed ?? 999} aria-label={k === "damaged" ? "Số hỏng" : "Số mất"} className={field} value={r[k]}
                     onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, [k]: Math.max(0, Math.floor(Number(e.target.value) || 0)) } : x)))} /></td>
@@ -295,7 +295,7 @@ export function InventoryTab({ subjects }: { subjects: Subject[] }) {
   return (
     <div>
       <ConfirmDialog state={dlg} onClose={() => setDlg(null)} />
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-4">
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-6">
         {[
           ["Loại thiết bị", String(shown.length), "bg-white border-[#e5e2da]"],
           ["Còn tốt", String(sum("qtyGood")), "bg-green-50 border-green-200 text-green-800"],
@@ -433,7 +433,7 @@ export function PurchasesTab({ subjects }: { subjects: Subject[] }) {
         <h2 className="font-bold text-gray-900 mb-1">Lập phiếu nhập kho</h2>
         <p className="text-xs text-gray-500 mb-4">Dùng khi mua mới hoặc được cấp thêm thiết bị. Số lượng được cộng vào mục “Tốt”, đơn giá của thiết bị được cập nhật.</p>
         <ErrorBox msg={error} />
-        {ok && <div className="bg-green-50 border border-green-200 text-green-700 rounded-lg px-3 py-2 text-sm mb-3">{ok}</div>}
+        {ok && <div className="bg-green-50 border border-green-200 text-green-700 rounded-lg px-4 py-3 text-sm mb-3">{ok}</div>}
         <div className="grid grid-cols-2 gap-3 mb-3">
           <div><label className={label} htmlFor="p-date">Ngày nhập *</label><input id="p-date" type="date" className={field} value={date} onChange={(e) => setDate(e.target.value)} /></div>
           <div><label className={label} htmlFor="p-sup">Nhà cung cấp</label><input id="p-sup" list="sup-list" className={field} value={supplier} onChange={(e) => setSupplier(e.target.value)} placeholder="Chọn hoặc nhập tên nhà cung cấp" /><datalist id="sup-list">{suppliers.map((s) => <option key={s} value={s} />)}</datalist></div>
@@ -477,7 +477,7 @@ export function PurchasesTab({ subjects }: { subjects: Subject[] }) {
                   <span className="font-semibold text-[#14264b]">{money(p.total)}</span>
                 </button>
                 {open === p.id && (
-                  <table className="w-full text-xs mt-2 bg-gray-50 rounded-lg">
+                  <table className="w-full text-sm mt-2 bg-gray-50 rounded-lg">
                     <tbody>{p.items.map((it, i) => <tr key={i}><td className="px-3 py-1.5">{it.name}</td><td className="px-3 py-1.5 text-right">{it.quantity} × {money(it.unitPrice)}</td><td className="px-3 py-1.5 text-right font-semibold">{money(it.amount || 0)}</td></tr>)}</tbody>
                   </table>
                 )}
@@ -560,7 +560,7 @@ export function PointsTab() {
 
   if (!data) return <div className="text-sm text-gray-500">{error || "Đang tải…"}</div>
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       <ErrorBox msg={error} />
       <div className="bg-white rounded-lg shadow-sm border border-gray-100 overflow-hidden">
         <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
@@ -569,7 +569,7 @@ export function PointsTab() {
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead><tr className="bg-gray-50 border-b border-gray-100">{["Giáo viên", "Số phiếu", "Trễ hạn", "Hỏng", "Mất", "Điểm", ""].map((h) => <th key={h} className="px-3 py-2.5 text-left text-[13px] font-semibold text-gray-600 bg-[#faf9f5] whitespace-nowrap">{h}</th>)}</tr></thead>
+            <thead><tr className="bg-gray-50 border-b border-gray-100">{["Giáo viên", "Số phiếu", "Trễ hạn", "Hỏng", "Mất", "Điểm", ""].map((h) => <th key={h} className="px-4 py-3 text-left text-sm font-semibold text-gray-600 bg-[#faf9f5] whitespace-nowrap">{h}</th>)}</tr></thead>
             <tbody className="divide-y divide-gray-50">
               {data.teachers.map((t) => (
                 <tr key={t.userId} className={t.locked ? "bg-rose-50/50" : ""}>

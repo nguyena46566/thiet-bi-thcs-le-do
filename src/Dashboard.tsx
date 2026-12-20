@@ -11,7 +11,7 @@ const TONE_CLS: Record<StatTone, string> = {
 
 export function DashboardGrid({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
-    <div className={`max-w-[1600px] mx-auto grid grid-cols-1 md:grid-cols-2 xl:grid-cols-12 gap-4 ${className}`}>
+    <div className={`max-w-[1440px] mx-auto grid grid-cols-1 md:grid-cols-2 xl:grid-cols-12 gap-5 ${className}`}>
       {children}
     </div>
   )
@@ -39,18 +39,18 @@ export function StatCard({
   const isLoading = loading || value === undefined || value === null
   const interactive = Boolean(href || onClick)
   const cls = interactive
-    ? "group block w-full text-left bg-white rounded-lg border border-[#e5e2da] p-4 hover:border-[#14264b]/45 hover:bg-[#faf9f5] transition-colors"
-    : "block w-full text-left bg-white rounded-lg border border-[#e5e2da] p-4"
+    ? "group block w-full text-left bg-white rounded-lg border border-[#e5e2da] p-5 hover:border-[#14264b]/45 hover:bg-[#faf9f5] transition-colors"
+    : "block w-full text-left bg-white rounded-lg border border-[#e5e2da] p-5"
   const inner = (
     <div className="flex items-start justify-between gap-3">
       <div className="min-w-0">
-        <div className="text-xs font-medium text-slate-500">{label}</div>
+        <div className="text-sm font-medium text-[#555b66]">{label}</div>
         {isLoading ? (
-          <div className="mt-2 h-7 w-16 rounded bg-slate-200 animate-pulse" aria-label="Đang tải" />
+          <div className="mt-2 h-8 w-16 rounded bg-slate-200 animate-pulse" aria-label="Đang tải" />
         ) : (
-          <div className={`mt-1 text-2xl font-bold tracking-tight tabular-nums ${TONE_CLS[tone]}`}>{value}</div>
+          <div className={`mt-1.5 text-3xl font-bold tracking-tight tabular-nums ${TONE_CLS[tone]}`}>{value}</div>
         )}
-        {sub && !isLoading && <div className="mt-1 text-xs text-slate-500 truncate">{sub}</div>}
+        {sub && !isLoading && <div className="mt-1.5 text-sm text-[#555b66] truncate">{sub}</div>}
       </div>
       {icon && (
         <div className="shrink-0 text-slate-400 group-hover:text-[#14264b] pt-0.5">
@@ -96,27 +96,27 @@ export function Panel({
   const hasChildren = Array.isArray(children) ? children.length > 0 : Boolean(children)
   return (
     <section className={`bg-white rounded-lg border border-[#e5e2da] overflow-hidden flex flex-col ${className}`}>
-      <div className="px-4 py-2.5 bg-[#faf9f5] border-b border-[#e5e2da] flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
-          <h2 className="font-semibold text-[#181a1f] text-sm truncate">{title}</h2>
+      <div className="px-5 py-3.5 bg-[#faf9f5] border-b border-[#e5e2da] flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <h2 className="font-semibold text-[#181a1f] text-base truncate">{title}</h2>
           {typeof count === "number" && (
-            <span className="px-1.5 py-0.5 rounded border border-[#e5e2da] bg-white text-xs font-semibold tabular-nums text-[#5b616e]">{count}</span>
+            <span className="px-2 py-0.5 rounded border border-[#e5e2da] bg-white text-xs font-semibold tabular-nums text-[#555b66]">{count}</span>
           )}
         </div>
         {(href || onMore) && (
           onMore ? (
-            <button type="button" onClick={onMore} className="text-xs font-semibold text-[#14264b] hover:underline shrink-0">
+            <button type="button" onClick={onMore} className="text-sm font-semibold text-[#14264b] hover:underline shrink-0">
               Xem tất cả{typeof count === "number" && count > 5 ? ` (${count})` : ""}
             </button>
           ) : (
-            <a href={href} className="text-xs font-semibold text-[#14264b] hover:underline shrink-0">
+            <a href={href} className="text-sm font-semibold text-[#14264b] hover:underline shrink-0">
               Xem tất cả{typeof count === "number" && count > 5 ? ` (${count})` : ""}
             </a>
           )
         )}
       </div>
-      <div className="p-4 flex-1">
-        {hasChildren ? children : <p className="text-sm text-gray-500">{emptyText}</p>}
+      <div className="p-5 flex-1">
+        {hasChildren ? children : <p className="text-sm text-[#555b66]">{emptyText}</p>}
       </div>
     </section>
   )
