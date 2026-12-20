@@ -39,21 +39,21 @@ export function StatCard({
   const isLoading = loading || value === undefined || value === null
   const interactive = Boolean(href || onClick)
   const cls = interactive
-    ? "group block w-full text-left bg-white rounded-2xl border border-gray-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-4 hover:border-[#1a3670]/40 hover:shadow-md transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1a3670]"
-    : "block w-full text-left bg-white rounded-2xl border border-gray-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-4"
+    ? "group block w-full text-left bg-white rounded-lg border border-slate-200 p-4 hover:border-[#1a3670]/50 hover:bg-slate-50/50 transition-colors"
+    : "block w-full text-left bg-white rounded-lg border border-slate-200 p-4"
   const inner = (
     <div className="flex items-start justify-between gap-3">
       <div className="min-w-0">
-        <div className="text-xs font-medium text-gray-500">{label}</div>
+        <div className="text-xs font-medium text-slate-500">{label}</div>
         {isLoading ? (
-          <div className="mt-2 h-7 w-16 rounded-lg bg-gray-200 animate-pulse" aria-label="Đang tải" />
+          <div className="mt-2 h-7 w-16 rounded bg-slate-200 animate-pulse" aria-label="Đang tải" />
         ) : (
           <div className={`mt-1 text-2xl font-bold tracking-tight tabular-nums ${TONE_CLS[tone]}`}>{value}</div>
         )}
-        {sub && !isLoading && <div className="mt-1 text-xs text-gray-500 truncate">{sub}</div>}
+        {sub && !isLoading && <div className="mt-1 text-xs text-slate-500 truncate">{sub}</div>}
       </div>
       {icon && (
-        <div className="shrink-0 w-9 h-9 rounded-xl bg-gray-50 text-gray-500 group-hover:bg-[#1a3670]/10 group-hover:text-[#1a3670] flex items-center justify-center">
+        <div className="shrink-0 text-slate-400 group-hover:text-[#1a3670] pt-0.5">
           {icon}
         </div>
       )}
@@ -95,12 +95,12 @@ export function Panel({
 }) {
   const hasChildren = Array.isArray(children) ? children.length > 0 : Boolean(children)
   return (
-    <section className={`bg-white rounded-2xl border border-gray-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] overflow-hidden flex flex-col ${className}`}>
-      <div className="px-4 py-3 border-b border-gray-100 flex items-center justify-between gap-2">
+    <section className={`bg-white rounded-lg border border-slate-200 overflow-hidden flex flex-col ${className}`}>
+      <div className="px-4 py-2.5 bg-slate-50/70 border-b border-slate-200 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
-          <h2 className="font-semibold text-gray-900 text-sm truncate">{title}</h2>
+          <h2 className="font-semibold text-slate-900 text-sm truncate">{title}</h2>
           {typeof count === "number" && (
-            <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-gray-100 text-gray-700">{count}</span>
+            <span className="px-1.5 py-0.5 rounded border border-slate-200 bg-white text-xs font-semibold tabular-nums text-slate-700">{count}</span>
           )}
         </div>
         {(href || onMore) && (

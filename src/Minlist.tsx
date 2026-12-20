@@ -6,7 +6,7 @@ import { EqImg } from "@/EqImage"
 import { fetchMinlist, saveMinSettings, linkMinItem, deleteMinItem, importMinlist, reseedMinlist, fetchInventory, fold, setMinSiteState, bulkMinlist, autoLinkMinlist, type MinItem, type MinSettings, type Equipment } from "@/api"
 import { exportExcel, printDoc } from "./Operations"
 
-const card = "bg-white rounded-2xl shadow-sm border border-gray-100"
+const card = "bg-white rounded-lg shadow-sm border border-gray-100"
 const field = "w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#1a3670]/50 focus:border-[#1a3670] bg-white"
 const label = "block text-xs font-semibold text-gray-600 mb-1"
 const btnPrimary = "px-4 py-2 rounded-lg bg-[#1a3670] hover:bg-[#132d5e] text-white text-sm font-semibold disabled:opacity-50"
@@ -229,7 +229,7 @@ function LinkDialog({ item, inv, siteSubjects, onClose, onSaved }: { item: MinIt
   const list = inv.filter((e) => (!subject || e.subjectId === subject) && (!q || fold(`${e.name} ${e.id}`).includes(fold(q)))).sort((a, b) => score(b) - score(a) || a.name.localeCompare(b.name, "vi"))
   return (
     <div className="fixed inset-0 z-[60] bg-black/40 flex items-start sm:items-center justify-center p-3 overflow-y-auto" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
-      <div role="dialog" aria-modal="true" aria-label="Liên kết thiết bị" className="bg-white rounded-2xl shadow-2xl w-full max-w-xl p-5 my-8">
+      <div role="dialog" aria-modal="true" aria-label="Liên kết thiết bị" className="bg-white rounded-lg shadow-2xl w-full max-w-xl p-5 my-8">
         <h2 className="font-bold text-gray-900 mb-1">Liên kết thiết bị trong kho</h2>
         <p className="text-sm text-gray-600 mb-3">{item.mon} · {item.name} · định mức {normText(item)}</p>
         <div className="flex gap-2 mb-3">

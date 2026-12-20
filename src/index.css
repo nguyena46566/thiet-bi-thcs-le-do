@@ -1,8 +1,14 @@
-@import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap');
 @import 'tailwindcss';
 
 :root {
   --font-sans: 'Be Vietnam Pro', ui-sans-serif, system-ui, sans-serif;
+  --ink: #0f172a;
+  --muted: #64748b;
+  --navy: #1a3670;
+  --surface: #ffffff;
+  --canvas: #f4f5f7;
+  --line: #e2e6ee;
   color-scheme: light;
   font-family: var(--font-sans);
   text-rendering: optimizeLegibility;
@@ -10,56 +16,40 @@
 }
 
 * { box-sizing: border-box; }
-*::selection { background: rgba(245, 184, 65, 0.35); color: #0f172a; }
+*::selection { background: rgba(26, 54, 112, 0.14); color: #0f172a; }
 
 html { scroll-behavior: smooth; min-height: 100%; }
-body { margin: 0; min-height: 100%; }
-/* Chữ số cố định độ rộng trong bảng và số liệu, dễ so cột */
+body { margin: 0; min-height: 100%; background: var(--canvas); color: var(--ink); }
+
 table { font-variant-numeric: tabular-nums; }
-/* Tiêu đề trang: chữ đậm, khoảng chữ hơi khít cho cỡ lớn */
-h1 { letter-spacing: -0.015em; }
+h1 { letter-spacing: -0.02em; }
 h1, h2, h3 { text-wrap: balance; }
 button:not(:disabled), [role="button"], select:not(:disabled) { cursor: pointer; }
 a, button { text-underline-offset: 3px; }
 input, textarea { caret-color: #1a3670; }
-button, a, select, input, textarea { transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease; }
-/* Hàng bảng: tô nhẹ khi rê chuột để dò theo hàng */
-tbody tr:hover > td { background: rgba(26, 54, 112, 0.025); }
+button, a, select, input, textarea { transition: color 120ms ease, background-color 120ms ease, border-color 120ms ease; }
+tbody tr:hover > td { background: #f8fafc; }
 
-/* Nền chung kiểu sổ tay phòng thiết bị */
-html, body { background: #F6F7F9; color: #1F2937; }
-:focus-visible { outline: 2px solid #1a3670 !important; outline-offset: 2px; box-shadow: 0 0 0 3px rgba(26, 54, 112, 0.2); }
-aside :focus-visible { outline-color: #F5B841; }
+:focus-visible { outline: 2px solid #1a3670 !important; outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 
-/* Bảng thông báo trượt nhẹ từ bên phải khi mở (tắt nếu người dùng chọn giảm chuyển động) */
-@keyframes notif-in { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
-.notif-panel { animation: notif-in 0.18s ease-out; }
+@keyframes notif-in { from { transform: translateX(16px); opacity: 0; } to { transform: none; opacity: 1; } }
+.notif-panel { animation: notif-in 0.15s ease-out; }
 
-
-/* Ô lưới không được giãn theo dòng chữ dài (nowrap/truncate) làm tràn ngang trên điện thoại */
 @layer base {
   .grid > * { min-width: 0; }
 }
 
-/* ===== Thanh cuộn đẹp: menu trái (nền xanh đậm) ===== */
-.sidebar-scroll::-webkit-scrollbar { width: 6px; }
-.sidebar-scroll::-webkit-scrollbar-track { background: transparent; }
-.sidebar-scroll::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.18); border-radius: 999px; }
-.sidebar-scroll:hover::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.35); }
-.sidebar-scroll::-webkit-scrollbar-thumb:active { background: rgba(255, 255, 255, 0.5); }
-.sidebar-scroll::-webkit-scrollbar-button { display: none; height: 0; }
-
-/* ===== Thanh cuộn đẹp: phần còn lại của trang (nền sáng) ===== */
-::-webkit-scrollbar { width: 10px; height: 10px; }
+/* Thanh cuộn mảnh, trung tính */
+.sidebar-scroll::-webkit-scrollbar,
+::-webkit-scrollbar { width: 8px; height: 8px; }
+.sidebar-scroll::-webkit-scrollbar-track,
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: #cfd5df; border-radius: 999px; border: 2px solid transparent; background-clip: padding-box; }
-::-webkit-scrollbar-thumb:hover { background: #a9b2c1; border: 2px solid transparent; background-clip: padding-box; }
-::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
-::-webkit-scrollbar-corner { background: transparent; }
+.sidebar-scroll::-webkit-scrollbar-thumb,
+::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; border: 2px solid transparent; background-clip: padding-box; }
+.sidebar-scroll::-webkit-scrollbar-thumb:hover,
+::-webkit-scrollbar-thumb:hover { background: #94a3b8; border: 2px solid transparent; background-clip: padding-box; }
 
-/* Firefox (không hiểu ::-webkit-scrollbar) */
 @supports (-moz-appearance: none) {
-  * { scrollbar-width: thin; scrollbar-color: #cfd5df transparent; }
-  .sidebar-scroll { scrollbar-color: rgba(255, 255, 255, 0.25) transparent; }
+  * { scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
 }

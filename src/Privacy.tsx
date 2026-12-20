@@ -13,7 +13,7 @@ import { useAuth } from "./AuthContext"
 import { ChangePassword } from "./Roles"
 import { exportExcel } from "./Operations"
 
-const card = "bg-white rounded-2xl border border-gray-200/80"
+const card = "bg-white rounded-lg border border-gray-200/80"
 const field = "w-full border border-gray-200 rounded-xl px-3.5 py-2.5 text-[15px] focus:outline-none focus:ring-2 focus:ring-[#1a3670]/50 focus:border-[#1a3670] bg-white"
 const label = "block text-sm font-semibold text-gray-700 mb-1.5"
 const btnPrimary = "px-4 py-2.5 rounded-xl bg-[#1a3670] hover:bg-[#132d5e] text-white text-sm font-semibold disabled:opacity-50"
@@ -23,7 +23,7 @@ const vnTime = (iso?: string | null) => (iso ? new Date(iso).toLocaleString("vi-
 const Err = ({ msg }: { msg: string }) => (msg ? <div role="alert" className="bg-red-50 border border-red-200 text-red-700 rounded-xl px-4 py-3 text-sm mb-3">{msg}</div> : null)
 const Ok = ({ msg }: { msg: string }) => (msg ? <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl px-4 py-3 text-sm mb-3">{msg}</div> : null)
 const Main = ({ children, narrow }: { children: React.ReactNode; narrow?: boolean }) => <main className="pt-20 lg:pt-8 pb-24 px-4 lg:px-8"><div className={narrow ? "max-w-2xl mx-auto" : "max-w-6xl mx-auto"}>{children}</div></main>
-const Head = ({ kicker, title }: { kicker: string; title: string }) => <div className="mb-6 bg-white rounded-2xl border border-gray-200/80 px-5 sm:px-6 py-4 sm:py-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]"><div className="text-xs font-semibold text-[#1a3670]/80 mb-1">{kicker}</div><h1 className="text-2xl sm:text-[28px] font-bold text-[#1F2937] tracking-tight">{title}</h1></div>
+const Head = ({ kicker, title }: { kicker: string; title: string }) => <div className="mb-6 bg-white rounded-lg border border-gray-200/80 px-5 sm:px-6 py-4 sm:py-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]"><div className="text-xs font-semibold text-[#1a3670]/80 mb-1">{kicker}</div><h1 className="text-2xl sm:text-[28px] font-bold text-[#1F2937] tracking-tight">{title}</h1></div>
 const useMeta = () => { const [m, setM] = useState<PrivacyMeta | null>(null); useEffect(() => { fetchPrivacyMeta().then(setM).catch(() => {}) }, []); return m }
 
 // ===================================================================
@@ -87,7 +87,7 @@ export function ConsentGate() {
   if (!user || !user.roles || !meta || user.consentVersion === meta.version) return null
   return (
     <div className="fixed inset-0 z-[80] bg-black/50 flex items-center justify-center p-3">
-      <div role="dialog" aria-modal="true" aria-labelledby="consent-title" className="bg-white rounded-2xl shadow-2xl w-full max-w-xl max-h-[90vh] overflow-y-auto p-6">
+      <div role="dialog" aria-modal="true" aria-labelledby="consent-title" className="bg-white rounded-lg shadow-2xl w-full max-w-xl max-h-[90vh] overflow-y-auto p-6">
         <h2 id="consent-title" className="text-xl font-bold text-gray-900 mb-2">Đồng ý xử lý dữ liệu cá nhân</h2>
         <p className="text-[15px] text-gray-700">Để dùng website, nhà trường cần bạn đồng ý cho việc xử lý dữ liệu cá nhân (họ tên, email, phiếu mượn – trả, nhật ký thao tác) nhằm quản lý thiết bị, thư viện và lập sổ sách. Dữ liệu lưu trên máy chủ thuê ngoài (Render, Supabase) và dịch vụ Google; bạn có thể xem, tải, yêu cầu sửa hoặc xóa ở trang “Hồ sơ của tôi”.</p>
         <button onClick={() => setOpen(!open)} className="mt-2 text-sm font-semibold text-[#1a3670] hover:underline">{open ? "Thu gọn" : "Đọc toàn văn thông báo"}</button>

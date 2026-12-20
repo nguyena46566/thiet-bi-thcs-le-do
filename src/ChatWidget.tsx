@@ -74,7 +74,7 @@ function DraftCard({
     return <p className="mt-2 text-xs text-gray-500">Đã bỏ bản nháp này.</p>
   }
   return (
-    <div className="mt-2 rounded-xl border border-gray-200 bg-gray-50 p-3">
+    <div className="mt-2 rounded-md border border-slate-200 bg-slate-50 p-3">
       <p className="text-xs font-semibold text-[#1a3670] mb-2">Bản nháp phiếu mượn</p>
       <dl className="grid grid-cols-[5.5rem_1fr] gap-x-2 gap-y-1 text-xs">
         {rows.map(([k, v]) => (
@@ -157,6 +157,11 @@ export default function ChatWidget({
   useEffect(() => { endRef.current?.scrollIntoView({ block: "end" }) }, [messages, loading, error, open])
   useEffect(() => { if (open && user) inputRef.current?.focus() }, [open, user])
   useEffect(() => { saveMessages(userKey, messages) }, [userKey, messages])
+  useEffect(() => {
+    const onOpen = () => setOpen(true)
+    window.addEventListener("open-chat-widget", onOpen)
+    return () => window.removeEventListener("open-chat-widget", onOpen)
+  }, [])
 
   const patch = (id: number, changes: Partial<UiMessage>) =>
     setMessages((list) => list.map((m) => (m.id === id ? { ...m, ...changes } : m)))
@@ -215,13 +220,14 @@ export default function ChatWidget({
         onClick={() => setOpen((o) => !o)}
         aria-label={open ? "Đóng trợ lý thiết bị" : "Mở trợ lý thiết bị"}
         aria-expanded={open}
-        className="fixed bottom-4 right-4 sm:bottom-5 sm:right-5 z-50 flex h-12 w-12 sm:h-14 sm:w-14 items-center justify-center rounded-full bg-[#1a3670] text-white shadow-lg hover:bg-[#15295a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1a3670]"
+        className="fixed bottom-4 right-4 sm:bottom-5 sm:right-5 z-50 flex items-center gap-2 h-10 px-3.5 rounded-md border border-[#1a3670] bg-[#1a3670] text-white text-sm font-medium shadow-sm hover:bg-[#132954]"
       >
         {open ? (
-          <svg className="h-5 w-5 sm:h-6 sm:w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
+          <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
         ) : (
-          <svg className="h-5 w-5 sm:h-6 sm:w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 10h8M8 14h5m-9 6l2.5-3H18a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v14z" /></svg>
+          <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 10h8M8 14h5m-9 6l2.5-3H18a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v14z" /></svg>
         )}
+        <span className="hidden sm:inline">{open ? "Đóng" : "Trợ lý AI"}</span>
       </button>
 
       {open && (
@@ -229,19 +235,24 @@ export default function ChatWidget({
           role="dialog"
           aria-label="Trợ lý thiết bị"
           onKeyDown={(e) => { if (e.key === "Escape") close() }}
-          className="fixed bottom-24 left-3 right-3 z-50 flex h-[min(34rem,calc(100dvh-8rem))] flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-2xl sm:left-auto sm:right-5 sm:w-[23.5rem]"
+          className="fixed bottom-16 left-3 right-3 z-50 flex h-[min(34rem,calc(100dvh-6rem))] flex-col overflow-hidden rounded-lg border border-slate-300 bg-white shadow-lg sm:left-auto sm:right-5 sm:w-[24rem]"
         >
-          <div className="bg-[#1a3670] px-4 py-3 text-white">
-            <p className="text-sm font-bold">Trợ lý thiết bị</p>
-            <p className="text-xs text-white/70">Tìm thiết bị, gợi ý theo bài dạy, soạn phiếu mượn</p>
+          <div className="bg-slate-50 border-b border-slate-200 px-4 py-3 flex items-center justify-between gap-2">
+            <div>
+              <p className="text-sm font-semibold text-slate-900">Trợ lý thiết bị dạy học</p>
+              <p className="text-xs text-slate-500">Tra cứu kho, gợi ý theo bài dạy và soạn phiếu mượn</p>
+            </div>
+            <button type="button" onClick={close} aria-label="Đóng khung chat" className="p-1 rounded text-slate-500 hover:bg-slate-200 hover:text-slate-900">
+              <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
+            </button>
           </div>
 
           {!user ? (
             <div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
-              <p className="text-sm font-semibold text-gray-800">Đăng nhập để dùng trợ lý</p>
-              <p className="mt-1 mb-4 text-xs text-gray-500">Trợ lý cần biết bạn là ai để soạn phiếu mượn đúng tên.</p>
-              <button onClick={login} className="rounded-xl border-2 border-gray-200 bg-white px-5 py-2.5 text-sm font-semibold text-gray-700 hover:border-[#1a3670] hover:text-[#1a3670]">
-                Đăng nhập bằng Google
+              <p className="text-sm font-semibold text-slate-900">Đăng nhập để dùng Trợ lý AI</p>
+              <p className="mt-1 mb-4 text-xs text-slate-500">Cần xác thực tài khoản giáo viên để kiểm tra tồn kho và soạn phiếu mượn đúng tên.</p>
+              <button onClick={login} className="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 hover:border-[#1a3670] hover:text-[#1a3670]">
+                Đăng nhập tài khoản
               </button>
             </div>
           ) : (
@@ -249,10 +260,10 @@ export default function ChatWidget({
               <div className="flex-1 space-y-3 overflow-y-auto px-3 py-3" role="log" aria-live="polite" aria-label="Cuộc trò chuyện">
                 {messages.length === 0 && (
                   <div>
-                    <p className="mb-2 text-xs text-gray-500">Bạn có thể hỏi, ví dụ:</p>
-                    <div className="flex flex-col gap-2">
+                    <p className="mb-2 text-xs text-slate-500">Câu hỏi mẫu:</p>
+                    <div className="flex flex-col gap-1.5">
                       {SUGGESTIONS.map((s) => (
-                        <button key={s} onClick={() => submit(s)} className="rounded-xl border border-gray-200 px-3 py-2 text-left text-xs text-gray-700 hover:border-[#1a3670] hover:text-[#1a3670]">
+                        <button key={s} onClick={() => submit(s)} className="rounded-md border border-slate-200 px-3 py-2 text-left text-xs text-slate-700 hover:border-[#1a3670] hover:text-[#1a3670] hover:bg-slate-50">
                           {s}
                         </button>
                       ))}
@@ -262,7 +273,7 @@ export default function ChatWidget({
 
                 {messages.map((m) => (
                   <div key={m.id} className={m.role === "user" ? "flex justify-end" : "flex justify-start"}>
-                    <div className={m.role === "user" ? "max-w-[85%] rounded-2xl rounded-br-md bg-[#1a3670] px-3 py-2 text-sm text-white" : "max-w-[92%] rounded-2xl rounded-bl-md border border-gray-200 bg-white px-3 py-2 text-sm text-gray-800"}>
+                    <div className={m.role === "user" ? "max-w-[85%] rounded-lg bg-[#1a3670] px-3 py-2 text-sm text-white" : "max-w-[92%] rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm text-slate-800"}>
                       <p className="whitespace-pre-wrap break-words"><Rich text={m.content} /></p>
                       {m.draft && (
                         <DraftCard
@@ -278,16 +289,14 @@ export default function ChatWidget({
 
                 {loading && (
                   <div className="flex justify-start" aria-label="Trợ lý đang soạn câu trả lời">
-                    <div className="flex gap-1 rounded-2xl rounded-bl-md border border-gray-200 px-3 py-3">
-                      {[0, 1, 2].map((i) => (
-                        <span key={i} className="h-1.5 w-1.5 rounded-full bg-gray-400 motion-safe:animate-pulse" style={{ animationDelay: `${i * 150}ms` }} />
-                      ))}
+                    <div className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-500">
+                      Đang tra cứu dữ liệu kho…
                     </div>
                   </div>
                 )}
 
                 {error && (
-                  <div role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-xs text-red-700">
+                  <div role="alert" className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
                     {error}{" "}
                     <button onClick={() => run(messages)} disabled={loading} className="font-semibold underline">Thử lại</button>
                   </div>
@@ -297,9 +306,9 @@ export default function ChatWidget({
 
               <form
                 onSubmit={(e) => { e.preventDefault(); submit(input) }}
-                className="border-t border-gray-100 p-3"
+                className="border-t border-slate-200 bg-white p-3"
               >
-                <p className="text-xs text-gray-500 mb-1.5">Câu hỏi được gửi tới Google Gemini để trả lời. Không nhập thông tin cá nhân của học sinh. <a href="#bao-mat" className="underline">Dữ liệu cá nhân</a></p>
+                <p className="text-xs text-slate-500 mb-1.5">Không nhập thông tin cá nhân của học sinh. <a href="#bao-mat" className="underline">Quy định dữ liệu</a></p>
                 <div className="flex items-end gap-2">
                   <textarea
                     ref={inputRef}
@@ -310,20 +319,20 @@ export default function ChatWidget({
                     onKeyDown={(e) => {
                       if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); submit(input) }
                     }}
-                    placeholder="Nhập câu hỏi..."
+                    placeholder="Hỏi thiết bị theo bài dạy, tồn kho, nội quy..."
                     aria-label="Tin nhắn"
-                    className="min-h-[2.75rem] flex-1 resize-none rounded-xl border border-gray-200 px-3 py-2 text-sm focus:border-[#1a3670] focus:outline-none"
+                    className="min-h-[2.5rem] flex-1 resize-none rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-[#1a3670] focus:outline-none"
                   />
                   <button
                     type="submit"
                     disabled={loading || !input.trim()}
                     aria-label="Gửi tin nhắn"
-                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#1a3670] text-white hover:bg-[#15295a] disabled:opacity-40"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-[#1a3670] text-white hover:bg-[#132954] disabled:opacity-40"
                   >
-                    <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19V5m0 0l-6 6m6-6l6 6" /></svg>
+                    <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19V5m0 0l-6 6m6-6l6 6" /></svg>
                   </button>
                 </div>
-                <p className="mt-2 text-xs text-gray-500">Trợ lý AI có thể nhầm. Hãy kiểm tra phiếu trước khi gửi.</p>
+                <p className="mt-1.5 text-xs text-slate-500">Kiểm tra lại thông tin phiếu trước khi gửi.</p>
               </form>
             </>
           )}

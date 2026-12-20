@@ -10,7 +10,7 @@ import {
 } from "@/api"
 import { printHtml, esc, para, table, dots } from "./printing"
 
-const card = "bg-white rounded-2xl shadow-sm border border-gray-100"
+const card = "bg-white rounded-lg shadow-sm border border-gray-100"
 const field = "w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#1a3670]/50 focus:border-[#1a3670] bg-white"
 const label = "block text-xs font-semibold text-gray-600 mb-1"
 const btnPrimary = "px-4 py-2 rounded-lg bg-[#1a3670] hover:bg-[#132d5e] text-white text-sm font-semibold disabled:opacity-50"

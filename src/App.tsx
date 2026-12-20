@@ -68,14 +68,14 @@ const isOverdue = (r: BorrowRecord) => r.status === "Mượn" && (parseVN(r.retu
 const isStalePending = (r: BorrowRecord) => r.status === "Chờ duyệt" && (parseVN(r.borrowDate)?.getTime() ?? Infinity) < todayStart().getTime()
 
 const STATUS_LABEL: Record<string, string> = { "Chờ duyệt": "Chờ duyệt", "Mượn": "Đang mượn", "Trả": "Đã trả", "Từ chối": "Từ chối" }
-const STATUS_CLS: Record<string, string> = { "Chờ duyệt": "bg-amber-50 text-amber-700", "Mượn": "bg-blue-50 text-blue-700", "Trả": "bg-green-50 text-green-700", "Từ chối": "bg-red-50 text-red-700" }
+const STATUS_CLS: Record<string, string> = { "Chờ duyệt": "bg-amber-50 text-amber-800 border-amber-200", "Mượn": "bg-blue-50 text-blue-800 border-blue-200", "Trả": "bg-emerald-50 text-emerald-800 border-emerald-200", "Từ chối": "bg-rose-50 text-rose-700 border-rose-200" }
 
 function StatusBadge({ r }: { r: BorrowRecord; small?: boolean }) {
   const overdue = isOverdue(r)
   return (
-    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold whitespace-nowrap ${overdue ? "bg-rose-100 text-rose-700" : STATUS_CLS[r.status] || "bg-gray-100 text-gray-600"}`}>
+    <span className={`inline-flex items-center px-2 py-0.5 rounded border text-xs font-medium whitespace-nowrap ${overdue ? "bg-rose-50 text-rose-700 border-rose-200" : STATUS_CLS[r.status] || "bg-slate-50 text-slate-600 border-slate-200"}`}>
       {overdue ? "Quá hạn trả" : STATUS_LABEL[r.status] || r.status}
-      {isStalePending(r) && <span className="ml-1 font-normal opacity-80" title="Đã qua ngày mượn mà chưa được duyệt">· đã qua ngày</span>}
+      {isStalePending(r) && <span className="ml-1 font-normal opacity-80" title="Đã qua ngày mượn mà chưa được duyệt">· quá ngày</span>}
     </span>
   )
 }
@@ -105,20 +105,19 @@ function Sidebar({ page, setPage }: { page: Page; setPage: (p: Page) => void }) 
 
   const go = (p: Page) => { setPage(p); setOpen(false) }
   const badge = unreadCount > 99 ? "99+" : String(unreadCount)
-  const item = (key: string, label: string, active: boolean, onClick: () => void, dot?: string, extra?: React.ReactNode, hidden?: boolean) => {
+  const item = (key: string, label: string, active: boolean, onClick: () => void, _dot?: string, extra?: React.ReactNode, hidden?: boolean) => {
     const Icon = NAV_ICON[key]
     return (
       <button key={key} onClick={onClick} aria-current={active ? "page" : undefined} hidden={hidden}
-        className={`relative w-full flex items-center gap-3 pl-3 pr-2.5 py-2 rounded-lg text-[14.5px] text-left transition-colors ${active ? "bg-white text-[#16305f] font-semibold" : "text-white/85 hover:bg-white/10 hover:text-white"}`}>
-        {active && <span aria-hidden="true" className="absolute left-0 top-1.5 bottom-1.5 w-1 rounded-r bg-[#F5B841]" />}
-        {Icon ? <Icon aria-hidden="true" className={`w-[18px] h-[18px] flex-shrink-0 ${active ? "text-[#16305f]" : "text-white/70"}`} strokeWidth={1.9} />
-          : dot !== undefined && <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: dot || "#F5B841" }} />}
+        className={`relative w-full flex items-center gap-2.5 pl-3 pr-2.5 py-2 rounded-md text-sm text-left transition-colors ${active ? "bg-[#eef2f8] text-[#1a3670] font-semibold" : "text-slate-700 hover:bg-slate-100 hover:text-slate-900"}`}>
+        {active && <span aria-hidden="true" className="absolute left-0 top-1 bottom-1 w-[3px] rounded-r bg-[#1a3670]" />}
+        {Icon && <Icon aria-hidden="true" className={`w-4 h-4 flex-shrink-0 ${active ? "text-[#1a3670]" : "text-slate-400"}`} strokeWidth={1.8} />}
         <span className="flex-1 min-w-0 truncate">{label}</span>
         {extra}
       </button>
     )
   }
-  const groupTitle = (t: string) => <div className="px-3 pt-5 pb-1.5 text-xs font-semibold text-white/60">{t}</div>
+  const groupTitle = (t: string) => <div className="px-3 pt-5 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">{t}</div>
   // Khu quản lý: nhóm thu gọn được (mở sẵn nhóm đang làm việc), có ô tìm chức năng
   const [closed, setClosed] = useState<Record<string, boolean>>(() => { try { return JSON.parse(localStorage.getItem("menu-closed") || "{}") } catch { return {} } })
   const [personalOpen, setPersonalOpen] = useState(() => { try { return sessionStorage.getItem("menu-personal-open") === "1" } catch { return false } })
@@ -129,33 +128,32 @@ function Sidebar({ page, setPage }: { page: Page; setPage: (p: Page) => void }) 
   const qf = fold(menuQ.trim())
 
   const content = (
-    <div className="flex flex-col h-full">
-      <button onClick={() => go("home")} className="flex items-center gap-3 px-5 py-5 border-b border-white/10 text-left" aria-label="Trường THCS Lê Độ – Trang chủ">
-        <img src={logoImg} alt="" className="h-11 w-11 rounded-xl object-cover bg-white" />
-        <span className="leading-tight">
-          <span className="block text-xs font-semibold text-[#9FD3B5]">Trường THCS</span>
-          <span className="block text-base font-bold text-white">Lê Độ</span>
+    <div className="flex flex-col h-full bg-white text-slate-900">
+      <button onClick={() => go("home")} className="flex items-center gap-3 px-4 py-4 border-b border-slate-200 text-left hover:bg-slate-50/70" aria-label="Trường THCS Lê Độ – Trang chủ">
+        <img src={logoImg} alt="" className="h-9 w-9 rounded-md object-cover border border-slate-200" />
+        <span className="leading-tight min-w-0">
+          <span className="block text-[11px] font-semibold uppercase tracking-wider text-slate-500">Trường THCS Lê Độ</span>
+          <span className="block text-sm font-bold text-[#1a3670] truncate">Thiết bị dạy học</span>
         </span>
       </button>
-      <nav className="flex-1 overflow-y-auto px-3 pb-4 sidebar-scroll" aria-label="Điều hướng chính">
-        {(user?.isSysadmin || user?.isEquipment || user?.isLibrarian || user?.isPrincipal) ? (
+      <nav className="flex-1 overflow-y-auto px-2.5 pb-4 sidebar-scroll" aria-label="Điều hướng chính">
+        {(user?.isSysadmin || user?.isEquipment || user?.isPrincipal) ? (
           <>
-            {groupTitle("Trang của tôi")}
-            {user?.isEquipment && item("nv-thiet-bi", "Nhân viên thiết bị", page === "nv-thiet-bi", () => go("nv-thiet-bi"), "#7DD3FC")}
-            {user?.isLibrarian && item("thu-thu", "Nhân viên thư viện", page === "thu-thu", () => go("thu-thu"), "#7DD3FC")}
-            {user?.isPrincipal && item("bgh", "Ban giám hiệu", page === "bgh", () => go("bgh"), "#F5B841")}
-            {user?.isHead && item("to-truong", `Tổ trưởng – ${user.group?.replace(/^Tổ /, "") || "tổ"}`, page === "to-truong", () => go("to-truong"), "#9FD3B5")}
-            {user?.isSysadmin && item("quan-tri", "Quản trị hệ thống", page === "quan-tri", () => go("quan-tri"), "#C4B5FD")}
+            {groupTitle("Vai trò của tôi")}
+            {user?.isEquipment && item("nv-thiet-bi", "Nhân viên thiết bị", page === "nv-thiet-bi", () => go("nv-thiet-bi"))}
+            {user?.isPrincipal && item("bgh", "Ban giám hiệu", page === "bgh", () => go("bgh"))}
+            {user?.isHead && item("to-truong", `Tổ trưởng – ${user.group?.replace(/^Tổ /, "") || "tổ"}`, page === "to-truong", () => go("to-truong"))}
+            {user?.isSysadmin && item("quan-tri", "Quản trị hệ thống", page === "quan-tri", () => go("quan-tri"))}
 
             {user && (
               <label key={user.id} className="relative block mt-3 mx-0.5">
                 <span className="sr-only">Tìm chức năng</span>
-                <SearchIcon aria-hidden="true" className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-white/50" />
-                <input type="search" name="menu-search" autoComplete="off" data-lpignore="true" data-1p-ignore spellCheck={false} aria-label="Tìm chức năng" value={menuQ} onChange={(e) => setMenuQ(e.target.value)} placeholder="Tìm chức năng…" className="w-full rounded-lg bg-white/10 placeholder-white/50 text-white text-sm pl-8 pr-2 py-1.5 focus:bg-white/15 focus:outline-none focus:ring-2 focus:ring-[#F5B841]/60" />
+                <SearchIcon aria-hidden="true" className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
+                <input type="search" name="menu-search" autoComplete="off" data-lpignore="true" data-1p-ignore spellCheck={false} aria-label="Tìm chức năng" value={menuQ} onChange={(e) => setMenuQ(e.target.value)} placeholder="Tìm chức năng…" className="w-full rounded-md border border-slate-200 bg-slate-50 placeholder-slate-400 text-slate-800 text-xs pl-8 pr-2 py-1.5 focus:bg-white focus:border-[#1a3670] focus:outline-none" />
               </label>
             )}
 
-            {ADMIN_MENU.filter((g) => g.items.some((it) => menuAllowed(user, g.group, it.id))).map((g) => {
+            {ADMIN_MENU.filter((g) => g.group !== "Thư viện" && g.items.some((it) => menuAllowed(user, g.group, it.id))).map((g) => {
               const name = g.group || "Điều hành"
               const items = g.items.filter((it) => menuAllowed(user, g.group, it.id))
               const hasActive = inAdmin && items.some((it) => it.id === adminSection)
@@ -164,70 +162,68 @@ function Sidebar({ page, setPage }: { page: Page; setPage: (p: Page) => void }) 
               const defaultOpen =
                 (user?.isSysadmin && name === "Hệ thống") ||
                 (user?.isEquipment && ["Điều hành", "Nghiệp vụ", "Danh mục"].includes(name)) ||
-                (user?.isLibrarian && !user?.isEquipment && name === "Thư viện") ||
                 (user?.isPrincipal && !user?.isEquipment && name === "Điều hành")
               const isClosed = !qf && !hasActive && (closed[name] ?? !defaultOpen)
               return (
                 <div key={name}>
-                  <button onClick={() => toggleGroup(name, isClosed)} aria-expanded={!isClosed} className="w-full flex items-center justify-between px-3 pt-5 pb-1.5 text-xs font-semibold text-white/60 hover:text-white">
+                  <button onClick={() => toggleGroup(name, isClosed)} aria-expanded={!isClosed} className="w-full flex items-center justify-between px-3 pt-4 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400 hover:text-slate-700">
                     <span>{name}</span><ChevronDown aria-hidden="true" className={`w-3.5 h-3.5 transition-transform ${isClosed ? "-rotate-90" : ""}`} />
                   </button>
                   {items.map((it) => item(it.id, it.label, inAdmin && adminSection === it.id, () => { setMenuQ(""); go(`admin/${it.id}`) }, undefined,
-                    it.id === "thong-bao" && unreadCount > 0 ? <span className="text-xs font-bold rounded-full px-1.5 bg-red-500 text-white">{badge}</span> : null, isClosed || !match(it.label)))}
+                    it.id === "thong-bao" && unreadCount > 0 ? <span className="text-[11px] font-semibold rounded px-1.5 py-0.5 bg-rose-600 text-white">{badge}</span> : null, isClosed || !match(it.label)))}
                 </div>
               )
             })}
 
             {(() => {
-              const inPersonal = ["home", "muon", "mine", "mon-hoc", "tra-cuu-sach"].includes(page) || SUBJECTS.some((s) => s.id === page)
+              const inPersonal = ["home", "muon", "mine", "mon-hoc"].includes(page) || SUBJECTS.some((s) => s.id === page)
               const personalShown = personalOpen || inPersonal
               return (
                 <div>
-                  <button onClick={togglePersonal} aria-expanded={personalShown} className="w-full flex items-center justify-between px-3 pt-5 pb-1.5 text-xs font-semibold text-white/60 hover:text-white">
+                  <button onClick={togglePersonal} aria-expanded={personalShown} className="w-full flex items-center justify-between px-3 pt-4 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400 hover:text-slate-700">
                     <span>Cá nhân</span><ChevronDown aria-hidden="true" className={`w-3.5 h-3.5 transition-transform ${personalShown ? "" : "-rotate-90"}`} />
                   </button>
                   {item("home", "Lịch mượn của tôi", page === "home", () => go("home"), "", null, !personalShown)}
-                  {item("muon", "Đăng ký mượn", page === "muon", () => go("muon"), "#F5B841", null, !personalShown)}
-                  {item("mine", "Phiếu của tôi", page === "mine", () => go("mine"), "#9FD3B5", null, !personalShown)}
-                  {item("mon-hoc", "Thiết bị theo môn", page === "mon-hoc" || SUBJECTS.some((s) => s.id === page), () => go("mon-hoc"), "#93C5FD", null, !personalShown)}
-                  {item("tra-cuu-sach", "Tra cứu sách", page === "tra-cuu-sach", () => go("tra-cuu-sach"), "#7DD3FC", null, !personalShown)}
+                  {item("muon", "Đăng ký mượn", page === "muon", () => go("muon"), "", null, !personalShown)}
+                  {item("mine", "Phiếu của tôi", page === "mine", () => go("mine"), "", null, !personalShown)}
+                  {item("mon-hoc", "Thiết bị theo môn", page === "mon-hoc" || SUBJECTS.some((s) => s.id === page), () => go("mon-hoc"), "", null, !personalShown)}
                 </div>
               )
             })()}
-            {groupTitle("Khác")}
-            {item("thong-tin", "Thông tin thêm", page === "thong-tin" || page === "noiquy", () => go("thong-tin"), "#CBD5E1")}
+            {groupTitle("Thông tin")}
+            {item("thong-tin", "Nội quy & hướng dẫn", page === "thong-tin" || page === "noiquy", () => go("thong-tin"))}
           </>
         ) : (
           <>
             {user?.isHead && <>
-              {groupTitle("Trang của tôi")}
-              {item("to-truong", `Tổ trưởng – ${user.group?.replace(/^Tổ /, "") || "tổ"}`, page === "to-truong", () => go("to-truong"), "#9FD3B5")}
+              {groupTitle("Vai trò của tôi")}
+              {item("to-truong", `Tổ trưởng – ${user.group?.replace(/^Tổ /, "") || "tổ"}`, page === "to-truong", () => go("to-truong"))}
             </>}
-            {groupTitle(user ? "Thiết bị" : "Tra cứu")}
-            {item("home", user ? "Lịch mượn của tôi" : "Trang chủ", page === "home", () => go("home"), "")}
-            {user && item("muon", "Đăng ký mượn", page === "muon", () => go("muon"), "#F5B841")}
-            {user && item("mine", "Phiếu của tôi", page === "mine", () => go("mine"), "#9FD3B5")}
-            {item("mon-hoc", "Thiết bị theo môn", page === "mon-hoc" || SUBJECTS.some((s) => s.id === page), () => go("mon-hoc"), "#93C5FD")}
-            {groupTitle("Thư viện")}
-            {item("tra-cuu-sach", "Tra cứu sách", page === "tra-cuu-sach", () => go("tra-cuu-sach"), "#7DD3FC")}
-            {!user && item("khach", "Khách đến trường", page === "khach", () => go("khach"), "#F5B841")}
-            {groupTitle("Khác")}
-            {item("thong-tin", "Thông tin thêm", page === "thong-tin" || page === "noiquy", () => go("thong-tin"), "#CBD5E1")}
+            {groupTitle(user ? "Thiết bị dạy học" : "Tra cứu")}
+            {item("home", user ? "Lịch mượn của tôi" : "Trang chủ", page === "home", () => go("home"))}
+            {user && item("muon", "Đăng ký mượn", page === "muon", () => go("muon"))}
+            {user && item("mine", "Phiếu của tôi", page === "mine", () => go("mine"))}
+            {item("mon-hoc", "Thiết bị theo môn", page === "mon-hoc" || SUBJECTS.some((s) => s.id === page), () => go("mon-hoc"))}
+            {groupTitle("Thông tin")}
+            {item("thong-tin", "Nội quy & hướng dẫn", page === "thong-tin" || page === "noiquy", () => go("thong-tin"))}
           </>
         )}
       </nav>
-      <div className="p-3 border-t border-white/10 space-y-2">
+      <div className="p-3 border-t border-slate-200 bg-slate-50/70">
         {user ? (() => {
-          const roleLabel = user.isSysadmin ? "Quản trị hệ thống" : user.isPrincipal ? "Ban giám hiệu" : user.isEquipment ? "Nhân viên thiết bị" : user.isLibrarian ? "Nhân viên thư viện" : user.isHead ? "Tổ trưởng" : "Giáo viên"
+          const roleLabel = user.isSysadmin ? "Quản trị hệ thống" : user.isPrincipal ? "Ban giám hiệu" : user.isEquipment ? "Nhân viên thiết bị" : user.isHead ? "Tổ trưởng" : "Giáo viên"
           return (
-          <div className="flex items-center gap-2.5 px-2 py-1.5">
-            <Avatar user={user} size={32} />
-            <button onClick={() => go("ho-so")} title={`${user.name} · ${roleLabel}${user.test ? " · thử nghiệm" : ""}`} className="flex-1 min-w-0 text-left"><span className="block text-sm text-white font-medium truncate">{user.name}</span><span className="block text-xs text-white/70 truncate">{roleLabel}{user.test ? " · thử nghiệm" : ""} · Hồ sơ</span></button>
-            <button onClick={() => { setMenuQ(""); logout() }} className="text-xs text-white/70 hover:text-white px-2 py-1 rounded-lg hover:bg-white/10">Đăng xuất</button>
+          <div className="flex items-center gap-2 px-1 py-1">
+            <Avatar user={user} size={30} />
+            <button onClick={() => go("ho-so")} title={`${user.name} · ${roleLabel}${user.test ? " · thử nghiệm" : ""}`} className="flex-1 min-w-0 text-left">
+              <span className="block text-xs font-semibold text-slate-900 truncate">{user.name}</span>
+              <span className="block text-[11px] text-slate-500 truncate">{roleLabel} · Hồ sơ</span>
+            </button>
+            <button onClick={() => { setMenuQ(""); logout() }} className="text-xs text-slate-600 hover:text-slate-900 px-2 py-1 rounded border border-slate-200 bg-white hover:bg-slate-100">Thoát</button>
           </div>
           )
         })() : (
-          <button onClick={login} className="w-full px-3 py-2.5 rounded-xl bg-white text-[#1a3670] font-semibold text-sm hover:bg-white/90">Đăng nhập</button>
+          <button onClick={login} className="w-full px-3 py-2 rounded-md bg-[#1a3670] text-white font-medium text-sm hover:bg-[#132954]">Đăng nhập</button>
         )}
       </div>
     </div>
@@ -235,36 +231,36 @@ function Sidebar({ page, setPage }: { page: Page; setPage: (p: Page) => void }) 
 
   return (
     <>
-      <aside aria-label="Menu chính" className="hidden lg:block fixed inset-y-0 left-0 w-64 bg-[#1a3670] z-40">{content}</aside>
-      <header className="lg:hidden fixed top-0 inset-x-0 z-40 h-14 bg-[#1a3670] text-white flex items-center px-3 gap-2 shadow">
+      <aside aria-label="Menu chính" className="hidden lg:block fixed inset-y-0 left-0 w-60 bg-white border-r border-slate-200 z-40">{content}</aside>
+      <header className="lg:hidden fixed top-0 inset-x-0 z-40 h-14 bg-white border-b border-slate-200 text-slate-900 flex items-center px-3 gap-2">
         <button onClick={() => go("home")} className="flex items-center gap-2 flex-1 min-w-0" aria-label="THCS Lê Độ – Trang chủ">
-          <img src={logoImg} alt="" className="h-9 w-9 rounded-lg object-cover bg-white" />
-          <span className="font-bold truncate">THCS Lê Độ</span>
+          <img src={logoImg} alt="" className="h-8 w-8 rounded-md object-cover border border-slate-200" />
+          <span className="font-bold text-sm text-[#1a3670] truncate">THCS Lê Độ · Thiết bị</span>
         </button>
-        {user?.isAdmin && unreadCount > 0 && <span className="text-xs font-bold rounded-full px-1.5 bg-red-500">{badge}</span>}
-        <button onClick={() => setOpen(true)} className="p-2 rounded-lg hover:bg-white/10" aria-label="Mở menu" aria-expanded={open}>
-          <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" /></svg>
+        {user?.isAdmin && unreadCount > 0 && <span className="text-xs font-semibold rounded px-1.5 py-0.5 bg-rose-600 text-white">{badge}</span>}
+        <button onClick={() => setOpen(true)} className="p-2 rounded-md text-slate-700 hover:bg-slate-100" aria-label="Mở menu" aria-expanded={open}>
+          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" /></svg>
         </button>
       </header>
       {open && (
         <div className="lg:hidden fixed inset-0 z-50">
-          <div className="absolute inset-0 bg-black/40" onClick={() => setOpen(false)} />
-          <div className="absolute inset-y-0 left-0 w-72 max-w-[85vw] bg-[#1a3670] shadow-2xl">{content}</div>
+          <div className="absolute inset-0 bg-slate-900/40" onClick={() => setOpen(false)} />
+          <div className="absolute inset-y-0 left-0 w-64 max-w-[85vw] bg-white shadow-lg">{content}</div>
         </div>
       )}
     </>
   )
 }
 
-/** Tiêu đề trang thống nhất: dòng phụ nhỏ + tiêu đề lớn + nút bên phải */
+/** Tiêu đề trang thống nhất: phẳng, gọn, kẻ dưới 1px */
 function PageHeader({ kicker, title, right, back }: { kicker?: React.ReactNode; title: string; right?: React.ReactNode; back?: { label: string; onClick: () => void } }) {
   return (
-    <div className="mb-6 bg-white rounded-2xl border border-gray-200/80 px-5 sm:px-6 py-4 sm:py-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
-      {back && <button onClick={back.onClick} className="text-sm font-medium text-gray-500 hover:text-[#1a3670] mb-2 inline-flex items-center gap-1">‹ {back.label}</button>}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="mb-6 pb-4 border-b border-slate-200">
+      {back && <button onClick={back.onClick} className="text-xs font-medium text-slate-500 hover:text-[#1a3670] mb-1.5 inline-flex items-center gap-1">‹ {back.label}</button>}
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
-          {kicker && <div className="text-xs font-semibold text-[#1a3670]/80 mb-1">{kicker}</div>}
-          <h1 className="text-2xl sm:text-[28px] font-bold text-[#1F2937] tracking-tight">{title}</h1>
+          {kicker && <div className="text-xs font-medium text-slate-500 mb-0.5">{kicker}</div>}
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">{title}</h1>
         </div>
         {right}
       </div>
@@ -348,7 +344,7 @@ const WEEKDAYS = ["Chủ nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ N
 /** "Thứ Sáu, 06/11" */
 const dayLabel = (d: Date) => `${WEEKDAYS[d.getDay()]}, ${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`
 const SLOT_OPTIONS = [1, 2, 3, 4, 5].map((n) => [`S${n}`, `Sáng – tiết ${n}`]).concat([1, 2, 3, 4, 5].map((n) => [`C${n}`, `Chiều – tiết ${n}`]))
-const card = "bg-white rounded-2xl border border-gray-200/80"
+const card = "bg-white rounded-lg border border-slate-200"
 
 function HomePage({ setPage, onQuick }: { setPage: (p: Page) => void; onQuick: (d: BorrowDraft) => void }) {
   const { user, login } = useAuth()
@@ -380,113 +376,124 @@ function HomePage({ setPage, onQuick }: { setPage: (p: Page) => void; onQuick: (
     const s = SUBJECTS.find((x) => x.id === quick.subjectId)!
     onQuick({ subjectId: s.id, subjectName: s.name, teacherName: "", className: "", equipment: "", items: [], borrowDate: isoToVn(quick.date), returnDate: isoToVn(quick.date), period: "", periods: [quick.slot], periodPPCT: "", notes: "", missing: [] })
   }
-  const selectCls = "w-full border border-gray-200 rounded-xl px-3.5 py-2.5 text-[15px] bg-white focus:outline-none focus:ring-2 focus:ring-[#1a3670]/50 focus:border-[#1a3670]"
+  const openAI = () => window.dispatchEvent(new Event("open-chat-widget"))
+  const selectCls = "w-full border border-slate-300 rounded-md px-3 py-2 text-sm bg-white focus:outline-none focus:border-[#1a3670] focus:ring-1 focus:ring-[#1a3670]"
 
   return (
-    <main className="pt-20 lg:pt-8 pb-24 px-4 lg:px-8">
-      <div className="max-w-[1440px] mx-auto space-y-6">
-        {/* Hero tổng quan Trường THCS Lê Độ */}
-        <section className="rounded-2xl bg-[#1a3670] text-white p-6 lg:p-8 shadow-sm border border-[#1a3670]">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-            <div className="space-y-2 max-w-2xl">
-              <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#F5B841]">
-                <span className="w-2 h-2 rounded-full bg-emerald-400" />
-                <span>{dayLabel(new Date())} · Hệ thống đăng ký đang hoạt động</span>
-              </div>
-              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
-                {user ? (user.isAdmin ? `Xin chào, ${user.name}` : `Xin chào thầy/cô ${firstName}`) : "Quản lý Thiết bị Dạy học & Thư viện THCS Lê Độ"}
-              </h1>
-              <p className="text-sm sm:text-[15px] text-blue-100/90 leading-relaxed">
-                Tra cứu thiết bị theo 12 môn học, đặt lịch mượn theo tiết dạy, hỏi Trợ lý AI và tra cứu sách thư viện trực tuyến.
+    <main className="pt-18 lg:pt-7 pb-20 px-4 lg:px-8">
+      <div className="max-w-[1380px] mx-auto space-y-6">
+        {/* Đầu trang hành chính trường học – phẳng, rõ ràng, không banner quảng cáo */}
+        <section className="bg-white rounded-lg border border-slate-200 border-t-[3px] border-t-[#1a3670] overflow-hidden">
+          <div className="px-5 sm:px-6 py-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div className="space-y-1 max-w-2xl">
+              <p className="text-xs font-medium text-slate-500">
+                Trường THCS Lê Độ · Phòng Thiết bị Dạy học · {dayLabel(new Date())}
               </p>
-              <div className="flex flex-wrap gap-2.5 pt-2">
-                <button onClick={() => setPage(user ? "muon" : "login")} className="min-h-[40px] px-4 py-2 rounded-xl bg-[#F5B841] hover:bg-[#e5a830] text-[#1a3670] font-bold text-sm">
-                  {user ? "+ Đăng ký mượn thiết bị" : "Đăng nhập ngay"}
-                </button>
-                <button onClick={() => setPage("opac")} className="min-h-[40px] px-4 py-2 rounded-xl bg-white/12 hover:bg-white/20 text-white font-semibold text-sm border border-white/15">
-                  Tra cứu sách thư viện (OPAC)
-                </button>
-                <button onClick={() => setPage("rules")} className="min-h-[40px] px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-blue-100 font-medium text-sm border border-white/15">
-                  Nội quy mượn – trả
-                </button>
+              <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+                {user ? (user.isAdmin ? `Xin chào, ${user.name}` : `Xin chào thầy/cô ${firstName}`) : "Sổ theo dõi & đăng ký mượn thiết bị dạy học"}
+              </h1>
+              <p className="text-sm text-slate-600">
+                Tra cứu tồn kho 12 môn học, đăng ký mượn theo tiết dạy và hỏi Trợ lý AI soạn phiếu mượn tự động.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button onClick={() => setPage(user ? "muon" : "dang-nhap")} className="px-4 py-2 rounded-md bg-[#1a3670] hover:bg-[#132954] text-white font-medium text-sm">
+                {user ? "Đăng ký mượn thiết bị" : "Đăng nhập"}
+              </button>
+              <button onClick={openAI} className="px-3.5 py-2 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-medium text-sm">
+                Hỏi Trợ lý AI
+              </button>
+              <button onClick={() => setPage("noiquy")} className="px-3.5 py-2 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 text-sm">
+                Nội quy
+              </button>
+            </div>
+          </div>
+
+          {/* Dải số liệu vận hành thực tế – ngăn bằng đường kẻ mảnh 1px */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 border-t border-slate-200 divide-y sm:divide-y-0 sm:divide-x divide-slate-200 bg-slate-50/60">
+            <div className="px-5 py-3.5">
+              <div className="text-xs text-slate-500">Đang cho mượn</div>
+              <div className="text-xl font-bold tabular-nums text-slate-900 mt-0.5">{lending}</div>
+            </div>
+            <div className="px-5 py-3.5">
+              <div className="text-xs text-slate-500">Cần trả hôm nay</div>
+              <div className={`text-xl font-bold tabular-nums mt-0.5 ${dueToday > 0 ? "text-amber-700" : "text-slate-900"}`}>{dueToday}</div>
+            </div>
+            <div className="px-5 py-3.5">
+              <div className="text-xs text-slate-500">Phiếu chờ duyệt</div>
+              <div className="text-xl font-bold tabular-nums text-slate-900 mt-0.5">
+                {pending}{pendingStale > 0 && <span className="text-xs font-normal text-slate-500 ml-1.5">(+{pendingStale} quá ngày)</span>}
               </div>
             </div>
-
-            {/* 3 chỉ số sống tại phòng thiết bị */}
-            <div className="grid grid-cols-3 gap-3 lg:w-[390px] shrink-0">
-              <div className="rounded-xl bg-white/10 border border-white/15 px-4 py-3.5">
-                <div className="text-2xl sm:text-3xl font-bold tabular-nums text-white">{lending}</div>
-                <div className="text-xs text-blue-100 mt-1">Đang cho mượn</div>
-              </div>
-              <div className="rounded-xl bg-white/10 border border-white/15 px-4 py-3.5">
-                <div className="text-2xl sm:text-3xl font-bold tabular-nums text-[#F5B841]">{dueToday}</div>
-                <div className="text-xs text-blue-100 mt-1">Cần trả hôm nay</div>
-              </div>
-              <div className="rounded-xl bg-white/10 border border-white/15 px-4 py-3.5">
-                <div className="text-2xl sm:text-3xl font-bold tabular-nums text-white">{pending}</div>
-                <div className="text-xs text-blue-100 mt-1">Chờ duyệt{pendingStale > 0 ? ` (+${pendingStale})` : ""}</div>
-              </div>
+            <div className="px-5 py-3.5">
+              <div className="text-xs text-slate-500">Quá hạn trả</div>
+              <div className={`text-xl font-bold tabular-nums mt-0.5 ${overdue > 0 ? "text-rose-700" : "text-emerald-700"}`}>{overdue}</div>
             </div>
           </div>
           {overdue > 0 && (
-            <div className="mt-4 pt-3 border-t border-white/15 text-xs text-amber-200 font-medium">
-              Lưu ý: Hiện có {overdue} phiếu đã quá hạn trả. Thầy/cô vui lòng hoàn trả thiết bị sớm tại phòng thiết bị.
+            <div className="px-5 py-2 border-t border-amber-200 bg-amber-50/70 text-xs text-amber-900">
+              Lưu ý: Hiện có <strong>{overdue}</strong> phiếu đã quá hạn trả. Thầy/cô vui lòng hoàn trả thiết bị sớm tại phòng thiết bị.
             </div>
           )}
         </section>
 
-        {/* Đăng ký nhanh */}
+        {/* Thanh đăng ký nhanh */}
         <section className={card} aria-labelledby="quick-title">
-          <div className="flex items-start gap-3 px-6 py-4 border-b border-gray-100">
-            <span className="w-9 h-9 rounded-xl bg-[#1a3670]/10 text-[#1a3670] flex items-center justify-center text-xl font-bold leading-none shrink-0" aria-hidden="true">+</span>
-            <div>
-              <h2 id="quick-title" className="font-semibold text-gray-900">Đăng ký mượn nhanh</h2>
-              <p className="text-sm text-gray-500">Chọn môn, ngày và tiết để xem thiết bị còn trống rồi điền phiếu.</p>
-            </div>
+          <div className="px-5 py-3 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2">
+            <h2 id="quick-title" className="text-sm font-semibold text-slate-900">Đăng ký mượn nhanh theo tiết dạy</h2>
+            <span className="text-xs text-slate-500">Đăng ký trước giờ dạy tối thiểu 24 giờ</span>
           </div>
-          <div className="grid gap-3 px-6 py-5 md:grid-cols-[1.2fr_1fr_1fr_auto] md:items-end">
-            <label className="block"><span className="block text-sm font-semibold text-gray-700 mb-1.5">Môn học</span>
-              <select aria-label="Môn học" className={selectCls} value={quick.subjectId} onChange={(e) => setQuick({ ...quick, subjectId: e.target.value })}>{SUBJECTS.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
-            <label className="block"><span className="block text-sm font-semibold text-gray-700 mb-1.5">Ngày sử dụng {quickDate && <span className="font-normal text-gray-500">· {dayLabel(quickDate)}</span>}</span>
-              <input aria-label="Ngày sử dụng" type="date" className={selectCls} min={user?.isAdmin ? undefined : vnToIso(tomorrowVN())} value={quick.date} onChange={(e) => setQuick({ ...quick, date: e.target.value })} /></label>
-            <label className="block"><span className="block text-sm font-semibold text-gray-700 mb-1.5">Tiết học</span>
-              <select aria-label="Tiết học" className={selectCls} value={quick.slot} onChange={(e) => setQuick({ ...quick, slot: e.target.value })}>{SLOT_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
-            <button onClick={submitQuick} className="h-[46px] px-5 rounded-xl bg-[#1a3670] hover:bg-[#132d5e] text-white font-semibold text-[15px] whitespace-nowrap">{user ? "Tìm thiết bị còn trống" : "Đăng nhập để đăng ký"}</button>
+          <div className="grid gap-3 px-5 py-4 md:grid-cols-[1.2fr_1fr_1fr_auto] md:items-end">
+            <label className="block">
+              <span className="block text-xs font-medium text-slate-600 mb-1">Môn học</span>
+              <select aria-label="Môn học" className={selectCls} value={quick.subjectId} onChange={(e) => setQuick({ ...quick, subjectId: e.target.value })}>
+                {SUBJECTS.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              </select>
+            </label>
+            <label className="block">
+              <span className="block text-xs font-medium text-slate-600 mb-1">Ngày sử dụng {quickDate && <span className="font-normal text-slate-400">· {dayLabel(quickDate)}</span>}</span>
+              <input aria-label="Ngày sử dụng" type="date" className={selectCls} min={user?.isAdmin ? undefined : vnToIso(tomorrowVN())} value={quick.date} onChange={(e) => setQuick({ ...quick, date: e.target.value })} />
+            </label>
+            <label className="block">
+              <span className="block text-xs font-medium text-slate-600 mb-1">Tiết học</span>
+              <select aria-label="Tiết học" className={selectCls} value={quick.slot} onChange={(e) => setQuick({ ...quick, slot: e.target.value })}>
+                {SLOT_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+              </select>
+            </label>
+            <button onClick={submitQuick} className="h-[38px] px-4 rounded-md bg-[#1a3670] hover:bg-[#132954] text-white font-medium text-sm whitespace-nowrap">
+              {user ? "Xem thiết bị trống" : "Đăng nhập để đăng ký"}
+            </button>
           </div>
         </section>
 
-        {/* Lưới 12 môn học trực quan */}
-        <section className={`${card} p-6`} aria-labelledby="subjects-title">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+        {/* Danh mục 12 môn học – dạng lưới sổ kẻ ô phẳng, không chấm màu trang trí */}
+        <section className={`${card} overflow-hidden`} aria-labelledby="subjects-title">
+          <div className="px-5 py-3 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between gap-2">
             <div>
-              <h2 id="subjects-title" className="font-semibold text-gray-900">Danh mục 12 môn học</h2>
-              <p className="text-sm text-gray-500">Chọn môn để xem thời khóa biểu sử dụng thiết bị trong tuần và đăng ký mượn.</p>
+              <h2 id="subjects-title" className="text-sm font-semibold text-slate-900">Danh mục thiết bị theo 12 môn học</h2>
             </div>
-            <span className="text-xs font-semibold text-[#1a3670] bg-[#1a3670]/8 px-3 py-1 rounded-full">{SUBJECTS.length} môn học</span>
+            <span className="text-xs text-slate-500 tabular-nums">{SUBJECTS.length} môn · Chọn môn để xem lịch tuần</span>
           </div>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 divide-y sm:divide-y-0">
             {SUBJECTS.map((s) => {
               const busy = records.filter((r) => r.subjectId === s.id && r.status === "Mượn").length
               return (
                 <button
                   key={s.id}
                   onClick={() => setPage(s.id)}
-                  className="group text-left p-4 rounded-xl border border-gray-200/90 hover:border-[#1a3670]/50 hover:bg-[#F8FAFC] transition-colors flex flex-col justify-between gap-2"
+                  className="group text-left p-4 border-b border-r border-slate-200/80 hover:bg-slate-50 transition-colors flex flex-col justify-between gap-2"
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: s.color }} aria-hidden="true" />
-                      <span className="font-semibold text-gray-900 group-hover:text-[#1a3670] truncate">{s.name}</span>
-                    </div>
-                    <span className="text-gray-400 group-hover:text-[#1a3670] text-base leading-none" aria-hidden="true">›</span>
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="font-semibold text-sm text-slate-900 group-hover:text-[#1a3670] truncate">{s.name}</span>
+                    <span className="text-xs text-slate-400 group-hover:text-[#1a3670]" aria-hidden="true">→</span>
                   </div>
-                  <p className="text-xs text-gray-500 line-clamp-2">{s.desc}</p>
-                  <div className="flex items-center justify-between gap-2 pt-1 text-xs">
-                    <span className="text-gray-500 truncate">{s.group}</span>
+                  <p className="text-xs text-slate-500 line-clamp-2 leading-relaxed">{s.desc}</p>
+                  <div className="flex items-center justify-between gap-2 pt-1 text-xs border-t border-slate-100">
+                    <span className="text-slate-500 truncate">{s.group}</span>
                     {busy > 0 ? (
-                      <span className="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 font-semibold whitespace-nowrap">{busy} đang mượn</span>
+                      <span className="font-medium text-[#1a3670] tabular-nums whitespace-nowrap">{busy} đang mượn</span>
                     ) : (
-                      <span className="text-emerald-700 font-medium whitespace-nowrap">Sẵn sàng</span>
+                      <span className="text-slate-400 whitespace-nowrap">Trống lịch</span>
                     )}
                   </div>
                 </button>
@@ -495,85 +502,78 @@ function HomePage({ setPage, onQuick }: { setPage: (p: Page) => void; onQuick: (
           </div>
         </section>
 
-        {/* Hàng dưới: Phiếu sắp tới / Quy trình (trái) + Đăng ký gần đây (phải) */}
+        {/* Hàng dưới: Quy trình & Trợ lý AI (trái) + Sổ đăng ký gần đây (phải) */}
         <div className="grid gap-6 lg:grid-cols-12 items-start">
-          {/* Cột trái */}
           <div className="lg:col-span-5 space-y-5">
-            <section className={`${card} p-6`}>
-              <div className="flex items-center justify-between mb-4">
-                <h2 className="font-semibold text-gray-900">{user ? "Phiếu sắp tới của tôi" : "Quy trình mượn thiết bị"}</h2>
-                {user && <span className="text-xs font-semibold text-gray-500">{upcoming.length} phiếu</span>}
+            <section className={`${card} overflow-hidden`}>
+              <div className="px-5 py-3 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between">
+                <h2 className="text-sm font-semibold text-slate-900">{user ? "Phiếu sắp tới của tôi" : "Quy trình đăng ký mượn"}</h2>
+                {user && <span className="text-xs text-slate-500 tabular-nums">{upcoming.length} phiếu</span>}
               </div>
-              {!user ? (
-                <ol className="space-y-3 text-sm text-gray-700 list-decimal pl-5">
-                  <li><strong>Đăng nhập</strong> bằng tài khoản nhà trường hoặc Google.</li>
-                  <li><strong>Chọn môn, ngày, tiết &amp; thiết bị</strong> (hoặc nhờ Trợ lý AI soạn sẵn); đăng ký trước giờ dạy ít nhất 24 giờ.</li>
-                  <li><strong>Nhận thông báo duyệt</strong>, nhận thiết bị tại phòng thiết bị và hoàn trả đúng hạn.</li>
-                </ol>
-              ) : mine === null ? (
-                <p className="text-sm text-gray-500">Đang tải…</p>
-              ) : upcoming.length === 0 ? (
-                <div className="border border-dashed border-gray-300 rounded-xl py-8 px-4 text-center">
-                  <p className="font-semibold text-gray-800">Chưa có phiếu sắp tới</p>
-                  <p className="text-sm text-gray-500 mt-1">Dùng khung đăng ký nhanh ở trên để tạo phiếu đầu tiên.</p>
-                </div>
-              ) : (
-                <ul className="divide-y divide-gray-100">{upcoming.slice(0, 5).map((r) => {
-                  const bd = parseVN(r.borrowDate)
-                  return (
-                    <li key={r.id} className="py-3 flex items-start gap-3">
-                      <span className="w-12 flex-shrink-0 text-center rounded-lg bg-[#F6F7F9] py-1"><span className="block text-xs text-gray-500">{bd ? WEEKDAYS[bd.getDay()].replace("Thứ ", "T").replace("Chủ nhật", "CN") : ""}</span><span className="block font-bold text-[#1a3670] tabular-nums">{r.borrowDate.slice(0, 5)}</span></span>
-                      <span className="flex-1 min-w-0"><span className="block text-sm font-semibold text-gray-900 truncate">{r.equipment}</span><span className="block text-xs text-gray-500">{r.subjectName} · lớp {r.className} · {r.period || "chưa ghi tiết"}</span></span>
-                      <StatusBadge r={r} small />
-                    </li>
-                  )
-                })}</ul>
-              )}
-              {user && upcoming.length > 0 && <button onClick={() => setPage("mine")} className="mt-3 text-sm font-semibold text-[#1a3670] hover:underline">Xem tất cả phiếu của tôi</button>}
+              <div className="p-5">
+                {!user ? (
+                  <ol className="space-y-3 text-sm text-slate-700">
+                    <li className="flex gap-3"><span className="text-xs font-bold text-[#1a3670] tabular-nums pt-0.5">01</span><span><strong>Đăng nhập</strong> bằng tài khoản nhà trường hoặc Google.</span></li>
+                    <li className="flex gap-3"><span className="text-xs font-bold text-[#1a3670] tabular-nums pt-0.5">02</span><span><strong>Chọn môn, ngày, tiết &amp; thiết bị</strong> (hoặc nhờ Trợ lý AI soạn sẵn); đăng ký trước giờ dạy tối thiểu 24 giờ.</span></li>
+                    <li className="flex gap-3"><span className="text-xs font-bold text-[#1a3670] tabular-nums pt-0.5">03</span><span><strong>Nhận thông báo duyệt</strong>, nhận thiết bị tại phòng thiết bị và hoàn trả đúng hạn.</span></li>
+                  </ol>
+                ) : mine === null ? (
+                  <p className="text-sm text-slate-500">Đang tải…</p>
+                ) : upcoming.length === 0 ? (
+                  <div className="border border-dashed border-slate-300 rounded-md py-6 px-4 text-center">
+                    <p className="text-sm font-medium text-slate-800">Chưa có phiếu sắp tới</p>
+                    <p className="text-xs text-slate-500 mt-1">Dùng khung đăng ký nhanh ở trên để tạo phiếu đầu tiên.</p>
+                  </div>
+                ) : (
+                  <ul className="divide-y divide-slate-100">{upcoming.slice(0, 5).map((r) => {
+                    const bd = parseVN(r.borrowDate)
+                    return (
+                      <li key={r.id} className="py-2.5 flex items-start gap-3">
+                        <span className="w-12 flex-shrink-0 text-center rounded border border-slate-200 bg-slate-50 py-1"><span className="block text-[11px] text-slate-500">{bd ? WEEKDAYS[bd.getDay()].replace("Thứ ", "T").replace("Chủ nhật", "CN") : ""}</span><span className="block text-xs font-bold text-[#1a3670] tabular-nums">{r.borrowDate.slice(0, 5)}</span></span>
+                        <span className="flex-1 min-w-0"><span className="block text-sm font-medium text-slate-900 truncate">{r.equipment}</span><span className="block text-xs text-slate-500">{r.subjectName} · lớp {r.className} · {r.period || "chưa ghi tiết"}</span></span>
+                        <StatusBadge r={r} small />
+                      </li>
+                    )
+                  })}</ul>
+                )}
+                {user && upcoming.length > 0 && <button onClick={() => setPage("mine")} className="mt-3 text-xs font-semibold text-[#1a3670] hover:underline">Xem tất cả phiếu của tôi →</button>}
+              </div>
             </section>
 
-            {/* Tiện ích nhanh Thư viện & Khách */}
+            {/* Khối giới thiệu ngắn Trợ lý AI Chatbot – đúng trọng tâm đề tài */}
             <section className={`${card} p-5`}>
-              <h2 className="font-semibold text-gray-900 mb-3 text-sm">Tiện ích dùng chung</h2>
-              <div className="grid grid-cols-2 gap-2.5">
-                <button onClick={() => setPage("opac")} className="text-left p-3.5 rounded-xl bg-[#F6F7F9] hover:bg-[#eef2f8] border border-gray-200/70">
-                  <div className="font-semibold text-sm text-[#1a3670]">Thư viện (OPAC)</div>
-                  <div className="text-xs text-gray-500 mt-0.5">Tra cứu đầu sách &amp; vị trí kệ</div>
-                </button>
-                <button onClick={() => setPage("khach")} className="text-left p-3.5 rounded-xl bg-[#F6F7F9] hover:bg-[#eef2f8] border border-gray-200/70">
-                  <div className="font-semibold text-sm text-[#1a3670]">Khách vãng lai</div>
-                  <div className="text-xs text-gray-500 mt-0.5">Đăng ký vào trường / thư viện</div>
-                </button>
-              </div>
+              <h2 className="text-sm font-semibold text-slate-900">Trợ lý AI hỗ trợ tìm thiết bị</h2>
+              <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                Nhập tên bài dạy hoặc thiết bị cần tìm bằng tiếng Việt — Trợ lý AI kiểm tra tồn kho thực tế và điền sẵn phiếu mượn.
+              </p>
+              <button onClick={openAI} className="mt-3 px-3.5 py-2 rounded-md border border-[#1a3670] text-[#1a3670] hover:bg-[#eef2f8] text-xs font-semibold">
+                Mở Trợ lý AI →
+              </button>
             </section>
           </div>
 
-          {/* Cột phải: Đăng ký gần đây */}
+          {/* Cột phải: Sổ đăng ký gần đây */}
           <section className={`lg:col-span-7 ${card} overflow-hidden`}>
-            <div className="px-6 py-4 flex items-center justify-between border-b border-gray-100">
-              <h2 className="font-semibold text-gray-900">Đăng ký gần đây</h2>
-              <span className="text-xs font-semibold text-gray-500">{records.length} phiếu</span>
+            <div className="px-5 py-3 flex items-center justify-between border-b border-slate-200 bg-slate-50/70">
+              <h2 className="text-sm font-semibold text-slate-900">Sổ đăng ký gần đây</h2>
+              <span className="text-xs text-slate-500 tabular-nums">{records.length} phiếu</span>
             </div>
             {records.length === 0 ? (
-              <p className="px-6 py-12 text-center text-sm text-gray-500">Chưa có đăng ký nào.</p>
+              <p className="px-5 py-10 text-center text-sm text-slate-500">Chưa có đăng ký nào.</p>
             ) : (
-              <ul className="divide-y divide-gray-100">{records.slice(0, shown).map((r) => {
-                const sub = SUBJECTS.find((s) => s.id === r.subjectId)
-                return (
-                  <li key={r.id} className="px-6 py-3 flex flex-wrap items-center gap-x-3 gap-y-1">
-                    <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: sub?.color }} aria-hidden="true" />
-                    <span className="font-medium text-gray-900 w-36 truncate">{r.teacherName || "Đã có lịch"}</span>
-                    <span className="text-xs font-medium text-gray-500 w-32 truncate">{r.subjectName}{r.className ? ` · ${r.className}` : ""}</span>
-                    <span className="text-sm text-gray-700 flex-1 min-w-[10rem] truncate" title={r.equipment}>{r.equipment || "Thiết bị dạy học"}</span>
-                    <span className="text-xs text-gray-500 tabular-nums whitespace-nowrap">{r.borrowDate}{r.period ? ` · ${r.period}` : ""}</span>
-                    <StatusBadge r={r} small />
-                  </li>
-                )
-              })}</ul>
+              <ul className="divide-y divide-slate-100">{records.slice(0, shown).map((r) => (
+                <li key={r.id} className="px-5 py-2.5 flex items-center gap-3 text-sm">
+                  <span className="font-medium text-slate-900 w-24 shrink-0 truncate">{r.teacherName || "Đã có lịch"}</span>
+                  <span className="text-xs text-slate-500 w-24 shrink-0 truncate">{r.subjectName}{r.className ? ` · ${r.className}` : ""}</span>
+                  <span className="text-sm text-slate-700 flex-1 min-w-0 truncate" title={r.equipment}>{r.equipment || "Thiết bị dạy học"}</span>
+                  <span className="hidden sm:inline text-xs text-slate-500 tabular-nums whitespace-nowrap shrink-0">{r.borrowDate}{r.period ? ` · ${r.period}` : ""}</span>
+                  <StatusBadge r={r} small />
+                </li>
+              ))}</ul>
             )}
             {records.length > shown && (
-              <div className="px-6 py-3 border-t border-gray-100 text-center">
-                <button onClick={() => setShown(shown + 20)} className="text-sm font-semibold text-[#1a3670] hover:underline">Xem thêm ({records.length - shown} phiếu)</button>
+              <div className="px-5 py-2.5 border-t border-slate-200 bg-slate-50/50 text-center">
+                <button onClick={() => setShown(shown + 20)} className="text-xs font-semibold text-[#1a3670] hover:underline">Xem thêm ({records.length - shown} phiếu)</button>
               </div>
             )}
           </section>
@@ -625,7 +625,7 @@ function WeekGrid({ records }: { records: BorrowRecord[] }) {
   const isToday = (d: Date) => d.getTime() === todayStart().getTime()
 
   return (
-    <section className="bg-white rounded-2xl border border-gray-200/80 mb-6" aria-labelledby="week-title">
+    <section className="bg-white rounded-lg border border-gray-200/80 mb-6" aria-labelledby="week-title">
       <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-b border-gray-100">
         <div>
           <h2 id="week-title" className="font-semibold text-gray-900">Lịch sử dụng {offset === 0 ? "tuần này" : offset === 1 ? "tuần sau" : offset === -1 ? "tuần trước" : "tuần " + fmt(days[0])}</h2>
@@ -726,7 +726,7 @@ function SubjectPage({ subjectId, setPage, refreshKey = 0, onBorrow }: {
 
 
         {records.length > 0 && (
-          <section className="bg-white rounded-2xl border border-gray-200/80 overflow-hidden">
+          <section className="bg-white rounded-lg border border-gray-200/80 overflow-hidden">
             <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between"><h2 className="font-semibold text-gray-900">Lịch sử mượn – trả</h2><span className="text-sm text-gray-500">{records.length} phiếu</span></div>
             <ul className="divide-y divide-gray-100">{records.slice(0, shown).map((r) => (
               <li key={r.id} className="px-6 py-3 flex flex-wrap items-center gap-x-4 gap-y-1">
@@ -988,7 +988,7 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
         )}
 
         {tab === "records" && (
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+          <div className="bg-white rounded-lg shadow-sm border border-gray-100 overflow-hidden">
             <div className="p-4 border-b border-gray-100 flex flex-wrap gap-3 items-center">
               <input type="search" aria-label="Tìm kiếm" placeholder="Tìm giáo viên, lớp, đồ dùng..." className="border border-gray-200 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#1a3670]/50 bg-white w-full sm:w-64 placeholder:text-gray-500" value={search} onChange={(e) => setSearch(e.target.value)} />
               <select aria-label="Lọc theo môn" className={selectCls} value={filterSubject} onChange={(e) => setFilterSubject(e.target.value)}>
@@ -1133,7 +1133,7 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
         {returning && <ReturnDialog record={returning} subjects={SUBJECTS} onClose={() => setReturning(null)} onDone={() => { setReturning(null); showToast("Đã xác nhận trả thiết bị"); loadData(); loadNotifs() }} />}
 
         {tab === "notifications" && (
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+          <div className="bg-white rounded-lg shadow-sm border border-gray-100 overflow-hidden">
             <div className="p-4 border-b border-gray-100 flex items-center justify-between">
               <h2 className="font-bold text-gray-900">Thông báo ({notifs.length})</h2>
               {unreadCount > 0 && <button onClick={async () => { await markAllNotificationsRead(); loadNotifs() }} className="text-xs text-blue-600 hover:text-blue-800 font-medium">Đọc hết</button>}
@@ -1166,8 +1166,8 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
         </div>
       </div>
       {recDlg && (
-        <div role="dialog" aria-modal="true" aria-labelledby="rec-dlg-title" className="fixed inset-0 z-[60] bg-black/40 backdrop-blur-[2px] flex items-center justify-center p-4" onKeyDown={(e) => { if (e.key === "Escape" && !recBusy) setRecDlg(null) }} onClick={(e) => { if (e.target === e.currentTarget && !recBusy) setRecDlg(null) }}>
-          <div className="bg-white rounded-2xl shadow-xl max-w-md w-full p-5 space-y-3">
+        <div role="dialog" aria-modal="true" aria-labelledby="rec-dlg-title" className="fixed inset-0 z-[60] bg-black/40 flex items-center justify-center p-4" onKeyDown={(e) => { if (e.key === "Escape" && !recBusy) setRecDlg(null) }} onClick={(e) => { if (e.target === e.currentTarget && !recBusy) setRecDlg(null) }}>
+          <div className="bg-white rounded-lg shadow-xl max-w-md w-full p-5 space-y-3">
             <h3 id="rec-dlg-title" className="text-base font-bold text-gray-900">{recDlg.title}</h3>
             {recDlg.msg && <p className={`text-sm whitespace-pre-line ${recDlg.kind === "error" ? "text-rose-600 font-medium" : "text-gray-600"}`}>{recDlg.msg}</p>}
             {recDlg.label && (
@@ -1204,8 +1204,8 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
         </div>
       )}
       {rejectStaleIds && (
-        <div role="dialog" aria-modal="true" aria-labelledby="reject-stale-title" className="fixed inset-0 z-[60] bg-black/40 backdrop-blur-[2px] flex items-center justify-center p-4" onKeyDown={(e) => { if (e.key === "Escape" && !rejectStaleBusy) setRejectStaleIds(null) }} onClick={(e) => { if (e.target === e.currentTarget && !rejectStaleBusy) setRejectStaleIds(null) }}>
-          <div className="bg-white rounded-2xl shadow-xl max-w-md w-full p-5 space-y-3">
+        <div role="dialog" aria-modal="true" aria-labelledby="reject-stale-title" className="fixed inset-0 z-[60] bg-black/40 flex items-center justify-center p-4" onKeyDown={(e) => { if (e.key === "Escape" && !rejectStaleBusy) setRejectStaleIds(null) }} onClick={(e) => { if (e.target === e.currentTarget && !rejectStaleBusy) setRejectStaleIds(null) }}>
+          <div className="bg-white rounded-lg shadow-xl max-w-md w-full p-5 space-y-3">
             <h3 id="reject-stale-title" className="text-base font-bold text-gray-900">Từ chối {rejectStaleIds.length} phiếu quá ngày?</h3>
             <p className="text-xs text-gray-600">Các phiếu quá ngày đang hiển thị sẽ chuyển sang trạng thái Từ chối.</p>
             <div>
@@ -1309,7 +1309,7 @@ function MyRecordsPage({ setPage }: { setPage: (p: Page) => void }) {
     <main className="pt-20 lg:pt-8 pb-24 px-4 lg:px-8">
       <ConfirmDialog state={cancelDlg} onClose={() => setCancelDlg(null)} />
       <div className="max-w-5xl mx-auto">
-        <div className="mb-6 bg-white rounded-2xl border border-gray-200/80 px-5 sm:px-6 py-4 sm:py-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+        <div className="mb-6 bg-white rounded-lg border border-gray-200/80 px-5 sm:px-6 py-4 sm:py-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
           <h1 className="text-2xl sm:text-[28px] font-bold text-[#1F2937] tracking-tight">Phiếu của tôi</h1>
           <p className="text-gray-500 text-sm mt-1">Theo dõi các yêu cầu mượn thiết bị bạn đã gửi.</p>
         </div>
@@ -1323,7 +1323,7 @@ function MyRecordsPage({ setPage }: { setPage: (p: Page) => void }) {
         {records === null ? (
           <p className="text-sm text-gray-500">Đang tải...</p>
         ) : list.length === 0 ? (
-          <div className="bg-white rounded-2xl border border-gray-100">
+          <div className="bg-white rounded-lg border border-gray-100">
             <EmptyState title="Chưa có phiếu mượn nào" hint="Chọn thiết bị và tiết dạy để gửi yêu cầu mượn." action={<button onClick={() => setPage("muon")} className="px-4 py-2 rounded-xl bg-[#1a3670] text-white text-sm font-semibold hover:bg-[#142a57]">Đăng ký mượn</button>} />
           </div>
         ) : (
@@ -1331,7 +1331,7 @@ function MyRecordsPage({ setPage }: { setPage: (p: Page) => void }) {
             {list.map((r) => {
               const sub = SUBJECTS.find((s) => s.id === r.subjectId)
               return (
-                <div key={r.id} className={`bg-white rounded-2xl border p-4 sm:p-5 ${isOverdue(r) ? "border-rose-200" : "border-gray-100"}`}>
+                <div key={r.id} className={`bg-white rounded-lg border p-4 sm:p-5 ${isOverdue(r) ? "border-rose-200" : "border-gray-100"}`}>
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 mb-1">
@@ -1425,11 +1425,11 @@ function AppContent() {
   const currentSubjectId = SUBJECTS.find((s) => s.id === page)?.id
 
   return (
-    <div className="min-h-screen bg-[#F6F7F9] font-sans lg:pl-64">
+    <div className="min-h-screen bg-[#f4f5f7] font-sans lg:pl-60">
       <Sidebar page={page} setPage={setPage} />
       <NotificationBell go={setPage} />
       {offline && (
-        <div role="alert" className="fixed top-14 lg:top-0 inset-x-0 lg:left-64 z-30 bg-amber-50 border-b border-amber-200 text-amber-900 text-sm px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+        <div role="alert" className="fixed top-14 lg:top-0 inset-x-0 lg:left-60 z-30 bg-amber-50 border-b border-amber-200 text-amber-900 text-sm px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
           <span>Chưa kết nối được máy chủ (có thể đang khởi động hoặc cơ sở dữ liệu đang tạm dừng). Bạn đang xem ở chế độ khách.</span>
           <button onClick={() => window.location.reload()} className="font-semibold underline">Tải lại</button>
         </div>

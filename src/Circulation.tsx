@@ -13,7 +13,7 @@ import {
 import { exportExcel, printDoc } from "./Operations"
 import { printHtml, esc, table, dots } from "./printing"
 
-const card = "bg-white rounded-2xl shadow-sm border border-gray-100"
+const card = "bg-white rounded-lg shadow-sm border border-gray-100"
 const field = "w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#1a3670]/50 focus:border-[#1a3670] bg-white"
 const label = "block text-xs font-semibold text-gray-600 mb-1"
 const btnPrimary = "px-4 py-2 rounded-lg bg-[#1a3670] hover:bg-[#132d5e] text-white text-sm font-semibold disabled:opacity-50"
@@ -470,7 +470,7 @@ export function OpacPage() {
       )}
       {!d ? <p className="text-sm text-gray-500">Đang tải…</p> : d.results.length === 0 ? <p className="text-sm text-gray-500">Không tìm thấy sách phù hợp.</p> : (
         <ul className="space-y-3">{d.results.map((r) => (
-          <li key={r.id} className="bg-white rounded-2xl border border-gray-200/80 p-4 flex flex-wrap gap-3 justify-between">
+          <li key={r.id} className="bg-white rounded-lg border border-gray-200/80 p-4 flex flex-wrap gap-3 justify-between">
             <div className="min-w-0 flex-1"><div className="font-semibold text-gray-900">{r.title}</div><div className="text-sm text-gray-600">{[r.author, r.publisher, r.year].filter(Boolean).join(" · ")}</div><div className="text-xs text-gray-500">{r.kind}{r.grade ? ` · khối ${r.grade}` : ""}{r.callNumber ? ` · ký hiệu ${r.callNumber}` : ""}</div>{r.summary && <p className="text-sm text-gray-600 mt-1">{r.summary}</p>}</div>
             <div className="text-right"><div className={`text-sm font-bold ${r.available ? "text-green-700" : "text-red-700"}`}>{r.available ? `Còn ${r.available}/${r.total} bản` : "Đã cho mượn hết"}</div>{r.shelves.length > 0 && <div className="text-xs text-gray-500">Kệ {r.shelves.join(", ")}</div>}</div>
           </li>
@@ -489,7 +489,7 @@ export function MyLibraryLoans() {
   const open = d.loans.filter((l) => !l.returnedAt)
   const today = new Date().toLocaleDateString("sv-SE")
   return (
-    <section className="bg-white rounded-2xl border border-gray-200/80 p-5 mt-6">
+    <section className="bg-white rounded-lg border border-gray-200/80 p-5 mt-6">
       <h2 className="font-semibold text-gray-900 mb-1">Sách thư viện đang mượn</h2>
       <p className="text-xs text-gray-500 mb-3">Thẻ {d.reader.id} · đã mượn {d.loans.length} lượt</p>
       {open.length === 0 ? <p className="text-sm text-gray-500">Không có sách đang mượn</p> : <ul className="divide-y divide-gray-100 text-sm">{open.map((l) => <li key={l.id} className="py-2 flex justify-between gap-2"><span>{l.title} <span className="font-mono text-xs text-gray-500">{l.copyCode}</span></span><span className={l.dueDate < today ? "text-red-700 font-semibold" : "text-gray-600"}>hạn {vn(l.dueDate)}</span></li>)}</ul>}

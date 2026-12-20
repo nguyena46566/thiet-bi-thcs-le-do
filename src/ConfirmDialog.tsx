@@ -72,18 +72,18 @@ export function ConfirmDialog({ state, onClose }: { state: ConfirmDialogState | 
     }
   }
 
-  const inputCls = "w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1a3670] focus-visible:ring-offset-1"
+  const inputCls = "w-full border border-slate-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-[#1a3670] focus:ring-1 focus:ring-[#1a3670]"
 
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="confirm-dlg-title"
-      className="fixed inset-0 z-[70] bg-black/40 backdrop-blur-[2px] flex items-center justify-center p-4"
+      className="fixed inset-0 z-[70] bg-slate-900/45 flex items-center justify-center p-4"
       onKeyDown={(e) => { if (e.key === "Escape" && !busy) onClose() }}
       onClick={(e) => { if (e.target === e.currentTarget && !busy) onClose() }}
     >
-      <div className="bg-white rounded-2xl shadow-xl max-w-md w-full p-5 space-y-3">
+      <div className="bg-white rounded-lg border border-slate-200 shadow-lg max-w-md w-full p-5 space-y-3">
         <h3 id="confirm-dlg-title" className="text-base font-bold text-gray-900">{state.title}</h3>
         {state.message && <p className={`text-sm whitespace-pre-line ${state.infoOnly ? "text-rose-600 font-medium" : "text-gray-600"}`}>{state.message}</p>}
         {state.inputLabel !== undefined && (
@@ -116,12 +116,12 @@ export function ConfirmDialog({ state, onClose }: { state: ConfirmDialogState | 
         {err && <div role="alert" className="text-xs text-rose-600 font-medium">{err}</div>}
         <div className="flex flex-wrap justify-end gap-2 pt-1">
           {!state.infoOnly && (
-            <button ref={cancelRef} type="button" disabled={busy} onClick={onClose} className="min-h-[40px] px-3.5 py-2 rounded-xl border border-gray-200 text-sm font-medium text-gray-700 hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1a3670] focus-visible:ring-offset-1">
+            <button ref={cancelRef} type="button" disabled={busy} onClick={onClose} className="min-h-[38px] px-3.5 py-2 rounded-md border border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-50">
               Hủy
             </button>
           )}
           {state.altText && state.onAlt && (
-            <button type="button" disabled={busy} onClick={runAlt} className="min-h-[40px] px-3.5 py-2 rounded-xl border border-[#1a3670] text-sm font-semibold text-[#1a3670] hover:bg-[#1a3670]/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1a3670] focus-visible:ring-offset-1">
+            <button type="button" disabled={busy} onClick={runAlt} className="min-h-[38px] px-3.5 py-2 rounded-md border border-[#1a3670] text-sm font-semibold text-[#1a3670] hover:bg-[#1a3670]/5">
               {state.altText}
             </button>
           )}
@@ -130,7 +130,7 @@ export function ConfirmDialog({ state, onClose }: { state: ConfirmDialogState | 
             type="button"
             disabled={busy}
             onClick={submit}
-            className={`min-h-[40px] px-3.5 py-2 rounded-xl text-white text-sm font-semibold disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1a3670] focus-visible:ring-offset-1 ${state.danger ? "bg-rose-600 hover:bg-rose-700" : "bg-[#1a3670] hover:bg-[#142a57]"}`}
+            className={`min-h-[38px] px-3.5 py-2 rounded-md text-white text-sm font-semibold disabled:opacity-50 ${state.danger ? "bg-rose-600 hover:bg-rose-700" : "bg-[#1a3670] hover:bg-[#142a57]"}`}
           >
             {busy ? "Đang xử lý…" : state.infoOnly ? "Đóng" : (state.confirmText || "Xác nhận")}
           </button>

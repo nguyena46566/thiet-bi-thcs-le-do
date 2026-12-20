@@ -13,7 +13,7 @@ import { useAuth } from "./AuthContext"
 import { printDoc } from "./Operations"
 import { DashboardGrid, StatCard, Panel, PendingSummary } from "@/Dashboard"
 
-const card = "bg-white rounded-2xl border border-gray-200/80"
+const card = "bg-white rounded-lg border border-gray-200/80"
 const field = "w-full border border-gray-200 rounded-xl px-3.5 py-2.5 text-[15px] focus:outline-none focus:ring-2 focus:ring-[#1a3670]/50 focus:border-[#1a3670] bg-white"
 const label = "block text-sm font-semibold text-gray-700 mb-1.5"
 const btnPrimary = "px-4 py-2.5 rounded-xl bg-[#1a3670] hover:bg-[#132d5e] text-white text-sm font-semibold disabled:opacity-50"
@@ -25,7 +25,7 @@ const vnTime = (iso?: string) => (iso ? new Date(iso).toLocaleString("vi-VN", { 
 const ROLE_CLS: Record<string, string> = { librarian: "bg-cyan-50 text-cyan-700", sysadmin: "bg-violet-50 text-violet-700", equipment: "bg-blue-50 text-blue-700", principal: "bg-amber-50 text-amber-800", head: "bg-emerald-50 text-emerald-700", teacher: "bg-gray-100 text-gray-700" }
 const Main = ({ children }: { children: React.ReactNode }) => <main className="pt-20 lg:pt-8 pb-24 px-4 lg:px-8"><div className="max-w-[1440px] mx-auto">{children}</div></main>
 const Head = ({ kicker, title, right }: { kicker: string; title: string; right?: React.ReactNode }) => (
-  <div className="mb-6 bg-white rounded-2xl border border-gray-200/80 px-5 sm:px-6 py-4 sm:py-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex flex-wrap items-center justify-between gap-3"><div><div className="text-xs font-semibold text-[#1a3670]/80 mb-1">{kicker}</div><h1 className="text-2xl sm:text-[28px] font-bold text-[#1F2937] tracking-tight">{title}</h1></div>{right}</div>
+  <div className="mb-6 bg-white rounded-lg border border-gray-200/80 px-5 sm:px-6 py-4 sm:py-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex flex-wrap items-center justify-between gap-3"><div><div className="text-xs font-semibold text-[#1a3670]/80 mb-1">{kicker}</div><h1 className="text-2xl sm:text-[28px] font-bold text-[#1F2937] tracking-tight">{title}</h1></div>{right}</div>
 )
 
 
@@ -79,9 +79,9 @@ export function LoginPage({ go }: { go: (p: string) => void }) {
   }
   return (
     <Main>
-      <div className="mb-6 rounded-2xl bg-[#16305f] text-white px-6 py-6 sm:px-8 flex flex-wrap items-center gap-5 relative overflow-hidden">
+      <div className="mb-6 rounded-lg bg-[#16305f] text-white px-6 py-6 sm:px-8 flex flex-wrap items-center gap-5 relative overflow-hidden">
         <span aria-hidden="true" className="absolute right-0 top-0 h-full w-2 bg-[#F5B841]" />
-        <img src={logoImg} alt="Logo Trường THCS Lê Độ" className="h-16 w-16 rounded-2xl bg-white object-cover" />
+        <img src={logoImg} alt="Logo Trường THCS Lê Độ" className="h-16 w-16 rounded-lg bg-white object-cover" />
         <div className="min-w-0">
           <div className="text-sm text-white/70">Trường THCS Lê Độ</div>
           <h1 className="text-2xl sm:text-[28px] font-bold leading-tight">Thiết bị dạy học và thư viện</h1>
@@ -208,7 +208,7 @@ export function PrincipalPage({ go }: { go: (p: string) => void }) {
       <Err msg={error} />
       {!d && !error && (
         <DashboardGrid className="!grid-cols-2 md:!grid-cols-2 xl:!grid-cols-12">
-          {[1, 2, 3, 4].map((i) => <div key={i} className="xl:col-span-3 h-24 rounded-2xl bg-gray-100 animate-pulse" />)}
+          {[1, 2, 3, 4].map((i) => <div key={i} className="xl:col-span-3 h-24 rounded-lg bg-gray-100 animate-pulse" />)}
         </DashboardGrid>
       )}
       {d && (
@@ -305,8 +305,8 @@ export function PrincipalPage({ go }: { go: (p: string) => void }) {
         </div>
       )}
       {pDlg && (
-        <div role="dialog" aria-modal="true" aria-labelledby="bgh-dlg-title" className="fixed inset-0 z-[60] bg-black/40 backdrop-blur-[2px] flex items-center justify-center p-4" onKeyDown={(e) => { if (e.key === "Escape" && !pBusy) setPDlg(null) }} onClick={(e) => { if (e.target === e.currentTarget && !pBusy) setPDlg(null) }}>
-          <div className="bg-white rounded-2xl shadow-xl max-w-md w-full p-5 space-y-3">
+        <div role="dialog" aria-modal="true" aria-labelledby="bgh-dlg-title" className="fixed inset-0 z-[60] bg-black/40 flex items-center justify-center p-4" onKeyDown={(e) => { if (e.key === "Escape" && !pBusy) setPDlg(null) }} onClick={(e) => { if (e.target === e.currentTarget && !pBusy) setPDlg(null) }}>
+          <div className="bg-white rounded-lg shadow-xl max-w-md w-full p-5 space-y-3">
             <h3 id="bgh-dlg-title" className="text-base font-bold text-gray-900">
               {pDlg.kind === "proposal" ? (pDlg.approve ? "Duyệt đề xuất mua sắm" : "Không duyệt đề xuất mua sắm") : (pDlg.approve ? "Duyệt phiếu mượn dài ngày" : "Từ chối phiếu mượn dài ngày")}
             </h3>
@@ -388,7 +388,7 @@ export function HeadPage({ WeekGrid }: { WeekGrid: (p: { records: BorrowRecord[]
       <Err msg={error} />
       {!d && !error && (
         <DashboardGrid className="!grid-cols-2 md:!grid-cols-2 xl:!grid-cols-12">
-          {[1, 2, 3, 4].map((i) => <div key={i} className="xl:col-span-3 h-24 rounded-2xl bg-gray-100 animate-pulse" />)}
+          {[1, 2, 3, 4].map((i) => <div key={i} className="xl:col-span-3 h-24 rounded-lg bg-gray-100 animate-pulse" />)}
         </DashboardGrid>
       )}
       {d && (

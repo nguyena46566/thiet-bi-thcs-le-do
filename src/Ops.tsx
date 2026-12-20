@@ -8,7 +8,7 @@ import {
 } from "@/api"
 import { exportExcel } from "./Operations"
 
-const card = "bg-white rounded-2xl shadow-sm border border-gray-100"
+const card = "bg-white rounded-lg shadow-sm border border-gray-100"
 const btnPrimary = "px-4 py-2 rounded-lg bg-[#1a3670] hover:bg-[#132d5e] text-white text-sm font-semibold disabled:opacity-50"
 const btnGhost = "px-4 py-2 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-semibold disabled:opacity-50"
 const th = "relative px-3 py-2.5 text-left text-[13px] font-semibold text-gray-600 bg-gray-50/70 whitespace-nowrap"
@@ -221,7 +221,7 @@ function DemoPanel({ onChange }: { onChange: () => void }) {
   const act = async (fn: () => Promise<string>) => { setBusy(true); setError(""); setOk(""); try { setOk(await fn()); load(); onChange() } catch (e) { setError(e instanceof Error ? e.message : "Lỗi") } finally { setBusy(false) } }
   const copyAll = () => navigator.clipboard?.writeText(Object.entries(pw || {}).map(([u, p]) => `${u}\t${p}`).join("\n")).then(() => setOk("Đã chép danh sách tài khoản và mật khẩu"))
   return (
-    <div className="bg-amber-50 border border-amber-200 rounded-2xl p-5">
+    <div className="bg-amber-50 border border-amber-200 rounded-lg p-5">
       <h3 className="font-bold text-gray-900 mb-1">Dữ liệu mẫu (để trình chiếu, tập huấn)</h3>
       <p className="text-sm text-gray-700 mb-3">Tạo dữ liệu đầy đủ cho mọi chức năng và <strong>tài khoản có sẵn từng vai trò</strong> (nhân viên thiết bị <code>tb.mau</code>, thủ thư <code>tv.mau</code>, Ban giám hiệu <code>bgh.mau</code>, tổ trưởng <code>tt.mau</code>, cùng 12 giáo viên mẫu), phiếu mượn đủ trạng thái, hóa chất sắp hết hạn, kiểm kê, bảo trì, thanh lý chờ Ban giám hiệu duyệt, đề xuất mua sắm, kế hoạch, thư viện (19 đầu sách, 96 học sinh, lượt mượn, quá hạn, tiết đọc), khách vãng lai… <strong>Dữ liệu thật không bị đụng tới</strong>: thiết bị, sách, phòng mẫu có chữ “(mẫu)” hoặc mã riêng (VD SGK-M0001, BD-M0001); bấm “Xóa dữ liệu mẫu” chỉ xóa đúng phần mẫu, dữ liệu thật nhập thêm trong lúc bật vẫn giữ nguyên. Trong lúc bật, các báo cáo và số liệu <strong>có lẫn dữ liệu mẫu</strong> nên chỉ dùng để trình chiếu.</p>
       {error && <div role="alert" className="bg-red-50 border border-red-200 text-red-700 rounded-lg px-3 py-2 text-sm mb-3">{error}</div>}

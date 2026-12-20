@@ -13,7 +13,7 @@ import { exportExcel, printDoc } from "./Operations"
 import { printHtml, esc, table, dots } from "./printing"
 import { useAuth } from "./AuthContext"
 
-const card = "bg-white rounded-2xl shadow-sm border border-gray-100"
+const card = "bg-white rounded-lg shadow-sm border border-gray-100"
 const field = "w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#1a3670]/50 focus:border-[#1a3670] bg-white"
 const label = "block text-xs font-semibold text-gray-600 mb-1"
 const btnPrimary = "px-4 py-2 rounded-lg bg-[#1a3670] hover:bg-[#132d5e] text-white text-sm font-semibold disabled:opacity-50"
@@ -99,7 +99,7 @@ function CatalogPicker({ kinds, onClose, onAdd }: { kinds: Record<string, string
   const allOn = list.length > 0 && list.every((i) => sel[i.id])
   return (
     <div className="fixed inset-0 z-50 bg-black/40 flex items-start sm:items-center justify-center p-3" onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-label="Danh mục sách gợi ý cho thư viện THCS" className="bg-white rounded-2xl w-full max-w-4xl max-h-[92vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
+      <div role="dialog" aria-modal="true" aria-label="Danh mục sách gợi ý cho thư viện THCS" className="bg-white rounded-lg w-full max-w-4xl max-h-[92vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
         <div className="px-5 py-4 border-b border-gray-100">
           <div className="flex items-start justify-between gap-3"><h2 className="font-bold text-gray-900 text-lg">Danh mục sách gợi ý cho thư viện THCS{d ? ` (${d.items.length} tên sách)` : ""}</h2><button onClick={onClose} aria-label="Đóng" className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg text-gray-500 hover:text-gray-900 hover:bg-gray-100 text-lg leading-none">✕</button></div>
           <p className="text-sm text-gray-600 mt-1">Tích các sách có trên hóa đơn để điền nhanh tên, tác giả, nhà xuất bản. <strong>Số lượng, đơn giá, năm xuất bản nhập theo hóa đơn và bìa sách thật.</strong> Sách chỉ vào kho sau bước kiểm đếm.</p>

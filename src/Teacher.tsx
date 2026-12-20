@@ -9,11 +9,11 @@ import { SUBJECTS } from "./subjects"
 import { DashboardGrid, StatCard } from "@/Dashboard"
 import { EqImg } from "@/EqImage"
 
-const card = "bg-white rounded-2xl border border-gray-200/80"
-const field = "w-full border border-gray-200 rounded-xl px-3.5 py-2.5 text-[15px] focus:outline-none focus:ring-2 focus:ring-[#1a3670]/50 focus:border-[#1a3670] bg-white"
-const label = "block text-sm font-semibold text-gray-700 mb-1.5"
-const btnPrimary = "px-5 py-2.5 rounded-xl bg-[#1a3670] hover:bg-[#132d5e] text-white text-sm font-semibold disabled:opacity-50"
-const btnGhost = "px-4 py-2.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-semibold disabled:opacity-50"
+const card = "bg-white rounded-lg border border-slate-200"
+const field = "w-full border border-slate-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-[#1a3670] focus:ring-1 focus:ring-[#1a3670] bg-white"
+const label = "block text-xs font-semibold text-slate-700 mb-1"
+const btnPrimary = "px-4 py-2 rounded-md bg-[#1a3670] hover:bg-[#132954] text-white text-sm font-medium disabled:opacity-50"
+const btnGhost = "px-3.5 py-2 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-medium disabled:opacity-50"
 const MORNING = ["S1", "S2", "S3", "S4", "S5"], AFTERNOON = ["C1", "C2", "C3", "C4", "C5"], ALL_SLOTS = [...MORNING, ...AFTERNOON]
 const WD = ["CN", "Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7"]
 const iso = (d: Date) => d.toLocaleDateString("sv-SE")

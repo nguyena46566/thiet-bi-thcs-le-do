@@ -4,7 +4,7 @@ export function LoadingSkeleton({ rows = 5 }: { rows?: number }) {
   return (
     <div className="space-y-3 py-2" aria-busy="true" aria-label="Đang tải dữ liệu">
       {Array.from({ length: rows }).map((_, i) => (
-        <div key={i} className="h-10 rounded-xl bg-gray-100 animate-pulse" />
+        <div key={i} className="h-9 rounded-md bg-slate-100 animate-pulse" />
       ))}
     </div>
   )

@@ -21,7 +21,7 @@ const field = `w-full ${fieldBase}`
 const label = "block text-xs font-semibold text-gray-600 mb-1"
 const btnPrimary = "px-4 py-2 rounded-lg bg-[#1a3670] hover:bg-[#132d5e] text-white text-sm font-semibold disabled:opacity-50"
 const btnGhost = "px-4 py-2 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-semibold disabled:opacity-50"
-const card = "bg-white rounded-2xl shadow-sm border border-gray-100"
+const card = "bg-white rounded-lg shadow-sm border border-gray-100"
 const th = "relative px-3 py-2.5 text-left text-[13px] font-semibold text-gray-600 bg-gray-50/70 whitespace-nowrap"
 const todayIso = () => new Date().toLocaleDateString("sv-SE")
 const isoToVn = (d: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d); return m ? `${m[3]}/${m[2]}/${m[1]}` : "" }
@@ -355,7 +355,7 @@ export function MaintenanceTab({ subjects }: { subjects: Subject[] }) {
 
       {done && (
         <div className="fixed inset-0 z-[60] bg-black/40 flex items-center justify-center p-3" onMouseDown={(e) => { if (e.target === e.currentTarget) setDone(null) }}>
-          <div role="dialog" aria-modal="true" aria-label="Hoàn thành bảo trì" className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-5">
+          <div role="dialog" aria-modal="true" aria-label="Hoàn thành bảo trì" className="bg-white rounded-lg shadow-2xl w-full max-w-md p-5">
             <h2 className="font-bold text-gray-900 mb-1">Hoàn thành: {done.name} × {done.quantity}</h2>
             <p className="text-xs text-gray-500 mb-4">Thiết bị sửa được quay về nhóm “tốt”; không sửa được thì ghi thanh lý (rời khỏi kho).</p>
             <Err msg={error} />
@@ -699,7 +699,7 @@ export function EquipmentPage({ id, isAdmin, loggedIn, login, onBorrow, goHome }
     <>
       <div className={`${card} p-5 mb-4`}>
         <div className="flex items-start gap-4 mb-4">
-          <EqImg name={e.name} imageUrl={e.imageUrl} size={96} className="rounded-2xl" />
+          <EqImg name={e.name} imageUrl={e.imageUrl} size={96} className="rounded-lg" />
           <div className="min-w-0 flex-1">
             <div className="text-xs text-gray-500 mb-1">{d.subjectName}{e.grades?.length ? ` · lớp ${e.grades.join(", ")}` : ""}</div>
             <h1 className="text-xl font-extrabold text-[#1a3670] mb-1">{e.name}</h1>
@@ -1186,7 +1186,7 @@ export function LossTab() {
       {traceId && <EquipmentHistoryDialog id={traceId} onClose={() => setTraceId(null)} />}
       {verifying && (
         <div className="fixed inset-0 z-[60] bg-black/40 flex items-center justify-center p-3" onMouseDown={(e) => { if (e.target === e.currentTarget) setVerifying(null) }}>
-          <div role="dialog" aria-modal="true" aria-label="Ghi kết quả xác minh" className="bg-white rounded-2xl shadow-2xl w-full max-w-lg p-5 space-y-3">
+          <div role="dialog" aria-modal="true" aria-label="Ghi kết quả xác minh" className="bg-white rounded-lg shadow-2xl w-full max-w-lg p-5 space-y-3">
             <h2 className="font-bold text-gray-900">Xác minh: {verifying.name} × {verifying.quantity}</h2>
             <p className="text-xs text-gray-500">Dùng nút “Truy vết” để xem những ai giữ thiết bị kể từ lần cuối còn đủ. Nội dung ghi ở đây được in vào biên bản.</p>
             <div><label className={label} htmlFor="v-scope">Phạm vi đã tìm</label><textarea id="v-scope" rows={2} className={field} value={vf.searchScope} onChange={(e) => setVf({ ...vf, searchScope: e.target.value })} placeholder="VD: phòng KHTN, tủ T1–T3, lớp 8A2, phòng chuẩn bị" /></div>
@@ -1232,7 +1232,7 @@ export function EquipmentHistoryDialog({ id, onClose }: { id: string; onClose: (
   const e = h?.equipment
   return (
     <div className="fixed inset-0 z-[60] bg-black/40 flex items-start sm:items-center justify-center p-3 overflow-y-auto" onMouseDown={(ev) => { if (ev.target === ev.currentTarget) onClose() }}>
-      <div role="dialog" aria-modal="true" aria-label="Lịch sử thiết bị" className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl my-8">
+      <div role="dialog" aria-modal="true" aria-label="Lịch sử thiết bị" className="bg-white rounded-lg shadow-2xl w-full max-w-4xl my-8">
         <div className="flex items-start justify-between gap-3 px-6 py-4 border-b border-gray-100">
           <div className="min-w-0">
             <div className="text-xs text-gray-500 font-mono">{e?.id}</div>

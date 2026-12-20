@@ -16,7 +16,7 @@ const field = "w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:
 const label = "block text-xs font-semibold text-gray-600 mb-1"
 const btnPrimary = "px-4 py-2 rounded-lg bg-[#1a3670] hover:bg-[#132d5e] text-white text-sm font-semibold disabled:opacity-50"
 const btnGhost = "px-4 py-2 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-semibold disabled:opacity-50"
-const card = "bg-white rounded-2xl shadow-sm border border-gray-100"
+const card = "bg-white rounded-lg shadow-sm border border-gray-100"
 const fmt = (iso?: string) => (iso ? new Date(iso).toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" }) : "")
 const Err = ({ msg }: { msg: string }) => (msg ? <div role="alert" className="bg-red-50 border border-red-200 text-red-700 rounded-lg px-3 py-2 text-sm mb-3">{msg}</div> : null)
 
@@ -241,8 +241,8 @@ export function ProposalsTab({ subjects = [] }: { subjects?: Subject[] }) {
         const estSum = picked.reduce((a, { x, i }) => a + (sugQty[i] || x.quantity) * x.estPrice, 0)
         const noPriceCount = filtered.filter(({ x }) => !x.estPrice).length
         return (
-          <div role="dialog" aria-modal="true" aria-labelledby="sug-dlg-title" className="fixed inset-0 z-[60] bg-black/40 backdrop-blur-[2px] flex items-center justify-center p-4" onKeyDown={(e) => { if (e.key === "Escape") setSugOpen(false) }} onClick={(e) => { if (e.target === e.currentTarget) setSugOpen(false) }}>
-            <div className="bg-white rounded-2xl shadow-xl max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden">
+          <div role="dialog" aria-modal="true" aria-labelledby="sug-dlg-title" className="fixed inset-0 z-[60] bg-black/40 flex items-center justify-center p-4" onKeyDown={(e) => { if (e.key === "Escape") setSugOpen(false) }} onClick={(e) => { if (e.target === e.currentTarget) setSugOpen(false) }}>
+            <div className="bg-white rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden">
               <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between gap-2">
                 <h3 id="sug-dlg-title" className="text-base font-bold text-gray-900">Gợi ý đề xuất từ kiểm kê &amp; TT38</h3>
                 <button type="button" onClick={() => setSugOpen(false)} aria-label="Đóng" className="min-w-[36px] min-h-[36px] rounded-lg hover:bg-gray-100 text-gray-500">✕</button>
@@ -300,8 +300,8 @@ export function ProposalsTab({ subjects = [] }: { subjects?: Subject[] }) {
         )
       })()}
       {dlg && (
-        <div role="dialog" aria-modal="true" aria-labelledby="prop-dlg-title" className="fixed inset-0 z-[60] bg-black/40 backdrop-blur-[2px] flex items-center justify-center p-4" onKeyDown={(e) => { if (e.key === "Escape" && !dlgBusy) setDlg(null) }} onClick={(e) => { if (e.target === e.currentTarget && !dlgBusy) setDlg(null) }}>
-          <div className="bg-white rounded-2xl shadow-xl max-w-md w-full p-5 space-y-3">
+        <div role="dialog" aria-modal="true" aria-labelledby="prop-dlg-title" className="fixed inset-0 z-[60] bg-black/40 flex items-center justify-center p-4" onKeyDown={(e) => { if (e.key === "Escape" && !dlgBusy) setDlg(null) }} onClick={(e) => { if (e.target === e.currentTarget && !dlgBusy) setDlg(null) }}>
+          <div className="bg-white rounded-lg shadow-xl max-w-md w-full p-5 space-y-3">
             <h3 id="prop-dlg-title" className="text-base font-bold text-gray-900">
               {dlg.kind === "decide" ? (dlg.approve ? "Duyệt đề xuất mua sắm" : "Không duyệt đề xuất mua sắm") : "Đánh dấu đã mua sắm"}
             </h3>

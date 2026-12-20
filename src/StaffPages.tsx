@@ -5,7 +5,7 @@ import { ConfirmDialog, type ConfirmDialogState } from "./ConfirmDialog"
 import { fetchStaffOverview, fetchLibraryOverview, fetchAdminOverview, fetchLoginLog, fetchUsers, fetchBackups, downloadBackup, fetchRecords, resolveIssue, updateRecordStatus, type StaffOverview, type LibraryOverview, type AdminOverview, type StaffRecord, type LoginEntry, type AppUser, type BackupEntry, type BorrowRecord } from "@/api"
 import { DashboardGrid, StatCard, Panel, PendingSummary, MiniBars } from "@/Dashboard"
 
-const card = "bg-white rounded-2xl border border-gray-200/80"
+const card = "bg-white rounded-lg border border-gray-200/80"
 const btnPrimary = "px-3.5 py-2 rounded-lg bg-[#1a3670] hover:bg-[#132d5e] text-white text-xs font-semibold"
 const btnGhost = "px-3.5 py-2 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-semibold"
 const vnTime = (s: string | null | undefined) => (s ? new Date(s).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric" }) : "")
@@ -13,7 +13,7 @@ const vnDay = (iso: string) => { const [y, m, d] = (iso || "").split("-"); retur
 
 const Shell = ({ kicker, title, wide = false, children }: { kicker: string; title: string; wide?: boolean; children: ReactNode }) => (
   <main className="pt-20 lg:pt-8 pb-24 px-4 lg:px-8"><div className={wide ? "max-w-[1600px] mx-auto" : "max-w-[1440px] mx-auto"}>
-    <div className="mb-6 bg-white rounded-2xl border border-gray-200/80 px-5 sm:px-6 py-4 sm:py-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+    <div className="mb-6 bg-white rounded-lg border border-gray-200/80 px-5 sm:px-6 py-4 sm:py-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
       <div className="text-xs font-semibold text-[#1a3670]/80 mb-1">{kicker}</div>
       <h1 className="text-2xl sm:text-[28px] font-bold text-[#1F2937] tracking-tight">{title}</h1>
     </div>
@@ -82,7 +82,7 @@ export function EquipmentStaffPage({ go }: { go: (p: string) => void }) {
       <Err msg={error} />
       {!d && !error && (
         <DashboardGrid className="!grid-cols-2 md:!grid-cols-2 xl:!grid-cols-12">
-          {[1, 2, 3, 4].map((i) => <div key={i} className="xl:col-span-3 h-24 rounded-2xl bg-gray-100 animate-pulse" />)}
+          {[1, 2, 3, 4].map((i) => <div key={i} className="xl:col-span-3 h-24 rounded-lg bg-gray-100 animate-pulse" />)}
         </DashboardGrid>
       )}
       {d && (
@@ -183,7 +183,7 @@ export function LibrarianPage({ go }: { go: (p: string) => void }) {
       <Err msg={error} />
       {!d && !error && (
         <DashboardGrid className="!grid-cols-2 md:!grid-cols-2 xl:!grid-cols-12">
-          {[1, 2, 3, 4].map((i) => <div key={i} className="xl:col-span-3 h-24 rounded-2xl bg-gray-100 animate-pulse" />)}
+          {[1, 2, 3, 4].map((i) => <div key={i} className="xl:col-span-3 h-24 rounded-lg bg-gray-100 animate-pulse" />)}
         </DashboardGrid>
       )}
       {d && (
@@ -338,10 +338,10 @@ export function SysadminPage({ go }: { go: (p: string) => void }) {
       {!d && !error && (
         <DashboardGrid>
           {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="xl:col-span-3 h-24 rounded-2xl bg-gray-100 animate-pulse" />
+            <div key={i} className="xl:col-span-3 h-24 rounded-lg bg-gray-100 animate-pulse" />
           ))}
-          <div className="xl:col-span-8 h-52 rounded-2xl bg-gray-100 animate-pulse" />
-          <div className="xl:col-span-4 h-52 rounded-2xl bg-gray-100 animate-pulse" />
+          <div className="xl:col-span-8 h-52 rounded-lg bg-gray-100 animate-pulse" />
+          <div className="xl:col-span-4 h-52 rounded-lg bg-gray-100 animate-pulse" />
         </DashboardGrid>
       )}
       {d && (
@@ -426,7 +426,7 @@ export function SysadminPage({ go }: { go: (p: string) => void }) {
 
           {/* Hàng 4: Tình trạng hệ thống + Tải bản sao lưu + 3 lần sao lưu gần nhất */}
           <DashboardGrid>
-            <section className="md:col-span-2 xl:col-span-12 bg-white rounded-2xl border border-gray-100 shadow-sm p-4 space-y-4">
+            <section className="md:col-span-2 xl:col-span-12 bg-white rounded-lg border border-gray-100 shadow-sm p-4 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="font-semibold text-gray-900 text-sm">Tình trạng hệ thống</h2>
                 <button

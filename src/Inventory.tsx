@@ -34,7 +34,7 @@ function Modal({ title, onClose, children, wide }: { title: string; onClose: () 
   }, [onClose])
   return (
     <div className="fixed inset-0 z-[60] bg-black/40 flex items-start sm:items-center justify-center p-3 overflow-y-auto" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
-      <div role="dialog" aria-modal="true" aria-label={title} className={`bg-white rounded-2xl shadow-2xl w-full ${wide ? "max-w-3xl" : "max-w-lg"} my-8`}>
+      <div role="dialog" aria-modal="true" aria-label={title} className={`bg-white rounded-lg shadow-2xl w-full ${wide ? "max-w-3xl" : "max-w-lg"} my-8`}>
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
           <h2 className="font-bold text-gray-900">{title}</h2>
           <button onClick={onClose} className="p-1 rounded-lg hover:bg-gray-100 text-gray-500" aria-label="Đóng">✕</button>
@@ -307,7 +307,7 @@ export function InventoryTab({ subjects }: { subjects: Subject[] }) {
       {noPrice > 0 && <p className="text-xs text-gray-500 mb-3">{noPrice} thiết bị chưa có đơn giá, nên giá trị tài sản và tiền bồi thường chưa đầy đủ. Bấm “Sửa” từng dòng, hoặc <button onClick={priceTemplate} className="font-semibold text-[#1a3670] hover:underline">tải danh sách (Excel)</button>, điền cột đơn giá rồi <button onClick={() => priceFile.current?.click()} className="font-semibold text-[#1a3670] hover:underline">nhập lại</button>.{priceMsg && <span className="block mt-1 text-gray-700">{priceMsg}</span>}</p>}
       <input ref={priceFile} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) importPriceFile(f); e.target.value = "" }} />
       <ErrorBox msg={error} />
-      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+      <div className="bg-white rounded-lg shadow-sm border border-gray-100 overflow-hidden">
         <div className="px-5 py-4 border-b border-gray-100 flex flex-wrap items-center gap-3">
           <input type="search" aria-label="Tìm thiết bị" placeholder="Tìm mã, tên, chủ đề (không cần dấu)…" className={`${fieldBase} w-full sm:w-60`} value={q} onChange={(e) => setQ(e.target.value)} />
           <select aria-label="Lọc theo môn" className={fieldBase} value={subject} onChange={(e) => setSubject(e.target.value)}>
@@ -429,7 +429,7 @@ export function PurchasesTab({ subjects }: { subjects: Subject[] }) {
 
   return (
     <div className="grid lg:grid-cols-5 gap-5 items-start">
-      <div className="min-w-0 lg:col-span-2 bg-white rounded-2xl shadow-sm border border-gray-100 p-5">
+      <div className="min-w-0 lg:col-span-2 bg-white rounded-lg shadow-sm border border-gray-100 p-5">
         <h2 className="font-bold text-gray-900 mb-1">Lập phiếu nhập kho</h2>
         <p className="text-xs text-gray-500 mb-4">Dùng khi mua mới hoặc được cấp thêm thiết bị. Số lượng được cộng vào mục “Tốt”, đơn giá của thiết bị được cập nhật.</p>
         <ErrorBox msg={error} />
@@ -463,7 +463,7 @@ export function PurchasesTab({ subjects }: { subjects: Subject[] }) {
         </div>
       </div>
 
-      <div className="lg:col-span-3 bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+      <div className="lg:col-span-3 bg-white rounded-lg shadow-sm border border-gray-100 overflow-hidden">
         <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
           <h2 className="font-bold text-gray-900">Lịch sử nhập kho</h2>
           <span className="text-sm text-gray-500">Tổng chi: <strong className="text-gray-800">{money(grandTotal)}</strong></span>
@@ -562,7 +562,7 @@ export function PointsTab() {
   return (
     <div className="space-y-4">
       <ErrorBox msg={error} />
-      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+      <div className="bg-white rounded-lg shadow-sm border border-gray-100 overflow-hidden">
         <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
           <h2 className="font-bold text-gray-900">Điểm thi đua năm học {data.schoolYear}</h2>
           <span className="text-sm text-gray-500">{data.teachers.length} giáo viên</span>
@@ -613,7 +613,7 @@ export function MyPointsCard() {
   useEffect(() => { fetchMyPoints().then(setD).catch(() => {}) }, [])
   if (!d) return null
   return (
-    <div className={`rounded-2xl border p-4 sm:p-5 mb-4 ${d.locked ? "bg-rose-50 border-rose-200" : "bg-white border-gray-100"}`}>
+    <div className={`rounded-lg border p-4 sm:p-5 mb-4 ${d.locked ? "bg-rose-50 border-rose-200" : "bg-white border-gray-100"}`}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="text-xs text-gray-500">Điểm thi đua năm học {d.schoolYear}</div>
