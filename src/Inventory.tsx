@@ -242,6 +242,7 @@ function EquipmentForm({ initial, subjects, onClose, onSaved }: { initial: Parti
 export function InventoryTab({ subjects }: { subjects: Subject[] }) {
   const [list, setList] = useState<Equipment[] | null>(null)
   const [q, setQ] = useState("")
+  const [catFilter, setCatFilter] = useState<"all" | "teaching" | "shared">("all")
   const [subject, setSubject] = useState("")
   const [onlyIssue, setOnlyIssue] = useState(false)
   const [editing, setEditing] = useState<Partial<Equipment> | null>(null)
@@ -253,10 +254,11 @@ export function InventoryTab({ subjects }: { subjects: Subject[] }) {
   const [priceMsg, setPriceMsg] = useState("")
   const PAGE = 20
   const load = useCallback(() => { fetchInventory().then(setList).catch((e) => setError(e.message)) }, [])
-  useEffect(() => { setPageNo(1) }, [q, subject, onlyIssue])
+  useEffect(() => { setPageNo(1) }, [q, subject, catFilter, onlyIssue])
   useEffect(() => { load() }, [load])
 
   const shown = (list || []).filter((e) =>
+    (catFilter === "all" || (catFilter === "shared" ? e.subjectId === "dung-chung" : e.subjectId !== "dung-chung")) &&
     (!subject || e.subjectId === subject) &&
     (!onlyIssue || e.qtyBroken > 0 || e.qtyLost > 0 || e.qtyRepair > 0 || (e.qtyLostPending || 0) > 0) &&
     (!q || fold([e.name, e.location, e.id, e.topic, ...(e.keywords || [])].join(" ")).includes(fold(q))))
@@ -307,8 +309,20 @@ export function InventoryTab({ subjects }: { subjects: Subject[] }) {
       {noPrice > 0 && <p className="text-xs text-gray-500 mb-3">{noPrice} thiết bị chưa có đơn giá, nên giá trị tài sản và tiền bồi thường chưa đầy đủ. Bấm “Sửa” từng dòng, hoặc <button onClick={priceTemplate} className="font-semibold text-[#14264b] hover:underline">tải danh sách (Excel)</button>, điền cột đơn giá rồi <button onClick={() => priceFile.current?.click()} className="font-semibold text-[#14264b] hover:underline">nhập lại</button>.{priceMsg && <span className="block mt-1 text-gray-700">{priceMsg}</span>}</p>}
       <input ref={priceFile} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) importPriceFile(f); e.target.value = "" }} />
       <ErrorBox msg={error} />
-      <div className="bg-white rounded-lg shadow-sm border border-gray-100 overflow-hidden">
-        <div className="px-5 py-4 border-b border-gray-100 flex flex-wrap items-center gap-3">
+      <div className="bg-white rounded-lg border border-[#e5e2da] overflow-hidden">
+        <div className="px-5 py-3 bg-[#faf9f5] border-b border-[#e5e2da] flex flex-wrap items-center gap-2" role="tablist" aria-label="Phân nhóm thiết bị">
+          {([
+            ["all", "Tất cả thiết bị", (list || []).length],
+            ["teaching", "Thiết bị dạy học (12 môn)", (list || []).filter((e) => e.subjectId !== "dung-chung").length],
+            ["shared", "Thiết bị dùng chung trong trường", (list || []).filter((e) => e.subjectId === "dung-chung").length],
+          ] as const).map(([k, l, n]) => (
+            <button key={k} type="button" role="tab" aria-selected={catFilter === k} onClick={() => { setCatFilter(k); if (k === "shared") setSubject("dung-chung"); else if (subject === "dung-chung") setSubject("") }}
+              className={`px-3.5 py-2 rounded-md text-sm font-medium ${catFilter === k ? "bg-[#14264b] text-white" : "text-[#555b66] hover:bg-[#efede6] hover:text-[#181a1f]"}`}>
+              {l} <span className="ml-1 opacity-80 tabular-nums">({n})</span>
+            </button>
+          ))}
+        </div>
+        <div className="px-5 py-4 border-b border-[#e5e2da] flex flex-wrap items-center gap-3">
           <input type="search" aria-label="Tìm thiết bị" placeholder="Tìm mã, tên, chủ đề (không cần dấu)…" className={`${fieldBase} w-full sm:w-60`} value={q} onChange={(e) => setQ(e.target.value)} />
           <select aria-label="Lọc theo môn" className={fieldBase} value={subject} onChange={(e) => setSubject(e.target.value)}>
             <option value="">Tất cả môn</option>{subjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}

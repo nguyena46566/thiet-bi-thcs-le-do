@@ -28,7 +28,7 @@ async function snapshotIds() {
 /** Tài khoản có sẵn vai trò để thử từng chức năng mà không phải tự gán quyền */
 const ROLE_ACCOUNTS = [
   ["tb.mau", "Nhân viên thiết bị (mẫu)", ["equipment"], "", "Nhân viên thiết bị"],
-  ["tv.mau", "Nhân viên thư viện (mẫu)", ["librarian"], "", "Nhân viên thư viện"],
+  // Nhân viên thiết bị & Ban giám hiệu mẫu
   ["bgh.mau", "Phó hiệu trưởng (mẫu)", ["principal"], "", "Ban giám hiệu"],
   ["tt.mau", "Tổ trưởng KHTN (mẫu)", ["head", "teacher"], "Tổ Khoa học tự nhiên", "Tổ trưởng Khoa học tự nhiên"],
 ];

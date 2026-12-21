@@ -59,20 +59,37 @@ async function refreshCache() {
   return list;
 }
 
-/** Lần đầu: chép 57 thiết bị từ catalog/equipment.json vào CSDL */
+/** Khởi tạo & đồng bộ danh mục thiết bị dùng chung (bàn ghế, CSVC) từ catalog/equipment.json vào CSDL */
 export async function initInventory() {
-  if ((await equipmentCol().count()) === 0) {
-    const seed = loadSeedEquipment();
-    const now = new Date().toISOString();
-    for (const e of seed) {
-      await equipmentCol().insert({
-        id: e.id, name: e.name, subjectId: e.subjectId, grades: e.grades || [], keywords: e.keywords || [],
-        location: e.location || "", unitPrice: 0, unit: "Bộ", origin: "", fundSource: "Ngân sách", yearInUse: null, shared: false,
-        qtyGood: /hỏng|đang sửa|thanh lý/i.test(e.condition || "") ? 0 : Number(e.stock) || 0,
-        qtyBroken: 0, qtyLost: 0, qtyRepair: 0, note: "", createdAt: now, updatedAt: now,
-      });
-    }
-    if (seed.length) console.log(`[Kho] Đã khởi tạo ${seed.length} thiết bị từ catalog/equipment.json`);
+  const seed = loadSeedEquipment();
+  const now = new Date().toISOString();
+  const existing = await equipmentCol().all();
+  const byId = new Map(existing.map((x) => [x.id, x]));
+  const toInsert = existing.length === 0 ? seed : seed.filter((e) => e.category === "shared" && !byId.has(e.id));
+
+  for (const e of toInsert) {
+    await equipmentCol().insert({
+      id: e.id, name: e.name, subjectId: e.subjectId,
+      category: e.category || (e.subjectId === "dung-chung" ? "shared" : "teaching"),
+      targetStock: e.targetStock || null, perClass: e.perClass || null,
+      grades: e.grades || [], keywords: e.keywords || [],
+      location: e.location || "", unitPrice: 0, unit: "Bộ", origin: "", fundSource: "Ngân sách", yearInUse: null,
+      shared: e.category === "shared" || e.subjectId === "dung-chung",
+      qtyGood: /hỏng|đang sửa|thanh lý/i.test(e.condition || "") ? 0 : Number(e.stock) || 0,
+      qtyBroken: 0, qtyLost: 0, qtyRepair: 0, note: "", createdAt: now, updatedAt: now,
+    });
+  }
+  if (toInsert.length) console.log(`[Kho] Đã bổ sung ${toInsert.length} thiết bị từ catalog/equipment.json`);
+
+  // Đồng bộ các trường định mức (category, targetStock, perClass) cho thiết bị dùng chung đã có nhưng thiếu metadata
+  for (const e of seed) {
+    const cur = byId.get(e.id);
+    if (!cur) continue;
+    const patch = {};
+    if (!cur.category && e.category) patch.category = e.category;
+    if (cur.targetStock == null && e.targetStock != null) patch.targetStock = e.targetStock;
+    if (cur.perClass == null && e.perClass != null) patch.perClass = e.perClass;
+    if (Object.keys(patch).length) await equipmentCol().update(cur.id, patch);
   }
   await refreshCache();
 }

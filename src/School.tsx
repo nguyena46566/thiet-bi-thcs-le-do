@@ -5,8 +5,8 @@ import { GenericStatusBadge } from "./StatusBadge"
 import { EmptyState } from "./UiHelpers"
 import { showToast } from "./Toast"
 import {
-  fetchRooms, createRoom, updateRoom, deleteRoom, fetchProposals, fetchProposalSuggestions, createProposal, decideProposal, markProposalPurchased,
-  type Room, type Proposal, type ProposalItem, type ProposalSuggestion,
+  fetchRooms, createRoom, updateRoom, deleteRoom, fetchProposals, fetchProposalSuggestions, createProposal, decideProposal, markProposalPurchased, fetchShortages,
+  type Room, type Proposal, type ProposalItem, type ProposalSuggestion, type ShortageReport,
 } from "@/api"
 import type { Subject } from "./Inventory"
 
@@ -186,7 +186,14 @@ export function ProposalsTab({ subjects = [] }: { subjects?: Subject[] }) {
   const [dlgBusy, setDlgBusy] = useState(false)
   const [dlgErr, setDlgErr] = useState("")
   const [error, setError] = useState("")
+  const [shortage, setShortage] = useState<ShortageReport | null>(null)
+  const [classCount, setClassCount] = useState(20)
   const load = useCallback(() => { fetchProposals().then(setD).catch((e) => setError(e.message)) }, [])
+  useEffect(() => {
+    let off = false
+    fetchShortages({ classCount }).then((r) => { if (!off) setShortage(r) }).catch(() => {})
+    return () => { off = true }
+  }, [classCount])
   useEffect(() => { load() }, [load])
   const submitDlg = async () => {
     if (!dlg) return
@@ -216,6 +223,94 @@ export function ProposalsTab({ subjects = [] }: { subjects?: Subject[] }) {
   return (
     <div className="space-y-6">
       <Err msg={error} />
+      {shortage?.seating && (
+        <details open className={card}>
+          <summary className="cursor-pointer px-5 py-4 font-semibold text-[#14264b]">
+            Sĩ số mẫu · {shortage.seating.classes.length} lớp · {shortage.seating.students} học sinh
+          </summary>
+          <div className="px-5 pb-5">
+            <p className="text-sm mb-3">Cần {shortage.seating.desks} bộ bàn ghế hai chỗ, làm tròn lên theo từng lớp. Đây là số liệu mô phỏng.
+              {!shortage.seating.recorded && " Kho chưa ghi nhận bàn ghế học sinh nên chưa thể tính số bộ còn thiếu."}
+            </p>
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              {[6,7,8,9].map(grade => (
+                <table key={grade} className="w-full text-sm tabular-nums text-right">
+                  <caption className="text-left font-semibold pb-2">Khối {grade}</caption>
+                  <thead><tr><th className="text-left">Lớp</th><th>Sĩ số</th><th>Bộ bàn ghế</th></tr></thead>
+                  <tbody>{shortage.seating?.classes.filter(c => c.className.startsWith(String(grade))).map(c => (
+                    <tr key={c.className} className="border-t border-[#e5e2da]">
+                      <th scope="row" className="text-left py-1.5 font-medium">{c.className}</th>
+                      <td>{c.students}</td><td>{Math.ceil(c.students / 2)}</td>
+                    </tr>
+                  ))}</tbody>
+                </table>
+              ))}
+            </div>
+          </div>
+        </details>
+      )}
+      {shortage && shortage.items.length > 0 && (
+        <section className={`${card} overflow-hidden`}>
+          <div className="px-5 py-3.5 bg-[#faf9f5] border-b border-[#e5e2da] flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-base font-semibold text-[#181a1f]">Đề xuất bổ sung thiết bị thiếu (bàn ghế, CSVC dùng chung &amp; thiết bị dạy học)</h2>
+              <p className="text-sm text-[#555b66] mt-0.5">Phát hiện <strong>{shortage.totalShortageTypes}</strong> mục cần bổ sung ({shortage.sharedCount} thiết bị dùng chung, {shortage.teachingCount} thiết bị dạy học · tổng <strong>{shortage.totalUnitsNeeded}</strong> đơn vị).</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="text-sm text-[#555b66] flex items-center gap-1.5">
+                <span>Số lớp:</span>
+                <input type="number" min={1} max={60} value={classCount} onChange={(e) => setClassCount(Math.max(1, Math.min(60, Number(e.target.value) || 20)))} className="w-16 border border-[#d6d2c8] rounded-md px-2 py-1 text-sm bg-white tabular-nums" />
+              </label>
+              <button
+                type="button"
+                onClick={() => window.dispatchEvent(new CustomEvent("open-chat-widget", { detail: `${shortage.seating ? "Mô phỏng theo sĩ số mẫu " + classCount + " lớp, " + shortage.seating.students + " học sinh, cần " + shortage.seating.desks + " bộ bàn ghế hai chỗ. Chỉ tính thiếu nếu có dữ liệu kiểm kê." : "Tính thử cho " + classCount + " lớp."} Hãy phân tích các thiết bị dùng chung (như bàn ghế học sinh, bàn ghế giáo viên, quạt, đèn, máy chiếu) và thiết bị dạy học đang thiếu trong kho để đề xuất kế hoạch mua sắm bổ sung chi tiết.` }))}
+                className={btnGhost}
+              >
+                Hỏi AI tư vấn bổ sung
+              </button>
+              {!d.canDecide && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDraftItems(shortage.items.map((x) => ({ name: x.name, subjectId: x.subjectId, quantity: x.needed, estPrice: 0, reason: x.reason })))
+                    setDraftPurpose(`Bổ sung thiết bị thiếu cho ${classCount} lớp học (bàn ghế, thiết bị dùng chung & dạy học)`)
+                    setCreateOpen(true)
+                  }}
+                  className={btnPrimary}
+                >
+                  Tạo đề xuất từ danh sách thiếu
+                </button>
+              )}
+            </div>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr className="border-b border-[#e5e2da] text-[#555b66] bg-white">
+                  <th className="py-2.5 px-5">Thiết bị</th>
+                  <th className="py-2.5 px-4">Phân loại</th>
+                  <th className="py-2.5 px-4 text-right">Còn tốt</th>
+                  <th className="py-2.5 px-4 text-right">Định mức</th>
+                  <th className="py-2.5 px-4 text-right">Cần bổ sung</th>
+                  <th className="py-2.5 px-5">Lý do</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#efede6]">
+                {shortage.items.slice(0, 8).map((x) => (
+                  <tr key={x.id}>
+                    <td className="py-2.5 px-5 font-medium text-[#181a1f]">{x.name}</td>
+                    <td className="py-2.5 px-4 text-[#555b66]">{x.category === "shared" ? "Dùng chung trường" : "Thiết bị dạy học"}</td>
+                    <td className="py-2.5 px-4 text-right tabular-nums">{x.qtyGood}</td>
+                    <td className="py-2.5 px-4 text-right tabular-nums">{x.targetStock ?? "—"}</td>
+                    <td className="py-2.5 px-4 text-right font-semibold text-rose-700 tabular-nums">+{x.needed}</td>
+                    <td className="py-2.5 px-5 text-[#555b66]">{x.reason}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
       <div className="flex flex-wrap gap-2 items-center">
         {["Chờ duyệt", "Đã duyệt", "Đã mua", "Từ chối", ""].map((s) => (
           <button key={s || "all"} onClick={() => setFilter(s)} aria-pressed={filter === s} className={`px-3 py-1.5 rounded-lg text-sm font-medium ${filter === s ? "bg-[#14264b] text-white" : "bg-gray-100 text-gray-700 hover:bg-gray-200"}`}>

@@ -84,22 +84,22 @@ export function LoginPage({ go }: { go: (p: string) => void }) {
     catch (e) { setError(e instanceof Error ? e.message : "Lỗi") } finally { setBusy(false) }
   }
   return (
-    <main className="min-h-screen flex items-center justify-center px-5 py-10">
+    <main className="min-h-screen flex items-center justify-center px-4 sm:px-6 py-6 sm:py-10">
       <div className="w-full max-w-5xl bg-white rounded-lg border border-[#e5e2da] overflow-hidden grid lg:grid-cols-12">
-        <aside className="lg:col-span-5 bg-[#14264b] text-[#f3f1ea] p-8 flex flex-col justify-between gap-8">
-          <div className="space-y-5">
+        <aside className="lg:col-span-5 bg-[#14264b] text-[#f3f1ea] p-6 sm:p-8 flex flex-col justify-between gap-6 sm:gap-8">
+          <div className="space-y-4 sm:space-y-5">
             <div className="flex items-center gap-3.5">
-              <img src={logoImg} alt="Logo Trường THCS Lê Độ" className="h-12 w-12 rounded-md bg-white object-cover" />
+              <img src={logoImg} alt="Logo Trường THCS Lê Độ" className="h-12 w-12 rounded-md bg-white object-cover shrink-0" />
               <div className="leading-tight">
                 <div className="text-base font-bold text-white">Trường THCS Lê Độ</div>
                 <div className="text-sm text-[#a8b8d4]">Phòng Thiết bị Dạy học</div>
               </div>
             </div>
-            <h1 className="text-[26px] font-bold text-white leading-snug tracking-tight">
+            <h1 className="text-2xl sm:text-[26px] font-bold text-white leading-snug tracking-tight">
               Hệ thống quản lý mượn – trả thiết bị dạy học nội bộ
             </h1>
             <p className="text-[15px] text-[#d4dce9] leading-relaxed">
-              Cổng dùng riêng cho cán bộ, giáo viên nhà trường. Hỗ trợ đặt lịch mượn theo tiết dạy, theo dõi tồn kho 12 môn học và gợi ý thiết bị hiệu quả theo giáo án lớp 6–9 bằng Trợ lý AI.
+              Cổng dùng riêng cho cán bộ, giáo viên nhà trường. Hỗ trợ đặt lịch mượn theo tiết dạy, theo dõi tồn kho 12 môn học, tra cứu giáo án mẫu lớp 6–9 và hỏi Trợ lý AI trực tiếp.
             </p>
           </div>
           <div className="pt-5 border-t border-white/15 space-y-2 text-sm text-[#c7d3e8]">
@@ -111,10 +111,10 @@ export function LoginPage({ go }: { go: (p: string) => void }) {
           </div>
         </aside>
 
-        <section className="lg:col-span-7 p-8 sm:p-10">
-          <div className="flex gap-2 mb-6 border-b border-[#e5e2da] pb-4" role="tablist">
+        <section className="lg:col-span-7 p-6 sm:p-8 lg:p-10">
+          <div className="flex flex-wrap gap-2 mb-6 border-b border-[#e5e2da] pb-4" role="tablist">
             {([["login", "Đăng nhập"], ["register", "Đăng ký tài khoản mới"]] as const).map(([k, l]) => (
-              <button key={k} role="tab" aria-selected={tab === k} onClick={() => { setTab(k); setError("") }} className={`px-4 py-2 rounded-md text-[15px] font-medium ${tab === k ? "bg-[#14264b] text-white" : "text-[#555b66] hover:bg-[#faf9f5] hover:text-[#181a1f]"}`}>{l}</button>
+              <button key={k} role="tab" aria-selected={tab === k} onClick={() => { setTab(k); setError("") }} className={`min-h-[42px] px-4 py-2 rounded-md text-[15px] font-medium ${tab === k ? "bg-[#14264b] text-white" : "text-[#555b66] hover:bg-[#faf9f5] hover:text-[#181a1f]"}`}>{l}</button>
             ))}
           </div>
           <Err msg={error} /><Ok msg={ok} />

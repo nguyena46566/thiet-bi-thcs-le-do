@@ -248,6 +248,38 @@ export async function fetchLessons(params?: { subjectId?: string; grade?: number
   return res.json();
 }
 
+export interface ShortageItem {
+  id: string;
+  name: string;
+  subjectId: string;
+  category: "teaching" | "shared";
+  location: string;
+  qtyGood: number;
+  targetStock: number | null;
+  broken: number;
+  lost: number;
+  needed: number;
+  reason: string;
+}
+
+export interface ShortageReport {
+  seating?: { sample: boolean; classes: { className: string; students: number }[]; students: number; desks: number; recorded: boolean } | null;
+  totalShortageTypes: number;
+  totalUnitsNeeded: number;
+  sharedCount: number;
+  teachingCount: number;
+  items: ShortageItem[];
+}
+
+export async function fetchShortages(params?: { category?: "teaching" | "shared"; classCount?: number }): Promise<ShortageReport> {
+  const url = new URL(`${API_BASE}/api/equipment/shortages`, window.location.origin);
+  if (params?.category) url.searchParams.set("category", params.category);
+  if (params?.classCount) url.searchParams.set("classCount", String(params.classCount));
+  const res = await fetch(url.toString(), { credentials: "include" });
+  if (!res.ok) throw new Error("Không thể phân tích thiết bị thiếu");
+  return res.json();
+}
+
 // ============ CHAT ============
 
 export interface ChatMessage {

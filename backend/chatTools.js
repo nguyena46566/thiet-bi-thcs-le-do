@@ -3,26 +3,26 @@
  * LLM chỉ "gọi" công cụ; dữ liệu thật luôn lấy từ danh mục/CSDL của website.
  */
 import {
-  searchEquipment, checkAvailability, suggestForLesson, searchRules,
+  searchEquipment, checkAvailability, suggestForLesson, searchRules, analyzeShortages,
   getEquipment, availabilityOf, parseDate, formatDate, hoursUntilBorrow, MIN_NOTICE_HOURS,
 } from "./equipment.js";
 import db from "./database.js";
 
-// Khớp với SUBJECTS trong src/App.tsx
-// group = tổ bộ môn (mỗi trường có thể chia khác, sửa tại đây)
+// Khớp với SUBJECTS trong src/subjects.ts
 export const SUBJECTS = [
-  { id: "hoa-hoc", name: "Hóa học", group: "Tổ Khoa học tự nhiên" },
-  { id: "vat-li", name: "Vật lí", group: "Tổ Khoa học tự nhiên" },
-  { id: "sinh-hoc", name: "Sinh học", group: "Tổ Khoa học tự nhiên" },
-  { id: "cong-nghe", name: "Công nghệ", group: "Tổ Khoa học tự nhiên" },
-  { id: "toan-hoc", name: "Toán học", group: "Tổ Toán – Tin" },
-  { id: "lich-su-dia-li", name: "Lịch Sử - Địa lí", group: "Tổ Khoa học xã hội" },
-  { id: "gdtc", name: "GDTC", group: "Tổ Nghệ thuật – Thể chất" },
-  { id: "ngu-van-gdcd", name: "Ngữ văn - GDCD", group: "Tổ Khoa học xã hội" },
-  { id: "tieng-anh", name: "Tiếng Anh", group: "Tổ Ngoại ngữ" },
-  { id: "tin-hoc", name: "Tin học", group: "Tổ Toán – Tin" },
-  { id: "am-nhac", name: "Âm nhạc", group: "Tổ Nghệ thuật – Thể chất" },
-  { id: "mi-thuat", name: "Mĩ thuật", group: "Tổ Nghệ thuật – Thể chất" },
+  { id: "hoa-hoc", name: "Hóa học", group: "Tổ Khoa học tự nhiên", category: "teaching" },
+  { id: "vat-li", name: "Vật lí", group: "Tổ Khoa học tự nhiên", category: "teaching" },
+  { id: "sinh-hoc", name: "Sinh học", group: "Tổ Khoa học tự nhiên", category: "teaching" },
+  { id: "cong-nghe", name: "Công nghệ", group: "Tổ Khoa học tự nhiên", category: "teaching" },
+  { id: "toan-hoc", name: "Toán học", group: "Tổ Toán – Tin", category: "teaching" },
+  { id: "lich-su-dia-li", name: "Lịch Sử - Địa lí", group: "Tổ Khoa học xã hội", category: "teaching" },
+  { id: "gdtc", name: "GDTC", group: "Tổ Nghệ thuật – Thể chất", category: "teaching" },
+  { id: "ngu-van-gdcd", name: "Ngữ văn - GDCD", group: "Tổ Khoa học xã hội", category: "teaching" },
+  { id: "tieng-anh", name: "Tiếng Anh", group: "Tổ Ngoại ngữ", category: "teaching" },
+  { id: "tin-hoc", name: "Tin học", group: "Tổ Toán – Tin", category: "teaching" },
+  { id: "am-nhac", name: "Âm nhạc", group: "Tổ Nghệ thuật – Thể chất", category: "teaching" },
+  { id: "mi-thuat", name: "Mĩ thuật", group: "Tổ Nghệ thuật – Thể chất", category: "teaching" },
+  { id: "dung-chung", name: "Thiết bị dùng chung", group: "Toàn trường", category: "shared" },
 ];
 const SUBJECT_IDS = SUBJECTS.map((s) => s.id);
 const PERIODS = ["Tiết 1", "Tiết 2", "Tiết 3", "Tiết 4", "Tiết 5"]; // khớp form mượn
@@ -103,6 +103,17 @@ export const TOOLS = [
         notes: { type: "string" },
       },
       required: ["subjectId", "items", "borrowDate"],
+    },
+  },
+  {
+    name: "suggest_shortages",
+    description: "Phân tích danh mục kho để đề xuất bổ sung các thiết bị đang thiếu hoặc hỏng/mất, bao gồm bàn ghế học sinh, bàn ghế giáo viên, quạt, đèn, máy chiếu (category='shared') và thiết bị dạy học bộ môn (category='teaching').",
+    input_schema: {
+      type: "object",
+      properties: {
+        category: { type: "string", enum: ["teaching", "shared"], description: "Lọc theo nhóm: 'shared' (thiết bị dùng chung, bàn ghế) hoặc 'teaching' (thiết bị dạy học). Bỏ trống = toàn trường." },
+        classCount: { type: "integer", minimum: 1, maximum: 80, description: "Số lớp học thực tế của trường (nếu giáo viên/BGH cung cấp, vd 20 lớp) để tính định mức bàn ghế/quạt/đèn." },
+      },
     },
   },
   {
@@ -192,6 +203,8 @@ export async function runTool(name, input = {}, ctx = {}) {
       return { results: searchEquipment(input) };
     case "suggest_for_lesson":
       return suggestForLesson(input);
+    case "suggest_shortages":
+      return analyzeShortages(input);
     case "check_availability":
       return checkAvailability(input);
     case "draft_borrow_request":

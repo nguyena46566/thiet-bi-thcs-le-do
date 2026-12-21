@@ -247,16 +247,19 @@ export async function checkAvailability({ equipmentIds = [], borrowDate, returnD
   return { borrowDate: formatDate(from), returnDate: formatDate(to), items };
 }
 
+const categoryOf = (eq) => eq.category || (eq.subjectId === "dung-chung" ? "shared" : "teaching");
 const brief = (eq) => ({
-  id: eq.id, name: eq.name, subjectId: eq.subjectId, grades: eq.grades,
-  stock: eq.qtyGood ?? eq.stock, condition: eq.condition, location: eq.location,
+  id: eq.id, name: eq.name, subjectId: eq.subjectId, category: categoryOf(eq), grades: eq.grades,
+  stock: eq.qtyGood ?? eq.stock, targetStock: eq.targetStock || null, perClass: eq.perClass || null,
+  condition: eq.condition, location: eq.location,
   ...(eq.qtyBroken || eq.qtyRepair ? { broken: eq.qtyBroken || 0, inRepair: eq.qtyRepair || 0 } : {}),
 });
 
-export function searchEquipment({ query = "", subjectId, grade, limit = 8 } = {}) {
+export function searchEquipment({ query = "", subjectId, grade, category, limit = 8 } = {}) {
   const qt = tokens(query);
   let list = listEquipment();
   if (subjectId) list = list.filter((e) => e.subjectId === subjectId);
+  if (category) list = list.filter((e) => categoryOf(e) === category);
   if (grade) list = list.filter((e) => !e.grades?.length || e.grades.includes(Number(grade)));
   if (!qt.length) return normalize(query) ? [] : list.slice(0, limit).map(brief); // có câu hỏi nhưng toàn từ phổ biến -> không đoán bừa
   return list
@@ -265,6 +268,60 @@ export function searchEquipment({ query = "", subjectId, grade, limit = 8 } = {}
     .sort((a, b) => b.score - a.score)
     .slice(0, limit)
     .map((x) => brief(x.e));
+}
+
+// ---------- Phân tích thiếu hụt / đề xuất bổ sung (bàn ghế, thiết bị dùng chung & dạy học) ----------
+
+export function analyzeShortages({ category, classCount } = {}) {
+  const classes = readCatalog("classes.json");
+  const useSample = classes.length > 0 && (!classCount || classCount === classes.length);
+  const seating = useSample && category !== "teaching" ? {
+    sample: true,
+    classes,
+    students: classes.reduce((sum, c) => sum + c.students, 0),
+    // Mỗi phòng cần đủ chỗ riêng, không ghép hai lớp lẻ sĩ số.
+    desks: classes.reduce((sum, c) => sum + Math.ceil(c.students / 2), 0),
+    recorded: Boolean(getEquipment("dc-ban-ghe-hs")),
+  } : null;
+  const list = listEquipment().filter((e) => !category || categoryOf(e) === category);
+  const items = [];
+  for (const e of list) {
+    const good = Number(e.qtyGood ?? e.stock ?? 0);
+    const broken = Number(e.qtyBroken || 0);
+    const lost = Number(e.qtyLost || 0);
+    const computedTarget = seating && e.id === "dc-ban-ghe-hs" ? seating.desks : e.perClass && classCount ? e.perClass * classCount : (e.targetStock || 0);
+    const deficit = computedTarget > good ? computedTarget - good : 0;
+    const replaceNeed = broken + lost;
+    const needed = Math.max(deficit, replaceNeed);
+    if (needed <= 0) continue;
+    const reasons = [];
+    if (seating && e.id === "dc-ban-ghe-hs") reasons.push("Ước tính theo sĩ số mẫu, cần kiểm kê trước khi mua");
+    if (deficit > 0) reasons.push(`Cần ${computedTarget}, hiện còn tốt ${good} (thiếu ${deficit})`);
+    if (broken > 0) reasons.push(`${broken} hỏng`);
+    if (lost > 0) reasons.push(`${lost} mất`);
+    items.push({
+      id: e.id,
+      name: e.name,
+      subjectId: e.subjectId,
+      category: categoryOf(e),
+      location: e.location || "",
+      qtyGood: good,
+      targetStock: computedTarget || null,
+      broken,
+      lost,
+      needed,
+      reason: reasons.join(" · "),
+    });
+  }
+  items.sort((a, b) => (a.category === "shared" ? -1 : 1) - (b.category === "shared" ? -1 : 1) || b.needed - a.needed);
+  return {
+    seating,
+    totalShortageTypes: items.length,
+    totalUnitsNeeded: items.reduce((s, x) => s + x.needed, 0),
+    sharedCount: items.filter((x) => x.category === "shared").length,
+    teachingCount: items.filter((x) => x.category === "teaching").length,
+    items,
+  };
 }
 
 // ---------- Danh sách bài học (giáo án lớp 6–9) ----------
@@ -278,7 +335,7 @@ export function listLessons({ subjectId, grade } = {}) {
   return lessons.map((l) => ({
     id: l.id,
     subjectId: l.subjectId,
-    grade: l.grade,
+    grade: grade ? Number(grade) : l.grade,
     grades: l.grades || [l.grade],
     title: l.title,
     periodHint: l.periodHint || "",
@@ -310,7 +367,7 @@ export async function suggestForLesson({ subjectId, grade, topic = "", borrowDat
   let source, lesson = null, equipment;
   if (best) {
     source = "lesson_plan";
-    lesson = { id: best.l.id, title: best.l.title, grade: best.l.grade, subjectId: best.l.subjectId, periodHint: best.l.periodHint || "", aiTip: best.l.aiTip || "" };
+    lesson = { id: best.l.id, title: best.l.title, grade: grade ? Number(grade) : best.l.grade, subjectId: best.l.subjectId, periodHint: best.l.periodHint || "", aiTip: best.l.aiTip || "" };
     equipment = best.l.equipmentIds.map(getEquipment).filter(Boolean);
   } else {
     source = "keyword_fallback";

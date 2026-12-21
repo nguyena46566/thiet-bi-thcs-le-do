@@ -24,8 +24,6 @@ import { initMinlist, registerMinlistRoutes } from "./minlist.js";
 import { registerPlanningRoutes } from "./planning.js";
 import { initUsers, registerUserRoutes, resolveGoogle, refreshSessionUser, landingOf } from "./users.js";
 import { registerRolePageRoutes } from "./rolepages.js";
-import { registerLibraryRoutes } from "./library.js";
-import { registerCirculationRoutes } from "./circulation.js";
 import { registerOpsRoutes, logLogin, pruneLoginLog } from "./ops.js";
 import { registerDemoRoutes } from "./demo.js";
 import { registerPrivacyRoutes, anonymizeOldGuests } from "./privacy.js";
@@ -33,7 +31,7 @@ import { listInventory } from "./inventory.js";
 import { sendBorrowNotification, sendStatusEmail } from "./mailer.js";
 import { createChatRouter } from "./chat.js";
 import { SUBJECTS } from "./chatTools.js";
-import { listLessons } from "./equipment.js";
+import { listLessons, analyzeShortages } from "./equipment.js";
 import {
   parseDate, formatDate, hoursUntilBorrow, MIN_NOTICE_HOURS,
   getEquipment, availabilityOf, normalizeSlots, slotLabel, requestCells, recordCovers, isExpired,
@@ -459,6 +457,13 @@ app.delete("/api/records/:id", requireAuth, wrap(async (req, res) => {
   res.json({ message: user.isAdmin ? "Đã xóa" : "Đã hủy yêu cầu" });
 }));
 
+// Phân tích thiết bị thiếu / hỏng cần bổ sung (bàn ghế, thiết bị dùng chung và thiết bị dạy học)
+app.get("/api/equipment/shortages", requireAuth, wrap(async (req, res) => {
+  const category = ["teaching", "shared"].includes(req.query.category) ? req.query.category : undefined;
+  const classCount = req.query.classCount ? Number(req.query.classCount) : undefined;
+  res.json(analyzeShortages({ category, classCount: Number.isFinite(classCount) && classCount > 0 ? classCount : undefined }));
+}));
+
 // ============ STATS ============
 app.get("/api/stats", requireAuth, wrap(async (req, res) => res.json(await db.records.stats())));
 app.get("/api/stats/:subjectId", requireAuth, wrap(async (req, res) => res.json(await db.records.stats(req.params.subjectId))));
@@ -493,9 +498,6 @@ registerMinlistRoutes(app, { requireAdmin, wrap, getInventory: listInventory });
 // ============ NGƯỜI DÙNG, PHÂN QUYỀN, TRANG RIÊNG THEO VAI TRÒ ============
 registerUserRoutes(app, { requireAuth, requireAdmin, wrap });
 registerRolePageRoutes(app, { requireAuth, wrap });
-// ============ THƯ VIỆN: NHẬN SÁCH THEO HÓA ĐƠN, ĐKCB, KỆ SÁCH ============
-registerLibraryRoutes(app, { requireAuth, wrap });
-registerCirculationRoutes(app, { requireAuth, wrap });
 // ============ VẬN HÀNH: SAO LƯU, KHÔI PHỤC, NHẬT KÝ ĐĂNG NHẬP, TRẠNG THÁI ============
 registerOpsRoutes(app, { requireAuth, wrap, express });
 registerDemoRoutes(app, { requireAuth, wrap });

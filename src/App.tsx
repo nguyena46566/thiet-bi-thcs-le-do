@@ -10,18 +10,16 @@ import { RoomsTab, ProposalsTab, MyProposals } from "./School"
 import { MinlistTab } from "./Minlist"
 import { ChemicalsTab, PlansTab, DecisionsTab } from "./Planning"
 import { LoginPage, PendingPage, PrincipalPage, HeadPage, UsersTab, ChangePassword } from "./Roles"
-import { SystemTab, LoginLogTab, CsdlExportTab, EvidenceTab } from "./Ops"
-import { PrivacyPage, ConsentGate, ProfilePage, GuestPage, GuestSlipPage, GuestsTab, DataRequestsTab } from "./Privacy"
-import { CirculationTab, ReadersTab, ReadingPeriodsTab, StocktakeTab, LibraryStatsTab, OpacPage, MyLibraryLoans, LibraryRulesNotice } from "./Circulation"
+import { SystemTab, LoginLogTab, CsdlExportTab } from "./Ops"
+import { PrivacyPage, ConsentGate, ProfilePage, DataRequestsTab } from "./Privacy"
 import { Avatar } from "@/Avatar"
 import { SUBJECTS, badgeColor } from "./subjects"
 import { NAV_ICON } from "./navIcons"
 import { NotificationBell } from "./NotificationBell"
 import { ChevronDown, Search as SearchIcon } from "lucide-react"
 import { TeacherHome, BorrowPage, SubjectsPage, InfoPage } from "./Teacher"
-import { EquipmentStaffPage, LibrarianPage, SysadminPage } from "./StaffPages"
+import { EquipmentStaffPage, SysadminPage } from "./StaffPages"
 import { PointsRulesText } from "./Inventory"
-import { ReceiptsTab, BooksTab as LibBooksTab, ShelvesTab, LibraryLedgerTab, BookCopyPage, ShelfPage } from "./Library"
 import ChatWidget from "@/ChatWidget"
 import {
   fetchRecords,
@@ -779,17 +777,6 @@ const ADMIN_MENU: { group: string; items: { id: string; label: string; tab: stri
     { id: "de-xuat", label: "Đề xuất mua sắm", tab: "proposals" },
   ] },
   { group: "Danh mục", items: [{ id: "danh-muc", label: "Danh mục thiết bị", tab: "inventory" }, { id: "phong", label: "Phòng bộ môn", tab: "rooms" }, { id: "toi-thieu", label: "Danh mục tối thiểu (TT 38)", tab: "minlist" }] },
-  { group: "Thư viện", items: [
-    { id: "muon-tra-sach", label: "Mượn – trả sách", tab: "lib-circ" },
-    { id: "ban-doc", label: "Bạn đọc, thẻ thư viện", tab: "lib-readers" },
-    { id: "tiet-doc", label: "Tiết đọc thư viện", tab: "lib-periods" },
-    { id: "nhan-sach", label: "Nhận sách theo hóa đơn", tab: "lib-receipts" },
-    { id: "kho-sach", label: "Kho sách", tab: "lib-books" },
-    { id: "ke-sach", label: "Kệ sách, xếp giá", tab: "lib-shelves" },
-    { id: "kiem-ke-sach", label: "Kiểm kê – thanh lọc", tab: "lib-stock" },
-    { id: "thong-ke-thu-vien", label: "Thống kê thư viện", tab: "lib-stats" },
-    { id: "so-thu-vien", label: "Sổ thư viện", tab: "lib-ledger" },
-  ] },
   { group: "Kế hoạch", items: [
     { id: "ke-hoach", label: "Kế hoạch năm học", tab: "plans" },
     { id: "quyet-dinh", label: "Quyết định thành lập", tab: "decisions" },
@@ -799,12 +786,10 @@ const ADMIN_MENU: { group: string; items: { id: string; label: string; tab: stri
     { id: "bao-cao", label: "Báo cáo tổng hợp", tab: "reports" },
     { id: "cuoi-nam", label: "Báo cáo cuối năm", tab: "year-end" },
     { id: "so-sach", label: "Sổ sách, biểu mẫu", tab: "books" },
-    { id: "minh-chung", label: "Minh chứng kiểm định", tab: "evidence" },
     { id: "du-lieu-nganh", label: "Xuất dữ liệu CSDL ngành", tab: "csdl" },
   ] },
   { group: "Hệ thống", items: [
     { id: "thong-bao", label: "Thông báo", tab: "notifications" },
-    { id: "khach-vang-lai", label: "Sổ khách vãng lai", tab: "guests" },
     { id: "nguoi-dung", label: "Người dùng và phân quyền", tab: "users" },
     { id: "du-lieu-ca-nhan", label: "Yêu cầu dữ liệu cá nhân", tab: "datareq" },
     { id: "nhat-ky-dang-nhap", label: "Nhật ký đăng nhập", tab: "loginlog" },
@@ -829,22 +814,13 @@ function DemoBanner({ go }: { go: (section: string) => void }) {
 /** Các mục quản trị chỉ quản trị hệ thống dùng */
 const SYSTEM_ITEMS = ["nguoi-dung", "du-lieu-ca-nhan", "nhat-ky-dang-nhap", "he-thong"]
 /** Ban giám hiệu: xem và ra quyết định (duyệt mất, mua sắm, thanh lý, kế hoạch, điểm thi đua), xem báo cáo */
-const PRINCIPAL_ITEMS = ["tong-quan", "muon-tra", "xac-nhan-mat", "de-xuat", "ghi-giam", "ke-hoach", "thi-dua", "toi-thieu", "thong-ke-thu-vien", "bao-cao", "so-sach", "minh-chung", "thong-bao"]
-/**
- * Mỗi người chỉ thấy mục việc của mình (một người có thể nhiều vai trò thì cộng các mục lại):
- *  - Nhân viên thiết bị: toàn bộ nghiệp vụ thiết bị và thư viện (thường kiêm nhiệm), sổ khách
- *  - Nhân viên thư viện: nhóm Thư viện và Sổ khách
- *  - Ban giám hiệu: các mục ra quyết định và báo cáo
- *  - Quản trị hệ thống: người dùng, nhật ký, sao lưu, yêu cầu dữ liệu cá nhân
- */
-function menuAllowed(user: ReturnType<typeof useAuth>["user"], group: string, id: string) {
+const PRINCIPAL_ITEMS = ["tong-quan", "muon-tra", "xac-nhan-mat", "de-xuat", "ghi-giam", "ke-hoach", "thi-dua", "toi-thieu", "bao-cao", "so-sach", "thong-bao"]
+function menuAllowed(user: ReturnType<typeof useAuth>["user"], _group: string, id: string) {
   if (!user) return false
-  if (id === "cuoi-nam" && (user.isEquipment || user.isLibrarian || user.isPrincipal || user.isSysadmin)) return true
+  if (id === "cuoi-nam" && (user.isEquipment || user.isPrincipal || user.isSysadmin)) return true
   if (user.isEquipment && !SYSTEM_ITEMS.includes(id)) return true
-  if (user.isLibrarian && (group === "Thư viện" || id === "khach-vang-lai")) return true
   if (user.isPrincipal && PRINCIPAL_ITEMS.includes(id)) return true
   if (user.isSysadmin && SYSTEM_ITEMS.includes(id)) return true
-  // tài khoản Google cũ chỉ có cờ quản lý, chưa gán vai trò: giữ nguyên quyền cũ
   if (user.isAdmin && (!user.roles || user.roles.length === 0) && !SYSTEM_ITEMS.includes(id)) return true
   return false
 }
@@ -979,21 +955,10 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
         {tab === "chemicals" && <ChemicalsTab go={go} />}
         {tab === "plans" && <PlansTab />}
         {tab === "decisions" && <DecisionsTab />}
-        {tab === "guests" && <GuestsTab />}
-        {tab === "evidence" && <EvidenceTab go={go} />}
         {tab === "csdl" && <CsdlExportTab subjects={SUBJECTS} />}
         {tab === "loginlog" && (user?.isSysadmin ? <LoginLogTab /> : <p className="text-sm text-gray-500">Chỉ quản trị hệ thống.</p>)}
         {tab === "system" && (user?.isSysadmin ? <SystemTab /> : <p className="text-sm text-gray-500">Chỉ quản trị hệ thống.</p>)}
         {tab === "datareq" && (user?.isSysadmin ? <DataRequestsTab /> : <p className="text-sm text-gray-500">Chỉ quản trị hệ thống.</p>)}
-        {tab === "lib-circ" && <CirculationTab />}
-        {tab === "lib-readers" && <ReadersTab />}
-        {tab === "lib-periods" && <ReadingPeriodsTab />}
-        {tab === "lib-stock" && <StocktakeTab />}
-        {tab === "lib-stats" && <LibraryStatsTab />}
-        {tab === "lib-receipts" && <ReceiptsTab />}
-        {tab === "lib-books" && <LibBooksTab />}
-        {tab === "lib-shelves" && <ShelvesTab />}
-        {tab === "lib-ledger" && <LibraryLedgerTab />}
         {tab === "users" && (user?.isSysadmin ? <UsersTab /> : <p className="text-sm text-gray-500">Chỉ quản trị hệ thống quản lý người dùng.</p>)}
         {tab === "proposals" && <ProposalsTab subjects={SUBJECTS} />}
         {tab === "records" && <AdminSummary onPick={(st) => { setFilterStatus(st); setFilterSubject(""); setSearch("") }} active={filterStatus} refreshKey={records} />}
@@ -1385,7 +1350,6 @@ function MyRecordsPage({ setPage }: { setPage: (p: Page) => void }) {
           </div>
         )}
         <MyProposals subjects={SUBJECTS} />
-        <MyLibraryLoans />
         {user?.authType === "password" && <ChangePassword />}
       </div>
     </main>
@@ -1393,13 +1357,11 @@ function MyRecordsPage({ setPage }: { setPage: (p: Page) => void }) {
 }
 
 // ============ MAIN APP ============
-const PAGES = new Set<string>(["home", "noiquy", "admin", "mine", "dang-nhap", "cho-duyet", "bgh", "to-truong", "bao-mat", "ho-so", "khach", "tra-cuu-sach", "muon", "mon-hoc", "thong-tin", "nv-thiet-bi", "thu-thu", "quan-tri", ...SUBJECTS.map((s) => s.id)])
+const PAGES = new Set<string>(["home", "noiquy", "admin", "mine", "dang-nhap", "cho-duyet", "bgh", "to-truong", "bao-mat", "ho-so", "muon", "mon-hoc", "thong-tin", "nv-thiet-bi", "quan-tri", ...SUBJECTS.map((s) => s.id)])
 function readHash(): Page {
   const h = decodeURIComponent(window.location.hash.replace(/^#\/?/, ""))
   if (/^admin\/[a-z-]+$/.test(h)) return h // các mục trong trang quản trị
   if (/^thiet-bi\/[\w.-]+$/.test(h)) return h // trang chi tiết thiết bị (mở từ mã QR)
-  if (/^(sach|ke)\/[\w.-]+$/i.test(h)) return h // quyển sách, kệ sách (mở từ mã QR)
-  if (/^khach\/[\w-]+$/i.test(h)) return h // phiếu khách vãng lai
   return PAGES.has(h) ? h : "home"
 }
 
@@ -1471,24 +1433,18 @@ function AppContent() {
       <>
       {page === "dang-nhap" && <TeacherHome go={setPage} onBorrow={openBorrow} onDraft={fillFormFromChat} />}
       {page === "bao-mat" && <PrivacyPage />}
-      {page === "tra-cuu-sach" && <OpacPage />}
       {page === "ho-so" && <ProfilePage go={setPage} />}
-      {page === "khach" && <GuestPage />}
-      {/^khach\//i.test(page) && <GuestSlipPage key={page} code={page.slice(6).toUpperCase()} />}
       {page === "cho-duyet" && <PendingPage />}
       {page === "bgh" && (user?.isPrincipal ? <PrincipalPage go={setPage} /> : <main className="pt-24 px-6 text-sm text-gray-500">Trang dành cho Ban giám hiệu.</main>)}
       {page === "nv-thiet-bi" && (user?.isEquipment ? <EquipmentStaffPage go={setPage} /> : <main className="pt-24 px-6 text-sm text-gray-500">Trang dành cho nhân viên thiết bị.</main>)}
-      {page === "thu-thu" && (user?.isLibrarian || user?.isEquipment ? <LibrarianPage go={setPage} /> : <main className="pt-24 px-6 text-sm text-gray-500">Trang dành cho nhân viên thư viện.</main>)}
       {page === "quan-tri" && (user?.isSysadmin ? <SysadminPage go={setPage} /> : <main className="pt-24 px-6 text-sm text-gray-500">Trang dành cho quản trị hệ thống.</main>)}
       {page === "to-truong" && (user?.isHead ? <HeadPage WeekGrid={WeekGrid} /> : <main className="pt-24 px-6 text-sm text-gray-500">Trang dành cho tổ trưởng chuyên môn.</main>)}
       {page === "home" && <TeacherHome go={setPage} onBorrow={openBorrow} onDraft={fillFormFromChat} />}
       {page === "muon" && <BorrowPage key={borrowPreset?.key || 0} go={setPage} preset={borrowPreset} onDone={() => { setBorrowPreset(null); setPage("home") }} />}
       {page === "mon-hoc" && <SubjectsPage go={setPage} />}
-      {(page === "thong-tin" || page === "noiquy") && <InfoPage go={setPage} equipmentRules={<NoiQuyContent />} libraryRules={<LibraryRulesNotice />} pointsRules={user ? <PointsRulesText /> : undefined} isLibrarian={!!(user?.isLibrarian || user?.isSysadmin)} />}
+      {(page === "thong-tin" || page === "noiquy") && <InfoPage go={setPage} equipmentRules={<NoiQuyContent />} pointsRules={user ? <PointsRulesText /> : undefined} />}
       {page.startsWith("admin") && <AdminPage section={page.split("/")[1]} go={(sec) => setPage(`admin/${sec}`)} />}
       {page === "mine" && <MyRecordsPage setPage={setPage} />}
-      {/^sach\//i.test(page) && <BookCopyPage key={page} code={page.slice(5).toUpperCase()} />}
-      {/^ke\//i.test(page) && <ShelfPage key={page} code={page.slice(3).toUpperCase()} />}
       {page.startsWith("thiet-bi/") && <EquipmentPage key={page} id={page.slice(9)} isAdmin={!!user?.isAdmin} loggedIn={!!user} login={login} onBorrow={fillFormFromChat} goHome={() => setPage("home")} />}
       {SUBJECTS.some((s) => s.id === page) && (
         <SubjectPage

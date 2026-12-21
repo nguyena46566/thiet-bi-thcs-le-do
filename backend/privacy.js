@@ -45,7 +45,7 @@ export function registerPrivacyRoutes(app, { requireAuth, requireAdmin, wrap }) 
   const requireStaff = (req, res, next) => {
     const u = req.session?.user;
     if (!u) return res.status(401).json({ error: "Vui lòng đăng nhập" });
-    if (!(u.isAdmin || u.isLibrarian)) return res.status(403).json({ error: "Chỉ nhân viên nhà trường" });
+    if (!u.isAdmin) return res.status(403).json({ error: "Chỉ nhân viên nhà trường" });
     next();
   };
 

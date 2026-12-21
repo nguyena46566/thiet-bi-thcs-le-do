@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react"
 import { ConfirmDialog, type ConfirmDialogState } from "./ConfirmDialog"
 import { fetchMyRecords, createRecord, deleteRecord, fetchAvailable, fetchRoomsAvailability, fetchLessons, fold, type BorrowRecord, type AvailableItem, type Room, type BorrowItem, type BorrowDraft, type LessonPlan } from "@/api"
 import { useAuth } from "./AuthContext"
-import { SUBJECTS } from "./subjects"
+import { SUBJECTS, TEACHING_SUBJECTS, SHARED_SUBJECT } from "./subjects"
 import { DashboardGrid, StatCard } from "@/Dashboard"
 import { EqImg } from "@/EqImage"
 
@@ -74,8 +74,11 @@ export function TeacherHome({ go, onBorrow, onDraft }: { go: (p: string) => void
   }
   const openLessonAI = (lesson?: LessonPlan) => {
     const subName = SUBJECTS.find((s) => s.id === mainSubject)?.name || mainSubject
+    const eqNames = lesson?.equipment?.map((e) => e.name).join(", ")
     const prompt = lesson
-      ? `Tôi dạy môn ${subName} lớp ${lesson.grade}, bài "${lesson.title}". Hãy tư vấn cách sử dụng hiệu quả các thiết bị (${lesson.equipment.map((e) => e.name).join(", ")}) trên lớp, lưu ý an toàn và kiểm tra tồn kho để tôi lập phiếu mượn.`
+      ? (eqNames
+        ? `Tôi dạy môn ${subName} lớp ${lesson.grade}, bài "${lesson.title}". Hãy tư vấn cách sử dụng hiệu quả các thiết bị (${eqNames}) trên lớp, lưu ý an toàn và kiểm tra tồn kho để tôi lập phiếu mượn.`
+        : `Tôi dạy môn ${subName} lớp ${lesson.grade}, bài "${lesson.title}". Bài mẫu này chưa có thiết bị liên kết sẵn trong kho — hãy tư vấn các đồ dùng/thiết bị phù hợp và cách tổ chức tiết học hiệu quả.`)
       : `Tôi dạy môn ${subName}${gradeFilter ? ` lớp ${gradeFilter}` : " cấp THCS"}. Hãy gợi ý các thiết bị dạy học phù hợp trong kho trường và cách tổ chức tiết thực hành hiệu quả.`
     window.dispatchEvent(new CustomEvent("open-chat-widget", { detail: prompt }))
   }
@@ -133,14 +136,14 @@ export function TeacherHome({ go, onBorrow, onDraft }: { go: (p: string) => void
     })
   }
   return (
-    <main className="pt-18 lg:pt-7 pb-20 px-4 lg:px-8">
+    <main className="pt-18 lg:pt-7 pb-24 px-4 lg:px-8">
       <div className="max-w-[1380px] mx-auto">
-        <div className="flex flex-wrap items-baseline justify-between gap-3 mb-5 pb-4 border-b border-[#e5e2da]">
+        <div className="flex flex-wrap items-baseline justify-between gap-3 mb-6 pb-4 border-b border-[#e5e2da] lg:pr-14">
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <h1 className="text-[26px] font-bold text-[#181a1f] tracking-tight">Lịch mượn của tôi</h1>
             <span className="text-sm text-[#555b66]">{user?.name}</span>
           </div>
-          <button onClick={() => onBorrow({})} className={btnPrimary}>Đăng ký mượn thiết bị</button>
+          <button onClick={() => onBorrow({})} className={`${btnPrimary} min-h-[42px]`}>Đăng ký mượn thiết bị</button>
         </div>
         {overdue.length > 0 && <div role="alert" className="mb-4 rounded-md bg-red-50 border border-red-200 text-red-800 px-4 py-3 text-sm">Thầy/cô có <strong>{overdue.length} phiếu quá hạn trả</strong>: {overdue.map((r) => r.equipment).join("; ")}. Vui lòng mang trả phòng thiết bị.</div>}
         {msg && <div className="mb-4 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 text-sm">{msg}</div>}
@@ -198,34 +201,38 @@ export function TeacherHome({ go, onBorrow, onDraft }: { go: (p: string) => void
                     {r.borrowDate !== r.returnDate && <div className="text-xs text-gray-500">Mượn dài hạn {r.borrowDate} → {r.returnDate}</div>}
                     {r.status === "Từ chối" && r.adminNote && <div className="text-xs text-gray-500">Lý do: {r.adminNote}</div>}
                   </div>
-                  <div className="flex items-center gap-2">
-                    <span className={`px-2.5 py-1 rounded-full text-xs font-semibold ring-1 ${cls}`}>{st}</span>
-                    <button onClick={() => onBorrow({ clone: r })} className="px-3.5 py-2.5 rounded-lg text-xs font-semibold border border-[#e5e2da] hover:border-[#14264b]">Nhân bản</button>
-                    {r.status === "Chờ duyệt" && <button onClick={() => cancel(r)} className="px-3.5 py-2.5 rounded-lg text-xs font-semibold border border-[#e5e2da] hover:border-red-300 hover:text-red-700">Hủy</button>}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className={`px-2 py-0.5 rounded text-xs font-medium ring-1 ${cls}`}>{st}</span>
+                    <button onClick={() => onBorrow({ clone: r })} className="min-h-[38px] px-3 py-1.5 rounded-md text-xs font-semibold border border-[#e5e2da] hover:border-[#14264b]">Nhân bản</button>
+                    {r.status === "Chờ duyệt" && <button onClick={() => cancel(r)} className="min-h-[38px] px-3 py-1.5 rounded-md text-xs font-semibold border border-[#e5e2da] hover:border-red-300 hover:text-red-700">Hủy</button>}
                   </div>
                 </li>
               )
             })}</ul>
           )}
         </section>
-        {/* Gợi ý thiết bị theo môn dạy chính & giáo án lớp 6–9 (tích hợp Trợ lý AI) */}
+
+        {/* Gợi ý thiết bị theo giáo án mẫu lớp 6–9 (phân biệt rõ dữ liệu mẫu vs hỏi Trợ lý AI trực tiếp) */}
         <section className={`${card} overflow-hidden mt-7`} aria-labelledby="ai-lesson-title">
-          <div className="px-6 py-4 bg-[#faf9f5] border-b border-[#e5e2da] flex flex-wrap items-center justify-between gap-4">
-            <div>
-              <h2 id="ai-lesson-title" className="text-base font-semibold text-[#181a1f]">Gợi ý thiết bị theo giáo án lớp 6–9</h2>
-              <p className="text-sm text-[#555b66] mt-0.5">Chọn môn dạy chính và khối lớp để xem thiết bị phù hợp trong kho và hỏi Trợ lý AI cách khai thác hiệu quả.</p>
+          <div className="px-5 sm:px-6 py-4 bg-[#faf9f5] border-b border-[#e5e2da] flex flex-wrap items-center justify-between gap-4">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 id="ai-lesson-title" className="text-base font-semibold text-[#181a1f]">Gợi ý thiết bị theo giáo án mẫu lớp 6–9</h2>
+                <span className="px-2 py-0.5 rounded border border-[#e5e2da] bg-white text-xs font-medium text-[#555b66]">Danh mục mẫu GDPT 2018</span>
+              </div>
+              <p className="text-sm text-[#555b66] mt-1">Chọn môn dạy chính và khối lớp để xem bộ thiết bị tham khảo trong kho, hoặc bấm <strong>Hỏi AI bài này</strong> để tư vấn trực tiếp theo tiết dạy.</p>
             </div>
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
               <label className="sr-only" htmlFor="teacher-main-sub">Môn dạy chính</label>
               <select
                 id="teacher-main-sub"
                 value={mainSubject}
                 onChange={(e) => pickSubject(e.target.value)}
-                className="border border-[#d6d2c8] rounded-md px-3.5 py-2 text-sm bg-white text-[#181a1f] font-medium focus:outline-none focus:border-[#14264b]"
+                className="min-h-[40px] w-full sm:w-auto border border-[#d6d2c8] rounded-md px-3.5 py-2 text-sm bg-white text-[#181a1f] font-medium focus:outline-none focus:border-[#14264b]"
               >
-                {SUBJECTS.map((s) => <option key={s.id} value={s.id}>Môn: {s.name}</option>)}
+                {TEACHING_SUBJECTS.map((s) => <option key={s.id} value={s.id}>Môn: {s.name}</option>)}
               </select>
-              <div className="flex items-center gap-1" role="tablist" aria-label="Lọc theo khối lớp">
+              <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label="Lọc theo khối lớp">
                 {[0, 6, 7, 8, 9].map((g) => (
                   <button
                     key={g}
@@ -233,7 +240,7 @@ export function TeacherHome({ go, onBorrow, onDraft }: { go: (p: string) => void
                     role="tab"
                     aria-selected={gradeFilter === g}
                     onClick={() => setGradeFilter(g)}
-                    className={`px-3 py-2 rounded-md text-sm font-medium ${gradeFilter === g ? "bg-[#14264b] text-white" : "text-[#555b66] hover:bg-[#efede6] hover:text-[#181a1f]"}`}
+                    className={`min-h-[38px] px-3 py-1.5 rounded-md text-sm font-medium ${gradeFilter === g ? "bg-[#14264b] text-white" : "text-[#555b66] hover:bg-[#efede6] hover:text-[#181a1f]"}`}
                   >
                     {g === 0 ? "Tất cả" : `Lớp ${g}`}
                   </button>
@@ -243,7 +250,7 @@ export function TeacherHome({ go, onBorrow, onDraft }: { go: (p: string) => void
           </div>
 
           {lessonsLoading ? (
-            <div className="px-6 py-8 text-sm text-[#555b66]">Đang tải danh sách bài học và thiết bị gợi ý…</div>
+            <div className="px-6 py-8 text-sm text-[#555b66]">Đang tải danh sách giáo án mẫu…</div>
           ) : lessonsError ? (
             <div role="alert" className="px-6 py-6 flex flex-wrap items-center justify-between gap-4 bg-rose-50/60 text-rose-700 text-sm">
               <span>{lessonsError}</span>
@@ -252,57 +259,111 @@ export function TeacherHome({ go, onBorrow, onDraft }: { go: (p: string) => void
           ) : lessons.length === 0 ? (
             <div className="px-6 py-8 flex flex-wrap items-center justify-between gap-4">
               <p className="text-[15px] text-[#555b66]">
-                Chưa có bài dạy mẫu cho bộ lọc này. Thầy/cô có thể hỏi trực tiếp Trợ lý AI theo tên bài dạy trong giáo án.
+                Chưa có giáo án mẫu cho bộ lọc này. Thầy/cô có thể hỏi trực tiếp Trợ lý AI theo tên bài dạy thực tế.
               </p>
-              <button type="button" onClick={() => openLessonAI()} className={btnPrimary}>
+              <button type="button" onClick={() => openLessonAI()} className={`${btnPrimary} min-h-[42px]`}>
                 Hỏi Trợ lý AI theo bài dạy
               </button>
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-[15px]">
-                <thead>
-                  <tr className="border-b border-[#e5e2da] text-sm font-semibold text-[#555b66] bg-white">
-                    <th className="py-3.5 px-6 w-72">Bài học (GDPT 2018)</th>
-                    <th className="py-3.5 px-4 w-64">Thiết bị trong kho</th>
-                    <th className="py-3.5 px-4">Gợi ý tổ chức dạy học hiệu quả</th>
-                    <th className="py-3.5 px-6 w-52 text-right">Thao tác</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#efede6]">
-                  {lessons.map((l) => (
-                    <tr key={l.id}>
-                      <td className="py-4 px-6 align-top">
-                        <div className="font-semibold text-[#181a1f]">{l.title}</div>
-                        <div className="text-sm text-[#555b66] mt-0.5">Lớp {l.grade}{l.periodHint ? ` · ${l.periodHint}` : ""}</div>
-                      </td>
-                      <td className="py-4 px-4 align-top">
-                        <ul className="space-y-1 text-sm text-[#181a1f]">
-                          {l.equipment.map((eq) => (
-                            <li key={eq.id} className="flex items-baseline justify-between gap-2">
-                              <span>{eq.name}</span>
-                              <span className="text-xs text-[#555b66] tabular-nums whitespace-nowrap">Kho: {eq.stock}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      </td>
-                      <td className="py-4 px-4 align-top text-sm text-[#555b66] leading-relaxed">{l.aiTip}</td>
-                      <td className="py-4 px-6 align-top text-right whitespace-nowrap">
-                        <div className="flex flex-col sm:flex-row justify-end gap-2">
-                          <button type="button" onClick={() => openLessonAI(l)} className="px-3 py-1.5 rounded-md border border-[#d6d2c8] bg-white hover:bg-[#faf9f5] text-[#14264b] text-sm font-medium">
-                            Hỏi AI
-                          </button>
-                          <button type="button" onClick={() => borrowFromLesson(l)} className="px-3 py-1.5 rounded-md bg-[#14264b] hover:bg-[#1d3566] text-white text-sm font-medium">
-                            Tạo phiếu
-                          </button>
-                        </div>
-                      </td>
+            <>
+              {/* Bản máy tính: bảng 4 cột thoáng, dễ quét */}
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full text-left border-collapse text-[15px]">
+                  <thead>
+                    <tr className="border-b border-[#e5e2da] text-sm font-semibold text-[#555b66] bg-white">
+                      <th className="py-3.5 px-6 w-72">Bài học mẫu (GDPT 2018)</th>
+                      <th className="py-3.5 px-4 w-64">Thiết bị tham khảo trong kho</th>
+                      <th className="py-3.5 px-4">Gợi ý mẫu khi lên lớp</th>
+                      <th className="py-3.5 px-6 w-56 text-right">Thao tác</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-[#efede6]">
+                    {lessons.map((l) => (
+                      <tr key={l.id}>
+                        <td className="py-4 px-6 align-top">
+                          <div className="font-semibold text-[#181a1f]">{l.title}</div>
+                          <div className="text-sm text-[#555b66] mt-0.5">Lớp {l.grade}{l.periodHint ? ` · ${l.periodHint}` : ""}</div>
+                        </td>
+                        <td className="py-4 px-4 align-top">
+                          {l.equipment.length === 0 ? (
+                            <span className="text-sm text-[#555b66] italic">Chưa có thiết bị liên kết</span>
+                          ) : (
+                            <ul className="space-y-1 text-sm text-[#181a1f]">
+                              {l.equipment.map((eq) => (
+                                <li key={eq.id} className="flex items-baseline justify-between gap-2">
+                                  <span>{eq.name}</span>
+                                  <span className="text-xs text-[#555b66] tabular-nums whitespace-nowrap">Kho: {eq.stock}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </td>
+                        <td className="py-4 px-4 align-top text-sm text-[#555b66] leading-relaxed">{l.aiTip}</td>
+                        <td className="py-4 px-6 align-top text-right whitespace-nowrap">
+                          <div className="flex justify-end gap-2">
+                            <button type="button" onClick={() => openLessonAI(l)} className="px-3 py-1.5 rounded-md border border-[#d6d2c8] bg-white hover:bg-[#faf9f5] text-[#14264b] text-sm font-medium">
+                              Hỏi AI bài này
+                            </button>
+                            {l.equipment.length > 0 && (
+                              <button type="button" onClick={() => borrowFromLesson(l)} className="px-3 py-1.5 rounded-md bg-[#14264b] hover:bg-[#1d3566] text-white text-sm font-medium">
+                                Tạo phiếu
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Bản di động (<768px): danh sách gọn, không tràn ngang */}
+              <ul className="md:hidden divide-y divide-[#efede6]">
+                {lessons.map((l) => (
+                  <li key={l.id} className="p-4 space-y-2.5">
+                    <div>
+                      <div className="font-semibold text-[15px] text-[#181a1f]">{l.title}</div>
+                      <div className="text-xs text-[#555b66] mt-0.5">Lớp {l.grade}{l.periodHint ? ` · ${l.periodHint}` : ""}</div>
+                    </div>
+                    {l.equipment.length === 0 ? (
+                      <div className="text-sm text-[#555b66] italic bg-[#faf9f5] rounded-md border border-[#e5e2da] px-3 py-2">Chưa có thiết bị liên kết</div>
+                    ) : (
+                      <ul className="space-y-1 text-sm text-[#181a1f] bg-[#faf9f5] rounded-md border border-[#e5e2da] px-3 py-2">
+                        {l.equipment.map((eq) => (
+                          <li key={eq.id} className="flex items-baseline justify-between gap-2">
+                            <span>{eq.name}</span>
+                            <span className="text-xs text-[#555b66] tabular-nums shrink-0">Kho: {eq.stock}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    {l.aiTip && <p className="text-sm text-[#555b66] leading-relaxed">{l.aiTip}</p>}
+                    <div className={`grid gap-2 pt-1 ${l.equipment.length > 0 ? "grid-cols-2" : "grid-cols-1"}`}>
+                      <button type="button" onClick={() => openLessonAI(l)} className="min-h-[40px] px-3 py-2 rounded-md border border-[#d6d2c8] bg-white text-[#14264b] text-sm font-medium">
+                        Hỏi AI bài này
+                      </button>
+                      {l.equipment.length > 0 && (
+                        <button type="button" onClick={() => borrowFromLesson(l)} className="min-h-[40px] px-3 py-2 rounded-md bg-[#14264b] text-white text-sm font-medium">
+                          Tạo phiếu
+                        </button>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </>
           )}
+
+          {/* Thanh phân tách rõ luồng hỏi Trợ lý AI trực tiếp */}
+          <div className="px-5 sm:px-6 py-4 bg-[#faf9f5] border-t border-[#e5e2da] flex flex-wrap items-center justify-between gap-3">
+            <div className="text-sm text-[#555b66]">
+              <strong className="text-[#181a1f]">Hỏi Trợ lý AI trực tiếp:</strong> nhập tên bài dạy riêng, Trợ lý AI kiểm tra tồn kho thực tế theo ngày/tiết và soạn phiếu mượn.
+            </div>
+            <button type="button" onClick={() => openLessonAI()} className="min-h-[40px] px-4 py-2 rounded-md border border-[#14264b] bg-white hover:bg-[#eef2f8] text-[#14264b] text-sm font-semibold whitespace-nowrap">
+              Mở Trợ lý AI
+            </button>
+          </div>
         </section>
 
         <p className="text-sm text-[#555b66] mt-5">Xem tất cả phiếu ở <button onClick={() => go("mine")} className="font-semibold text-[#14264b] hover:underline">Phiếu của tôi</button>. Thiếu thiết bị? Gửi đề xuất mua sắm ở <button onClick={() => go("mine")} className="font-semibold text-[#14264b] hover:underline">Phiếu của tôi</button>. Nội quy, hướng dẫn ở <button onClick={() => go("thong-tin")} className="font-semibold text-[#14264b] hover:underline">Nội quy &amp; hướng dẫn</button>.</p>
@@ -510,33 +571,58 @@ export function BorrowPage({ go, preset, onDone }: { go: (p: string) => void; pr
 }
 
 // ===================================================================
-// THIẾT BỊ THEO MÔN
+// THIẾT BỊ DẠY HỌC & THIẾT BỊ DÙNG CHUNG TRONG TRƯỜNG
 // ===================================================================
 export function SubjectsPage({ go }: { go: (p: string) => void }) {
+  const askSharedShortage = () => {
+    window.dispatchEvent(new CustomEvent("open-chat-widget", {
+      detail: "Hãy phân tích danh mục thiết bị dùng chung (bàn ghế học sinh, bàn ghế giáo viên, quạt, đèn, máy chiếu, loa) xem các lớp đang thiếu loại nào và đề xuất số lượng cần bổ sung.",
+    }))
+  }
   return (
     <main className="pt-18 lg:pt-7 pb-20 px-4 lg:px-8">
-      <div className="max-w-[1380px] mx-auto">
-        <div className="mb-6 pb-4 border-b border-[#e5e2da] flex flex-wrap items-baseline justify-between gap-3">
-          <h1 className="text-[26px] font-bold text-[#181a1f] tracking-tight">Thiết bị theo môn</h1>
-          <span className="text-xs text-[#555b66]">Chọn môn để xem danh mục thiết bị và lịch sử dụng trong tuần</span>
+      <div className="max-w-[1380px] mx-auto space-y-7">
+        <div className="pb-4 border-b border-[#e5e2da] flex flex-wrap items-baseline justify-between gap-3">
+          <h1 className="text-[26px] font-bold text-[#181a1f] tracking-tight">Danh mục thiết bị trong trường</h1>
+          <span className="text-sm text-[#555b66]">Phân tách 2 nhóm: Thiết bị dùng chung toàn trường và Thiết bị dạy học theo 12 môn</span>
         </div>
+
+        {/* Nhóm 1: Thiết bị dùng chung trong trường */}
         <section className={`${card} overflow-hidden`}>
-          <table className="w-full text-left border-collapse text-sm">
+          <div className="px-6 py-4 bg-[#faf9f5] border-b border-[#e5e2da] flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-base font-semibold text-[#181a1f]">1. Thiết bị dùng chung trong trường</h2>
+              <p className="text-sm text-[#555b66] mt-0.5">{SHARED_SUBJECT.desc}</p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={askSharedShortage} className={btnGhost}>Hỏi AI kiểm tra thiếu bàn ghế / CSVC</button>
+              <button type="button" onClick={() => go(SHARED_SUBJECT.id)} className={btnPrimary}>Xem lịch &amp; mượn thiết bị chung →</button>
+            </div>
+          </div>
+        </section>
+
+        {/* Nhóm 2: Thiết bị dạy học theo 12 môn học */}
+        <section className={`${card} overflow-hidden`}>
+          <div className="px-6 py-4 bg-[#faf9f5] border-b border-[#e5e2da] flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-semibold text-[#181a1f]">2. Thiết bị dạy học theo 12 môn học</h2>
+            <span className="text-sm text-[#555b66]">Chọn môn để xem danh mục thiết bị và lịch sử dụng tuần</span>
+          </div>
+          <table className="w-full text-left border-collapse text-[15px]">
             <thead>
-              <tr className="bg-[#faf9f5] border-b border-[#e5e2da] text-xs font-semibold text-[#555b66]">
-                <th className="py-2.5 px-5 w-48">Môn học</th>
-                <th className="py-2.5 px-4 w-48">Tổ chuyên môn</th>
-                <th className="py-2.5 px-4">Nhóm thiết bị chính</th>
-                <th className="py-2.5 px-5 w-32 text-right">Thao tác</th>
+              <tr className="bg-white border-b border-[#e5e2da] text-sm font-semibold text-[#555b66]">
+                <th className="py-3.5 px-6 w-48">Môn học</th>
+                <th className="py-3.5 px-4 w-52">Tổ chuyên môn</th>
+                <th className="py-3.5 px-4">Nhóm thiết bị chính</th>
+                <th className="py-3.5 px-6 w-32 text-right">Thao tác</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#efede6]">
-              {SUBJECTS.map((s) => (
+              {TEACHING_SUBJECTS.map((s) => (
                 <tr key={s.id} className="group cursor-pointer" onClick={() => go(s.id)}>
-                  <td className="py-3 px-5 font-semibold text-[#181a1f] group-hover:text-[#14264b]">{s.name}</td>
-                  <td className="py-3 px-4 text-xs text-[#555b66]">{s.group}</td>
-                  <td className="py-3 px-4 text-xs text-[#555b66]">{s.desc}</td>
-                  <td className="py-3 px-5 text-right"><button type="button" onClick={(e) => { e.stopPropagation(); go(s.id) }} className="text-xs font-semibold text-[#14264b] hover:underline">Xem lịch →</button></td>
+                  <td className="py-3.5 px-6 font-semibold text-[#181a1f] group-hover:text-[#14264b]">{s.name}</td>
+                  <td className="py-3.5 px-4 text-sm text-[#555b66]">{s.group}</td>
+                  <td className="py-3.5 px-4 text-sm text-[#555b66]">{s.desc}</td>
+                  <td className="py-3.5 px-6 text-right"><button type="button" onClick={(e) => { e.stopPropagation(); go(s.id) }} className="text-sm font-semibold text-[#14264b] hover:underline">Xem lịch →</button></td>
                 </tr>
               ))}
             </tbody>

@@ -14,7 +14,6 @@ import { principalConfigured, canDecide } from "./auth.js";
 import notifications from "./notifications.js";
 import { sendReminderEmail } from "./mailer.js";
 import { compare } from "./minlist.js";
-import { BOOK_KINDS } from "./library.js";
 
 const auditCol = () => db.collection("audits");
 const maintCol = () => db.collection("maintenance");
@@ -777,56 +776,12 @@ export function registerOperationRoutes(app, { requireAuth, requireAdmin, wrap }
 
   app.get("/api/reports/year-end", requireAuth, wrap(async (req, res) => {
     const u = req.session.user;
-    if (!u.isEquipment && !u.isLibrarian && !u.isPrincipal && !u.isSysadmin) {
+    if (!u.isEquipment && !u.isPrincipal && !u.isSysadmin) {
       return res.status(403).json({ error: "Không có quyền xem báo cáo cuối năm" });
     }
     const sy = String(req.query.schoolYear || schoolYearOf());
     const y0 = Number(sy.split("-")[0]) || new Date().getFullYear();
     const inSy = (d) => d && d >= `${y0}-09-01` && d <= `${y0 + 1}-08-31`;
-    const librarianOnly = !!(u.isLibrarian && !u.isEquipment && !u.isPrincipal && !u.isSysadmin);
-
-    const [rs, ls, cs, ts] = await Promise.all([
-      db.collection("readers").all(),
-      db.collection("bookloans").all(),
-      db.collection("bookcopies").all(),
-      db.collection("booktitles").all(),
-    ]);
-    const yl = ls.filter((l) => inSy(l.loanDate));
-    const booksByKind = Object.keys(BOOK_KINDS).map((k) => {
-      const kc = cs.filter((c) => c.code.startsWith(`${k}-`));
-      const onShelf = kc.filter((c) => c.status === "Trên giá").length;
-      const unshelved = kc.filter((c) => c.status === "Chưa xếp giá").length;
-      const onLoan = kc.filter((c) => c.status === "Đang mượn").length;
-      const damaged = kc.filter((c) => c.status === "Hỏng").length;
-      const lost = kc.filter((c) => c.status === "Mất").length;
-      const weeded = kc.filter((c) => c.status === "Thanh lý").length;
-      return {
-        kind: k,
-        name: BOOK_KINDS[k],
-        titles: ts.filter((t) => t.kind === k).length,
-        onShelf,
-        unshelved,
-        onLoan,
-        damaged,
-        lost,
-        weeded,
-        live: onShelf + unshelved + onLoan + damaged,
-      };
-    });
-    const bookTotals = booksByKind.reduce((a, b) => ({
-      titles: a.titles + b.titles, onShelf: a.onShelf + b.onShelf, unshelved: a.unshelved + b.unshelved,
-      onLoan: a.onLoan + b.onLoan, damaged: a.damaged + b.damaged, lost: a.lost + b.lost, weeded: a.weeded + b.weeded, live: a.live + b.live,
-    }), { titles: 0, onShelf: 0, unshelved: 0, onLoan: 0, damaged: 0, lost: 0, weeded: 0, live: 0 });
-    const books = {
-      byKind: booksByKind,
-      totals: bookTotals,
-      readers: {
-        students: rs.filter((r) => r.type === "Học sinh" && r.lifecycleStatus !== "Ra trường").length,
-        teachers: rs.filter((r) => r.type === "Giáo viên").length,
-      },
-      loansInYear: yl.length,
-    };
-    if (librarianOnly) return res.json({ schoolYear: sy, librarianOnly: true, books });
 
     const inv = await equipmentCol().all();
     const lent = await lentOut();
@@ -835,6 +790,7 @@ export function registerOperationRoutes(app, { requireAuth, requireAdmin, wrap }
       return {
         subjectId: s.id,
         name: s.name,
+        category: s.category || (s.id === "dung-chung" ? "shared" : "teaching"),
         types: list.length,
         good: list.reduce((a, e) => a + (e.qtyGood || 0), 0),
         broken: list.reduce((a, e) => a + (e.qtyBroken || 0), 0),
@@ -870,7 +826,7 @@ export function registerOperationRoutes(app, { requireAuth, requireAdmin, wrap }
     const none = compared.filter((x) => x.status === "Chưa có").length;
     const minlist = { enough, shortage, none, other: compared.length - enough - shortage - none, total: compared.length };
 
-    res.json({ schoolYear: sy, librarianOnly: false, equipment: { bySubject: eqBySubj, totals: eqTotals }, books, latestAudit, minlist });
+    res.json({ schoolYear: sy, equipment: { bySubject: eqBySubj, totals: eqTotals }, latestAudit, minlist });
   }));
   const decideProposal = async (id, approve, note, user) => {
     const p = await propCol().get(id);

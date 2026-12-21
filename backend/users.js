@@ -15,17 +15,15 @@ import { logLogin } from "./ops.js";
 export const ROLES = {
   sysadmin: "Quản trị hệ thống",
   equipment: "Nhân viên thiết bị",
-  librarian: "Nhân viên thư viện",
   principal: "Ban giám hiệu",
   head: "Tổ trưởng chuyên môn",
   teacher: "Giáo viên",
 };
-export const GROUPS = [...new Set(SUBJECTS.map((s) => s.group).filter(Boolean))];
+export const GROUPS = [...new Set(SUBJECTS.map((s) => s.group).filter((g) => g && g !== "Toàn trường"))];
 export const TEST_PASSWORD = "Test@2026";
 const TEST_USERS = [
   { username: "quantri", name: "Quản trị hệ thống (thử nghiệm)", roles: ["sysadmin"] },
   { username: "nhanvientb", name: "Nhân viên thiết bị (thử nghiệm)", roles: ["equipment"] },
-  { username: "thuvien", name: "Nhân viên thư viện (thử nghiệm)", roles: ["librarian"] },
   { username: "hieutruong", name: "Hiệu trưởng (thử nghiệm)", roles: ["principal"] },
   { username: "totruong", name: "Tổ trưởng KHTN (thử nghiệm)", roles: ["head", "teacher"], group: "Tổ Khoa học tự nhiên" },
   { username: "giaovien", name: "Giáo viên (thử nghiệm)", roles: ["teacher"] },
@@ -55,12 +53,12 @@ export function sessionUser(u) {
   const envAdmin = !!email && envList(process.env.ADMIN_EMAILS).includes(email);
   const envPrincipal = !!email && envList(process.env.PRINCIPAL_EMAILS).includes(email);
   const roles = [...new Set([...(u.roles || []), ...(envAdmin ? ["sysadmin", "equipment"] : []), ...(envPrincipal ? ["principal"] : [])])];
-  const isPrincipal = roles.includes("principal"), isSysadmin = roles.includes("sysadmin"), isEquipment = roles.includes("equipment"), isLibrarian = roles.includes("librarian");
+  const isPrincipal = roles.includes("principal"), isSysadmin = roles.includes("sysadmin"), isEquipment = roles.includes("equipment");
   return {
     id: u.id, email: u.email || "", name: u.name, avatar: u.avatarData ? `/api/users/${u.id}/avatar?v=${u.avatarAt || 1}` : (u.avatar || null), roles, group: u.group || "",
     // isAdmin = quyền vào nghiệp vụ thiết bị: nhân viên thiết bị (làm) và Ban giám hiệu (xem, quyết định).
-    // Quản trị hệ thống chỉ lo tài khoản, sao lưu, nhật ký; thủ thư chỉ làm thư viện: cả hai vào khu quản trị (isStaff) nhưng không có isAdmin.
-    isAdmin: isEquipment || isPrincipal, isStaff: isSysadmin || isEquipment || isPrincipal || isLibrarian, isPrincipal, isSysadmin, isEquipment, isLibrarian, isHead: roles.includes("head"),
+    // Quản trị hệ thống chỉ lo tài khoản, sao lưu, nhật ký.
+    isAdmin: isEquipment || isPrincipal, isStaff: isSysadmin || isEquipment || isPrincipal, isPrincipal, isSysadmin, isEquipment, isHead: roles.includes("head"),
     authType: u.authType, test: !!u.test, consentVersion: u.consent?.version || "",
   };
 }
@@ -74,7 +72,6 @@ export async function updateUserFields(id, patch) {
 export function landingOf(su) {
   if (su.isEquipment) return "nv-thiet-bi";
   if (su.isPrincipal) return "bgh";
-  if (su.isLibrarian) return "thu-thu";
   if (su.isSysadmin) return "quan-tri";
   if (su.isHead) return "to-truong";
   return "";
@@ -163,7 +160,7 @@ export function registerUserRoutes(app, { requireAuth, requireAdmin, wrap }) {
   app.get("/api/me/capabilities", (req, res) => {
     const u = req.session?.user;
     if (!u) return res.status(401).json({ error: "Vui lòng đăng nhập" });
-    res.json({ principalConfigured: principalConfigured(), canDecide: canDecide(u), canOperate: !!u.isEquipment, canLibrary: !!(u.isLibrarian || u.isEquipment), viewOnlyAdmin: !!(u.isPrincipal && !u.isEquipment) });
+    res.json({ principalConfigured: principalConfigured(), canDecide: canDecide(u), canOperate: !!u.isEquipment, viewOnlyAdmin: !!(u.isPrincipal && !u.isEquipment) });
   });
   app.get("/api/auth/options", (req, res) => res.json({
     google: !!process.env.GOOGLE_CLIENT_ID,
