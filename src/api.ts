@@ -229,6 +229,25 @@ export async function markAllNotificationsRead(): Promise<void> {
   });
 }
 
+export interface LessonPlan {
+  id: string;
+  subjectId: string;
+  grade: number;
+  title: string;
+  periodHint: string;
+  aiTip: string;
+  equipment: { id: string; name: string; stock: number; location?: string }[];
+}
+
+export async function fetchLessons(params?: { subjectId?: string; grade?: number }): Promise<LessonPlan[]> {
+  const url = new URL(`${API_BASE}/api/lessons`, window.location.origin);
+  if (params?.subjectId) url.searchParams.set("subjectId", params.subjectId);
+  if (params?.grade) url.searchParams.set("grade", String(params.grade));
+  const res = await fetch(url.toString(), { credentials: "include" });
+  if (!res.ok) throw new Error("Không thể tải danh sách giáo án gợi ý");
+  return res.json();
+}
+
 // ============ CHAT ============
 
 export interface ChatMessage {

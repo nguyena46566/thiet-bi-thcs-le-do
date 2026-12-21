@@ -1441,6 +1441,21 @@ function AppContent() {
     )
   }
 
+  if (!user) {
+    return (
+      <div className="min-h-screen bg-[#f7f6f2] font-sans">
+        {offline && (
+          <div role="alert" className="bg-amber-50 border-b border-amber-200 text-amber-900 text-sm px-5 py-3 flex flex-wrap items-center justify-between gap-2">
+            <span>Chưa kết nối được máy chủ (có thể đang khởi động lại). Vui lòng tải lại sau ít giây.</span>
+            <button onClick={() => window.location.reload()} className="font-semibold underline">Tải lại</button>
+          </div>
+        )}
+        {pending ? <PendingPage /> : <LoginPage go={setPage} />}
+        <ToastHost />
+      </div>
+    )
+  }
+
   const currentSubjectId = SUBJECTS.find((s) => s.id === page)?.id
 
   return (
@@ -1449,12 +1464,12 @@ function AppContent() {
       <NotificationBell go={setPage} />
       {offline && (
         <div role="alert" className="fixed top-14 lg:top-0 inset-x-0 lg:left-64 z-30 bg-amber-50 border-b border-amber-200 text-amber-900 text-sm px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
-          <span>Chưa kết nối được máy chủ (có thể đang khởi động hoặc cơ sở dữ liệu đang tạm dừng). Bạn đang xem ở chế độ khách.</span>
+          <span>Chưa kết nối được máy chủ (có thể đang khởi động hoặc cơ sở dữ liệu đang tạm dừng).</span>
           <button onClick={() => window.location.reload()} className="font-semibold underline">Tải lại</button>
         </div>
       )}
-      {pending && !user ? <PendingPage /> : <>
-      {page === "dang-nhap" && <LoginPage go={setPage} />}
+      <>
+      {page === "dang-nhap" && <TeacherHome go={setPage} onBorrow={openBorrow} onDraft={fillFormFromChat} />}
       {page === "bao-mat" && <PrivacyPage />}
       {page === "tra-cuu-sach" && <OpacPage />}
       {page === "ho-so" && <ProfilePage go={setPage} />}
@@ -1466,7 +1481,7 @@ function AppContent() {
       {page === "thu-thu" && (user?.isLibrarian || user?.isEquipment ? <LibrarianPage go={setPage} /> : <main className="pt-24 px-6 text-sm text-gray-500">Trang dành cho nhân viên thư viện.</main>)}
       {page === "quan-tri" && (user?.isSysadmin ? <SysadminPage go={setPage} /> : <main className="pt-24 px-6 text-sm text-gray-500">Trang dành cho quản trị hệ thống.</main>)}
       {page === "to-truong" && (user?.isHead ? <HeadPage WeekGrid={WeekGrid} /> : <main className="pt-24 px-6 text-sm text-gray-500">Trang dành cho tổ trưởng chuyên môn.</main>)}
-      {page === "home" && (user ? <TeacherHome go={setPage} onBorrow={openBorrow} /> : <HomePage setPage={setPage} onQuick={fillFormFromChat} />)}
+      {page === "home" && <TeacherHome go={setPage} onBorrow={openBorrow} onDraft={fillFormFromChat} />}
       {page === "muon" && <BorrowPage key={borrowPreset?.key || 0} go={setPage} preset={borrowPreset} onDone={() => { setBorrowPreset(null); setPage("home") }} />}
       {page === "mon-hoc" && <SubjectsPage go={setPage} />}
       {(page === "thong-tin" || page === "noiquy") && <InfoPage go={setPage} equipmentRules={<NoiQuyContent />} libraryRules={<LibraryRulesNotice />} pointsRules={user ? <PointsRulesText /> : undefined} isLibrarian={!!(user?.isLibrarian || user?.isSysadmin)} />}
@@ -1484,7 +1499,7 @@ function AppContent() {
           onBorrow={(sid) => openBorrow({ subjectId: sid })}
         />
       )}
-      </>}
+      </>
       <ConsentGate />
       <ToastHost />
       <ChatWidget

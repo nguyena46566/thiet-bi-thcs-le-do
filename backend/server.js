@@ -33,6 +33,7 @@ import { listInventory } from "./inventory.js";
 import { sendBorrowNotification, sendStatusEmail } from "./mailer.js";
 import { createChatRouter } from "./chat.js";
 import { SUBJECTS } from "./chatTools.js";
+import { listLessons } from "./equipment.js";
 import {
   parseDate, formatDate, hoursUntilBorrow, MIN_NOTICE_HOURS,
   getEquipment, availabilityOf, normalizeSlots, slotLabel, requestCells, recordCovers, isExpired,
@@ -190,20 +191,25 @@ function publicView(r, viewer) {
   return rest;
 }
 
-app.get("/api/records", wrap(async (req, res) => {
+app.get("/api/records", requireAuth, wrap(async (req, res) => {
   const subjectId = typeof req.query.subjectId === "string" ? req.query.subjectId : undefined;
   const status = STATUSES.includes(req.query.status) ? req.query.status : undefined;
   const search = typeof req.query.search === "string" ? req.query.search.slice(0, 100) : undefined;
   const list = await db.records.findAll({ subjectId, status, search });
-  if (!req.session?.user) {
-    return res.json(list.map((r) => ({
-      id: r.id, subjectId: r.subjectId, subjectName: r.subjectName,
-      equipment: r.equipment, items: r.items, quantity: r.quantity,
-      borrowDate: r.borrowDate, returnDate: r.returnDate,
-      period: r.period, periods: r.periods, status: r.status, roomName: r.roomName,
-    })));
-  }
   res.json(list.map((r) => publicView(r, req.session.user)));
+}));
+
+// Danh sách bài học THCS (lớp 6–9) kèm thiết bị gợi ý theo môn dạy chính của giáo viên
+app.get("/api/lessons", requireAuth, wrap(async (req, res) => {
+  const subjectId = typeof req.query.subjectId === "string" ? req.query.subjectId : undefined;
+  let grade;
+  if (req.query.grade !== undefined && req.query.grade !== "") {
+    grade = Number(req.query.grade);
+    if (!Number.isInteger(grade) || grade < 6 || grade > 9) {
+      return res.status(400).json({ error: "Khối lớp không hợp lệ (chỉ nhận 6–9)" });
+    }
+  }
+  res.json(listLessons({ subjectId, grade }));
 }));
 
 // Phiếu của người đang đăng nhập
@@ -454,8 +460,8 @@ app.delete("/api/records/:id", requireAuth, wrap(async (req, res) => {
 }));
 
 // ============ STATS ============
-app.get("/api/stats", wrap(async (req, res) => res.json(await db.records.stats())));
-app.get("/api/stats/:subjectId", wrap(async (req, res) => res.json(await db.records.stats(req.params.subjectId))));
+app.get("/api/stats", requireAuth, wrap(async (req, res) => res.json(await db.records.stats())));
+app.get("/api/stats/:subjectId", requireAuth, wrap(async (req, res) => res.json(await db.records.stats(req.params.subjectId))));
 
 // ============ NOTIFICATIONS ============
 app.get("/api/notifications", requireAdmin, wrap(async (req, res) => {

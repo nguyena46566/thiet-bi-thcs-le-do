@@ -500,7 +500,7 @@ export function registerInventoryRoutes(app, { requireAuth, requireAdmin, wrap }
   app.get("/api/inventory/purchases", requireAdmin, wrap(async (req, res) => res.json(await listPurchases())));
   app.post("/api/inventory/purchases", requireAdmin, wrap(async (req, res) => send(res, await createPurchase(req.body || {}, req.session.user), 201)));
 
-  app.get("/api/points/rules", (req, res) => res.json(RULES));
+  app.get("/api/points/rules", requireAuth, (req, res) => res.json(RULES));
   app.get("/api/points/me", requireAuth, wrap(async (req, res) => res.json({ ...(await scoreOf(req.session.user.id)), rules: RULES, schoolYear: schoolYearOf() })));
   app.get("/api/points", requireAdmin, wrap(async (req, res) => res.json({ teachers: await listScores(), rules: RULES, schoolYear: schoolYearOf() })));
   app.get("/api/points/:userId", requireAdmin, wrap(async (req, res) => res.json(await scoreOf(req.params.userId))));

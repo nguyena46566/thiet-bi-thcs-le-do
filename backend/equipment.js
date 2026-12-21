@@ -267,6 +267,26 @@ export function searchEquipment({ query = "", subjectId, grade, limit = 8 } = {}
     .map((x) => brief(x.e));
 }
 
+// ---------- Danh sách bài học (giáo án lớp 6–9) ----------
+
+const matchesGrade = (l, g) => (Array.isArray(l.grades) && l.grades.length ? l.grades.includes(g) : l.grade === g);
+
+export function listLessons({ subjectId, grade } = {}) {
+  let lessons = readCatalog("lessons.json");
+  if (subjectId) lessons = lessons.filter((l) => l.subjectId === subjectId);
+  if (grade) lessons = lessons.filter((l) => matchesGrade(l, Number(grade)));
+  return lessons.map((l) => ({
+    id: l.id,
+    subjectId: l.subjectId,
+    grade: l.grade,
+    grades: l.grades || [l.grade],
+    title: l.title,
+    periodHint: l.periodHint || "",
+    aiTip: l.aiTip || "",
+    equipment: (l.equipmentIds || []).map(getEquipment).filter(Boolean).map(brief),
+  }));
+}
+
 // ---------- Gợi ý theo bài học (PPCT) ----------
 
 /**
@@ -278,7 +298,7 @@ export async function suggestForLesson({ subjectId, grade, topic = "", borrowDat
   const qt = tokens(topic);
   let lessons = readCatalog("lessons.json");
   if (subjectId) lessons = lessons.filter((l) => l.subjectId === subjectId);
-  if (grade) lessons = lessons.filter((l) => l.grade === Number(grade));
+  if (grade) lessons = lessons.filter((l) => matchesGrade(l, Number(grade)));
 
   // Chỉ coi là "có trong PPCT" khi điểm đủ cao VÀ khớp ít nhất nửa số từ trong câu hỏi
   // (tránh việc một từ chung như "lực" kéo nhầm sang bài khác).
@@ -290,7 +310,7 @@ export async function suggestForLesson({ subjectId, grade, topic = "", borrowDat
   let source, lesson = null, equipment;
   if (best) {
     source = "lesson_plan";
-    lesson = { id: best.l.id, title: best.l.title, grade: best.l.grade, subjectId: best.l.subjectId };
+    lesson = { id: best.l.id, title: best.l.title, grade: best.l.grade, subjectId: best.l.subjectId, periodHint: best.l.periodHint || "", aiTip: best.l.aiTip || "" };
     equipment = best.l.equipmentIds.map(getEquipment).filter(Boolean);
   } else {
     source = "keyword_fallback";

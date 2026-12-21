@@ -3,7 +3,7 @@
 // chọn thiết bị bằng tìm kiếm / lọc môn với nút + −; mượn theo tiết hoặc dài hạn; nhân bản phiếu; hủy khi chưa duyệt
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { ConfirmDialog, type ConfirmDialogState } from "./ConfirmDialog"
-import { fetchMyRecords, createRecord, deleteRecord, fetchAvailable, fetchRoomsAvailability, fold, type BorrowRecord, type AvailableItem, type Room, type BorrowItem, type BorrowDraft } from "@/api"
+import { fetchMyRecords, createRecord, deleteRecord, fetchAvailable, fetchRoomsAvailability, fetchLessons, fold, type BorrowRecord, type AvailableItem, type Room, type BorrowItem, type BorrowDraft, type LessonPlan } from "@/api"
 import { useAuth } from "./AuthContext"
 import { SUBJECTS } from "./subjects"
 import { DashboardGrid, StatCard } from "@/Dashboard"
@@ -42,15 +42,66 @@ const covers = (r: BorrowRecord, d: Date) => { const a = fromVn(r.borrowDate), b
 // ===================================================================
 // LỊCH MƯỢN CỦA TÔI (trang đầu của thầy cô)
 // ===================================================================
-export function TeacherHome({ go, onBorrow }: { go: (p: string) => void; onBorrow: (o: { date?: string; clone?: BorrowRecord }) => void }) {
+export function TeacherHome({ go, onBorrow, onDraft }: { go: (p: string) => void; onBorrow: (o: { date?: string; clone?: BorrowRecord }) => void; onDraft?: (d: BorrowDraft) => void }) {
   const { user } = useAuth()
   const [list, setList] = useState<BorrowRecord[] | null>(null)
+  const [lessons, setLessons] = useState<LessonPlan[]>([])
+  const [lessonsLoading, setLessonsLoading] = useState(true)
+  const [lessonsError, setLessonsError] = useState("")
+  const [lessonRetry, setLessonRetry] = useState(0)
+  const [mainSubject, setMainSubject] = useState(() => {
+    try { return localStorage.getItem(`teacher-main-subject:${user?.id || ""}`) || SUBJECTS[0].id } catch { return SUBJECTS[0].id }
+  })
+  const [gradeFilter, setGradeFilter] = useState<number>(0)
   const initialDay = () => { const t = atStart(new Date()); return t.getDay() === 0 ? addDays(t, 1) : t }
   const [day, setDay] = useState(initialDay)
   const [week, setWeek] = useState(() => mondayOf(initialDay()))
   const [msg, setMsg] = useState("")
   const load = useCallback(() => { fetchMyRecords().then(setList).catch(() => setList([])) }, [])
   useEffect(() => { load() }, [load])
+  useEffect(() => {
+    let cancelled = false
+    setLessonsLoading(true)
+    setLessonsError("")
+    fetchLessons({ subjectId: mainSubject, grade: gradeFilter || undefined })
+      .then((rows) => { if (!cancelled) { setLessons(rows); setLessonsLoading(false) } })
+      .catch((e) => { if (!cancelled) { setLessons([]); setLessonsError(e instanceof Error ? e.message : "Không tải được danh sách giáo án"); setLessonsLoading(false) } })
+    return () => { cancelled = true }
+  }, [mainSubject, gradeFilter, lessonRetry])
+  const pickSubject = (sid: string) => {
+    setMainSubject(sid)
+    try { localStorage.setItem(`teacher-main-subject:${user?.id || ""}`, sid) } catch { /* bỏ qua */ }
+  }
+  const openLessonAI = (lesson?: LessonPlan) => {
+    const subName = SUBJECTS.find((s) => s.id === mainSubject)?.name || mainSubject
+    const prompt = lesson
+      ? `Tôi dạy môn ${subName} lớp ${lesson.grade}, bài "${lesson.title}". Hãy tư vấn cách sử dụng hiệu quả các thiết bị (${lesson.equipment.map((e) => e.name).join(", ")}) trên lớp, lưu ý an toàn và kiểm tra tồn kho để tôi lập phiếu mượn.`
+      : `Tôi dạy môn ${subName}${gradeFilter ? ` lớp ${gradeFilter}` : " cấp THCS"}. Hãy gợi ý các thiết bị dạy học phù hợp trong kho trường và cách tổ chức tiết thực hành hiệu quả.`
+    window.dispatchEvent(new CustomEvent("open-chat-widget", { detail: prompt }))
+  }
+  const borrowFromLesson = (lesson: LessonPlan) => {
+    const subName = SUBJECTS.find((s) => s.id === lesson.subjectId)?.name || lesson.subjectId
+    const nextDay = toVn(iso(firstBookable()))
+    if (onDraft) {
+      onDraft({
+        subjectId: lesson.subjectId,
+        subjectName: subName,
+        teacherName: user?.name || "",
+        className: `${lesson.grade}A`,
+        equipment: lesson.equipment.map((e) => e.name).join(", "),
+        items: lesson.equipment.map((e) => ({ equipmentId: e.id, name: e.name, quantity: 1 })),
+        borrowDate: nextDay,
+        returnDate: nextDay,
+        period: "",
+        periods: ["S1"],
+        periodPPCT: "",
+        notes: `Bài dạy: ${lesson.title}`,
+        missing: [],
+      })
+    } else {
+      onBorrow({})
+    }
+  }
   const days = Array.from({ length: 6 }, (_, i) => addDays(week, i))
   const mine = list || []
   const ofDay = mine.filter((r) => covers(r, day)).sort((a, b) => (a.periods?.[0] || "").localeCompare(b.periods?.[0] || ""))
@@ -157,7 +208,104 @@ export function TeacherHome({ go, onBorrow }: { go: (p: string) => void; onBorro
             })}</ul>
           )}
         </section>
-        <p className="text-sm text-gray-500 mt-4">Xem tất cả phiếu ở <button onClick={() => go("mine")} className="font-semibold text-[#14264b] hover:underline">Phiếu của tôi</button>. Thiếu thiết bị? Gửi đề xuất mua sắm ở <button onClick={() => go("mine")} className="font-semibold text-[#14264b] hover:underline">Phiếu của tôi</button> (nút “+ Đề xuất mới”). Nội quy, hướng dẫn ở <button onClick={() => go("thong-tin")} className="font-semibold text-[#14264b] hover:underline">Thông tin thêm</button>.</p>
+        {/* Gợi ý thiết bị theo môn dạy chính & giáo án lớp 6–9 (tích hợp Trợ lý AI) */}
+        <section className={`${card} overflow-hidden mt-7`} aria-labelledby="ai-lesson-title">
+          <div className="px-6 py-4 bg-[#faf9f5] border-b border-[#e5e2da] flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h2 id="ai-lesson-title" className="text-base font-semibold text-[#181a1f]">Gợi ý thiết bị theo giáo án lớp 6–9</h2>
+              <p className="text-sm text-[#555b66] mt-0.5">Chọn môn dạy chính và khối lớp để xem thiết bị phù hợp trong kho và hỏi Trợ lý AI cách khai thác hiệu quả.</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <label className="sr-only" htmlFor="teacher-main-sub">Môn dạy chính</label>
+              <select
+                id="teacher-main-sub"
+                value={mainSubject}
+                onChange={(e) => pickSubject(e.target.value)}
+                className="border border-[#d6d2c8] rounded-md px-3.5 py-2 text-sm bg-white text-[#181a1f] font-medium focus:outline-none focus:border-[#14264b]"
+              >
+                {SUBJECTS.map((s) => <option key={s.id} value={s.id}>Môn: {s.name}</option>)}
+              </select>
+              <div className="flex items-center gap-1" role="tablist" aria-label="Lọc theo khối lớp">
+                {[0, 6, 7, 8, 9].map((g) => (
+                  <button
+                    key={g}
+                    type="button"
+                    role="tab"
+                    aria-selected={gradeFilter === g}
+                    onClick={() => setGradeFilter(g)}
+                    className={`px-3 py-2 rounded-md text-sm font-medium ${gradeFilter === g ? "bg-[#14264b] text-white" : "text-[#555b66] hover:bg-[#efede6] hover:text-[#181a1f]"}`}
+                  >
+                    {g === 0 ? "Tất cả" : `Lớp ${g}`}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {lessonsLoading ? (
+            <div className="px-6 py-8 text-sm text-[#555b66]">Đang tải danh sách bài học và thiết bị gợi ý…</div>
+          ) : lessonsError ? (
+            <div role="alert" className="px-6 py-6 flex flex-wrap items-center justify-between gap-4 bg-rose-50/60 text-rose-700 text-sm">
+              <span>{lessonsError}</span>
+              <button type="button" onClick={() => setLessonRetry((n) => n + 1)} className="font-semibold underline">Thử lại</button>
+            </div>
+          ) : lessons.length === 0 ? (
+            <div className="px-6 py-8 flex flex-wrap items-center justify-between gap-4">
+              <p className="text-[15px] text-[#555b66]">
+                Chưa có bài dạy mẫu cho bộ lọc này. Thầy/cô có thể hỏi trực tiếp Trợ lý AI theo tên bài dạy trong giáo án.
+              </p>
+              <button type="button" onClick={() => openLessonAI()} className={btnPrimary}>
+                Hỏi Trợ lý AI theo bài dạy
+              </button>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-[15px]">
+                <thead>
+                  <tr className="border-b border-[#e5e2da] text-sm font-semibold text-[#555b66] bg-white">
+                    <th className="py-3.5 px-6 w-72">Bài học (GDPT 2018)</th>
+                    <th className="py-3.5 px-4 w-64">Thiết bị trong kho</th>
+                    <th className="py-3.5 px-4">Gợi ý tổ chức dạy học hiệu quả</th>
+                    <th className="py-3.5 px-6 w-52 text-right">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#efede6]">
+                  {lessons.map((l) => (
+                    <tr key={l.id}>
+                      <td className="py-4 px-6 align-top">
+                        <div className="font-semibold text-[#181a1f]">{l.title}</div>
+                        <div className="text-sm text-[#555b66] mt-0.5">Lớp {l.grade}{l.periodHint ? ` · ${l.periodHint}` : ""}</div>
+                      </td>
+                      <td className="py-4 px-4 align-top">
+                        <ul className="space-y-1 text-sm text-[#181a1f]">
+                          {l.equipment.map((eq) => (
+                            <li key={eq.id} className="flex items-baseline justify-between gap-2">
+                              <span>{eq.name}</span>
+                              <span className="text-xs text-[#555b66] tabular-nums whitespace-nowrap">Kho: {eq.stock}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </td>
+                      <td className="py-4 px-4 align-top text-sm text-[#555b66] leading-relaxed">{l.aiTip}</td>
+                      <td className="py-4 px-6 align-top text-right whitespace-nowrap">
+                        <div className="flex flex-col sm:flex-row justify-end gap-2">
+                          <button type="button" onClick={() => openLessonAI(l)} className="px-3 py-1.5 rounded-md border border-[#d6d2c8] bg-white hover:bg-[#faf9f5] text-[#14264b] text-sm font-medium">
+                            Hỏi AI
+                          </button>
+                          <button type="button" onClick={() => borrowFromLesson(l)} className="px-3 py-1.5 rounded-md bg-[#14264b] hover:bg-[#1d3566] text-white text-sm font-medium">
+                            Tạo phiếu
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+
+        <p className="text-sm text-[#555b66] mt-5">Xem tất cả phiếu ở <button onClick={() => go("mine")} className="font-semibold text-[#14264b] hover:underline">Phiếu của tôi</button>. Thiếu thiết bị? Gửi đề xuất mua sắm ở <button onClick={() => go("mine")} className="font-semibold text-[#14264b] hover:underline">Phiếu của tôi</button>. Nội quy, hướng dẫn ở <button onClick={() => go("thong-tin")} className="font-semibold text-[#14264b] hover:underline">Nội quy &amp; hướng dẫn</button>.</p>
         <ConfirmDialog state={dlg} onClose={() => setDlg(null)} />
       </div>
     </main>

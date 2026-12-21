@@ -84,34 +84,57 @@ export function LoginPage({ go }: { go: (p: string) => void }) {
     catch (e) { setError(e instanceof Error ? e.message : "Lỗi") } finally { setBusy(false) }
   }
   return (
-    <Main>
-      <header className="mb-6 pb-5 border-b border-[#e5e2da] flex flex-wrap items-center gap-4">
-        <img src={logoImg} alt="Logo Trường THCS Lê Độ" className="h-12 w-12 rounded-md border border-[#e5e2da] bg-white object-cover" />
-        <div className="min-w-0">
-          <h1 className="text-[26px] font-bold text-[#181a1f] tracking-tight">Đăng nhập hệ thống thiết bị dạy học</h1>
-          <p className="text-sm text-[#555b66] mt-0.5">Trường THCS Lê Độ · Đăng ký mượn thiết bị theo tiết, tra cứu tồn kho 12 môn và hỏi Trợ lý AI.</p>
-        </div>
-      </header>
-      <div className="grid lg:grid-cols-5 gap-6 items-start">
-        <section className={`min-w-0 lg:col-span-3 ${card} p-6`}>
-          <div className="flex gap-1.5 mb-5 border-b border-[#e5e2da] pb-3" role="tablist">
-            {([["login", "Đăng nhập"], ["register", "Đăng ký tài khoản"]] as const).map(([k, l]) => (
-              <button key={k} role="tab" aria-selected={tab === k} onClick={() => { setTab(k); setError("") }} className={`px-3.5 py-1.5 rounded-md text-sm font-medium ${tab === k ? "bg-[#14264b] text-white" : "text-[#555b66] hover:bg-[#faf9f5] hover:text-[#181a1f]"}`}>{l}</button>
+    <main className="min-h-screen flex items-center justify-center px-5 py-10">
+      <div className="w-full max-w-5xl bg-white rounded-lg border border-[#e5e2da] overflow-hidden grid lg:grid-cols-12">
+        <aside className="lg:col-span-5 bg-[#14264b] text-[#f3f1ea] p-8 flex flex-col justify-between gap-8">
+          <div className="space-y-5">
+            <div className="flex items-center gap-3.5">
+              <img src={logoImg} alt="Logo Trường THCS Lê Độ" className="h-12 w-12 rounded-md bg-white object-cover" />
+              <div className="leading-tight">
+                <div className="text-base font-bold text-white">Trường THCS Lê Độ</div>
+                <div className="text-sm text-[#a8b8d4]">Phòng Thiết bị Dạy học</div>
+              </div>
+            </div>
+            <h1 className="text-[26px] font-bold text-white leading-snug tracking-tight">
+              Hệ thống quản lý mượn – trả thiết bị dạy học nội bộ
+            </h1>
+            <p className="text-[15px] text-[#d4dce9] leading-relaxed">
+              Cổng dùng riêng cho cán bộ, giáo viên nhà trường. Hỗ trợ đặt lịch mượn theo tiết dạy, theo dõi tồn kho 12 môn học và gợi ý thiết bị hiệu quả theo giáo án lớp 6–9 bằng Trợ lý AI.
+            </p>
+          </div>
+          <div className="pt-5 border-t border-white/15 space-y-2 text-sm text-[#c7d3e8]">
+            <p className="font-semibold text-white">Quy định tài khoản nội bộ</p>
+            <ul className="list-disc pl-5 space-y-1.5 leading-relaxed">
+              <li>Chỉ tài khoản đã được phê duyệt mới được truy cập dữ liệu của nhà trường.</li>
+              <li>Giáo viên tự đăng ký mới sẽ ở trạng thái <strong>chờ duyệt</strong> cho đến khi Quản trị hệ thống xác nhận và gán vai trò.</li>
+            </ul>
+          </div>
+        </aside>
+
+        <section className="lg:col-span-7 p-8 sm:p-10">
+          <div className="flex gap-2 mb-6 border-b border-[#e5e2da] pb-4" role="tablist">
+            {([["login", "Đăng nhập"], ["register", "Đăng ký tài khoản mới"]] as const).map(([k, l]) => (
+              <button key={k} role="tab" aria-selected={tab === k} onClick={() => { setTab(k); setError("") }} className={`px-4 py-2 rounded-md text-[15px] font-medium ${tab === k ? "bg-[#14264b] text-white" : "text-[#555b66] hover:bg-[#faf9f5] hover:text-[#181a1f]"}`}>{l}</button>
             ))}
           </div>
           <Err msg={error} /><Ok msg={ok} />
           {tab === "login" ? (
             <div className="space-y-6">
-              {opt?.google !== false && <button onClick={loginGoogle} className="w-full flex items-center justify-center gap-3 px-4 py-3 rounded-md border border-gray-300 hover:bg-gray-50 font-semibold text-gray-800">
-                <svg className="w-5 h-5" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
-                Đăng nhập bằng Google</button>}
-              <div className="flex items-center gap-3 text-xs text-gray-500"><span className="flex-1 h-px bg-gray-200" />hoặc tên đăng nhập<span className="flex-1 h-px bg-gray-200" /></div>
-              <form onSubmit={(e) => { e.preventDefault(); doLogin() }} className="space-y-3">
+              {opt?.google !== false && (
+                <>
+                  <button onClick={loginGoogle} className="w-full flex items-center justify-center gap-3 px-4 py-3 rounded-md border border-[#d6d2c8] hover:bg-[#faf9f5] font-semibold text-[#181a1f]">
+                    <svg className="w-5 h-5" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
+                    Đăng nhập bằng Google
+                  </button>
+                  <div className="flex items-center gap-3 text-xs text-[#555b66]"><span className="flex-1 h-px bg-[#e5e2da]" />hoặc tên đăng nhập<span className="flex-1 h-px bg-[#e5e2da]" /></div>
+                </>
+              )}
+              <form onSubmit={(e) => { e.preventDefault(); doLogin() }} className="space-y-4">
                 <div><label className={label} htmlFor="lg-user">Tên đăng nhập</label><input id="lg-user" autoComplete="username" className={field} value={f.username} onChange={(e) => setF({ ...f, username: e.target.value })} /></div>
                 <div><label className={label} htmlFor="lg-pass">Mật khẩu</label><input id="lg-pass" type="password" autoComplete="current-password" className={field} value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></div>
                 <button type="submit" disabled={busy || !f.username || !f.password} className={`${btnPrimary} w-full`}>{busy ? "Đang đăng nhập…" : "Đăng nhập"}</button>
               </form>
-              <p className="text-xs text-gray-500">Lần đầu đăng nhập bằng Google, tài khoản sẽ ở trạng thái <strong>chờ duyệt</strong> cho đến khi quản trị hệ thống gán vai trò.</p>
+              {opt?.google !== false && <p className="text-xs text-[#555b66]">Lần đầu đăng nhập bằng Google, tài khoản sẽ ở trạng thái <strong>chờ duyệt</strong> cho đến khi quản trị hệ thống gán vai trò.</p>}
             </div>
           ) : (
             <form onSubmit={(e) => { e.preventDefault(); doRegister() }} className="space-y-3">
@@ -124,42 +147,42 @@ export function LoginPage({ go }: { go: (p: string) => void }) {
                 <div><label className={label} htmlFor="rg-p2">Nhập lại mật khẩu *</label><input id="rg-p2" type="password" autoComplete="new-password" className={field} value={r.password2} onChange={(e) => setR({ ...r, password2: e.target.value })} /></div>
               </div>
               <div><span className={label}>Vai trò đề nghị (quản trị hệ thống sẽ xem xét)</span>
-                <div className="flex flex-wrap gap-2">{Object.entries(opt?.roles || {}).filter(([k]) => k !== "sysadmin").map(([k, l]) => (
-                  <label key={k} className="flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg border border-[#e5e2da]"><input type="checkbox" checked={r.requestedRoles.includes(k)} onChange={(e) => setR({ ...r, requestedRoles: e.target.checked ? [...r.requestedRoles, k] : r.requestedRoles.filter((x) => x !== k) })} />{l}</label>
+                <div className="flex flex-wrap gap-2">{Object.entries(opt?.roles || {}).filter(([k]) => k !== "sysadmin" && k !== "librarian").map(([k, l]) => (
+                  <label key={k} className="flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-md border border-[#e5e2da]"><input type="checkbox" checked={r.requestedRoles.includes(k)} onChange={(e) => setR({ ...r, requestedRoles: e.target.checked ? [...r.requestedRoles, k] : r.requestedRoles.filter((x) => x !== k) })} />{l}</label>
                 ))}</div></div>
               {r.requestedRoles.includes("head") && <div><label className={label} htmlFor="rg-g">Tổ chuyên môn</label><select id="rg-g" className={field} value={r.group} onChange={(e) => setR({ ...r, group: e.target.value })}><option value="">Chọn tổ…</option>{opt?.groups.map((g) => <option key={g}>{g}</option>)}</select></div>}
               <button type="submit" disabled={busy || !r.name || !r.username || !r.password} className={`${btnPrimary} w-full`}>Gửi yêu cầu tài khoản</button>
             </form>
           )}
+          {opt && opt.testAccounts.length > 0 && (
+            <div aria-label="Tài khoản thử nghiệm" className="mt-6 pt-5 border-t border-[#e5e2da]">
+              <h2 className="text-sm font-semibold text-[#181a1f] mb-1">Tài khoản thử nghiệm (TEST_ACCOUNTS=1)</h2>
+              <p className="text-xs text-[#555b66] mb-3">Mật khẩu chung: <code className="font-mono font-bold">{opt.testPassword}</code></p>
+              <div className="grid sm:grid-cols-2 gap-2">{opt.testAccounts.filter((t) => t.username !== "thuvien").map((t) => (
+                <button key={t.username} disabled={busy} onClick={() => doLogin(t.username, opt.testPassword || "")} className="text-left px-3 py-2 rounded-md bg-[#faf9f5] border border-[#e5e2da] hover:border-[#14264b] text-sm">
+                  <span className="font-mono font-semibold text-[#14264b]">{t.username}</span>
+                  <span className="block text-xs text-[#555b66]">{t.label}</span>
+                </button>
+              ))}</div>
+            </div>
+          )}
         </section>
-        {opt && opt.testAccounts.length > 0 && (
-          <aside aria-label="Tài khoản thử nghiệm" className={`min-w-0 lg:col-span-2 ${card} p-5 border-amber-200 bg-amber-50/40`}>
-            <h2 className="font-semibold text-gray-900 mb-1">Tài khoản thử nghiệm</h2>
-            <p className="text-xs text-gray-600 mb-3">Đang bật chế độ thử nghiệm (TEST_ACCOUNTS=1). Mật khẩu chung: <code className="font-mono font-bold">{opt.testPassword}</code>. Tắt biến này trên máy chủ khi đưa vào sử dụng thật.</p>
-            <ul className="space-y-2">{opt.testAccounts.map((t) => (
-              <li key={t.username}><button disabled={busy} onClick={() => doLogin(t.username, opt.testPassword || "")} className="w-full text-left px-3 py-2.5 rounded-md bg-white border border-[#e5e2da] hover:border-[#14264b] text-sm">
-                <span className="font-mono font-semibold text-[#14264b]">{t.username}</span><span className="block text-xs text-gray-500">{t.label}</span></button></li>
-            ))}</ul>
-            {opt.demoAccounts && opt.demoAccounts.length > 0 && <details className="mt-3"><summary className="text-sm font-semibold text-[#14264b] cursor-pointer">Giáo viên trong dữ liệu mẫu ({opt.demoAccounts.length})</summary>
-              <ul className="mt-2 space-y-1">{opt.demoAccounts.map((t) => <li key={t.username}><button disabled={busy} onClick={() => doLogin(t.username, opt.testPassword || "")} className="w-full text-left px-3 py-1.5 rounded-lg bg-white border border-[#e5e2da] hover:border-[#14264b] text-xs"><span className="font-mono font-semibold text-[#14264b]">{t.username}</span> · {t.label}</button></li>)}</ul></details>}
-          </aside>
-        )}
       </div>
-    </Main>
+    </main>
   )
 }
 
 export function PendingPage() {
   const { pending, logout } = useAuth()
   return (
-    <Main>
-      <Head kicker="Tài khoản" title="Đang chờ duyệt" />
-      <section className={`${card} p-6 max-w-xl`}>
-        <p className="text-[15px] text-gray-700">Tài khoản <strong>{pending?.name}</strong>{pending?.email ? ` (${pending.email})` : ""} đã được ghi nhận. Quản trị hệ thống sẽ duyệt và gán vai trò (giáo viên, tổ trưởng, nhân viên thiết bị, Ban giám hiệu).</p>
-        <p className="text-sm text-gray-500 mt-2">Sau khi được duyệt, đăng nhập lại để vào trang của mình.</p>
-        <button onClick={logout} className={`${btnGhost} mt-4`}>Đăng xuất</button>
+    <main className="min-h-screen flex items-center justify-center px-5 py-10">
+      <section className={`${card} p-8 max-w-lg w-full space-y-4`}>
+        <h1 className="text-[26px] font-bold text-[#181a1f] tracking-tight">Tài khoản đang chờ duyệt</h1>
+        <p className="text-[15px] text-[#374151] leading-relaxed">Tài khoản <strong>{pending?.name}</strong>{pending?.email ? ` (${pending.email})` : ""} đã được ghi nhận. Quản trị hệ thống sẽ xem xét phê duyệt và gán vai trò phù hợp (Giáo viên, Tổ trưởng, Nhân viên thiết bị, Ban giám hiệu).</p>
+        <p className="text-sm text-[#555b66]">Đây là cổng nội bộ của Trường THCS Lê Độ — bạn chỉ có thể đăng nhập sau khi Quản trị viên kích hoạt tài khoản.</p>
+        <div className="pt-2"><button onClick={logout} className={btnGhost}>Quay lại trang đăng nhập</button></div>
       </section>
-    </Main>
+    </main>
   )
 }
 
