@@ -261,13 +261,6 @@ export function ProposalsTab({ subjects = [] }: { subjects?: Subject[] }) {
                 <span>Số lớp:</span>
                 <input type="number" min={1} max={60} value={classCount} onChange={(e) => setClassCount(Math.max(1, Math.min(60, Number(e.target.value) || 20)))} className="w-16 border border-[#d6d2c8] rounded-md px-2 py-1 text-sm bg-white tabular-nums" />
               </label>
-              <button
-                type="button"
-                onClick={() => window.dispatchEvent(new CustomEvent("open-chat-widget", { detail: `${shortage.seating ? "Mô phỏng theo sĩ số mẫu " + classCount + " lớp, " + shortage.seating.students + " học sinh, cần " + shortage.seating.desks + " bộ bàn ghế hai chỗ. Chỉ tính thiếu nếu có dữ liệu kiểm kê." : "Tính thử cho " + classCount + " lớp."} Hãy phân tích các thiết bị dùng chung (như bàn ghế học sinh, bàn ghế giáo viên, quạt, đèn, máy chiếu) và thiết bị dạy học đang thiếu trong kho để đề xuất kế hoạch mua sắm bổ sung chi tiết.` }))}
-                className={btnGhost}
-              >
-                Hỏi AI tư vấn bổ sung
-              </button>
               {!d.canDecide && (
                 <button
                   type="button"

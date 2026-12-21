@@ -111,6 +111,7 @@ export function MinlistTab({ subjects: siteSubjects }: { subjects: { id: string;
 
   return (
     <div className="space-y-6">
+      <ConfirmDialog state={dlg} onClose={() => setDlg(null)} />
       {error && <div role="alert" className="bg-red-50 border border-red-200 text-red-700 rounded-lg px-4 py-3 text-sm">{error}</div>}
       {msg && <div className="bg-green-50 border border-green-200 text-green-700 rounded-lg px-4 py-3 text-sm">{msg}</div>}
 

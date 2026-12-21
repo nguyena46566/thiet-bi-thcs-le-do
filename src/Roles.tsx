@@ -1,13 +1,12 @@
 // Đăng nhập, chờ duyệt, trang Ban giám hiệu, trang tổ trưởng, quản lý người dùng
-import logoImg from "@/imports/Logo.jpg"
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { ConfirmDialog, type ConfirmDialogState } from "./ConfirmDialog"
 import { GenericStatusBadge } from "./StatusBadge"
 import { Avatar } from "@/Avatar"
 import {
-  fetchAuthOptions, loginPassword, registerAccount, changeMyPassword, fetchUsers, approveUser, rejectUser, updateUser, createUser, resetUserPassword,
+  changeMyPassword, fetchUsers, approveUser, rejectUser, updateUser, createUser, resetUserPassword,
   fetchPrincipalOverview, fetchHeadOverview, confirmLoss, rejectLoss, decideProposal, updateRecordStatus, fold, decideDisposal, reviewProposal,
-  type AuthOptions, type AppUser, type RoleLog, type BorrowRecord, type Proposal, type LossReport, type Plan,
+  type AppUser, type RoleLog, type BorrowRecord, type Proposal, type LossReport, type Plan,
 } from "@/api"
 import { useAuth } from "./AuthContext"
 import { printDoc } from "./Operations"
@@ -23,7 +22,6 @@ const Err = ({ msg }: { msg: string }) => (msg ? <div role="alert" className="bg
 const Ok = ({ msg }: { msg: string }) => (msg ? <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-md px-4 py-2.5 text-sm mb-3">{msg}</div> : null)
 const vnTime = (iso?: string) => (iso ? new Date(iso).toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" }) : "")
 const ROLE_CLS: Record<string, string> = { librarian: "bg-cyan-50 text-cyan-800 border border-cyan-200", sysadmin: "bg-violet-50 text-violet-800 border border-violet-200", equipment: "bg-blue-50 text-blue-800 border border-blue-200", principal: "bg-amber-50 text-amber-800 border border-amber-200", head: "bg-emerald-50 text-emerald-800 border border-emerald-200", teacher: "bg-[#faf9f5] text-[#555b66] border border-[#e5e2da]" }
-const Main = ({ children }: { children: React.ReactNode }) => <main className="pt-18 lg:pt-7 pb-20 px-4 lg:px-8"><div className="max-w-[1380px] mx-auto">{children}</div></main>
 const Head = ({ kicker, title, right }: { kicker: string; title: string; right?: React.ReactNode }) => (
   <div className="mb-6 pb-4 border-b border-[#e5e2da] flex flex-wrap items-baseline justify-between gap-3">
     <div className="min-w-0 flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -58,134 +56,7 @@ function newUserErrors(nu: { name: string; username: string; email: string; pass
   return e
 }
 
-// ===================================================================
 // ĐĂNG NHẬP / ĐĂNG KÝ
-// ===================================================================
-export function LoginPage({ go }: { go: (p: string) => void }) {
-  const { loginGoogle, setLoggedIn } = useAuth()
-  const [opt, setOpt] = useState<AuthOptions | null>(null)
-  const [tab, setTab] = useState<"login" | "register">("login")
-  const [f, setF] = useState({ username: "", password: "" })
-  const [r, setR] = useState({ name: "", email: "", username: "", password: "", password2: "", requestedRoles: ["teacher"], group: "" })
-  const [error, setError] = useState("")
-  const [ok, setOk] = useState("")
-  const [busy, setBusy] = useState(false)
-  useEffect(() => { fetchAuthOptions().then(setOpt).catch(() => {}) }, [])
-  const doLogin = async (username = f.username, password = f.password) => {
-    setError(""); setBusy(true)
-    try { const res = await loginPassword(username, password); setLoggedIn(res.user); go(res.landing || "home") }
-    catch (e) { setError(e instanceof Error ? e.message : "Lỗi đăng nhập") } finally { setBusy(false) }
-  }
-  const doRegister = async () => {
-    setError(""); setOk("")
-    if (r.password !== r.password2) { setError("Hai lần nhập mật khẩu không khớp"); return }
-    setBusy(true)
-    try { await registerAccount(r); setOk("Đã gửi yêu cầu. Quản trị hệ thống sẽ duyệt và gán vai trò, sau đó bạn đăng nhập bằng tên và mật khẩu vừa tạo."); setTab("login"); setF({ username: r.username, password: "" }) }
-    catch (e) { setError(e instanceof Error ? e.message : "Lỗi") } finally { setBusy(false) }
-  }
-  return (
-    <main className="min-h-screen flex items-center justify-center px-4 sm:px-6 py-6 sm:py-10">
-      <div className="w-full max-w-5xl bg-white rounded-lg border border-[#e5e2da] overflow-hidden grid lg:grid-cols-12">
-        <aside className="lg:col-span-5 bg-[#14264b] text-[#f3f1ea] p-6 sm:p-8 flex flex-col justify-between gap-6 sm:gap-8">
-          <div className="space-y-4 sm:space-y-5">
-            <div className="flex items-center gap-3.5">
-              <img src={logoImg} alt="Logo Trường THCS Lê Độ" className="h-12 w-12 rounded-md bg-white object-cover shrink-0" />
-              <div className="leading-tight">
-                <div className="text-base font-bold text-white">Trường THCS Lê Độ</div>
-                <div className="text-sm text-[#a8b8d4]">Phòng Thiết bị Dạy học</div>
-              </div>
-            </div>
-            <h1 className="text-2xl sm:text-[26px] font-bold text-white leading-snug tracking-tight">
-              Hệ thống quản lý mượn – trả thiết bị dạy học nội bộ
-            </h1>
-            <p className="text-[15px] text-[#d4dce9] leading-relaxed">
-              Cổng dùng riêng cho cán bộ, giáo viên nhà trường. Hỗ trợ đặt lịch mượn theo tiết dạy, theo dõi tồn kho 12 môn học, tra cứu giáo án mẫu lớp 6–9 và hỏi Trợ lý AI trực tiếp.
-            </p>
-          </div>
-          <div className="pt-5 border-t border-white/15 space-y-2 text-sm text-[#c7d3e8]">
-            <p className="font-semibold text-white">Quy định tài khoản nội bộ</p>
-            <ul className="list-disc pl-5 space-y-1.5 leading-relaxed">
-              <li>Chỉ tài khoản đã được phê duyệt mới được truy cập dữ liệu của nhà trường.</li>
-              <li>Giáo viên tự đăng ký mới sẽ ở trạng thái <strong>chờ duyệt</strong> cho đến khi Quản trị hệ thống xác nhận và gán vai trò.</li>
-            </ul>
-          </div>
-        </aside>
-
-        <section className="lg:col-span-7 p-6 sm:p-8 lg:p-10">
-          <div className="flex flex-wrap gap-2 mb-6 border-b border-[#e5e2da] pb-4" role="tablist">
-            {([["login", "Đăng nhập"], ["register", "Đăng ký tài khoản mới"]] as const).map(([k, l]) => (
-              <button key={k} role="tab" aria-selected={tab === k} onClick={() => { setTab(k); setError("") }} className={`min-h-[42px] px-4 py-2 rounded-md text-[15px] font-medium ${tab === k ? "bg-[#14264b] text-white" : "text-[#555b66] hover:bg-[#faf9f5] hover:text-[#181a1f]"}`}>{l}</button>
-            ))}
-          </div>
-          <Err msg={error} /><Ok msg={ok} />
-          {tab === "login" ? (
-            <div className="space-y-6">
-              {opt?.google !== false && (
-                <>
-                  <button onClick={loginGoogle} className="w-full flex items-center justify-center gap-3 px-4 py-3 rounded-md border border-[#d6d2c8] hover:bg-[#faf9f5] font-semibold text-[#181a1f]">
-                    <svg className="w-5 h-5" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
-                    Đăng nhập bằng Google
-                  </button>
-                  <div className="flex items-center gap-3 text-xs text-[#555b66]"><span className="flex-1 h-px bg-[#e5e2da]" />hoặc tên đăng nhập<span className="flex-1 h-px bg-[#e5e2da]" /></div>
-                </>
-              )}
-              <form onSubmit={(e) => { e.preventDefault(); doLogin() }} className="space-y-4">
-                <div><label className={label} htmlFor="lg-user">Tên đăng nhập</label><input id="lg-user" autoComplete="username" className={field} value={f.username} onChange={(e) => setF({ ...f, username: e.target.value })} /></div>
-                <div><label className={label} htmlFor="lg-pass">Mật khẩu</label><input id="lg-pass" type="password" autoComplete="current-password" className={field} value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></div>
-                <button type="submit" disabled={busy || !f.username || !f.password} className={`${btnPrimary} w-full`}>{busy ? "Đang đăng nhập…" : "Đăng nhập"}</button>
-              </form>
-              {opt?.google !== false && <p className="text-xs text-[#555b66]">Lần đầu đăng nhập bằng Google, tài khoản sẽ ở trạng thái <strong>chờ duyệt</strong> cho đến khi quản trị hệ thống gán vai trò.</p>}
-            </div>
-          ) : (
-            <form onSubmit={(e) => { e.preventDefault(); doRegister() }} className="space-y-3">
-              <div className="grid sm:grid-cols-2 gap-3">
-                <div><label className={label} htmlFor="rg-name">Họ và tên *</label><input id="rg-name" className={field} value={r.name} onChange={(e) => setR({ ...r, name: e.target.value })} /></div>
-                <div><label className={label} htmlFor="rg-email">Email</label><input id="rg-email" type="email" className={field} value={r.email} onChange={(e) => setR({ ...r, email: e.target.value })} /></div>
-                <div><label className={label} htmlFor="rg-user">Tên đăng nhập *</label><input id="rg-user" className={field} value={r.username} placeholder="vd: nguyenvana" onChange={(e) => setR({ ...r, username: e.target.value.toLowerCase() })} /></div>
-                <div />
-                <div><label className={label} htmlFor="rg-p1">Mật khẩu * (tối thiểu 8 ký tự)</label><input id="rg-p1" type="password" autoComplete="new-password" className={field} value={r.password} onChange={(e) => setR({ ...r, password: e.target.value })} /></div>
-                <div><label className={label} htmlFor="rg-p2">Nhập lại mật khẩu *</label><input id="rg-p2" type="password" autoComplete="new-password" className={field} value={r.password2} onChange={(e) => setR({ ...r, password2: e.target.value })} /></div>
-              </div>
-              <div><span className={label}>Vai trò đề nghị (quản trị hệ thống sẽ xem xét)</span>
-                <div className="flex flex-wrap gap-2">{Object.entries(opt?.roles || {}).filter(([k]) => k !== "sysadmin" && k !== "librarian").map(([k, l]) => (
-                  <label key={k} className="flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-md border border-[#e5e2da]"><input type="checkbox" checked={r.requestedRoles.includes(k)} onChange={(e) => setR({ ...r, requestedRoles: e.target.checked ? [...r.requestedRoles, k] : r.requestedRoles.filter((x) => x !== k) })} />{l}</label>
-                ))}</div></div>
-              {r.requestedRoles.includes("head") && <div><label className={label} htmlFor="rg-g">Tổ chuyên môn</label><select id="rg-g" className={field} value={r.group} onChange={(e) => setR({ ...r, group: e.target.value })}><option value="">Chọn tổ…</option>{opt?.groups.map((g) => <option key={g}>{g}</option>)}</select></div>}
-              <button type="submit" disabled={busy || !r.name || !r.username || !r.password} className={`${btnPrimary} w-full`}>Gửi yêu cầu tài khoản</button>
-            </form>
-          )}
-          {opt && opt.testAccounts.length > 0 && (
-            <div aria-label="Tài khoản thử nghiệm" className="mt-6 pt-5 border-t border-[#e5e2da]">
-              <h2 className="text-sm font-semibold text-[#181a1f] mb-1">Tài khoản thử nghiệm (TEST_ACCOUNTS=1)</h2>
-              <p className="text-xs text-[#555b66] mb-3">Mật khẩu chung: <code className="font-mono font-bold">{opt.testPassword}</code></p>
-              <div className="grid sm:grid-cols-2 gap-2">{opt.testAccounts.filter((t) => t.username !== "thuvien").map((t) => (
-                <button key={t.username} disabled={busy} onClick={() => doLogin(t.username, opt.testPassword || "")} className="text-left px-3 py-2 rounded-md bg-[#faf9f5] border border-[#e5e2da] hover:border-[#14264b] text-sm">
-                  <span className="font-mono font-semibold text-[#14264b]">{t.username}</span>
-                  <span className="block text-xs text-[#555b66]">{t.label}</span>
-                </button>
-              ))}</div>
-            </div>
-          )}
-        </section>
-      </div>
-    </main>
-  )
-}
-
-export function PendingPage() {
-  const { pending, logout } = useAuth()
-  return (
-    <main className="min-h-screen flex items-center justify-center px-5 py-10">
-      <section className={`${card} p-8 max-w-lg w-full space-y-4`}>
-        <h1 className="text-[26px] font-bold text-[#181a1f] tracking-tight">Tài khoản đang chờ duyệt</h1>
-        <p className="text-[15px] text-[#374151] leading-relaxed">Tài khoản <strong>{pending?.name}</strong>{pending?.email ? ` (${pending.email})` : ""} đã được ghi nhận. Quản trị hệ thống sẽ xem xét phê duyệt và gán vai trò phù hợp (Giáo viên, Tổ trưởng, Nhân viên thiết bị, Ban giám hiệu).</p>
-        <p className="text-sm text-[#555b66]">Đây là cổng nội bộ của Trường THCS Lê Độ — bạn chỉ có thể đăng nhập sau khi Quản trị viên kích hoạt tài khoản.</p>
-        <div className="pt-2"><button onClick={logout} className={btnGhost}>Quay lại trang đăng nhập</button></div>
-      </section>
-    </main>
-  )
-}
-
 /** Đổi mật khẩu (tài khoản đăng nhập bằng mật khẩu) */
 export function ChangePassword() {
   const [f, setF] = useState({ current: "", password: "", password2: "" })
@@ -204,9 +75,7 @@ export function ChangePassword() {
   )
 }
 
-// ===================================================================
 // TRANG BAN GIÁM HIỆU
-// ===================================================================
 export function PrincipalPage({ go }: { go: (p: string) => void }) {
   const [d, setD] = useState<{ losses: LossReport[]; proposals: Proposal[]; plans: Plan[]; special: BorrowRecord[]; disposals: import("@/api").Disposal[]; directEdits: { id: string; name: string; by: string; createdAt: string; diff: Record<string, number>; note: string }[]; stats: { monthRecords: number; borrowing: number; overdue: number; pending: number } } | null>(null)
   const [error, setError] = useState("")
@@ -217,7 +86,6 @@ export function PrincipalPage({ go }: { go: (p: string) => void }) {
   const [pErr, setPErr] = useState("")
   const load = useCallback(() => { fetchPrincipalOverview().then(setD).catch((e) => setError(e.message)) }, [])
   useEffect(() => { load() }, [load])
-  const act = async (fn: () => Promise<unknown>) => { setError(""); try { await fn(); load() } catch (e) { setError(e instanceof Error ? e.message : "Lỗi") } }
   const total = d ? d.losses.length + d.proposals.length + d.plans.length + d.special.length + d.disposals.length : 0
   const zeroItems = d
     ? [
@@ -371,9 +239,7 @@ export function PrincipalPage({ go }: { go: (p: string) => void }) {
   )
 }
 
-// ===================================================================
 // TRANG TỔ TRƯỞNG CHUYÊN MÔN
-// ===================================================================
 export function HeadPage({ WeekGrid }: { WeekGrid: (p: { records: BorrowRecord[] }) => React.ReactElement }) {
   const { user } = useAuth()
   const [d, setD] = useState<{ group: string; subjects: { id: string; name: string }[]; records: BorrowRecord[]; proposals: Proposal[] } | null>(null)
@@ -486,9 +352,7 @@ export function HeadPage({ WeekGrid }: { WeekGrid: (p: { records: BorrowRecord[]
   )
 }
 
-// ===================================================================
 // QUẢN TRỊ HỆ THỐNG: NGƯỜI DÙNG VÀ PHÂN QUYỀN
-// ===================================================================
 export function UsersTab() {
   const { user: me } = useAuth()
   const [uDlg, setUDlg] = useState<ConfirmDialogState | null>(null)

@@ -20,10 +20,8 @@ const todayIso = () => new Date().toLocaleDateString("sv-SE")
 const isoToVn = (d: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || ""); return m ? `${m[3]}/${m[2]}/${m[1]}` : "" }
 const Err = ({ msg }: { msg: string }) => (msg ? <div role="alert" className="bg-red-50 border border-red-200 text-red-700 rounded-lg px-4 py-3 text-sm mb-3">{msg}</div> : null)
 
-// ===================================================================
 // HÓA CHẤT – VẬT TƯ TIÊU HAO
-// ===================================================================
-export function ChemicalsTab({ go }: { go: (s: string) => void }) {
+export function ChemicalsTab() {
   const [al, setAl] = useState<{ expired: Equipment[]; expiringSoon: Equipment[]; lowStock: Equipment[]; noExpiry: Equipment[] } | null>(null)
   const [inv, setInv] = useState<Equipment[]>([])
   const [list, setList] = useState<Consumption[]>([])
@@ -91,9 +89,7 @@ export function ChemicalsTab({ go }: { go: (s: string) => void }) {
   )
 }
 
-// ===================================================================
 // KẾ HOẠCH NĂM HỌC (UC35)
-// ===================================================================
 const SECTIONS: [string, string, string][] = [
   ["canCu", "Căn cứ", "Công văn hướng dẫn nhiệm vụ giáo dục trung học của Sở; kế hoạch giáo dục nhà trường; Thông tư 14/2020, Thông tư 38/2021 (sửa đổi bởi Thông tư 26/2023)…"],
   ["thuanLoi", "I.1. Thuận lợi", ""], ["khoKhan", "I.2. Khó khăn", ""],
@@ -145,6 +141,7 @@ export function PlansTab() {
     const done = cur.tasks.filter((t) => t.done).length
     return (
       <div className="space-y-6">
+        <ConfirmDialog state={dlg} onClose={() => setDlg(null)} />
         <div className={`${card} p-5 flex flex-wrap items-center justify-between gap-3`}>
           <div className="min-w-0"><div className="text-xs text-gray-500 flex items-center gap-1.5 flex-wrap"><span>Năm học {cur.schoolYear} ·</span><GenericStatusBadge status={cur.status} />{cur.decisionNote ? <span>· Ý kiến: {cur.decisionNote}</span> : null}</div>
             <h2 className="font-bold text-gray-900">{cur.title}</h2></div>
@@ -193,6 +190,7 @@ export function PlansTab() {
   }
   return (
     <div className="space-y-6">
+      <ConfirmDialog state={dlg} onClose={() => setDlg(null)} />
       <Err msg={error} />
       <div className="flex justify-between items-center flex-wrap gap-2">
         <p className="text-sm text-gray-600">Nhân viên thiết bị lập kế hoạch, trình duyệt; Hiệu trưởng duyệt hoặc trả lại kèm ý kiến; sau khi duyệt, đánh dấu từng việc đã xong.</p>
@@ -214,9 +212,7 @@ export function PlansTab() {
   )
 }
 
-// ===================================================================
 // QUYẾT ĐỊNH THÀNH LẬP TỔ KIỂM KÊ / HỘI ĐỒNG (UC36)
-// ===================================================================
 const DEC_DUTIES: Record<string, string> = {
   "Tổ kiểm kê": "Kiểm kê toàn bộ thiết bị dạy học, hóa chất, vật tư theo sổ sách và thực tế; đánh giá chất lượng; lập biên bản kiểm kê và danh mục thiết bị hỏng, mất, đề nghị thanh lý; báo cáo Hiệu trưởng.",
   "Hội đồng thanh lý": "Kiểm tra thực tế các thiết bị đề nghị thanh lý; đánh giá tình trạng, giá trị còn lại; lập biên bản đề xuất hình thức thanh lý; trình Hiệu trưởng ra quyết định.",
@@ -253,6 +249,7 @@ export function DecisionsTab() {
   const setM = (i: number, p: Partial<Decision["members"][number]>) => f && setF({ ...f, members: (f.members || []).map((m, j) => (j === i ? { ...m, ...p } : m)) })
   return (
     <div className="space-y-6">
+      <ConfirmDialog state={dDlg} onClose={() => setDDlg(null)} />
       <Err msg={error} />
       {!f ? (
         <>
@@ -303,9 +300,7 @@ export function DecisionsTab() {
   )
 }
 
-// ===================================================================
 // BÁO CÁO TỔNG KẾT / SƠ KẾT (UC39)
-// ===================================================================
 export async function printSummaryReport(kind: "year" | "hk1") {
   const t = new Date(), sy = t.getMonth() >= 8 ? t.getFullYear() : t.getFullYear() - 1
   const from = `01/09/${sy}`, to = kind === "year" ? `31/08/${sy + 1}` : `15/01/${sy + 1}`

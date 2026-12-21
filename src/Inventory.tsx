@@ -53,9 +53,7 @@ function useRules() {
   return rules
 }
 
-// ===================================================================
 // TRẢ THIẾT BỊ: ghi hỏng / mất
-// ===================================================================
 export function ReturnDialog({ record, subjects, onClose, onDone }: { record: BorrowRecord; subjects: Subject[]; onClose: () => void; onDone: () => void }) {
   const rules = useRules()
   const [inventory, setInventory] = useState<Equipment[]>([])
@@ -147,9 +145,7 @@ export function ReturnDialog({ record, subjects, onClose, onDone }: { record: Bo
   )
 }
 
-// ===================================================================
 // KHO THIẾT BỊ
-// ===================================================================
 const emptyEq = (subjectId: string): Partial<Equipment> => ({ name: "", subjectId, grades: [], keywords: [], location: "", unitPrice: 0, qtyGood: 0, qtyBroken: 0, qtyLost: 0, qtyRepair: 0, note: "", unit: "Cái", origin: "Việt Nam", fundSource: "Ngân sách", yearInUse: new Date().getFullYear() })
 
 function EquipmentForm({ initial, subjects, onClose, onSaved }: { initial: Partial<Equipment>; subjects: Subject[]; onClose: () => void; onSaved: () => void }) {
@@ -351,7 +347,7 @@ export function InventoryTab({ subjects }: { subjects: Subject[] }) {
                   return (
                     <tr key={e.id} className="hover:bg-gray-50/60">
                       <td className="px-3 py-2.5 text-xs text-gray-500 font-mono whitespace-nowrap">{e.id}</td>
-                      <td className="px-3 py-2.5 font-medium text-gray-900 min-w-[200px]">
+                      <td className="px-3 py-2.5 font-medium text-gray-900 min-w-[17rem]">
                         <div className="flex items-center gap-2.5">
                           <EqImg name={e.name} imageUrl={e.imageUrl} size={40} />
                           <div>{e.name}
@@ -397,9 +393,7 @@ export function InventoryTab({ subjects }: { subjects: Subject[] }) {
   )
 }
 
-// ===================================================================
 // NHẬP KHO (MUA MỚI)
-// ===================================================================
 export function PurchasesTab({ subjects }: { subjects: Subject[] }) {
   const [inventory, setInventory] = useState<Equipment[]>([])
   const [list, setList] = useState<Purchase[] | null>(null)
@@ -506,9 +500,7 @@ export function PurchasesTab({ subjects }: { subjects: Subject[] }) {
   )
 }
 
-// ===================================================================
 // ĐIỂM THI ĐUA
-// ===================================================================
 const KIND_LABEL: Record<string, string> = { late: "Trả trễ", damage: "Làm hỏng", loss: "Làm mất", manual: "Điều chỉnh" }
 
 function History({ items }: { items: PenaltyEntry[] }) {
@@ -575,6 +567,7 @@ export function PointsTab() {
   if (!data) return <div className="text-sm text-gray-500">{error || "Đang tải…"}</div>
   return (
     <div className="space-y-6">
+      <ConfirmDialog state={pDlg} onClose={() => setPDlg(null)} />
       <ErrorBox msg={error} />
       <div className="bg-white rounded-lg shadow-sm border border-gray-100 overflow-hidden">
         <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">

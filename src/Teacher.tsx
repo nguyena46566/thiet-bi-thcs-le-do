@@ -39,13 +39,11 @@ function statusOf(r: BorrowRecord) {
 }
 const covers = (r: BorrowRecord, d: Date) => { const a = fromVn(r.borrowDate), b = fromVn(r.returnDate) || a; return !!a && !!b && a <= d && d <= b }
 
-// ===================================================================
 // LỊCH MƯỢN CỦA TÔI (trang đầu của thầy cô)
-// ===================================================================
-export function TeacherHome({ go, onBorrow, onDraft }: { go: (p: string) => void; onBorrow: (o: { date?: string; clone?: BorrowRecord }) => void; onDraft?: (d: BorrowDraft) => void }) {
+export function TeacherHome({ go, onBorrow, onDraft }: { go: (p: string) => void; onBorrow: (o: { date?: string; clone?: BorrowRecord; subjectId?: string }) => void; onDraft?: (d: BorrowDraft) => void }) {
   const { user } = useAuth()
   const [list, setList] = useState<BorrowRecord[] | null>(null)
-  const [lessons, setLessons] = useState<LessonPlan[]>([])
+  const [subjectLessons, setLessons] = useState<LessonPlan[]>([])
   const [lessonsLoading, setLessonsLoading] = useState(true)
   const [lessonsError, setLessonsError] = useState("")
   const [lessonRetry, setLessonRetry] = useState(0)
@@ -53,6 +51,11 @@ export function TeacherHome({ go, onBorrow, onDraft }: { go: (p: string) => void
     try { return localStorage.getItem(`teacher-main-subject:${user?.id || ""}`) || SUBJECTS[0].id } catch { return SUBJECTS[0].id }
   })
   const [gradeFilter, setGradeFilter] = useState<number>(0)
+  // Mỗi môn chỉ tải một lần khi chọn. Bài liên khối dùng lớp đang xem khi tạo phiếu.
+  const lessons = gradeFilter
+    ? subjectLessons.filter(l => (l.grades?.length ? l.grades : [l.grade]).includes(gradeFilter))
+        .map(l => ({ ...l, grade: gradeFilter }))
+    : subjectLessons
   const initialDay = () => { const t = atStart(new Date()); return t.getDay() === 0 ? addDays(t, 1) : t }
   const [day, setDay] = useState(initialDay)
   const [week, setWeek] = useState(() => mondayOf(initialDay()))
@@ -63,23 +66,18 @@ export function TeacherHome({ go, onBorrow, onDraft }: { go: (p: string) => void
     let cancelled = false
     setLessonsLoading(true)
     setLessonsError("")
-    fetchLessons({ subjectId: mainSubject, grade: gradeFilter || undefined })
+    fetchLessons({ subjectId: mainSubject })
       .then((rows) => { if (!cancelled) { setLessons(rows); setLessonsLoading(false) } })
       .catch((e) => { if (!cancelled) { setLessons([]); setLessonsError(e instanceof Error ? e.message : "Không tải được danh sách giáo án"); setLessonsLoading(false) } })
     return () => { cancelled = true }
-  }, [mainSubject, gradeFilter, lessonRetry])
+  }, [mainSubject, lessonRetry])
   const pickSubject = (sid: string) => {
     setMainSubject(sid)
     try { localStorage.setItem(`teacher-main-subject:${user?.id || ""}`, sid) } catch { /* bỏ qua */ }
   }
-  const openLessonAI = (lesson?: LessonPlan) => {
+  const openLessonAI = (lesson: LessonPlan) => {
     const subName = SUBJECTS.find((s) => s.id === mainSubject)?.name || mainSubject
-    const eqNames = lesson?.equipment?.map((e) => e.name).join(", ")
-    const prompt = lesson
-      ? (eqNames
-        ? `Tôi dạy môn ${subName} lớp ${lesson.grade}, bài "${lesson.title}". Hãy tư vấn cách sử dụng hiệu quả các thiết bị (${eqNames}) trên lớp, lưu ý an toàn và kiểm tra tồn kho để tôi lập phiếu mượn.`
-        : `Tôi dạy môn ${subName} lớp ${lesson.grade}, bài "${lesson.title}". Bài mẫu này chưa có thiết bị liên kết sẵn trong kho — hãy tư vấn các đồ dùng/thiết bị phù hợp và cách tổ chức tiết học hiệu quả.`)
-      : `Tôi dạy môn ${subName}${gradeFilter ? ` lớp ${gradeFilter}` : " cấp THCS"}. Hãy gợi ý các thiết bị dạy học phù hợp trong kho trường và cách tổ chức tiết thực hành hiệu quả.`
+    const prompt = `Tôi dạy môn ${subName} lớp ${lesson.grade}, bài "${lesson.title}". Bài này chưa có thiết bị liên kết trong kho. Gợi ý dụng cụ thay thế và cách tổ chức tiết học.`
     window.dispatchEvent(new CustomEvent("open-chat-widget", { detail: prompt }))
   }
   const borrowFromLesson = (lesson: LessonPlan) => {
@@ -138,7 +136,7 @@ export function TeacherHome({ go, onBorrow, onDraft }: { go: (p: string) => void
   return (
     <main className="pt-18 lg:pt-7 pb-24 px-4 lg:px-8">
       <div className="max-w-[1380px] mx-auto">
-        <div className="flex flex-wrap items-baseline justify-between gap-3 mb-6 pb-4 border-b border-[#e5e2da] lg:pr-14">
+        <div className="flex flex-wrap items-baseline justify-between gap-3 mb-6 pb-4 border-b border-[#e5e2da] lg:pr-0">
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <h1 className="text-[26px] font-bold text-[#181a1f] tracking-tight">Lịch mượn của tôi</h1>
             <span className="text-sm text-[#555b66]">{user?.name}</span>
@@ -156,15 +154,15 @@ export function TeacherHome({ go, onBorrow, onDraft }: { go: (p: string) => void
         </DashboardGrid>
 
         <section className={`${card} p-4 mb-4`}>
-          <div className="flex items-center justify-between mb-3">
-            <button onClick={() => setWeek(addDays(week, -7))} aria-label="Tuần trước" className="w-9 h-9 rounded-lg hover:bg-gray-100 text-lg">‹</button>
-            <div className="text-sm font-semibold text-gray-700">Tuần {ddmm(days[0])} – {ddmm(days[5])}{pending ? <span className="ml-2 text-xs font-normal text-amber-700">· {pending} phiếu chờ duyệt</span> : null}</div>
+          <div className="flex flex-wrap items-center justify-between mb-3">
+            <button onClick={() => setWeek(addDays(week, -7))} aria-label="Tuần trước" className="w-11 h-11 rounded-lg hover:bg-gray-100 text-lg">‹</button>
+            <div className="max-sm:order-first max-sm:w-full max-sm:text-center text-sm font-semibold text-gray-700">Tuần {ddmm(days[0])} – {ddmm(days[5])}{pending ? <span className="ml-2 text-xs font-normal text-amber-700">· {pending} phiếu chờ duyệt</span> : null}</div>
             <div className="flex items-center gap-1">
               <button onClick={() => { const d = initialDay(); setDay(d); setWeek(mondayOf(d)) }} className="px-3.5 py-2.5 rounded-lg text-xs font-semibold text-[#14264b] hover:bg-gray-100">Hôm nay</button>
-              <button onClick={() => setWeek(addDays(week, 7))} aria-label="Tuần sau" className="w-9 h-9 rounded-lg hover:bg-gray-100 text-lg">›</button>
+              <button onClick={() => setWeek(addDays(week, 7))} aria-label="Tuần sau" className="w-11 h-11 rounded-lg hover:bg-gray-100 text-lg">›</button>
             </div>
           </div>
-          <div className="grid grid-cols-6 gap-1.5">
+          <div className="grid grid-cols-3 min-[440px]:grid-cols-6 gap-1.5">
             {days.map((d) => {
               const n = mine.filter((r) => covers(r, d)).length, sel = iso(d) === iso(day), isToday = iso(d) === iso(today)
               return (
@@ -220,7 +218,7 @@ export function TeacherHome({ go, onBorrow, onDraft }: { go: (p: string) => void
                 <h2 id="ai-lesson-title" className="text-base font-semibold text-[#181a1f]">Gợi ý thiết bị theo giáo án mẫu lớp 6–9</h2>
                 <span className="px-2 py-0.5 rounded border border-[#e5e2da] bg-white text-xs font-medium text-[#555b66]">Danh mục mẫu GDPT 2018</span>
               </div>
-              <p className="text-sm text-[#555b66] mt-1">Chọn môn dạy chính và khối lớp để xem bộ thiết bị tham khảo trong kho, hoặc bấm <strong>Hỏi AI bài này</strong> để tư vấn trực tiếp theo tiết dạy.</p>
+              <p className="text-sm text-[#555b66] mt-1">Chọn môn và khối lớp để xem dụng cụ cần chuẩn bị. Có thể tạo phiếu ngay từ bài dạy.</p>
             </div>
             <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
               <label className="sr-only" htmlFor="teacher-main-sub">Môn dạy chính</label>
@@ -259,16 +257,16 @@ export function TeacherHome({ go, onBorrow, onDraft }: { go: (p: string) => void
           ) : lessons.length === 0 ? (
             <div className="px-6 py-8 flex flex-wrap items-center justify-between gap-4">
               <p className="text-[15px] text-[#555b66]">
-                Chưa có giáo án mẫu cho bộ lọc này. Thầy/cô có thể hỏi trực tiếp Trợ lý AI theo tên bài dạy thực tế.
+                Chưa có bài mẫu phù hợp. Thầy cô có thể tự chọn thiết bị khi lập phiếu.
               </p>
-              <button type="button" onClick={() => openLessonAI()} className={`${btnPrimary} min-h-[42px]`}>
-                Hỏi Trợ lý AI theo bài dạy
+              <button type="button" onClick={() => onBorrow({ subjectId: mainSubject })} className={`${btnPrimary} min-h-[42px]`}>
+                Tạo phiếu mượn
               </button>
             </div>
           ) : (
             <>
               {/* Bản máy tính: bảng 4 cột thoáng, dễ quét */}
-              <div className="hidden md:block overflow-x-auto">
+              <div className="hidden xl:block overflow-x-auto">
                 <table className="w-full text-left border-collapse text-[15px]">
                   <thead>
                     <tr className="border-b border-[#e5e2da] text-sm font-semibold text-[#555b66] bg-white">
@@ -302,9 +300,11 @@ export function TeacherHome({ go, onBorrow, onDraft }: { go: (p: string) => void
                         <td className="py-4 px-4 align-top text-sm text-[#555b66] leading-relaxed">{l.aiTip}</td>
                         <td className="py-4 px-6 align-top text-right whitespace-nowrap">
                           <div className="flex justify-end gap-2">
-                            <button type="button" onClick={() => openLessonAI(l)} className="px-3 py-1.5 rounded-md border border-[#d6d2c8] bg-white hover:bg-[#faf9f5] text-[#14264b] text-sm font-medium">
-                              Hỏi AI bài này
-                            </button>
+                            {!l.equipment.length && (
+                              <button type="button" onClick={() => openLessonAI(l)} className="px-3 py-1.5 rounded-md border border-[#d6d2c8] bg-white hover:bg-[#faf9f5] text-[#14264b] text-sm font-medium">
+                                  Hỏi AI bài này
+                                </button>
+                            )}
                             {l.equipment.length > 0 && (
                               <button type="button" onClick={() => borrowFromLesson(l)} className="px-3 py-1.5 rounded-md bg-[#14264b] hover:bg-[#1d3566] text-white text-sm font-medium">
                                 Tạo phiếu
@@ -319,7 +319,7 @@ export function TeacherHome({ go, onBorrow, onDraft }: { go: (p: string) => void
               </div>
 
               {/* Bản di động (<768px): danh sách gọn, không tràn ngang */}
-              <ul className="md:hidden divide-y divide-[#efede6]">
+              <ul className="xl:hidden divide-y divide-[#efede6]">
                 {lessons.map((l) => (
                   <li key={l.id} className="p-4 space-y-2.5">
                     <div>
@@ -339,10 +339,12 @@ export function TeacherHome({ go, onBorrow, onDraft }: { go: (p: string) => void
                       </ul>
                     )}
                     {l.aiTip && <p className="text-sm text-[#555b66] leading-relaxed">{l.aiTip}</p>}
-                    <div className={`grid gap-2 pt-1 ${l.equipment.length > 0 ? "grid-cols-2" : "grid-cols-1"}`}>
-                      <button type="button" onClick={() => openLessonAI(l)} className="min-h-[40px] px-3 py-2 rounded-md border border-[#d6d2c8] bg-white text-[#14264b] text-sm font-medium">
-                        Hỏi AI bài này
-                      </button>
+                    <div className="grid pt-1">
+                      {!l.equipment.length && (
+                        <button type="button" onClick={() => openLessonAI(l)} className="min-h-[40px] px-3 py-2 rounded-md border border-[#d6d2c8] bg-white text-[#14264b] text-sm font-medium">
+                            Hỏi AI bài này
+                          </button>
+                      )}
                       {l.equipment.length > 0 && (
                         <button type="button" onClick={() => borrowFromLesson(l)} className="min-h-[40px] px-3 py-2 rounded-md bg-[#14264b] text-white text-sm font-medium">
                           Tạo phiếu
@@ -355,27 +357,16 @@ export function TeacherHome({ go, onBorrow, onDraft }: { go: (p: string) => void
             </>
           )}
 
-          {/* Thanh phân tách rõ luồng hỏi Trợ lý AI trực tiếp */}
-          <div className="px-5 sm:px-6 py-4 bg-[#faf9f5] border-t border-[#e5e2da] flex flex-wrap items-center justify-between gap-3">
-            <div className="text-sm text-[#555b66]">
-              <strong className="text-[#181a1f]">Hỏi Trợ lý AI trực tiếp:</strong> nhập tên bài dạy riêng, Trợ lý AI kiểm tra tồn kho thực tế theo ngày/tiết và soạn phiếu mượn.
-            </div>
-            <button type="button" onClick={() => openLessonAI()} className="min-h-[40px] px-4 py-2 rounded-md border border-[#14264b] bg-white hover:bg-[#eef2f8] text-[#14264b] text-sm font-semibold whitespace-nowrap">
-              Mở Trợ lý AI
-            </button>
-          </div>
         </section>
 
-        <p className="text-sm text-[#555b66] mt-5">Xem tất cả phiếu ở <button onClick={() => go("mine")} className="font-semibold text-[#14264b] hover:underline">Phiếu của tôi</button>. Thiếu thiết bị? Gửi đề xuất mua sắm ở <button onClick={() => go("mine")} className="font-semibold text-[#14264b] hover:underline">Phiếu của tôi</button>. Nội quy, hướng dẫn ở <button onClick={() => go("thong-tin")} className="font-semibold text-[#14264b] hover:underline">Nội quy &amp; hướng dẫn</button>.</p>
+        <p className="text-sm text-[#555b66] mt-5"><button onClick={() => go("mine")} className="font-semibold hover:underline">Phiếu mượn và đề xuất</button> · <button onClick={() => go("thong-tin")} className="hover:underline">Nội quy và hướng dẫn</button></p>
         <ConfirmDialog state={dlg} onClose={() => setDlg(null)} />
       </div>
     </main>
   )
 }
 
-// ===================================================================
 // PHIẾU ĐĂNG KÝ MƯỢN (một trang)
-// ===================================================================
 export function BorrowPage({ go, preset, onDone }: { go: (p: string) => void; preset: { date?: string; clone?: BorrowRecord; subjectId?: string; draft?: BorrowDraft } | null; onDone: () => void }) {
   const { user, login } = useAuth()
   const [mineAll, setMineAll] = useState<BorrowRecord[]>([])
@@ -485,7 +476,7 @@ export function BorrowPage({ go, preset, onDone }: { go: (p: string) => void; pr
       setDone(r)
     } catch (e) { setError(e instanceof Error ? e.message : "Có lỗi xảy ra") } finally { setBusy(false) }
   }
-  const SlotBtn = ({ s }: { s: string }) => <button type="button" onClick={() => { toggleSlot(s); if (errField === "slots") setErrField("") }} aria-pressed={slots.includes(s)} className={`w-10 h-10 rounded-lg text-sm font-semibold border ${slots.includes(s) ? "bg-[#14264b] text-white border-[#14264b]" : "bg-white border-[#e5e2da] hover:border-[#14264b]"}`}>{s.slice(1)}</button>
+  const SlotBtn = ({ s }: { s: string }) => <button type="button" onClick={() => { toggleSlot(s); if (errField === "slots") setErrField("") }} aria-pressed={slots.includes(s)} className={`w-full h-11 rounded-lg text-sm font-semibold border ${slots.includes(s) ? "bg-[#14264b] text-white border-[#14264b]" : "bg-white border-[#e5e2da] hover:border-[#14264b]"}`}>{s.slice(1)}</button>
   const recent = mineAll.filter((r) => r.items?.length).slice(0, 8)
 
   return (
@@ -493,17 +484,17 @@ export function BorrowPage({ go, preset, onDone }: { go: (p: string) => void; pr
       <div className="max-w-6xl mx-auto">
         <div className="flex items-center gap-3 mb-5"><button onClick={() => go("home")} className="inline-flex items-center min-h-[40px] pr-3 text-sm text-gray-600 hover:text-gray-900">← Lịch của tôi</button></div>
         <h1 className="text-[28px] font-bold text-[#181a1f] tracking-tight mb-5">{preset?.clone ? "Nhân bản phiếu mượn" : "Đăng ký mượn thiết bị"}</h1>
-        <div className="grid lg:grid-cols-5 gap-5 items-start">
-          <div className="lg:col-span-3 min-w-0 space-y-5">
+        <div className="grid xl:grid-cols-5 gap-5 items-start">
+          <div className="xl:col-span-3 min-w-0 space-y-5">
             <section className={`${card} p-5`}>
-              <div className="flex gap-2 mb-4">{([["day", "Mượn theo tiết"], ["long", "Mượn dài hạn"]] as const).map(([k, l]) => <button key={k} onClick={() => setMode(k)} aria-pressed={mode === k} className={`px-4 py-2 rounded-md text-sm font-semibold ${mode === k ? "bg-[#14264b] text-white" : "bg-gray-100 text-gray-700"}`}>{l}</button>)}</div>
+              <div className="flex flex-wrap gap-2 mb-4">{([["day", "Mượn theo tiết"], ["long", "Mượn dài hạn"]] as const).map(([k, l]) => <button key={k} onClick={() => setMode(k)} aria-pressed={mode === k} className={`px-4 py-2 rounded-md text-sm font-semibold ${mode === k ? "bg-[#14264b] text-white" : "bg-gray-100 text-gray-700"}`}>{l}</button>)}</div>
               <div className="grid sm:grid-cols-2 gap-3">
                 <div><label className={label} htmlFor="b-date">{mode === "long" ? "Từ ngày" : "Ngày dạy"}</label><input id="b-date" type="date" className={field} value={date} onChange={(e) => setDate(e.target.value)} /></div>
                 {mode === "long" ? <div><label className={label} htmlFor="b-to">Đến ngày</label><input id="b-to" type="date" className={field} value={longTo} onChange={(e) => setLongTo(e.target.value)} />
-                  <div className="flex gap-1.5 mt-1.5">{([["week", "Hết tuần"], ["month", "Hết tháng"], ["term", "Hết học kỳ"]] as const).map(([k, l]) => <button key={k} type="button" onClick={() => preset2(k)} className="px-2 py-1 rounded-md bg-gray-100 text-xs font-medium hover:bg-gray-200">{l}</button>)}</div></div>
+                  <div className="flex flex-wrap gap-1.5 mt-1.5">{([["week", "Hết tuần"], ["month", "Hết tháng"], ["term", "Hết học kỳ"]] as const).map(([k, l]) => <button key={k} type="button" onClick={() => preset2(k)} className="px-2 py-1 rounded-md bg-gray-100 text-xs font-medium hover:bg-gray-200">{l}</button>)}</div></div>
                   : <div><span className={label}>Tiết</span>
-                    <div id="b-slots" tabIndex={-1} aria-invalid={errField === "slots" ? "true" : undefined} className={`space-y-1.5 rounded-md p-1 -m-1 border ${errField === "slots" ? "border-red-400" : "border-transparent"}`}><div className="flex flex-wrap items-center gap-1.5"><span className="w-11 text-xs text-gray-500">Sáng</span>{MORNING.map((s) => <SlotBtn key={s} s={s} />)}</div>
-                      <div className="flex flex-wrap items-center gap-1.5"><span className="w-11 text-xs text-gray-500">Chiều</span>{AFTERNOON.map((s) => <SlotBtn key={s} s={s} />)}</div></div></div>}
+                    <div id="b-slots" tabIndex={-1} aria-invalid={errField === "slots" ? "true" : undefined} className={`space-y-1.5 rounded-md p-1 -m-1 border ${errField === "slots" ? "border-red-400" : "border-transparent"}`}><div className="grid grid-cols-5 gap-1.5"><span className="col-span-5 text-xs text-gray-600">Sáng</span>{MORNING.map((s) => <SlotBtn key={s} s={s} />)}</div>
+                      <div className="grid grid-cols-5 gap-1.5"><span className="col-span-5 text-xs text-gray-600">Chiều</span>{AFTERNOON.map((s) => <SlotBtn key={s} s={s} />)}</div></div></div>}
                 <div><label className={label} htmlFor="b-subject">Môn</label><select id="b-subject" aria-invalid={errField === "subject" ? "true" : undefined} className={`${field} ${errField === "subject" ? "border-red-400" : ""}`} value={subjectId} onChange={(e) => { setSubjectId(e.target.value); if (errField === "subject") setErrField("") }}><option value="">Chọn môn…</option>{SUBJECTS.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></div>
                 <div><label className={label} htmlFor="b-class">Lớp</label><input id="b-class" aria-invalid={errField === "class" ? "true" : undefined} className={`${field} ${errField === "class" ? "border-red-400" : ""}`} value={className} placeholder="VD: 8A1" onChange={(e) => { setClassName(e.target.value); if (errField === "class") setErrField("") }} /></div>
                 <div><label className={label} htmlFor="b-ppct">Tiết PPCT (không bắt buộc)</label><input id="b-ppct" className={field} value={periodPPCT} placeholder="VD: Tiết 24" onChange={(e) => setPeriodPPCT(e.target.value)} /></div>
@@ -540,7 +531,7 @@ export function BorrowPage({ go, preset, onDone }: { go: (p: string) => void; pr
             </section>
           </div>
 
-          <aside aria-label="Phiếu mượn" className="lg:col-span-2 min-w-0 lg:sticky lg:top-6 space-y-6">
+          <aside aria-label="Phiếu mượn" className="xl:col-span-2 min-w-0 space-y-6">
             <section className={`${card} p-5`}>
               <h2 className="font-semibold text-gray-900 mb-3">Phiếu mượn</h2>
               <dl className="text-sm space-y-1 mb-3">
@@ -553,7 +544,7 @@ export function BorrowPage({ go, preset, onDone }: { go: (p: string) => void; pr
               )}
               <label className="block mt-3"><span className="sr-only">Ghi chú</span><input className={`${field} py-2 text-sm`} placeholder="Ghi chú cho phòng thiết bị (nếu có)" value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
               {error && <div role="alert" className="mt-3 rounded-lg bg-red-50 border border-red-200 text-red-700 px-4 py-3 text-sm">{error}</div>}
-              <div className="sticky bottom-0 sm:static bg-white sm:bg-transparent border-t sm:border-0 border-[#e5e2da] -mx-5 px-5 py-3 sm:mx-0 sm:p-0 pb-[max(0.75rem,env(safe-area-inset-bottom))] pr-20 sm:pr-0 mt-3">
+              <div className="bg-white sm:bg-transparent border-t sm:border-0 border-[#e5e2da] -mx-5 px-5 py-3 sm:mx-0 sm:p-0 pb-[max(0.75rem,env(safe-area-inset-bottom))] mt-3">
                 <button disabled={busy} onClick={submit} className={`${btnPrimary} w-full py-3 text-base`}>{busy ? "Đang gửi…" : "Gửi phiếu mượn"}</button>
               </div>
             </section>
@@ -570,15 +561,8 @@ export function BorrowPage({ go, preset, onDone }: { go: (p: string) => void; pr
   )
 }
 
-// ===================================================================
 // THIẾT BỊ DẠY HỌC & THIẾT BỊ DÙNG CHUNG TRONG TRƯỜNG
-// ===================================================================
 export function SubjectsPage({ go }: { go: (p: string) => void }) {
-  const askSharedShortage = () => {
-    window.dispatchEvent(new CustomEvent("open-chat-widget", {
-      detail: "Hãy phân tích danh mục thiết bị dùng chung (bàn ghế học sinh, bàn ghế giáo viên, quạt, đèn, máy chiếu, loa) xem các lớp đang thiếu loại nào và đề xuất số lượng cần bổ sung.",
-    }))
-  }
   return (
     <main className="pt-18 lg:pt-7 pb-20 px-4 lg:px-8">
       <div className="max-w-[1380px] mx-auto space-y-7">
@@ -595,7 +579,6 @@ export function SubjectsPage({ go }: { go: (p: string) => void }) {
               <p className="text-sm text-[#555b66] mt-0.5">{SHARED_SUBJECT.desc}</p>
             </div>
             <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={askSharedShortage} className={btnGhost}>Hỏi AI kiểm tra thiếu bàn ghế / CSVC</button>
               <button type="button" onClick={() => go(SHARED_SUBJECT.id)} className={btnPrimary}>Xem lịch &amp; mượn thiết bị chung →</button>
             </div>
           </div>
@@ -633,9 +616,7 @@ export function SubjectsPage({ go }: { go: (p: string) => void }) {
   )
 }
 
-// ===================================================================
 // NỘI QUY & HƯỚNG DẪN (tập trung Thiết bị dạy học & AI Chatbot)
-// ===================================================================
 export function InfoPage({ equipmentRules, pointsRules, go }: { equipmentRules: React.ReactNode; libraryRules?: React.ReactNode; pointsRules?: React.ReactNode; isLibrarian?: boolean; go: (p: string) => void }) {
   const Sec = ({ t, children, open }: { t: string; children: React.ReactNode; open?: boolean }) => (
     <details open={open} className={`${card} px-5 py-3.5`}>
@@ -675,9 +656,7 @@ export function InfoPage({ equipmentRules, pointsRules, go }: { equipmentRules: 
   )
 }
 
-// ===================================================================
 // BẢNG PHÂN CÔNG – QUYỀN HẠN THEO VAI TRÒ (khớp với phân quyền ở máy chủ)
-// ===================================================================
 const ROLE_COLS = ["Giáo viên", "Tổ trưởng", "NV thiết bị", "Ban giám hiệu", "Quản trị hệ thống"]
 // L = thực hiện · D = duyệt, quyết định · X = chỉ xem · Ý = cho ý kiến · – = không
 const ROLE_ROWS: [string, string[]][] = [
@@ -713,9 +692,7 @@ function RolesMatrix() {
   )
 }
 
-// ===================================================================
 // DẢI TIẾT HỌC TRONG NGÀY: 5 tiết sáng, 5 tiết chiều; mỗi ô là tiết đã mượn gì (theo trạng thái) hoặc còn trống
-// ===================================================================
 function DayRibbon({ records, canBook, onBook }: { records: BorrowRecord[]; canBook: boolean; onBook: () => void }) {
   const longLoans = records.filter((r) => r.borrowDate !== r.returnDate || (r.periods?.length || 0) >= 10)
   const bySlot = (slot: string) => records.filter((r) => !longLoans.includes(r) && (r.periods || []).includes(slot))

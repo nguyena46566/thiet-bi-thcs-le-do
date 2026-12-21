@@ -12,9 +12,11 @@ function colorFor(id: string) {
 }
 
 function initialsOf(name: string) {
-  const parts = String(name || "?").trim().split(/\s+/);
+  const parts: string[] = String(name || "").replace(/\([^)]*\)/g, " ").match(/[\p{L}\p{N}]+/gu) ?? [];
+  if (!parts.length) return "?";
+  if (/^(NV|GV)$/.test(parts[0])) return parts[0];
   if (parts.length >= 2) return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-  return String(name || "?").slice(0, 2).toUpperCase();
+  return parts[0].slice(0, 2).toUpperCase();
 }
 
 export function Avatar({

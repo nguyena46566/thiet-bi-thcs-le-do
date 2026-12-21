@@ -83,7 +83,7 @@ export function ConfirmDialog({ state, onClose }: { state: ConfirmDialogState | 
       onKeyDown={(e) => { if (e.key === "Escape" && !busy) onClose() }}
       onClick={(e) => { if (e.target === e.currentTarget && !busy) onClose() }}
     >
-      <div className="bg-white rounded-lg border border-slate-200 shadow-lg max-w-md w-full p-5 space-y-3">
+      <div className="bg-white rounded-lg border border-slate-200 shadow-lg max-w-lg w-full max-h-[90dvh] overflow-y-auto p-5 space-y-3">
         <h3 id="confirm-dlg-title" className="text-base font-bold text-gray-900">{state.title}</h3>
         {state.message && <p className={`text-sm whitespace-pre-line ${state.infoOnly ? "text-rose-600 font-medium" : "text-gray-600"}`}>{state.message}</p>}
         {state.inputLabel !== undefined && (

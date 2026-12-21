@@ -230,6 +230,7 @@ export async function markAllNotificationsRead(): Promise<void> {
 }
 
 export interface LessonPlan {
+  grades?: number[];
   id: string;
   subjectId: string;
   grade: number;

@@ -5,7 +5,6 @@ import { ConfirmDialog, type ConfirmDialogState } from "./ConfirmDialog"
 import { fetchStaffOverview, fetchLibraryOverview, fetchAdminOverview, fetchLoginLog, fetchUsers, fetchBackups, downloadBackup, fetchRecords, resolveIssue, updateRecordStatus, type StaffOverview, type LibraryOverview, type AdminOverview, type StaffRecord, type LoginEntry, type AppUser, type BackupEntry, type BorrowRecord } from "@/api"
 import { DashboardGrid, StatCard, Panel, PendingSummary, MiniBars } from "@/Dashboard"
 
-const card = "bg-white rounded-lg border border-[#e5e2da]"
 const btnPrimary = "px-4 py-2.5 rounded-md bg-[#14264b] hover:bg-[#1d3566] text-white text-sm font-medium"
 const btnGhost = "px-4 py-2.5 rounded-md border border-[#d6d2c8] bg-white hover:bg-[#faf9f5] text-[#181a1f] text-sm font-medium"
 const vnTime = (s: string | null | undefined) => (s ? new Date(s).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric" }) : "")
@@ -20,28 +19,13 @@ const Shell = ({ kicker, title, wide = false, children }: { kicker: string; titl
     {children}
   </div></main>
 )
-const Stats = ({ items }: { items: [string, number | string, string?][] }) => (
-  <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">{items.map(([l, v, c]) => <div key={l} className={`${card} px-4 py-3`}><div className={`text-2xl font-bold tabular-nums ${c || ""}`}>{v}</div><div className="text-xs text-[#555b66]">{l}</div></div>)}</div>
-)
-const Box = ({ title, n, children, empty = "Không có việc chờ", tone = "amber" }: { title: string; n: number; children?: ReactNode; empty?: string; tone?: "amber" | "red" }) => (
-  <section className={`${card} overflow-hidden`}>
-    <div className="px-5 py-3 bg-[#faf9f5] border-b border-[#e5e2da] flex items-center justify-between"><h2 className="text-sm font-semibold text-[#181a1f]">{title}</h2>
-      <span className={`px-2 py-0.5 rounded border text-xs font-semibold tabular-nums ${n ? (tone === "red" ? "bg-rose-50 text-rose-700 border-rose-200" : "bg-amber-50 text-amber-800 border-amber-200") : "bg-white text-[#555b66] border-[#e5e2da]"}`}>{n}</span></div>
-    {n === 0 ? <p className="px-5 py-5 text-sm text-[#555b66]">{empty}</p> : <ul className="divide-y divide-[#efede6]">{children}</ul>}
-  </section>
-)
 const Row = ({ main, sub, children }: { main: ReactNode; sub?: ReactNode; children?: ReactNode }) => (
   <li className="px-5 py-3 flex flex-wrap items-center justify-between gap-2 text-sm"><div className="min-w-0"><div className="font-medium text-[#181a1f]">{main}</div>{sub && <div className="text-xs text-[#555b66]">{sub}</div>}</div>{children && <div className="flex gap-2">{children}</div>}</li>
-)
-const Shortcuts = ({ items, go }: { items: [string, string][]; go: (p: string) => void }) => (
-  <section className="mt-5"><h2 className="font-semibold text-[#181a1f] mb-2 text-sm">Đi nhanh tới</h2><div className="flex flex-wrap gap-2">{items.map(([l, p]) => <button key={p} onClick={() => go(p)} className={btnGhost}>{l}</button>)}</div></section>
 )
 const Err = ({ msg }: { msg: string }) => (msg ? <div role="alert" className="mb-4 rounded-md bg-rose-50 border border-rose-200 text-rose-700 px-4 py-2.5 text-sm">{msg}</div> : null)
 const slotOf = (r: StaffRecord) => (r.periods?.length ? r.periods.join(", ") : r.period || "")
 
-// ===================================================================
 // NHÂN VIÊN THIẾT BỊ
-// ===================================================================
 export function EquipmentStaffPage({ go }: { go: (p: string) => void }) {
   const [d, setD] = useState<StaffOverview | null>(null)
   const [recs, setRecs] = useState<BorrowRecord[]>([])
@@ -170,9 +154,7 @@ export function EquipmentStaffPage({ go }: { go: (p: string) => void }) {
   )
 }
 
-// ===================================================================
 // THỦ THƯ
-// ===================================================================
 export function LibrarianPage({ go }: { go: (p: string) => void }) {
   const [d, setD] = useState<LibraryOverview | null>(null)
   const [error, setError] = useState("")
@@ -244,9 +226,7 @@ export function LibrarianPage({ go }: { go: (p: string) => void }) {
   )
 }
 
-// ===================================================================
 // QUẢN TRỊ HỆ THỐNG
-// ===================================================================
 export function SysadminPage({ go }: { go: (p: string) => void }) {
   const [d, setD] = useState<AdminOverview | null>(null)
   const [logins, setLogins] = useState<LoginEntry[]>([])

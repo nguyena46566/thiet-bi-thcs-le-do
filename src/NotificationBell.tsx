@@ -102,7 +102,7 @@ export function NotificationBell({ go }: { go: (p: string) => void }) {
   return (
     <>
       <button onClick={() => setOpen(true)} aria-label={label} title={label} aria-haspopup="dialog"
-        className="fixed z-[45] top-2.5 right-14 w-9 h-9 rounded-full flex items-center justify-center text-white hover:bg-white/10 lg:top-3 lg:right-5 lg:w-10 lg:h-10 lg:bg-white lg:text-[#14264b] lg:border lg:border-[#e5e2da] lg:shadow-sm lg:hover:bg-gray-50">
+        className="fixed z-[45] top-1.5 right-[3.75rem] w-11 h-11 rounded-full flex items-center justify-center text-white hover:bg-white/10 lg:top-4 lg:left-[14.5rem] lg:right-auto lg:bg-white/10 lg:hover:bg-white/20">
         <Bell aria-hidden="true" className="w-5 h-5" strokeWidth={1.9} />
         {unread > 0 && <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-xs font-bold leading-[18px] text-center">{unread > 99 ? "99+" : unread}</span>}
       </button>

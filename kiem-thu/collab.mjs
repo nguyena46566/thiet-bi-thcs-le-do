@@ -22,7 +22,9 @@ try {
  const {SUBJECTS}=await load('chatTools')
  const all=listLessons()
  assert.equal(new Set(all.map(x=>x.id)).size,all.length)
- for(const s of SUBJECTS.filter(x=>x.category!=='shared'))for(const grade of [6,7,8,9]){
+ const teachingSubjects = SUBJECTS.filter(x => x.category !== 'shared')
+ const grades = [6, 7, 8, 9]
+ for(const s of teachingSubjects)for(const grade of grades){
    const rows=listLessons({subjectId:s.id,grade})
    assert(rows.length,s.id+grade)
    for(const l of rows){
@@ -33,7 +35,7 @@ try {
      assert.equal(result.lesson?.id,l.id,l.title)
    }
  }
- console.log(all.length,'lessons matched across',SUBJECTS.length*4,'subject/grade pairs')
+ console.log(all.length,'lessons matched across',teachingSubjects.length * grades.length,'subject/grade pairs')
  await initUsers()
  assert((await resolveGoogle({id:'sample',email:'new@example.invalid',name:'Sample'})).pending)
  const app=express()
