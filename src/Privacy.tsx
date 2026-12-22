@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react"
 import { ConfirmDialog, type ConfirmDialogState } from "./ConfirmDialog"
 import { LoadingSkeleton } from "./UiHelpers"
 import { Avatar } from "@/Avatar"
+import { SUBJECTS } from "./subjects"
 import { fetchCurrentUser } from "@/api"
 import {
   fetchPrivacyMeta, giveConsent, fetchMyProfile, updateMyProfile, sendDataRequest, fetchDataRequests, handleDataRequest,
@@ -110,12 +111,12 @@ export function ProfilePage({ go }: { go: (p: string) => void }) {
   const { user, login } = useAuth()
   const meta = useMeta()
   const [p, setP] = useState<MyProfile | null>(null)
-  const [f, setF] = useState({ name: "", phone: "", position: "" })
+  const [f, setF] = useState({ name: "", phone: "" })
   const [rq, setRq] = useState({ type: "Sửa thông tin", content: "" })
   const [logins, setLogins] = useState<LoginEntry[]>([])
   useEffect(() => { if (user) fetchMyLogins().then(setLogins).catch(() => {}) }, [user])
   const [error, setError] = useState(""), [ok, setOk] = useState("")
-  const load = useCallback(() => { fetchMyProfile().then((x) => { setP(x); setF({ name: x.user.name, phone: x.user.phone, position: x.user.position }) }).catch((e) => setError(e.message)) }, [])
+  const load = useCallback(() => { fetchMyProfile().then((x) => { setP(x); setF({ name: x.user.name, phone: x.user.phone }) }).catch((e) => setError(e.message)) }, [])
   useEffect(() => { if (user) load() }, [user, load])
   if (!user) return <Main narrow><div className={`${card} p-6 text-center`}><p className="mb-3">Đăng nhập để xem hồ sơ của bạn</p><button onClick={login} className={btnPrimary}>Đăng nhập</button></div></Main>
   if (!p) return <Main narrow><p className="text-sm text-gray-500">{error || "Đang tải…"}</p></Main>
@@ -132,11 +133,12 @@ export function ProfilePage({ go }: { go: (p: string) => void }) {
         <section className={`min-w-0 lg:col-span-3 ${card} p-6`}>
           <h2 className="font-semibold text-gray-900 mb-4">Thông tin cá nhân</h2>
           <div className="grid sm:grid-cols-2 gap-3">
-            <div className="sm:col-span-2"><label className={label} htmlFor="pf-name">Họ và tên</label><input id="pf-name" className={field} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></div>
+            <div><label className={label} htmlFor="pf-name">Họ và tên</label><input id="pf-name" className={field} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></div>
             <div><label className={label} htmlFor="pf-phone">Số điện thoại (không bắt buộc)</label><input id="pf-phone" inputMode="tel" className={field} value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></div>
-            <div><label className={label} htmlFor="pf-pos">Chức vụ</label><input id="pf-pos" className={field} value={f.position} placeholder="VD: Giáo viên Vật lí" onChange={(e) => setF({ ...f, position: e.target.value })} /></div>
           </div>
           <dl className="grid sm:grid-cols-2 gap-x-4 gap-y-2 text-sm mt-4">
+            <div><dt className="text-gray-500">Chức vụ</dt><dd className="font-medium">{p.user.position || "Chưa phân công"}</dd></div>
+            <div><dt className="text-gray-500">Môn phụ trách</dt><dd className="font-medium">{(p.user.subjects || []).map((id) => SUBJECTS.find((s) => s.id === id)?.name || id).join(", ") || "Chưa phân công"}</dd></div>
             <div><dt className="text-gray-500">Email</dt><dd className="font-medium">{p.user.email || "—"}</dd></div>
             <div><dt className="text-gray-500">Đăng nhập bằng</dt><dd className="font-medium">{p.user.authType === "password" ? `Mật khẩu · ${p.user.username}` : "Google"}</dd></div>
             <div><dt className="text-gray-500">Vai trò</dt><dd className="font-medium">{p.user.roleNames.join(", ") || "—"}</dd></div>
@@ -144,6 +146,7 @@ export function ProfilePage({ go }: { go: (p: string) => void }) {
             <div><dt className="text-gray-500">Được duyệt bởi</dt><dd className="font-medium">{p.user.approvedBy || "—"}</dd></div>
             <div><dt className="text-gray-500">Đăng nhập gần nhất</dt><dd className="font-medium">{vnTime(p.user.lastLoginAt) || "—"}</dd></div>
           </dl>
+          <p className="text-xs text-gray-500 mt-2">Chức vụ và môn phụ trách do Quản trị hệ thống hoặc Ban giám hiệu phân công.</p>
           <div className="flex items-center gap-3 mt-4 pt-4 border-t border-gray-100">
             <Avatar user={p.user} size={56} />
             <div className="flex flex-wrap gap-2">

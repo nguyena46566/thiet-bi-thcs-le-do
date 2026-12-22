@@ -1,5 +1,6 @@
 // Phòng bộ môn và đề xuất mua sắm
 import { useCallback, useEffect, useState } from "react"
+import { useAuth } from "./AuthContext"
 import { ConfirmDialog, type ConfirmDialogState } from "./ConfirmDialog"
 import { GenericStatusBadge } from "./StatusBadge"
 import { EmptyState } from "./UiHelpers"
@@ -102,12 +103,16 @@ export function RoomsTab({ subjects }: { subjects: Subject[] }) {
 // ===================================================================
 // ĐỀ XUẤT MUA SẮM
 // ===================================================================
-const emptyItem = (): ProposalItem => ({ name: "", subjectId: "", quantity: 1, estPrice: 0, reason: "" })
+const emptyItem = (subjectId = ""): ProposalItem => ({ name: "", subjectId, quantity: 1, estPrice: 0, reason: "" })
 
 /** Form giáo viên / tổ trưởng gửi đề xuất + danh sách đề xuất của mình */
 function ProposalForm({ subjects, initialItems, initialPurpose = "", onCancel, onDone }: { subjects: Subject[]; initialItems?: ProposalItem[]; initialPurpose?: string; onCancel: () => void; onDone: () => void }) {
+  const { user } = useAuth()
+  const scoped = !user?.isAdmin && (user?.subjects?.length || 0) > 0
+  const allowedSubjects = scoped ? subjects.filter((s) => s.id === "dung-chung" || user!.subjects!.includes(s.id)) : subjects
+  const defaultSubjectId = scoped ? (allowedSubjects[0]?.id || "") : ""
   const [purpose, setPurpose] = useState(initialPurpose)
-  const [items, setItems] = useState<ProposalItem[]>(initialItems?.length ? initialItems : [emptyItem()])
+  const [items, setItems] = useState<ProposalItem[]>(initialItems?.length ? initialItems : [emptyItem(defaultSubjectId)])
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
   const setItem = (i: number, p: Partial<ProposalItem>) => setItems(items.map((x, j) => (j === i ? { ...x, ...p } : x)))
@@ -120,18 +125,19 @@ function ProposalForm({ subjects, initialItems, initialPurpose = "", onCancel, o
   return (
     <div className="border border-gray-100 rounded-md p-4 mb-3 space-y-3 bg-white">
       <Err msg={error} />
-      <div><label className={label} htmlFor="pp-purpose">Mục đích</label><input id="pp-purpose" className={field} value={purpose} onChange={(e) => setPurpose(e.target.value)} placeholder="VD: Bổ sung thiết bị thực hành Sinh học lớp 7" /></div>
+      {scoped && <p className="text-xs text-[#14264b] bg-[#14264b]/5 border border-[#14264b]/15 rounded-md px-3 py-2">Phạm vi đề xuất: <strong>Thiết bị dùng chung</strong> và các môn bạn được phân công phụ trách.</p>}
+      <div><label className={label} htmlFor="pp-purpose">Mục đích</label><input id="pp-purpose" className={field} value={purpose} onChange={(e) => setPurpose(e.target.value)} placeholder="VD: Bổ sung thiết bị thực hành lớp 7" /></div>
       {items.map((it, i) => (
         <div key={i} className="grid grid-cols-2 sm:grid-cols-6 gap-2 items-end">
           <div className="col-span-2"><label className={label}>Tên thiết bị *</label><input aria-label="Tên thiết bị" className={field} value={it.name} onChange={(e) => setItem(i, { name: e.target.value })} /></div>
-          <div><label className={label}>Môn</label><select aria-label="Môn" className={field} value={it.subjectId} onChange={(e) => setItem(i, { subjectId: e.target.value })}><option value="">—</option>{subjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></div>
+          <div><label className={label}>Môn</label><select aria-label="Môn" className={field} value={it.subjectId} onChange={(e) => setItem(i, { subjectId: e.target.value })}>{!scoped && <option value="">—</option>}{allowedSubjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></div>
           <div><label className={label}>Số lượng</label><input aria-label="Số lượng" type="number" min={1} className={field} value={it.quantity} onChange={(e) => setItem(i, { quantity: Math.max(1, Math.floor(Number(e.target.value) || 1)) })} /></div>
           <div><label className={label}>Đơn giá dự kiến</label><input aria-label="Đơn giá dự kiến" type="number" min={0} className={field} value={it.estPrice} onChange={(e) => setItem(i, { estPrice: Math.max(0, Math.floor(Number(e.target.value) || 0)) })} /></div>
           <div><label className={label}>Lý do</label><input aria-label="Lý do" className={field} value={it.reason} onChange={(e) => setItem(i, { reason: e.target.value })} /></div>
         </div>
       ))}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <button type="button" onClick={() => setItems([...items, emptyItem()])} className="text-sm font-semibold text-[#14264b] hover:underline">+ Thêm dòng</button>
+        <button type="button" onClick={() => setItems([...items, emptyItem(defaultSubjectId)])} className="text-sm font-semibold text-[#14264b] hover:underline">+ Thêm dòng</button>
       </div>
       <div className="sticky bottom-0 sm:static bg-white sm:bg-transparent border-t sm:border-0 border-[#e5e2da] -mx-4 px-4 -mb-4 py-3 sm:mx-0 sm:px-0 sm:mb-0 sm:py-0 pb-[max(0.75rem,env(safe-area-inset-bottom))] pr-20 sm:pr-0 flex flex-wrap items-center justify-end gap-2">
         <span className="text-sm w-full sm:w-auto">Dự kiến: <strong>{money(items.reduce((a, x) => a + x.quantity * x.estPrice, 0))}</strong></span>

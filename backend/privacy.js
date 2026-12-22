@@ -68,7 +68,7 @@ export function registerPrivacyRoutes(app, { requireAuth, requireAdmin, wrap }) 
     const proposals = (await db.collection("proposals").all()).filter((p) => p.userId === s.id);
     const requests = (await reqCol().all()).filter((r) => r.userId === s.id);
     res.json({
-      user: { id: s.id, name: s.name, email: s.email, avatar: s.avatar || null, username: u?.username || "", phone: u?.phone || "", position: u?.position || "", roles: s.roles || [], roleNames: (s.roles || []).map((r) => ROLES[r] || r),
+      user: { id: s.id, name: s.name, email: s.email, avatar: s.avatar || null, username: u?.username || "", phone: u?.phone || "", position: s.position || "", subjects: s.subjects || [], roles: s.roles || [], roleNames: (s.roles || []).map((r) => ROLES[r] || r),
         group: s.group || "", authType: s.authType || "google", createdAt: u?.createdAt || null, lastLoginAt: u?.lastLoginAt || null, approvedBy: u?.approvedBy || "" },
       consent: u?.consent || null, privacyVersion: PRIVACY_VERSION,
       stats: { records: records.length, borrowing: records.filter((r) => r.status === "Mượn").length, pending: records.filter((r) => r.status === "Chờ duyệt").length, proposals: proposals.length },
@@ -81,7 +81,9 @@ export function registerPrivacyRoutes(app, { requireAuth, requireAdmin, wrap }) 
     const b = req.body || {}, patch = {};
     if (b.name !== undefined) { const n = str(b.name, 80); if (!n) return res.status(400).json({ error: "Họ tên không được để trống" }); patch.name = n; patch.nameLocked = u.authType === "google"; }
     if (b.phone !== undefined) { const p = str(b.phone, 20); if (p && !/^[0-9+ .-]{8,20}$/.test(p)) return res.status(400).json({ error: "Số điện thoại không hợp lệ" }); patch.phone = p; }
-    if (b.position !== undefined) patch.position = str(b.position, 80);
+    // Giao diện cũ gửi lại cả chức vụ khi chỉ sửa số điện thoại.
+    if (b.subjects !== undefined || (b.position !== undefined && b.position !== req.session.user.position))
+      return res.status(403).json({ error: "Chức vụ và môn phụ trách do người quản lý phân công." });
     const doc = await updateUserFields(u.id, patch);
     req.session.user = sessionUser(doc);
     res.json({ ok: true });

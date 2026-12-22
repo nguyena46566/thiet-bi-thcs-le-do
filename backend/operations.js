@@ -737,8 +737,20 @@ export function registerOperationRoutes(app, { requireAuth, requireAdmin, wrap }
   }));
   app.post("/api/proposals", requireAuth, wrap(async (req, res) => {
     const u = req.session.user;
-    const items = (Array.isArray(req.body?.items) ? req.body.items : []).slice(0, 30).map((it) => ({
-      name: str(it?.name, 150), subjectId: SUBJECTS.some((s) => s.id === it?.subjectId) ? it.subjectId : "",
+    const rows = Array.isArray(req.body?.items) ? req.body.items : [];
+    const scoped = !u.isAdmin && u.subjects?.length > 0;
+    if (scoped) {
+      const allowed = new Set(["dung-chung", ...u.subjects]);
+      for (const row of rows) {
+        const eq = getEquipment(row?.equipmentId);
+        if (!allowed.has(row?.subjectId ?? eq?.subjectId) || (eq && !allowed.has(eq.subjectId)))
+          return res.status(403).json({ error: "Chỉ được đề xuất thiết bị dùng chung hoặc thuộc môn được phân công." });
+        if (row.equipmentId && (!eq || (row.subjectId != null && eq.subjectId !== row.subjectId)))
+          return res.status(400).json({ error: "Mã thiết bị không khớp môn học." });
+      }
+    }
+    const items = rows.slice(0, 30).map((it) => ({
+      name: str(it?.name, 150), subjectId: SUBJECTS.some((s) => s.id === it?.subjectId) ? it.subjectId : (scoped ? getEquipment(it?.equipmentId)?.subjectId : ""),
       equipmentId: getEquipment(it?.equipmentId) ? it.equipmentId : null,
       quantity: int(it?.quantity, 1, 10000), estPrice: int(it?.estPrice ?? 0, 0, 1_000_000_000) ?? 0, reason: str(it?.reason, 300),
     })).filter((it) => it.name);

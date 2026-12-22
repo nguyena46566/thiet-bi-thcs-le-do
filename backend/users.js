@@ -19,6 +19,32 @@ export const ROLES = {
   head: "Tổ trưởng chuyên môn",
   teacher: "Giáo viên",
 };
+export const POSITIONS = Object.freeze([
+  "Giáo viên", "Tổ trưởng chuyên môn", "Nhân viên thiết bị",
+  "Phó hiệu trưởng", "Hiệu trưởng", "Quản trị hệ thống",
+]);
+const teachingSubjects = SUBJECTS.filter(s => s.id !== "dung-chung");
+const subjectIds = new Set(teachingSubjects.map(s => s.id));
+const assignmentOptions = { positions: POSITIONS, subjects: teachingSubjects };
+const assignmentOf = u => ({
+  position: POSITIONS.includes(u.position) ? u.position : "",
+  subjects: Array.isArray(u.subjects) ? u.subjects : [],
+});
+
+function assignmentPatch(body) {
+  const patch = {};
+  if (body.position !== undefined) {
+    if (!POSITIONS.includes(body.position)) return { error: "Chọn chức vụ trong danh sách." };
+    patch.position = body.position;
+  }
+  if (body.subjects !== undefined) {
+    if (!Array.isArray(body.subjects) || body.subjects.some(id => !subjectIds.has(id)))
+      return { error: "Môn phụ trách không hợp lệ. Thiết bị dùng chung luôn được phép." };
+    patch.subjects = [...new Set(body.subjects)];
+  }
+  return { patch };
+}
+
 export const GROUPS = [...new Set(SUBJECTS.map((s) => s.group).filter((g) => g && g !== "Toàn trường"))];
 export const TEST_PASSWORD = "Test@2026";
 const TEST_USERS = [
@@ -55,6 +81,7 @@ export function sessionUser(u) {
   const roles = [...new Set([...(u.roles || []), ...(envAdmin ? ["sysadmin", "equipment"] : []), ...(envPrincipal ? ["principal"] : [])])];
   const isPrincipal = roles.includes("principal"), isSysadmin = roles.includes("sysadmin"), isEquipment = roles.includes("equipment");
   return {
+    ...assignmentOf(u),
     id: u.id, email: u.email || "", name: u.name, avatar: u.avatarData ? `/api/users/${u.id}/avatar?v=${u.avatarAt || 1}` : (u.avatar || null), roles, group: u.group || "",
     // isAdmin = quyền vào nghiệp vụ thiết bị: nhân viên thiết bị (làm) và Ban giám hiệu (xem, quyết định).
     // Quản trị hệ thống chỉ lo tài khoản, sao lưu, nhật ký.
@@ -77,7 +104,7 @@ export function landingOf(su) {
   return "";
 }
 const publicUser = ({ passwordHash, avatarData, avatarMime, ...u }) => ({
-  ...u,
+  ...u, ...assignmentOf(u),
   avatar: avatarData ? `/api/users/${u.id}/avatar?v=${u.avatarAt || 1}` : (u.avatar || null),
   hasAvatar: !!avatarData,
 });
@@ -167,7 +194,7 @@ export function registerUserRoutes(app, { requireAuth, requireAdmin, wrap }) {
     testAccounts: testAccountsEnabled() ? TEST_USERS.map((t) => ({ username: t.username, label: t.roles.map((r) => ROLES[r]).join(" + ") + (t.group ? ` (${t.group})` : "") })) : [],
     testPassword: testAccountsEnabled() ? TEST_PASSWORD : null,
     demoAccounts: testAccountsEnabled() ? [...cache.values()].filter((u) => u.demo && u.test && u.status === "active").map((u) => ({ username: u.username, label: `${u.name} – ${u.position || ""}` })) : [],
-    roles: ROLES, groups: GROUPS,
+    roles: ROLES, groups: GROUPS, ...assignmentOptions,
   }));
 
   app.post("/api/auth/login", wrap(async (req, res) => {
@@ -214,9 +241,17 @@ export function registerUserRoutes(app, { requireAuth, requireAdmin, wrap }) {
   }));
 
   // ----- Quản trị hệ thống -----
-  app.get("/api/users", requireSysadmin, wrap(async (req, res) => {
+  // Ban giám hiệu chỉ xem thông tin cần cho phân công, không quản lý quyền đăng nhập.
+  const requireManager = (req, res, next) => req.session?.user?.isPrincipal ? next() : requireSysadmin(req, res, next);
+  app.get("/api/users", requireManager, wrap(async (req, res) => {
+    if (!req.session.user.isSysadmin) {
+      const users = [...cache.values()].map(u => ({
+        id: u.id, name: u.name, status: u.status, roles: u.roles, group: u.group, ...assignmentOf(u),
+      }));
+      return res.json({ users, ...assignmentOptions, roles: ROLES, groups: GROUPS, logs: [], assignmentOnly: true });
+    }
     const logs = (await logCol().all()).slice(0, 100);
-    res.json({ users: [...cache.values()].map(publicUser).sort((a, b) => (a.status === "pending" ? -1 : 0) - (b.status === "pending" ? -1 : 0) || String(a.name).localeCompare(String(b.name), "vi")), roles: ROLES, groups: GROUPS, logs, testAccounts: testAccountsEnabled() });
+    res.json({ users: [...cache.values()].map(publicUser).sort((a, b) => (a.status === "pending" ? -1 : 0) - (b.status === "pending" ? -1 : 0) || String(a.name).localeCompare(String(b.name), "vi")), roles: ROLES, groups: GROUPS, ...assignmentOptions, logs, testAccounts: testAccountsEnabled() });
   }));
   const guardSelf = (req, u, next) => {
     if (u.id !== req.session.user.id) return null;
@@ -237,7 +272,9 @@ export function registerUserRoutes(app, { requireAuth, requireAdmin, wrap }) {
     if (!roles.length) return res.status(400).json({ error: "Chọn ít nhất một vai trò" });
     const group = GROUPS.includes(req.body?.group) ? req.body.group : "";
     if (roles.includes("head") && !group) return res.status(400).json({ error: "Tổ trưởng cần chọn tổ chuyên môn" });
-    const doc = await save({ ...u, roles, group, status: "active", approvedBy: req.session.user.name, approvedAt: new Date().toISOString() });
+    const { patch, error } = assignmentPatch(req.body);
+    if (error) return res.status(400).json({ error });
+    const doc = await save({ ...u, ...patch, roles, group, status: "active", approvedBy: req.session.user.name, approvedAt: new Date().toISOString() });
     await log("Duyệt tài khoản", doc, req.session.user, roles.map((r) => ROLES[r]).join(", ") + (group ? ` – ${group}` : ""));
     res.json(publicUser(doc));
   }));
@@ -248,10 +285,14 @@ export function registerUserRoutes(app, { requireAuth, requireAdmin, wrap }) {
     await log("Từ chối yêu cầu", u, req.session.user, str(req.body?.note, 200));
     res.json({ ok: true });
   }));
-  app.patch("/api/users/:id", requireSysadmin, wrap(async (req, res) => {
+  app.patch("/api/users/:id", requireManager, wrap(async (req, res) => {
     const u = cache.get(req.params.id);
     if (!u) return res.status(404).json({ error: "Không tìm thấy tài khoản" });
-    const b = req.body || {}, next = {};
+    const b = req.body || {};
+    if (!req.session.user.isSysadmin && Object.keys(b).some(k => k !== "subjects" && k !== "position"))
+      return res.status(403).json({ error: "Ban giám hiệu chỉ được gán chức vụ và môn phụ trách." });
+    const { patch: next, error } = assignmentPatch(b);
+    if (error) return res.status(400).json({ error });
     if (b.roles !== undefined) { next.roles = cleanRoles(b.roles); if (!next.roles.length) return res.status(400).json({ error: "Chọn ít nhất một vai trò" }); }
     if (b.group !== undefined) next.group = GROUPS.includes(b.group) ? b.group : "";
     if (b.status !== undefined) { if (!["active", "locked"].includes(b.status)) return res.status(400).json({ error: "Trạng thái không hợp lệ" }); next.status = b.status; }
@@ -261,8 +302,9 @@ export function registerUserRoutes(app, { requireAuth, requireAdmin, wrap }) {
     if (selfErr) return res.status(409).json({ error: selfErr });
     if (lastSysadmin(u, next)) return res.status(409).json({ error: "Cần giữ ít nhất một quản trị hệ thống" });
     const doc = await save({ ...u, ...next, updatedAt: new Date().toISOString() });
-    const what = [next.roles && `vai trò: ${next.roles.map((r) => ROLES[r]).join(", ")}`, next.group !== undefined && `tổ: ${next.group || "—"}`, next.status && (next.status === "locked" ? "khóa tài khoản" : "mở khóa")].filter(Boolean).join("; ");
+    const what = [next.position && "chức vụ: " + next.position, next.subjects && "môn: " + (next.subjects.join(", ") || "chưa gán"), next.roles && `vai trò: ${next.roles.map((r) => ROLES[r]).join(", ")}`, next.group !== undefined && `tổ: ${next.group || "—"}`, next.status && (next.status === "locked" ? "khóa tài khoản" : "mở khóa")].filter(Boolean).join("; ");
     if (what) await log("Cập nhật quyền", doc, req.session.user, what);
+    if (!req.session.user.isSysadmin) return res.json({ id: doc.id, name: doc.name, ...assignmentOf(doc) });
     res.json(publicUser(doc));
   }));
   app.post("/api/users", requireSysadmin, wrap(async (req, res) => {
@@ -276,7 +318,9 @@ export function registerUserRoutes(app, { requireAuth, requireAdmin, wrap }) {
     if (!roles.length) return res.status(400).json({ error: "Chọn ít nhất một vai trò" });
     const group = GROUPS.includes(b.group) ? b.group : "";
     if (roles.includes("head") && !group) return res.status(400).json({ error: "Tổ trưởng cần chọn tổ chuyên môn" });
-    const doc = await save({ id: `pw-${username}`, username, name, email: str(b.email, 120), roles, group, status: "active", authType: "password", test: !!b.test, passwordHash: hashPassword(b.password), createdAt: new Date().toISOString(), approvedBy: req.session.user.name });
+    const { patch, error } = assignmentPatch(b);
+    if (error) return res.status(400).json({ error });
+    const doc = await save({ id: `pw-${username}`, username, name, email: str(b.email, 120), ...patch, roles, group, status: "active", authType: "password", test: !!b.test, passwordHash: hashPassword(b.password), createdAt: new Date().toISOString(), approvedBy: req.session.user.name });
     await log("Tạo tài khoản", doc, req.session.user, roles.map((r) => ROLES[r]).join(", ") + (b.test ? " (thử nghiệm)" : ""));
     res.status(201).json(publicUser(doc));
   }));

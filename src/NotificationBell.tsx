@@ -52,7 +52,7 @@ function ownFeed(records: BorrowRecord[], issues: { id: string; name: string; st
   return out.map((x) => ({ ...x, read: new Date(x.at).getTime() <= seen })).sort((a, b) => b.at.localeCompare(a.at))
 }
 
-export function NotificationBell({ go }: { go: (p: string) => void }) {
+export function NotificationBell({ go, collapsed = false }: { go: (p: string) => void; collapsed?: boolean }) {
   const { user } = useAuth()
   const [open, setOpen] = useState(false)
   const [items, setItems] = useState<Item[] | null>(null)
@@ -102,7 +102,7 @@ export function NotificationBell({ go }: { go: (p: string) => void }) {
   return (
     <>
       <button onClick={() => setOpen(true)} aria-label={label} title={label} aria-haspopup="dialog"
-        className="fixed z-[45] top-1.5 right-[3.75rem] w-11 h-11 rounded-full flex items-center justify-center text-white hover:bg-white/10 lg:top-4 lg:left-[14.5rem] lg:right-auto lg:bg-white/10 lg:hover:bg-white/20">
+        className={`fixed z-[45] top-1.5 right-[3.75rem] w-11 h-11 rounded-full flex items-center justify-center text-white hover:bg-white/10 ${collapsed ? "" : "lg:top-3.5 lg:left-[11.25rem] lg:right-auto lg:bg-white/10 lg:hover:bg-white/20"}`}>
         <Bell aria-hidden="true" className="w-5 h-5" strokeWidth={1.9} />
         {unread > 0 && <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-xs font-bold leading-[18px] text-center">{unread > 99 ? "99+" : unread}</span>}
       </button>

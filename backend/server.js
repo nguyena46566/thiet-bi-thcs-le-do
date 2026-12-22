@@ -33,7 +33,7 @@ import { createChatRouter } from "./chat.js";
 import { SUBJECTS } from "./chatTools.js";
 import { listLessons, analyzeShortages } from "./equipment.js";
 import {
-  parseDate, formatDate, hoursUntilBorrow, MIN_NOTICE_HOURS,
+  parseDate, formatDate, hoursUntilBorrow, MIN_NOTICE_HOURS, shiftBooking, weekConflicts,
   getEquipment, availabilityOf, normalizeSlots, slotLabel, requestCells, recordCovers, isExpired,
 } from "./equipment.js";
 
@@ -185,7 +185,8 @@ const str = (v, max) => String(v ?? "").trim().slice(0, max);
 /** Ẩn thông tin tài khoản khi người xem không phải admin */
 function publicView(r, viewer) {
   if (viewer?.isAdmin) return r;
-  const { userId, userEmail, ...rest } = r;
+  const { userId, userEmail, approvedById, urgentReason, ...rest } = r;
+  if (viewer?.id === userId && urgentReason) rest.urgentReason = urgentReason;
   return rest;
 }
 
@@ -216,18 +217,16 @@ app.get("/api/records/mine", requireAuth, wrap(async (req, res) => {
   res.json(list.map(({ userEmail, ...r }) => r));
 }));
 
-app.post("/api/records", requireAuth, wrap((req, res) => serial(async () => {
-  const user = req.session.user;
-  const b = req.body || {};
-
-  // Quy chế: điểm thi đua dưới ngưỡng thì tạm khóa quyền đăng ký (quản trị viên không bị khóa)
+async function borrowRestriction(user) {
   if (!user.isAdmin) {
     const { score, locked } = await scoreOf(user.id);
-    if (locked) return res.status(403).json({ error: `Tài khoản đang tạm khóa quyền mượn vì điểm thi đua còn ${score} (dưới ${RULES.lockBelow}). Vui lòng liên hệ phòng thiết bị.` });
+    if (locked) return { status: 403, error: `Tài khoản đang tạm khóa quyền mượn vì điểm thi đua còn ${score} (dưới ${RULES.lockBelow}). Vui lòng liên hệ phòng thiết bị.` };
   }
+}
 
+async function prepareBooking(user, b, active, checkedBySlot = false) {
   const subject = SUBJECTS.find((s) => s.id === b.subjectId);
-  if (!subject) return res.status(400).json({ error: "Môn học không hợp lệ" });
+  if (!subject) return { status: 400, error: "Môn học không hợp lệ" };
 
   const teacherName = str(b.teacherName, 80);
   const className = str(b.className, 20);
@@ -240,55 +239,54 @@ app.post("/api/records", requireAuth, wrap((req, res) => serial(async () => {
   const usageType = b.usageType === "Thực hành" ? "Thực hành" : "Biểu diễn";
   const notes = str(b.notes, 500);
   if (!teacherName || !className || !equipmentText || !b.borrowDate || !b.returnDate) {
-    return res.status(400).json({ error: "Điền đầy đủ thông tin" });
+    return { status: 400, error: "Điền đầy đủ thông tin" };
   }
-  if (!slots.length) return res.status(400).json({ error: "Chọn ít nhất một tiết dạy" });
+  if (!slots.length) return { status: 400, error: "Chọn ít nhất một tiết dạy" };
 
   const from = parseDate(b.borrowDate);
   const to = parseDate(b.returnDate);
-  if (!from || !to) return res.status(400).json({ error: "Ngày không hợp lệ, hãy nhập theo dạng DD/MM/YYYY" });
-  if (to < from) return res.status(400).json({ error: "Ngày trả phải sau hoặc bằng ngày mượn" });
+  if (!from || !to) return { status: 400, error: "Ngày không hợp lệ, hãy nhập theo dạng DD/MM/YYYY" };
+  if (to < from) return { status: 400, error: "Ngày trả phải sau hoặc bằng ngày mượn" };
 
-  // Nội quy: đăng ký trước ít nhất 24 giờ (admin được phép đăng ký gấp)
-  if (!user.isAdmin) {
-    const hours = hoursUntilBorrow(b.borrowDate, slots);
-    if (hours < MIN_NOTICE_HOURS) {
-      return res.status(400).json({ error: `Theo nội quy, phải đăng ký trước ít nhất ${MIN_NOTICE_HOURS} giờ so với giờ dạy.` });
-    }
-  }
+  const hours = hoursUntilBorrow(b.borrowDate, slots);
+  const urgentReason = typeof b.urgentReason === "string" ? str(b.urgentReason, 300) : "";
+  const urgent = hours < MIN_NOTICE_HOURS;
+  if (!user.isAdmin && urgent && (!urgentReason || hours <= 0))
+    return { status: 400, error: "Phải đăng ký trước ít nhất 24 giờ hoặc ghi lý do đặt gấp cho tiết chưa bắt đầu." };
 
   // Phiếu do chatbot soạn có danh sách mã thiết bị -> kiểm tra tồn kho thật
   let items;
   if (Array.isArray(b.items) && b.items.length) {
-    if (b.items.length > 20 && b.items.some(i => i?.assetIds !== undefined)) return res.status(400).json({ error: "Tối đa 20 dòng thiết bị." });
+    if (b.items.length > 20 && b.items.some(i => i?.assetIds !== undefined)) return { status: 400, error: "Tối đa 20 dòng thiết bị." };
     items = [];
-    const active = await db.records.findActive();
     for (const it of b.items.slice(0, 20)) {
       const eq = getEquipment(it?.equipmentId);
       const qty = Math.floor(Number(it?.quantity));
-      if (!eq || !qty || qty < 1 || qty > 100) return res.status(400).json({ error: "Danh sách thiết bị không hợp lệ" });
-      if (isExpired(eq)) return res.status(409).json({ error: `“${eq.name}” đã hết hạn sử dụng (${eq.expiry}), không cho mượn.` });
-      if (items.some((row) => row.equipmentId === eq.id)) return res.status(400).json({ error: "Gộp thiết bị trùng mã vào một dòng trước khi gửi." });
-      const av = availabilityOf(eq, from, to, active, slots);
-      if (av.available < qty) {
-        const who = av.conflicts.slice(0, 3).map((c) => `${c.teacherName} (lớp ${c.className}, ${c.quantity})`).join(", ");
-        return res.status(409).json({ error: `Trùng lịch: “${eq.name}” chỉ còn ${av.available}/${av.stock} lúc ${av.at} (bạn cần ${qty})${who ? `. Đã đăng ký trước: ${who}` : ""}.` });
+      if (!eq || !qty || qty < 1 || qty > 100) return { status: 400, error: "Danh sách thiết bị không hợp lệ" };
+      if (isExpired(eq, to)) return { status: 409, error: `“${eq.name}” đã hết hạn sử dụng (${eq.expiry}), không cho mượn.` };
+      if (items.some((row) => row.equipmentId === eq.id)) return { status: 400, error: "Gộp thiết bị trùng mã vào một dòng trước khi gửi." };
+      // Bản sao đã kiểm tra đúng từng tiết, kể cả ngày đầu và cuối của phiếu nhiều ngày.
+      if (!checkedBySlot) {
+        const av = availabilityOf(eq, from, to, active, slots);
+        if (av.available < qty) {
+          const who = av.conflicts.slice(0, 3).map((c) => `${c.teacherName} (lớp ${c.className}, ${c.quantity})`).join(", ");
+          return { status: 409, error: `Trùng lịch: “${eq.name}” chỉ còn ${av.available}/${av.stock} lúc ${av.at} (bạn cần ${qty})${who ? `. Đã đăng ký trước: ${who}` : ""}.` };
+        }
       }
       items.push({ equipmentId: eq.id, quantity: qty, ...(it.assetIds !== undefined && { assetIds: it.assetIds }) });
     }
     const conflict = await checkAssets(items);
-    if (conflict) return res.status(conflict.status || 400).json({ error: conflict.error });
+    if (conflict) return { status: conflict.status || 400, error: conflict.error };
   }
 
   // Phòng bộ môn (nếu chọn): không cho hai phiếu dùng cùng phòng ở cùng tiết
   let room = null;
   if (b.roomId) {
     room = await db.collection("rooms").get(String(b.roomId));
-    if (!room) return res.status(400).json({ error: "Phòng không tồn tại" });
-    const active = await db.records.findActive();
-    const cells = requestCells(from, to, slots);
+    if (!room) return { status: 400, error: "Phòng không tồn tại" };
+    const cells = checkedBySlot ? [] : requestCells(from, to, slots);
     const clash = active.find((r) => r.roomId === room.id && cells.some(([d, sl]) => recordCovers(r, d, sl)));
-    if (clash) return res.status(409).json({ error: `Trùng lịch phòng: ${room.name} đã được ${clash.teacherName} (lớp ${clash.className}) đăng ký ${clash.borrowDate} ${clash.period}.` });
+    if (clash) return { status: 409, error: `Trùng lịch phòng: ${room.name} đã được ${clash.teacherName} (lớp ${clash.className}) đăng ký ${clash.borrowDate} ${clash.period}.` };
   }
 
   // R11: thiết bị giá trị cao mượn nhiều ngày cần duyệt đặc biệt
@@ -296,19 +294,19 @@ app.post("/api/records", requireAuth, wrap((req, res) => serial(async () => {
   const multiDay = from.getTime() !== to.getTime();
   const highItems = multiDay ? (items || []).map((it) => getEquipment(it.equipmentId)).filter((e) => e && (e.highValue || (e.unitPrice || 0) >= HIGH_VALUE)) : [];
 
-  // Số phiếu: PM<năm học>-<số thứ tự trong năm học>
-  const year = schoolYearOf();
-  const seq = (await db.records.findAll()).filter((r) => r.code?.startsWith(`PM${year.slice(2, 4)}${year.slice(7, 9)}-`)).length + 1;
+  const reasons = [];
+  if (highItems.length) reasons.push("Mượn nhiều ngày thiết bị giá trị cao: " + highItems.map(e => e.name).join(", "));
+  if (urgent && urgentReason) reasons.push("Đặt gấp dưới 24 giờ");
 
   // id luôn do server tạo, không nhận từ trình duyệt
   const newRecord = {
     id: newId(),
-    code: `PM${year.slice(2, 4)}${year.slice(7, 9)}-${String(seq).padStart(4, "0")}`,
     group: subject.group || "",
     lessonName,
     usageType,
     periods: slots,
-    ...(highItems.length && { needsSpecialApproval: true, specialReason: `Mượn nhiều ngày thiết bị giá trị cao: ${highItems.map((e) => e.name).join(", ")}` }),
+    ...(reasons.length && { needsSpecialApproval: true, specialReason: reasons.join(". ") }),
+    ...(urgentReason && { urgentReason }),
     ...(room && { roomId: room.id, roomName: room.name }),
     subjectId: subject.id,
     subjectName: subject.name,
@@ -329,16 +327,78 @@ app.post("/api/records", requireAuth, wrap((req, res) => serial(async () => {
     createdByAdmin: !!user.isAdmin, // admin đăng ký hộ: điểm thi đua tính theo tên giáo viên
     createdAt: new Date().toISOString(),
   };
+  return { value: newRecord };
+}
 
-  await db.records.create(newRecord);
+async function nextBookingCode() {
+  const year = schoolYearOf();
+  const prefix = "PM" + year.slice(2, 4) + year.slice(7, 9) + "-";
+  let seq = 0;
+  for (const r of await db.records.findAll()) {
+    if (r.code?.startsWith(prefix)) seq = Math.max(seq, Number(r.code.slice(prefix.length)) || 0);
+  }
+  return () => prefix + String(++seq).padStart(4, "0");
+}
+
+async function saveBooking(record, nextCode) {
+  record.code = nextCode();
+  await db.records.create(record);
   await notifications.createNotification({
-    type: "borrow",
-    title: "Yêu cầu mượn mới",
-    message: `${teacherName} yêu cầu mượn "${equipmentText}" (${subject.name}) - Chờ duyệt`,
-    recordId: newRecord.id, userId: user.id, userName: user.name,
+    type: "borrow", title: "Yêu cầu mượn mới",
+    message: record.teacherName + ' yêu cầu mượn "' + record.equipment + '" (' + record.subjectName + ') - Chờ duyệt',
+    recordId: record.id, userId: record.userId, userName: record.userName,
   });
-  sendBorrowNotification(newRecord); // không chờ gửi mail xong mới trả lời
-  res.status(201).json(newRecord);
+  sendBorrowNotification(record);
+}
+
+app.post("/api/records", requireAuth, wrap((req, res) => serial(async () => {
+  const user = req.session.user;
+  const result = await borrowRestriction(user) || await prepareBooking(user, req.body || {}, await db.records.findActive());
+  if (result.error) return res.status(result.status).json({ error: result.error });
+  await saveBooking(result.value, await nextBookingCode());
+  res.status(201).json(result.value);
+})));
+
+app.post("/api/records/clone-week", requireAuth, wrap((req, res) => serial(async () => {
+  const user = req.session.user;
+  const { fromWeekStart, toWeekStart, dryRun = true, skipIds = [] } = req.body || {};
+  const start = parseDate(fromWeekStart), target = parseDate(toWeekStart);
+  const week = 7 * 864e5;
+  if (!start || !target || formatDate(start) !== fromWeekStart || formatDate(target) !== toWeekStart ||
+      start >= target || (target - start) % week !== 0)
+    return res.status(400).json({ error: "Nhập ngày DD/MM/YYYY. Tuần đích phải sau tuần nguồn và bắt đầu cùng thứ." });
+  if (typeof dryRun !== "boolean" || !Array.isArray(skipIds) || skipIds.some(id => typeof id !== "string"))
+    return res.status(400).json({ error: "dryRun hoặc skipIds không hợp lệ." });
+  const blocked = await borrowRestriction(user);
+  if (blocked) return res.status(blocked.status).json({ error: blocked.error });
+
+  const skipped = new Set(skipIds);
+  const mine = await db.records.findByUser(user.id);
+  const sources = mine.filter(r => {
+    const day = parseDate(r.borrowDate);
+    return day && day >= start && day - start < week && r.status !== "Từ chối" && !skipped.has(r.id);
+  }).sort((a, b) => String(a.createdAt || "").localeCompare(String(b.createdAt || "")) || a.id.localeCompare(b.id));
+  const active = await db.records.findActive();
+  const ready = [], conflicts = [];
+  const nextCode = dryRun ? null : await nextBookingCode();
+  for (const source of sources) {
+    const draft = shiftBooking(source, target - start);
+    const sourceId = source.id, date = draft.borrowDate;
+    const issues = weekConflicts(draft, active);
+    if (mine.some(r => r.sourceId === sourceId && r.borrowDate === date && r.status !== "Từ chối"))
+      issues.unshift({ date, reason: "Đã sao chép phiếu này sang tuần đích." });
+    const result = issues.length ? null : await prepareBooking(user, draft, active, true);
+    if (result?.error) issues.push({ date, reason: result.error });
+    if (issues.length) {
+      conflicts.push({ sourceId, date, reason: issues[0].reason, conflicts: issues });
+      continue;
+    }
+    const record = { ...result.value, sourceId };
+    if (!dryRun) await saveBooking(record, nextCode);
+    active.push(record); // Bản nháp trước cũng giữ chỗ trong cùng lần xem trước.
+    ready.push(dryRun ? { ...draft, sourceId } : record);
+  }
+  res.json({ ready, conflicts });
 })));
 
 app.patch("/api/records/:id/status", requireAdmin, wrap((req, res) => serial(async () => {
@@ -368,7 +428,7 @@ app.patch("/api/records/:id/status", requireAdmin, wrap((req, res) => serial(asy
       if (!note) return res.status(409).json({ error: existing.specialReason + ". Cần ghi xác nhận đã được Ban giám hiệu đồng ý.", needsSpecialApproval: true });
       changes.specialApproval = { note, by: req.session.user.name, at: changes.updatedAt };
     }
-    changes.approvedAt = changes.updatedAt; changes.approvedBy = req.session.user.name;
+    changes.approvedAt = changes.updatedAt; changes.approvedBy = me.name; changes.approvedById = me.id;
   }
   if (status === "Trả" && existing.status !== "Trả") {
     changes.returnedAt = changes.updatedAt;

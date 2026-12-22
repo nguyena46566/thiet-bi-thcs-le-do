@@ -17,6 +17,8 @@ export interface User {
   consentVersion?: string;
   roles?: string[];
   group?: string;
+  position?: string;
+  subjects?: string[];
   authType?: string;
   test?: boolean;
 }
@@ -60,6 +62,10 @@ export interface BorrowRecord {
   roomName?: string;
   needsSpecialApproval?: boolean;
   specialReason?: string;
+  urgentReason?: string;
+  approvedBy?: string;
+  approvedById?: string;
+  approvedAt?: string;
   specialApproval?: { note: string; by: string; at: string };
   /** Biên bản trả: hỏng / mất / trễ hạn */
   returnReport?: {
@@ -136,7 +142,39 @@ export async function fetchMyRecords(): Promise<BorrowRecord[]> {
 export type NewRecordInput = Pick<
   BorrowRecord,
   "subjectId" | "teacherName" | "className" | "equipment" | "borrowDate" | "returnDate" | "notes"
-> & { subjectName?: string; period?: string; periods?: string[]; periodPPCT?: string; items?: BorrowItem[]; lessonName?: string; usageType?: string; roomId?: string };
+> & { subjectName?: string; period?: string; periods?: string[]; periodPPCT?: string; items?: BorrowItem[]; lessonName?: string; usageType?: string; roomId?: string; urgentReason?: string };
+
+export interface CloneWeekDraft {
+  id?: string;
+  code?: string;
+  sourceId: string;
+  borrowDate: string;
+  returnDate: string;
+  periods?: string[];
+  teacherName: string;
+  className: string;
+  subjectId: string;
+  equipment: string;
+  items?: BorrowItem[];
+  roomName?: string;
+  lessonName?: string;
+  status?: RecordStatus;
+}
+
+export interface CloneWeekConflict {
+  sourceId: string;
+  date: string;
+  reason: string;
+  conflicts?: { date?: string; slot?: string; reason?: string; equipmentId?: string; quantity?: number; available?: number }[];
+}
+
+export interface CloneWeekResult {
+  ready: CloneWeekDraft[];
+  conflicts: CloneWeekConflict[];
+}
+
+export const cloneWeekRecords = (b: { fromWeekStart: string; toWeekStart: string; dryRun?: boolean; skipIds?: string[] }) =>
+  call<CloneWeekResult>("POST", "/api/records/clone-week", b);
 
 export async function createRecord(data: NewRecordInput): Promise<BorrowRecord> {
   const res = await fetch(`${API_BASE}/api/records`, {
@@ -527,18 +565,18 @@ export const saveDecision = (b: Partial<Decision>) => (b.id ? call<Decision>("PA
 export const deleteDecision = (id: string) => call<boolean>("DELETE", `/api/decisions/${encodeURIComponent(id)}`);
 
 // ============ ĐĂNG NHẬP, NGƯỜI DÙNG, TRANG THEO VAI TRÒ ============
-export interface AuthOptions { google: boolean; testAccounts: { username: string; label: string }[]; demoAccounts?: { username: string; label: string }[]; testPassword: string | null; roles: Record<string, string>; groups: string[] }
+export interface AuthOptions { google: boolean; testAccounts: { username: string; label: string }[]; demoAccounts?: { username: string; label: string }[]; testPassword: string | null; roles: Record<string, string>; groups: string[]; positions?: string[]; subjects?: { id: string; name: string }[] }
 export const fetchAuthOptions = () => call<AuthOptions>("GET", "/api/auth/options");
 export const loginPassword = (username: string, password: string) => call<{ user: User; landing: string }>("POST", "/api/auth/login", { username, password });
 export const registerAccount = (b: { name: string; email: string; username: string; password: string; requestedRoles: string[]; group: string }) => call<{ ok: boolean }>("POST", "/api/auth/register", b);
 export const changeMyPassword = (current: string, password: string) => call<{ ok: boolean }>("POST", "/api/auth/password", { current, password });
-export interface AppUser { id: string; username?: string; email: string; name: string; avatar?: string | null; roles: string[]; requestedRoles?: string[]; requestedGroup?: string; group?: string; status: "pending" | "active" | "locked"; authType: string; test?: boolean; createdAt: string; approvedBy?: string; lastLoginAt?: string }
+export interface AppUser { id: string; username?: string; email: string; name: string; avatar?: string | null; roles: string[]; requestedRoles?: string[]; requestedGroup?: string; group?: string; position?: string; subjects?: string[]; status: "pending" | "active" | "locked"; authType: string; test?: boolean; createdAt: string; approvedBy?: string; lastLoginAt?: string }
 export interface RoleLog { id: string; action: string; targetName: string; by: string; detail: string; createdAt: string }
-export const fetchUsers = () => call<{ users: AppUser[]; roles: Record<string, string>; groups: string[]; logs: RoleLog[]; testAccounts: boolean }>("GET", "/api/users");
-export const approveUser = (id: string, roles: string[], group: string) => call<AppUser>("POST", `/api/users/${encodeURIComponent(id)}/approve`, { roles, group });
+export const fetchUsers = () => call<{ users: AppUser[]; roles: Record<string, string>; groups: string[]; positions?: string[]; subjects?: { id: string; name: string }[]; assignmentOnly?: boolean; logs: RoleLog[]; testAccounts: boolean }>("GET", "/api/users");
+export const approveUser = (id: string, roles: string[], group: string, extra?: { position?: string; subjects?: string[] }) => call<AppUser>("POST", `/api/users/${encodeURIComponent(id)}/approve`, { roles, group, ...extra });
 export const rejectUser = (id: string) => call<{ ok: boolean }>("POST", `/api/users/${encodeURIComponent(id)}/reject`, {});
 export const updateUser = (id: string, b: Partial<AppUser>) => call<AppUser>("PATCH", `/api/users/${encodeURIComponent(id)}`, b);
-export const createUser = (b: { name: string; username: string; email: string; password: string; roles: string[]; group: string; test?: boolean }) => call<AppUser>("POST", "/api/users", b);
+export const createUser = (b: { name: string; username: string; email: string; password: string; roles: string[]; group: string; position?: string; subjects?: string[]; test?: boolean }) => call<AppUser>("POST", "/api/users", b);
 export const resetUserPassword = (id: string, password: string) => call<{ ok: boolean }>("POST", `/api/users/${encodeURIComponent(id)}/password`, { password });
 export const fetchPrincipalOverview = () => call<{ losses: LossReport[]; proposals: Proposal[]; plans: Plan[]; special: BorrowRecord[]; disposals: Disposal[]; directEdits: { id: string; name: string; by: string; createdAt: string; diff: Record<string, number>; note: string }[]; stats: { monthRecords: number; borrowing: number; overdue: number; pending: number } }>("GET", "/api/principal/overview");
 export const fetchHeadOverview = (group = "") => call<{ group: string; subjects: { id: string; name: string; group: string }[]; records: BorrowRecord[]; proposals: Proposal[] }>("GET", `/api/head/overview?group=${encodeURIComponent(group)}`);
@@ -570,12 +608,12 @@ export const deleteShelf = (id: string) => call<boolean>("DELETE", `/api/library
 // ============ DỮ LIỆU CÁ NHÂN, HỒ SƠ, KHÁCH VÃNG LAI ============
 export interface PrivacyMeta { version: string; guestRetentionDays: number; requestTypes: string[]; guestKinds: string[]; guestPurposes: string[] }
 export interface DataRequest { id: string; userId: string; userName: string; email: string; type: string; content: string; status: string; response?: string; handledBy?: string; handledAt?: string; createdAt: string }
-export interface MyProfile { user: { id: string; name: string; email: string; username: string; phone: string; position: string; roles: string[]; roleNames: string[]; group: string; authType: string; createdAt: string | null; lastLoginAt: string | null; approvedBy: string }; consent: { version: string; at: string } | null; privacyVersion: string; stats: { records: number; borrowing: number; pending: number; proposals: number }; requests: DataRequest[] }
+export interface MyProfile { user: { id: string; name: string; email: string; username: string; phone: string; position: string; subjects?: string[]; roles: string[]; roleNames: string[]; group: string; authType: string; createdAt: string | null; lastLoginAt: string | null; approvedBy: string }; consent: { version: string; at: string } | null; privacyVersion: string; stats: { records: number; borrowing: number; pending: number; proposals: number }; requests: DataRequest[] }
 export interface Guest { id: string; code: string; name: string; kind: string; org: string; phone: string; purpose: string; place: string; note: string; checkInAt: string; checkOutAt: string | null; createdBy: string; anonymized?: boolean }
 export const fetchPrivacyMeta = () => call<PrivacyMeta>("GET", "/api/privacy/meta");
 export const giveConsent = (version: string) => call<{ ok: boolean }>("POST", "/api/privacy/consent", { version });
 export const fetchMyProfile = () => call<MyProfile>("GET", "/api/me/profile");
-export const updateMyProfile = (b: { name?: string; phone?: string; position?: string }) => call<{ ok: boolean }>("PATCH", "/api/me/profile", b);
+export const updateMyProfile = (b: { name?: string; phone?: string }) => call<{ ok: boolean }>("PATCH", "/api/me/profile", b);
 export const sendDataRequest = (type: string, content: string) => call<DataRequest>("POST", "/api/me/requests", { type, content });
 export const fetchDataRequests = () => call<DataRequest[]>("GET", "/api/data-requests");
 export const handleDataRequest = (id: string, status: string, response: string) => call<DataRequest>("PATCH", `/api/data-requests/${encodeURIComponent(id)}`, { status, response });

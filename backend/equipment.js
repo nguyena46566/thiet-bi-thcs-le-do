@@ -212,10 +212,10 @@ export function bookedQuantity(eq, from, to, records, slots = null, exceptId = n
 }
 
 /** Hóa chất đã quá hạn sử dụng (R10) */
-export function isExpired(eq) {
+export function isExpired(eq, onDate = todayVN()) {
   if (eq.kind !== "Hóa chất" || !eq.expiry) return false;
   const d = parseDate(eq.expiry);
-  return !!d && d < todayVN();
+  return !!d && d < onDate;
 }
 
 function usableStock(eq) {
@@ -258,6 +258,48 @@ export function availabilityOf(eq, from, to, records, slots = null, exceptId = n
   const b = bookedQuantity(eq, from, to, records, slots, exceptId);
   return { stock, booked: b.booked, available: Math.max(0, stock - b.booked), conflicts: b.conflicts,
     at: b.day ? `${formatDate(b.day)} ${slotLabel([b.slot])}` : "" };
+}
+
+// Giữ nguyên thời lượng và tiết, không mang theo tem đã giao hay thông tin duyệt.
+export function shiftBooking(source, offset) {
+  const shift = value => {
+    const day = parseDate(value);
+    return day ? formatDate(new Date(day.getTime() + offset)) : "";
+  };
+  const { teacherName, className, equipment, subjectId, lessonName, usageType, notes, periodPPCT, roomId } = source;
+  const items = source.items?.map(({ equipmentId, quantity }) => ({ equipmentId, quantity }));
+  return { teacherName, className, equipment, subjectId, lessonName, usageType, notes, periodPPCT, roomId,
+    items, periods: recordSlots(source), borrowDate: shift(source.borrowDate), returnDate: shift(source.returnDate) };
+}
+
+export function weekConflicts(draft, active) {
+  const from = parseDate(draft.borrowDate), to = parseDate(draft.returnDate);
+  const issues = [];
+  if (!from || !to || to < from || !draft.periods.length || to - from >= 400 * 864e5)
+    return [{ date: draft.borrowDate, reason: "Cần kiểm tra lại ngày hoặc tiết của phiếu gốc." }];
+  // Phiếu cũ có thể chỉ có tên thiết bị.
+  const items = draft.items?.length ? draft.items : listEquipment()
+    .map(eq => ({ equipmentId: eq.id, quantity: qtyInRecord(eq, draft, normalize(eq.name)) }))
+    .filter(it => it.quantity > 0);
+  for (const [day, slot] of requestCells(from, to, draft.periods)) {
+    if (!recordCovers(draft, day, slot)) continue;
+    const date = formatDate(day);
+    if (hoursUntilBorrow(date, [slot]) < MIN_NOTICE_HOURS)
+      issues.push({ date, slot, reason: "Chưa đủ 24 giờ báo trước. Vui lòng đặt riêng nếu cần gấp." });
+    if (draft.roomId && active.some(r => r.roomId === draft.roomId && recordCovers(r, day, slot)))
+      issues.push({ date, slot, reason: "Phòng đã được đặt." });
+    for (const { equipmentId, quantity } of items) {
+      const eq = getEquipment(equipmentId);
+      const row = { date, slot, equipmentId, quantity };
+      if (!eq || isExpired(eq, day)) {
+        issues.push({ ...row, reason: eq ? eq.name + " hết hạn sử dụng." : "Thiết bị không còn trong kho." });
+        continue;
+      }
+      const { available } = availabilityOf(eq, day, day, active, [slot]);
+      if (available < quantity) issues.push({ ...row, available, reason: eq.name + ": chỉ còn " + available + "/" + quantity });
+    }
+  }
+  return issues;
 }
 
 export async function checkAvailability({ equipmentIds = [], borrowDate, returnDate }) {

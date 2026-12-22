@@ -356,11 +356,11 @@ export function HeadPage({ WeekGrid }: { WeekGrid: (p: { records: BorrowRecord[]
 export function UsersTab() {
   const { user: me } = useAuth()
   const [uDlg, setUDlg] = useState<ConfirmDialogState | null>(null)
-  const [d, setD] = useState<{ users: AppUser[]; roles: Record<string, string>; groups: string[]; logs: RoleLog[]; testAccounts: boolean } | null>(null)
+  const [d, setD] = useState<{ users: AppUser[]; roles: Record<string, string>; groups: string[]; positions?: string[]; subjects?: { id: string; name: string }[]; assignmentOnly?: boolean; logs: RoleLog[]; testAccounts: boolean } | null>(null)
   const [q, setQ] = useState("")
   const [limit, setLimit] = useState(20)
-  const [draft, setDraft] = useState<Record<string, { roles: string[]; group: string }>>({})
-  const [nu, setNu] = useState<{ name: string; username: string; email: string; password: string; roles: string[]; group: string; test: boolean } | null>(null)
+  const [draft, setDraft] = useState<Record<string, { roles: string[]; group: string; position: string; subjects: string[] }>>({})
+  const [nu, setNu] = useState<{ name: string; username: string; email: string; password: string; roles: string[]; group: string; position: string; subjects: string[]; test: boolean } | null>(null)
   const [error, setError] = useState(""), [ok, setOk] = useState("")
   const [nuErr, setNuErr] = useState(""), [nuTried, setNuTried] = useState(false), [nuUserEdited, setNuUserEdited] = useState(false)
   const [created, setCreated] = useState<{ name: string; username: string; password: string } | null>(null)
@@ -368,39 +368,60 @@ export function UsersTab() {
   useEffect(() => { load() }, [load])
   const act = async (fn: () => Promise<unknown>, msg = "") => { setError(""); setOk(""); try { await fn(); setOk(msg); load() } catch (e) { setError(e instanceof Error ? e.message : "Lỗi") } }
   if (!d) return <p className="text-sm text-gray-500">{error || "Đang tải…"}</p>
-  const pending = d.users.filter((u) => u.status === "pending")
-  const others = d.users.filter((u) => u.status !== "pending" && (!q || fold(`${u.name} ${u.email} ${u.username || ""}`).includes(fold(q))))
+  const assignOnly = !!d.assignmentOnly
+  const positions = d.positions || []
+  const subjectOpts = d.subjects || []
+  const pending = assignOnly ? [] : d.users.filter((u) => u.status === "pending")
+  const others = d.users.filter((u) => u.status !== "pending" && (!q || fold(`${u.name} ${u.email || ""} ${u.username || ""} ${u.position || ""}`).includes(fold(q))))
   const roleBoxes = (val: string[], set: (r: string[]) => void, idp: string) => (
     <div className="flex flex-wrap gap-1.5">{Object.entries(d.roles).map(([k, l]) => (
       <label key={k} className={`flex items-center gap-1 text-xs px-2 py-1 rounded-lg border ${val.includes(k) ? "border-[#14264b] bg-[#14264b]/5" : "border-[#e5e2da]"}`}><input type="checkbox" aria-label={`${l} ${idp}`} checked={val.includes(k)} onChange={(e) => set(e.target.checked ? [...val, k] : val.filter((x) => x !== k))} />{l}</label>
     ))}</div>
   )
   const groupSel = (val: string, set: (g: string) => void) => <select aria-label="Tổ chuyên môn" className="border border-[#e5e2da] rounded-lg px-3.5 py-2.5 text-xs" value={val} onChange={(e) => set(e.target.value)}><option value="">— Tổ —</option>{d.groups.map((g) => <option key={g}>{g}</option>)}</select>
+  const posSel = (val: string, set: (p: string) => void, idp: string, allowEmpty = false) => (
+    <select aria-label={`Chức vụ ${idp}`} className="border border-[#e5e2da] rounded-lg px-3 py-2 text-xs bg-white" value={positions.includes(val) ? val : ""} onChange={(e) => { if (allowEmpty || e.target.value) set(e.target.value) }}>
+      <option value="" disabled={!allowEmpty}>— Chọn chức vụ —</option>
+      {positions.map((p) => <option key={p} value={p}>{p}</option>)}
+    </select>
+  )
+  const subjectBoxes = (val: string[], set: (s: string[]) => void, idp: string) => (
+    <div className="flex flex-wrap gap-1">{subjectOpts.map((s) => {
+      const checked = val.includes(s.id)
+      return (
+        <label key={s.id} className={`inline-flex items-center gap-1 text-xs px-2 py-1 rounded border cursor-pointer ${checked ? "border-[#14264b] bg-[#14264b] text-white" : "border-[#e5e2da] bg-white text-gray-700"}`}>
+          <input type="checkbox" className="sr-only" aria-label={`Môn ${s.name} ${idp}`} checked={checked} onChange={(e) => set(e.target.checked ? [...val, s.id] : val.filter((x) => x !== s.id))} />
+          {s.name}
+        </label>
+      )
+    })}</div>
+  )
   return (
     <div className="space-y-5">
       <Err msg={error} /><Ok msg={ok} />
-      {d.testAccounts && <div className="bg-amber-50 border border-amber-200 rounded-md px-4 py-3 text-sm text-amber-900">Đang bật <strong>tài khoản thử nghiệm</strong> (biến TEST_ACCOUNTS=1). Xóa biến này trên Render khi đưa vào sử dụng thật: các tài khoản thử nghiệm sẽ không đăng nhập được nữa.</div>}
-      <section className={`${card} overflow-hidden`}>
+      {d.testAccounts && !assignOnly && <div className="bg-amber-50 border border-amber-200 rounded-md px-4 py-3 text-sm text-amber-900">Đang bật <strong>tài khoản thử nghiệm</strong> (biến TEST_ACCOUNTS=1). Xóa biến này trên Render khi đưa vào sử dụng thật: các tài khoản thử nghiệm sẽ không đăng nhập được nữa.</div>}
+      {!assignOnly && <section className={`${card} overflow-hidden`}>
         <div className="px-5 py-3.5 border-b border-gray-100"><h2 className="font-semibold text-gray-900">Yêu cầu chờ duyệt ({pending.length})</h2></div>
         {pending.length === 0 ? <p className="px-5 py-6 text-sm text-gray-500">Không có yêu cầu</p> : (
           <ul className="divide-y divide-gray-50">{pending.map((u) => {
-            const dr = draft[u.id] || { roles: u.requestedRoles?.length ? u.requestedRoles : ["teacher"], group: u.requestedGroup || "" }
+            const dr = draft[u.id] || { roles: u.requestedRoles?.length ? u.requestedRoles : ["teacher"], group: u.requestedGroup || "", position: "", subjects: [] }
             return (
               <li key={u.id} className="px-5 py-3.5 space-y-2">
                 <div className="flex flex-wrap justify-between gap-2"><div><div className="font-medium text-gray-900">{u.name}</div><div className="text-xs text-gray-500">{u.authType === "google" ? `Google · ${u.email}` : `Tên đăng nhập: ${u.username}${u.email ? ` · ${u.email}` : ""}`} · {vnTime(u.createdAt)}</div></div>
                   <div className="flex gap-2"><button onClick={() => setUDlg({ title: "Từ chối yêu cầu tài khoản", message: `Từ chối yêu cầu của ${u.name}?`, danger: true, confirmText: "Từ chối", onConfirm: () => act(() => rejectUser(u.id), "Đã từ chối") })} className={btnGhost}>Từ chối</button>
-                    <button onClick={() => act(() => approveUser(u.id, dr.roles, dr.group), `Đã duyệt ${u.name}`)} className={btnPrimary}>Duyệt</button></div></div>
-                <div className="flex flex-wrap items-center gap-2">{roleBoxes(dr.roles, (roles) => setDraft({ ...draft, [u.id]: { ...dr, roles } }), u.name)}{dr.roles.includes("head") && groupSel(dr.group, (group) => setDraft({ ...draft, [u.id]: { ...dr, group } }))}</div>
+                    <button onClick={() => act(() => approveUser(u.id, dr.roles, dr.group, { ...(dr.position ? { position: dr.position } : {}), ...(dr.subjects.length ? { subjects: dr.subjects } : {}) }), `Đã duyệt ${u.name}`)} className={btnPrimary}>Duyệt</button></div></div>
+                <div className="flex flex-wrap items-center gap-2">{roleBoxes(dr.roles, (roles) => setDraft({ ...draft, [u.id]: { ...dr, roles } }), u.name)}{dr.roles.includes("head") && groupSel(dr.group, (group) => setDraft({ ...draft, [u.id]: { ...dr, group } }))}{positions.length > 0 && posSel(dr.position, (position) => setDraft({ ...draft, [u.id]: { ...dr, position } }), u.name, true)}</div>
+                {subjectOpts.length > 0 && <div className="pt-1"><span className="block text-xs text-gray-500 mb-1">Môn phụ trách (tùy chọn):</span>{subjectBoxes(dr.subjects, (subjects) => setDraft({ ...draft, [u.id]: { ...dr, subjects } }), u.name)}</div>}
               </li>
             )
           })}</ul>
         )}
-      </section>
+      </section>}
       <section className={`${card} overflow-hidden`}>
         <div className="px-5 py-3.5 border-b border-gray-100 flex flex-wrap gap-2 items-center justify-between">
-          <h2 className="font-semibold text-gray-900">Người dùng ({others.length})</h2>
+          <h2 className="font-semibold text-gray-900">{assignOnly ? `Phân công chức vụ & môn phụ trách (${others.length})` : `Người dùng (${others.length})`}</h2>
           <div className="flex gap-2"><input type="search" name="user-search" autoComplete="off" data-lpignore="true" data-1p-ignore aria-label="Tìm người dùng" className="border border-[#e5e2da] rounded-lg px-3 py-1.5 text-sm" placeholder="Tìm tên, email…" value={q} onChange={(e) => { setQ(e.target.value); setLimit(20) }} />
-            <button onClick={() => { setNu({ name: "", username: "", email: "", password: randomPassword(), roles: ["teacher"], group: "", test: false }); setNuUserEdited(false); setNuTried(false); setNuErr(""); setCreated(null) }} className={btnPrimary}>+ Tạo tài khoản</button></div>
+            {!assignOnly && <button onClick={() => { setNu({ name: "", username: "", email: "", password: randomPassword(), roles: ["teacher"], group: "", position: "", subjects: [], test: false }); setNuUserEdited(false); setNuTried(false); setNuErr(""); setCreated(null) }} className={btnPrimary}>+ Tạo tài khoản</button>}</div>
         </div>
         {nu && (() => {
           const errs = newUserErrors(nu, d.users)
@@ -409,7 +430,11 @@ export function UsersTab() {
           const submit = async () => {
             setNuTried(true); setNuErr("")
             if (firstErr) return
-            try { await createUser(nu); setCreated({ name: nu.name, username: nu.username, password: nu.password }); setNu(null); setNuTried(false); setOk(""); load() }
+            try {
+              const { position, subjects, ...base } = nu
+              await createUser({ ...base, ...(position ? { position } : {}), ...(subjects.length ? { subjects } : {}) })
+              setCreated({ name: nu.name, username: nu.username, password: nu.password }); setNu(null); setNuTried(false); setOk(""); load()
+            }
             catch (e) { setNuErr(e instanceof Error ? e.message : "Lỗi") }
           }
           return (
@@ -426,8 +451,9 @@ export function UsersTab() {
                 <input id="nu-mail" className={field} placeholder="Không bắt buộc" value={nu.email} onChange={(e) => setNu({ ...nu, email: e.target.value.trim() })} />{hint("email", "Để nhận email nhắc hạn trả")}</div>
             </div>
             <div><div className={label}>Vai trò *</div>
-              <div className="flex flex-wrap items-center gap-2">{roleBoxes(nu.roles, (roles) => setNu({ ...nu, roles }), "tài khoản mới")}{nu.roles.includes("head") && groupSel(nu.group, (group) => setNu({ ...nu, group }))}
+              <div className="flex flex-wrap items-center gap-2">{roleBoxes(nu.roles, (roles) => setNu({ ...nu, roles }), "tài khoản mới")}{nu.roles.includes("head") && groupSel(nu.group, (group) => setNu({ ...nu, group }))}{positions.length > 0 && posSel(nu.position, (position) => setNu({ ...nu, position }), "tài khoản mới", true)}
                 <label className="text-xs flex items-center gap-1"><input type="checkbox" checked={nu.test} onChange={(e) => setNu({ ...nu, test: e.target.checked })} />Tài khoản thử nghiệm</label></div>
+              {subjectOpts.length > 0 && <div className="mt-2"><span className="block text-xs text-gray-500 mb-1">Môn phụ trách (tùy chọn):</span>{subjectBoxes(nu.subjects, (subjects) => setNu({ ...nu, subjects }), "tài khoản mới")}</div>}
               {(errs.roles || errs.group) && nuTried && <p className="text-xs mt-1 text-red-600">{errs.roles || errs.group}</p>}</div>
             {(nuErr || (nuTried && firstErr)) && <div role="alert" className="bg-red-50 border border-red-200 text-red-700 rounded-md px-4 py-2.5 text-sm">{nuErr || `Chưa tạo được: ${firstErr}`}</div>}
             <div className="flex gap-2 justify-end"><button onClick={() => { setNu(null); setNuErr(""); setNuTried(false) }} className={btnGhost}>Hủy</button><button onClick={submit} className={btnPrimary}>Tạo tài khoản</button></div>
@@ -451,32 +477,45 @@ export function UsersTab() {
                     <div className="text-xs text-gray-500 truncate">{u.email || u.username}</div>
                   </div>
                 </div>
-                <span className={`px-2 py-0.5 rounded-full text-xs font-bold shrink-0 ${u.status === "active" ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700"}`}>{u.status === "active" ? "Hoạt động" : "Đã khóa"}</span>
+                {!assignOnly && <span className={`px-2 py-0.5 rounded-full text-xs font-bold shrink-0 ${u.status === "active" ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700"}`}>{u.status === "active" ? "Hoạt động" : "Đã khóa"}</span>}
               </div>
-              <div>{roleBoxes(u.roles, (roles) => act(() => updateUser(u.id, { roles }), "Đã cập nhật vai trò"), `${u.name} di động`)}</div>
-              {u.roles.includes("head") && <div>{groupSel(u.group || "", (group) => act(() => updateUser(u.id, { group }), "Đã cập nhật tổ"))}</div>}
-              <div className="flex flex-wrap gap-2 pt-1">
+              {!assignOnly && <div>{roleBoxes(u.roles, (roles) => act(() => updateUser(u.id, { roles }), "Đã cập nhật vai trò"), `${u.name} di động`)}</div>}
+              {!assignOnly && u.roles.includes("head") && <div>{groupSel(u.group || "", (group) => act(() => updateUser(u.id, { group }), "Đã cập nhật tổ"))}</div>}
+              {positions.length > 0 && <div>{posSel(u.position || "", (position) => act(() => updateUser(u.id, { position }), "Đã cập nhật chức vụ"), `${u.name} di động`)}</div>}
+              {subjectOpts.length > 0 && <div><span className="block text-xs text-gray-500 mb-1">Môn phụ trách:</span>{subjectBoxes(u.subjects || [], (subjects) => act(() => updateUser(u.id, { subjects }), "Đã cập nhật môn phụ trách"), `${u.name} di động`)}</div>}
+              {!assignOnly && <div className="flex flex-wrap gap-2 pt-1">
                 {u.authType === "password" && <button onClick={() => setUDlg({ title: `Đặt lại mật khẩu cho ${u.name}`, inputLabel: "Mật khẩu mới (≥ 8 ký tự)", inputType: "password", minLength: 8, required: true, onConfirm: (p) => act(() => resetUserPassword(u.id, p), "Đã đặt lại mật khẩu") })} className="min-h-[40px] px-3 rounded-lg border border-[#e5e2da] text-xs font-semibold text-[#14264b]">Đặt lại mật khẩu</button>}
                 {u.avatar && <button onClick={() => act(async () => { const r = await fetch(`/api/users/${encodeURIComponent(u.id)}/avatar`, { method: "DELETE" }); if (!r.ok) throw new Error("Lỗi xóa ảnh") }, "Đã xóa ảnh đại diện")} className="min-h-[40px] px-3 rounded-lg border border-[#e5e2da] text-xs font-semibold text-gray-600">Xóa ảnh</button>}
                 <button onClick={() => act(() => updateUser(u.id, { status: u.status === "active" ? "locked" : "active" }), u.status === "active" ? "Đã khóa tài khoản" : "Đã mở khóa")} className="min-h-[40px] px-3 rounded-lg border border-[#e5e2da] text-xs font-semibold text-gray-700">{u.status === "active" ? "Khóa" : "Mở khóa"}</button>
-              </div>
+              </div>}
             </div>
           ))}
         </div>
         <div className="hidden sm:block overflow-x-auto"><table className="w-full text-sm">
-          <thead><tr className="bg-gray-50">{["Người dùng", "Đăng nhập", "Vai trò", "Tổ", "Trạng thái"].map((h) => <th key={h} className={th}>{h || <span className="sr-only">Thao tác</span>}</th>)}</tr></thead>
+          <thead><tr className="bg-gray-50">{(assignOnly ? ["Người dùng", "Chức vụ", "Môn phụ trách"] : ["Người dùng", "Đăng nhập", "Vai trò", "Chức vụ & môn phụ trách", "Trạng thái"]).map((h) => <th key={h} className={th}>{h || <span className="sr-only">Thao tác</span>}</th>)}</tr></thead>
           <tbody className="divide-y divide-gray-50">{others.slice(0, limit).map((u) => (
             <tr key={u.id} className={u.status === "locked" ? "bg-gray-50 [&_.font-medium]:text-gray-500" : ""}>
-              <td className="px-3 py-2.5 min-w-[180px]"><div className="flex items-center gap-2.5"><Avatar user={u} size={32} /><div><div className="font-medium text-gray-900">{u.name}{u.test && <span className="ml-1 text-xs font-bold text-amber-700">THỬ NGHIỆM</span>}{u.id === me?.id && <span className="ml-1 text-xs text-gray-500">(bạn)</span>}</div><div className="text-xs text-gray-500">{u.email}</div></div></div></td>
-              <td className="px-3 py-2.5 text-xs whitespace-nowrap">{u.authType === "google" ? "Google" : <>Mật khẩu · <span className="font-mono">{u.username}</span></>}<div className="text-gray-500">{u.lastLoginAt ? `lần cuối ${vnTime(u.lastLoginAt)}` : "chưa đăng nhập"}</div></td>
-              <td className="px-3 py-2.5 min-w-[330px]">{roleBoxes(u.roles, (roles) => act(() => updateUser(u.id, { roles }), "Đã cập nhật vai trò"), u.name)}</td>
-              <td className="px-3 py-2.5">{u.roles.includes("head") ? groupSel(u.group || "", (group) => act(() => updateUser(u.id, { group }), "Đã cập nhật tổ")) : <span className="text-xs text-gray-300">—</span>}</td>
-
-              <td className="px-3 py-2.5 whitespace-nowrap"><div className="flex flex-col items-start gap-1"><span className={`px-2 py-0.5 rounded-full text-xs font-bold ${u.status === "active" ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700"}`}>{u.status === "active" ? "Hoạt động" : "Đã khóa"}</span>
-                {u.authType === "password" && <button onClick={() => setUDlg({ title: `Đặt lại mật khẩu cho ${u.name}`, inputLabel: "Mật khẩu mới (≥ 8 ký tự)", inputType: "password", minLength: 8, required: true, onConfirm: (p) => act(() => resetUserPassword(u.id, p), "Đã đặt lại mật khẩu") })} className="text-xs font-semibold text-[#14264b] hover:underline">Đặt lại mật khẩu</button>}
-                {u.avatar && <button onClick={() => act(async () => { const r = await fetch(`/api/users/${encodeURIComponent(u.id)}/avatar`, { method: "DELETE" }); if (!r.ok) throw new Error("Lỗi xóa ảnh") }, "Đã xóa ảnh đại diện")} className="text-xs font-semibold text-gray-500 hover:text-red-600">Xóa ảnh</button>}
-                <button onClick={() => act(() => updateUser(u.id, { status: u.status === "active" ? "locked" : "active" }), u.status === "active" ? "Đã khóa tài khoản" : "Đã mở khóa")} className="text-xs font-semibold text-gray-500 hover:text-red-600">{u.status === "active" ? "Khóa" : "Mở khóa"}</button>
-              </div></td>
+              <td className="px-3 py-2.5 min-w-[170px]"><div className="flex items-center gap-2.5"><Avatar user={u} size={32} /><div><div className="font-medium text-gray-900">{u.name}{u.test && <span className="ml-1 text-xs font-bold text-amber-700">THỬ NGHIỆM</span>}{u.id === me?.id && <span className="ml-1 text-xs text-gray-500">(bạn)</span>}</div><div className="text-xs text-gray-500">{u.email || u.username}</div></div></div></td>
+              {assignOnly ? (
+                <>
+                  <td className="px-3 py-2.5 whitespace-nowrap">{posSel(u.position || "", (position) => act(() => updateUser(u.id, { position }), "Đã cập nhật chức vụ"), u.name)}</td>
+                  <td className="px-3 py-2.5 min-w-[280px]">{subjectBoxes(u.subjects || [], (subjects) => act(() => updateUser(u.id, { subjects }), "Đã cập nhật môn phụ trách"), u.name)}</td>
+                </>
+              ) : (
+                <>
+                  <td className="px-3 py-2.5 text-xs whitespace-nowrap">{u.authType === "google" ? "Google" : <>Mật khẩu · <span className="font-mono">{u.username}</span></>}<div className="text-gray-500">{u.lastLoginAt ? `lần cuối ${vnTime(u.lastLoginAt)}` : "chưa đăng nhập"}</div></td>
+                  <td className="px-3 py-2.5 min-w-[260px] space-y-1.5">{roleBoxes(u.roles, (roles) => act(() => updateUser(u.id, { roles }), "Đã cập nhật vai trò"), u.name)}{u.roles.includes("head") && <div>{groupSel(u.group || "", (group) => act(() => updateUser(u.id, { group }), "Đã cập nhật tổ"))}</div>}</td>
+                  <td className="px-3 py-2.5 min-w-[260px] space-y-1.5">
+                    {positions.length > 0 && <div>{posSel(u.position || "", (position) => act(() => updateUser(u.id, { position }), "Đã cập nhật chức vụ"), u.name)}</div>}
+                    {subjectOpts.length > 0 && subjectBoxes(u.subjects || [], (subjects) => act(() => updateUser(u.id, { subjects }), "Đã cập nhật môn phụ trách"), u.name)}
+                  </td>
+                  <td className="px-3 py-2.5 whitespace-nowrap"><div className="flex flex-col items-start gap-1"><span className={`px-2 py-0.5 rounded-full text-xs font-bold ${u.status === "active" ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700"}`}>{u.status === "active" ? "Hoạt động" : "Đã khóa"}</span>
+                    {u.authType === "password" && <button onClick={() => setUDlg({ title: `Đặt lại mật khẩu cho ${u.name}`, inputLabel: "Mật khẩu mới (≥ 8 ký tự)", inputType: "password", minLength: 8, required: true, onConfirm: (p) => act(() => resetUserPassword(u.id, p), "Đã đặt lại mật khẩu") })} className="text-xs font-semibold text-[#14264b] hover:underline">Đặt lại mật khẩu</button>}
+                    {u.avatar && <button onClick={() => act(async () => { const r = await fetch(`/api/users/${encodeURIComponent(u.id)}/avatar`, { method: "DELETE" }); if (!r.ok) throw new Error("Lỗi xóa ảnh") }, "Đã xóa ảnh đại diện")} className="text-xs font-semibold text-gray-500 hover:text-red-600">Xóa ảnh</button>}
+                    <button onClick={() => act(() => updateUser(u.id, { status: u.status === "active" ? "locked" : "active" }), u.status === "active" ? "Đã khóa tài khoản" : "Đã mở khóa")} className="text-xs font-semibold text-gray-500 hover:text-red-600">{u.status === "active" ? "Khóa" : "Mở khóa"}</button>
+                  </div></td>
+                </>
+              )}
             </tr>
           ))}</tbody>
         </table></div>
@@ -488,10 +527,10 @@ export function UsersTab() {
           </div>
         )}
       </section>
-      <section className={`${card} overflow-hidden`}>
+      {!assignOnly && <section className={`${card} overflow-hidden`}>
         <div className="px-5 py-3.5 border-b border-gray-100"><h2 className="font-semibold text-gray-900">Nhật ký phân quyền</h2></div>
         {d.logs.length === 0 ? <p className="px-5 py-6 text-sm text-gray-500">Chưa có</p> : <ul className="divide-y divide-gray-50 max-h-72 overflow-y-auto">{d.logs.map((l) => <li key={l.id} className="px-5 py-2 text-sm"><span className="text-xs text-gray-500 mr-2">{vnTime(l.createdAt)}</span><strong>{l.by}</strong> · {l.action} · {l.targetName}{l.detail ? ` – ${l.detail}` : ""}</li>)}</ul>}
-      </section>
+      </section>}
       <p className="text-xs text-gray-500">Vai trò: <span className={`px-1.5 rounded ${ROLE_CLS.sysadmin}`}>Quản trị hệ thống</span> quản lý tài khoản · <span className={`px-1.5 rounded ${ROLE_CLS.equipment}`}>Nhân viên thiết bị</span> nghiệp vụ phòng thiết bị · <span className={`px-1.5 rounded ${ROLE_CLS.principal}`}>Ban giám hiệu</span> xác nhận mất, duyệt mua sắm, kế hoạch · <span className={`px-1.5 rounded ${ROLE_CLS.head}`}>Tổ trưởng</span> theo dõi tổ · <span className={`px-1.5 rounded ${ROLE_CLS.teacher}`}>Giáo viên</span> đăng ký mượn. Email trong ADMIN_EMAILS luôn có quyền quản trị (tài khoản dự phòng).</p>
       <ConfirmDialog state={uDlg} onClose={() => setUDlg(null)} />
     </div>

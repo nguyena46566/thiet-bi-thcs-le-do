@@ -541,7 +541,7 @@ export function ReportsTab() {
           </div>
           <div className={`${card} overflow-hidden`}>
             <div className="px-5 py-4 border-b border-gray-100"><h2 className="font-bold text-gray-900">Số tiết sử dụng thiết bị: thực hành và biểu diễn</h2></div>
-            <div className="overflow-x-auto"><table className="w-full text-sm">
+            <div className="relative overflow-x-auto"><table className="w-full text-sm">
               <thead><tr className="bg-gray-50">{["Tổ bộ môn", "Môn", "Thực hành", "Biểu diễn", "Tổng"].map((h) => <th key={h} className={th}>{h || <span className="sr-only">Thao tác</span>}</th>)}</tr></thead>
               <tbody className="divide-y divide-gray-50">{(r.usageBySubject || []).map((u: Report) => <tr key={u.subjectId}><td className="px-4 py-3 text-xs text-gray-500">{u.group}</td><td className="px-3 py-2">{u.name}</td><td className="px-4 py-3 font-semibold">{u.practice}</td><td className="px-3 py-2">{u.demo}</td><td className="px-4 py-3 font-semibold">{u.practice + u.demo}</td></tr>)}</tbody>
             </table></div>
@@ -556,7 +556,7 @@ export function ReportsTab() {
             </div>
             <div className={`${card} overflow-hidden`}>
               <div className="px-5 py-4 border-b border-gray-100 flex justify-between"><h2 className="font-bold text-gray-900">Tình trạng kho hiện tại</h2><span className="text-sm text-gray-500">{money(r.summary.inventoryValue)}</span></div>
-              <div className="overflow-x-auto"><table className="w-full text-sm">
+              <div className="relative overflow-x-auto"><table className="w-full text-sm">
                 <thead><tr className="bg-gray-50">{["Môn", "Tốt", "Hỏng", "Sửa", "Mất", "Giá trị"].map((h) => <th key={h} className={th}>{h || <span className="sr-only">Thao tác</span>}</th>)}</tr></thead>
                 <tbody className="divide-y divide-gray-50">{r.invBySubject.map((s: Report) => <tr key={s.subjectId}><td className="px-3 py-2">{s.name}</td><td className="px-4 py-3 text-green-700">{s.good}</td><td className="px-3 py-2">{s.broken}</td><td className="px-3 py-2">{s.repair}</td><td className="px-3 py-2">{s.lost}</td><td className="px-4 py-3 whitespace-nowrap text-xs">{money(s.value)}</td></tr>)}</tbody>
               </table></div>
@@ -688,7 +688,7 @@ export function YearEndReportTab() {
           {d.equipment && (
             <section className={`${card} overflow-hidden`}>
               <div className="px-5 py-3.5 border-b border-gray-100"><h2 className="font-bold text-gray-900">1. Thiết bị dạy học theo môn</h2></div>
-              <div className="overflow-x-auto"><table className="w-full text-sm">
+              <div className="relative overflow-x-auto"><table className="w-full text-sm">
                 <thead><tr className="bg-gray-50"><th className={th}>Môn</th>{["Loại", "Tốt", "Hỏng", "Đang sửa", "Cho mượn", "Mất", "Chờ XN", "Thanh lý", "Giá trị còn lại"].map((h) => <th key={h} className={`${th} text-right`}>{h}</th>)}</tr></thead>
                 <tbody className="divide-y divide-gray-50">
                   {d.equipment.bySubject.map((x) => (
@@ -704,7 +704,7 @@ export function YearEndReportTab() {
               <h2 className="font-bold text-gray-900">{d.equipment ? "2. " : "1. "}Thư viện theo loại sách</h2>
               <span className="text-xs text-gray-600">Bạn đọc: <strong>{d.books.readers.students}</strong> HS · <strong>{d.books.readers.teachers}</strong> GV · Lượt mượn: <strong>{d.books.loansInYear}</strong></span>
             </div>
-            <div className="overflow-x-auto"><table className="w-full text-sm">
+            <div className="relative overflow-x-auto"><table className="w-full text-sm">
               <thead><tr className="bg-gray-50"><th className={th}>Loại sách</th>{["Đầu sách", "Trên giá", "Chưa xếp giá", "Đang mượn", "Hỏng", "Mất", "Thanh lý", "Còn lưu hành"].map((h) => <th key={h} className={`${th} text-right`}>{h}</th>)}</tr></thead>
               <tbody className="divide-y divide-gray-50">
                 {d.books.byKind.map((x) => (
@@ -986,9 +986,9 @@ export function DisposalTab({ subjects }: { subjects: Subject[] }) {
         <Err msg={error} />
         {ok && <div className="bg-green-50 border border-green-200 text-green-700 rounded-lg px-4 py-3 text-sm mb-3">{ok}</div>}
         <div className="space-y-3">
-          <div className="grid grid-cols-2 gap-3">
-            <div><label className={label} htmlFor="d-reason">Lý do</label><select id="d-reason" className={field} value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value, source: e.target.value === "Mất" ? "lost" : e.target.value === "Điều chuyển" ? "good" : "broken" })}>{["Thanh lý", "Mất", "Điều chuyển", "Hư hỏng không sửa được", "Khác"].map((r) => <option key={r}>{r}</option>)}</select></div>
-            <div><label className={label} htmlFor="d-date">Ngày</label><input id="d-date" type="date" className={field} value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></div>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1 2xl:grid-cols-2">
+            <div className="min-w-0"><label className={label} htmlFor="d-reason">Lý do</label><select id="d-reason" className={field} value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value, source: e.target.value === "Mất" ? "lost" : e.target.value === "Điều chuyển" ? "good" : "broken" })}>{["Thanh lý", "Mất", "Điều chuyển", "Hư hỏng không sửa được", "Khác"].map((r) => <option key={r}>{r}</option>)}</select></div>
+            <div className="min-w-0"><label className={label} htmlFor="d-date">Ngày</label><input id="d-date" type="date" className={field} value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></div>
           </div>
           <div><label className={label} htmlFor="d-eq">Thiết bị *</label>
             <select id="d-eq" className={field} value={f.equipmentId} onChange={(e) => setF({ ...f, equipmentId: e.target.value })}>
@@ -996,9 +996,9 @@ export function DisposalTab({ subjects }: { subjects: Subject[] }) {
               {subjects.map((s) => <optgroup key={s.id} label={s.name}>{inventory.filter((e) => e.subjectId === s.id).map((e) => <option key={e.id} value={e.id}>{e.name} (tốt {e.qtyGood}, hỏng {e.qtyBroken}, mất {e.qtyLost})</option>)}</optgroup>)}
             </select>
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div><label className={label} htmlFor="d-src">Lấy từ nhóm</label><select id="d-src" className={field} value={f.source} onChange={(e) => setF({ ...f, source: e.target.value })}><option value="broken">Đang hỏng</option><option value="lost">Đã ghi mất</option><option value="good">Đang tốt</option></select></div>
-            <div><label className={label} htmlFor="d-qty">Số lượng {eq && `(tối đa ${max})`}</label><input id="d-qty" type="number" min={1} className={field} value={f.quantity} onChange={(e) => setF({ ...f, quantity: Math.max(1, Math.floor(Number(e.target.value) || 1)) })} /></div>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1 2xl:grid-cols-2">
+            <div className="min-w-0"><label className={label} htmlFor="d-src">Lấy từ nhóm</label><select id="d-src" className={field} value={f.source} onChange={(e) => setF({ ...f, source: e.target.value })}><option value="broken">Đang hỏng</option><option value="lost">Đã ghi mất</option><option value="good">Đang tốt</option></select></div>
+            <div className="min-w-0"><label className={label} htmlFor="d-qty">Số lượng {eq && `(tối đa ${max})`}</label><input id="d-qty" type="number" min={1} className={field} value={f.quantity} onChange={(e) => setF({ ...f, quantity: Math.max(1, Math.floor(Number(e.target.value) || 1)) })} /></div>
           </div>
           <div><label className={label} htmlFor="d-no">Số quyết định / biên bản</label><input id="d-no" className={field} value={f.decisionNo} onChange={(e) => setF({ ...f, decisionNo: e.target.value })} placeholder="VD: 12/QĐ-THCSLĐ" /></div>
           <div><label className={label} htmlFor="d-note">Ghi chú</label><input id="d-note" className={field} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></div>
@@ -1011,7 +1011,7 @@ export function DisposalTab({ subjects }: { subjects: Subject[] }) {
             <button disabled={!list?.length} onClick={() => exportExcel("Ghi-giam-thiet-bi.xlsx", [{ name: "Ghi giảm", rows: (list || []).map((d) => ({ "Ngày": d.date, "Thiết bị": d.name, "Số lượng": d.quantity, "Lý do": d.reason, "Số QĐ/BB": d.decisionNo, "Đơn giá (đ)": d.unitPrice, "Giá trị (đ)": d.value, "Ghi chú": d.note, "Người lập": d.createdBy })) }])} className={btnGhost}>Xuất Excel</button></div>
         </div>
         {list === null ? <p className="p-6 text-sm text-gray-500">Đang tải…</p> : list.length === 0 ? <p className="p-8 text-center text-sm text-gray-500">Chưa có chứng từ ghi giảm</p> : (
-          <div className="overflow-x-auto"><table className="w-full text-sm">
+          <div className="relative overflow-x-auto"><table className="w-full text-sm">
             <thead><tr className="bg-gray-50">{["Ngày", "Thiết bị", "SL", "Lý do · trạng thái", "Số QĐ · giá trị", ""].map((h) => <th key={h} className={`px-2.5 py-2.5 text-sm font-semibold text-gray-600 bg-[#faf9f5] whitespace-nowrap ${["SL", "Số QĐ · giá trị"].includes(h) ? "text-right tabular-nums" : "text-left"}`}>{h || <span className="sr-only">Thao tác</span>}</th>)}</tr></thead>
             <tbody className="divide-y divide-gray-50">{list.map((d) => <tr key={d.id}><td className="px-2.5 py-2.5 text-xs whitespace-nowrap tabular-nums">{d.date}</td><td className="px-2.5 py-2.5 min-w-[140px]">{d.name}{d.note && <div className="text-xs text-gray-500">{d.note}</div>}</td><td className="px-2.5 py-2.5 text-right tabular-nums font-semibold">{d.quantity}</td><td className="px-2.5 py-2.5 min-w-[130px]"><div>{d.reason}</div><div className="text-xs mt-1">{d.status === "Chờ duyệt" ? (caps?.canDecide ? <span className="flex gap-1.5"><button onClick={() => setDlg({ title: "Duyệt đề nghị thanh lý", inputLabel: "Số quyết định thanh lý của Hiệu trưởng", required: true, onConfirm: async (no) => { await decideDisposal(d.id, true, no, ""); load() } })} className="px-2 py-1 rounded-md bg-[#14264b] text-white font-semibold">Duyệt</button><button onClick={() => setDlg({ title: "Không duyệt đề nghị thanh lý", inputLabel: "Lý do không duyệt", required: true, onConfirm: async (n) => { await decideDisposal(d.id, false, "", n); load() } })} className="px-2 py-1 rounded-md bg-gray-100 font-semibold">Từ chối</button></span> : <span className="text-amber-700 font-semibold">Chờ Ban giám hiệu duyệt</span>) : d.status === "Từ chối" ? <span className="text-red-700 font-semibold" title={d.decisionNote}>Không duyệt</span> : <span className="text-green-700 font-semibold">Đã ghi giảm</span>}</div></td><td className="px-2.5 py-2.5 text-right tabular-nums text-xs whitespace-nowrap"><div>{d.decisionNo || <span className="text-gray-400">—</span>}</div><div className="font-semibold text-gray-800 mt-0.5">{money(d.value)}</div></td><td className="px-2.5 py-2"><button disabled={d.status === "Chờ duyệt" || d.status === "Từ chối"} onClick={() => printDisposalMinutes(d, inventory.find((e) => e.id === d.equipmentId))} className="text-xs font-semibold text-[#14264b] hover:underline whitespace-nowrap">In biên bản</button></td></tr>)}</tbody>
           </table></div>
@@ -1245,7 +1245,7 @@ export function LossTab() {
       <div className={`${card} overflow-hidden`}>
         <div className="px-5 py-4 border-b border-gray-100"><h2 className="font-bold text-gray-900">Đã xử lý</h2></div>
         {done.length === 0 ? <p className="p-6 text-center text-sm text-gray-500">Chưa có</p> : (
-          <div className="overflow-x-auto"><table className="w-full text-sm">
+          <div className="relative overflow-x-auto"><table className="w-full text-sm">
             <thead><tr className="bg-gray-50">{["Thiết bị", "SL", "Nguồn", "Kết quả", "Người xác nhận", "Thời gian"].map((h) => <th key={h} className={th}>{h || <span className="sr-only">Thao tác</span>}</th>)}</tr></thead>
             <tbody className="divide-y divide-gray-50">{done.map((r) => (
               <tr key={r.id}><td className="px-3 py-2">{r.name}{r.decisionNote && <div className="text-xs text-gray-500">{r.decisionNote}</div>}<div className="flex gap-2 mt-1"><button onClick={() => setTraceId(r.equipmentId)} className="text-xs font-semibold text-[#14264b] hover:underline">Truy vết</button><button onClick={() => printLossMinutes(r)} className="text-xs font-semibold text-[#14264b] hover:underline">In biên bản</button></div></td><td className="px-3 py-2">{r.quantity}</td><td className="px-4 py-3 text-xs">{src(r)}</td>
@@ -1333,7 +1333,7 @@ export function EquipmentHistoryDialog({ id, onClose }: { id: string; onClose: (
                 <div className="text-gray-600">{h.trace.since ? `Từ ${vnTime(h.trace.since)} đến nay, thiết bị đã qua tay những người dưới đây — đây là phạm vi cần xác minh khi phát hiện thiếu.` : "Chưa có mốc xác nhận đủ, phạm vi xác minh là toàn bộ lịch sử mượn."}</div>
               </div>
               {h.trace.candidates.length === 0 ? <p className="text-sm text-gray-500">Không có lượt mượn nào trong phạm vi này.</p> : (
-                <div className="overflow-x-auto"><table className="w-full text-sm">
+                <div className="relative overflow-x-auto"><table className="w-full text-sm">
                   <thead><tr className="bg-gray-50">{["Số phiếu", "Giáo viên", "Lớp", "Mượn – trả", "Tiết", "SL", "Trạng thái", "Khi trả"].map((x) => <th key={x} className={th}>{x}</th>)}</tr></thead>
                   <tbody className="divide-y divide-gray-50">{h.trace.candidates.map((l) => (
                     <tr key={l.id}><td className="px-4 py-3 text-xs font-mono">{l.code}</td><td className="px-4 py-3 font-medium">{l.teacherName}</td><td className="px-3 py-2">{l.className}</td><td className="px-4 py-3 text-xs whitespace-nowrap">{l.borrowDate} – {l.returnDate}</td><td className="px-4 py-3 text-xs">{l.period}</td><td className="px-3 py-2">{l.quantity}</td><td className="px-4 py-3 text-xs">{l.status}</td>

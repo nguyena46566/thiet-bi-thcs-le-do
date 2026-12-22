@@ -14,7 +14,7 @@ import { Avatar } from "@/Avatar"
 import { SUBJECTS, badgeColor } from "./subjects"
 import { NAV_ICON } from "./navIcons"
 import { NotificationBell } from "./NotificationBell"
-import { ChevronDown, Search as SearchIcon } from "lucide-react"
+import { ChevronDown, PanelLeftClose, Search as SearchIcon } from "lucide-react"
 import { TeacherHome, BorrowPage, SubjectsPage, InfoPage } from "./Teacher"
 import { PointsRulesText } from "./Inventory"
 import ChatWidget from "@/ChatWidget"
@@ -77,7 +77,7 @@ const notifyNotifsChanged = () => window.dispatchEvent(new Event("notifs-changed
 
 // NAV
 // KHUNG TRANG: THANH BÊN TRÁI (máy tính) + THANH TRÊN (điện thoại)
-function Sidebar({ page, setPage }: { page: Page; setPage: (p: Page) => void }) {
+function Sidebar({ page, setPage, collapsed, onToggleCollapse }: { page: Page; setPage: (p: Page) => void; collapsed: boolean; onToggleCollapse: () => void }) {
   const { user, login, logout } = useAuth()
   const [open, setOpen] = useState(false)
   const [unreadCount, setUnreadCount] = useState(0)
@@ -120,13 +120,24 @@ function Sidebar({ page, setPage }: { page: Page; setPage: (p: Page) => void }) 
 
   const content = (
     <div className="flex flex-col h-full bg-[#14264b] text-[#f3f1ea]">
-      <button onClick={() => go("home")} className="flex items-center gap-3 pl-4 mr-14 py-4 border-b border-white/10 text-left hover:bg-white/5" aria-label="Trường THCS Lê Độ – Trang chủ">
-        <img src={logoImg} alt="" className="h-9 w-9 rounded-md object-cover bg-white" />
-        <span className="leading-tight min-w-0">
-          <span className="block text-sm font-bold text-white truncate">THCS Lê Độ</span>
-          <span className="block text-xs text-[#a8b8d4] truncate">Thiết bị dạy học</span>
-        </span>
-      </button>
+      <div className="flex items-center border-b border-white/10 pr-2">
+        <button onClick={() => go("home")} className="flex-1 min-w-0 flex items-center gap-2.5 pl-4 pr-12 py-4 text-left hover:bg-white/5" aria-label="Trường THCS Lê Độ – Trang chủ">
+          <img src={logoImg} alt="" className="h-9 w-9 shrink-0 rounded-md object-cover bg-white" />
+          <span className="leading-tight min-w-0">
+            <span className="block text-sm font-bold text-white truncate">THCS Lê Độ</span>
+            <span className="block text-xs text-[#a8b8d4] truncate">Thiết bị dạy học</span>
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={onToggleCollapse}
+          aria-label="Thu gọn thanh bên"
+          title="Thu gọn thanh bên"
+          className="hidden lg:flex w-10 h-10 shrink-0 items-center justify-center rounded-md text-[#d4dce9] hover:text-white hover:bg-white/10"
+        >
+          <PanelLeftClose aria-hidden="true" className="w-5 h-5" />
+        </button>
+      </div>
       <nav className="flex-1 overflow-y-auto px-2.5 pb-4 sidebar-scroll" aria-label="Điều hướng chính">
         {(user?.isSysadmin || user?.isEquipment || user?.isPrincipal) ? (
           <>
@@ -222,16 +233,33 @@ function Sidebar({ page, setPage }: { page: Page; setPage: (p: Page) => void }) 
 
   return (
     <>
-      <aside aria-label="Menu chính" className="hidden lg:block fixed inset-y-0 left-0 w-72 bg-[#14264b] z-40 pb-16">{content}</aside>
-      <header className="lg:hidden fixed top-0 inset-x-0 z-40 h-14 bg-[#14264b] text-white flex items-center px-3 gap-2">
+      <aside aria-label="Menu chính" className={`${collapsed ? "hidden" : "hidden lg:block"} fixed inset-y-0 left-0 w-72 bg-[#14264b] z-40 pb-16`}>{content}</aside>
+      <header className={`${collapsed ? "flex" : "lg:hidden flex"} fixed top-0 inset-x-0 z-40 h-14 bg-[#14264b] text-white items-center px-3 gap-2`}>
         <button onClick={() => go("home")} className="flex items-center gap-2 flex-1 min-w-0 mr-24" aria-label="THCS Lê Độ – Trang chủ">
           <img src={logoImg} alt="" className="h-8 w-8 rounded-md object-cover bg-white" />
           <span className="font-bold text-sm truncate">THCS Lê Độ<span className="hidden sm:inline"> · Thiết bị</span></span>
         </button>
         {user?.isAdmin && unreadCount > 0 && <span className="absolute right-2 top-0 text-xs font-semibold rounded px-1 bg-rose-600 text-white pointer-events-none">{badge}</span>}
-        <button onClick={() => setOpen(true)} className="min-w-11 flex items-center justify-center rounded-md text-white/80 hover:bg-white/10" aria-label="Mở menu" aria-expanded={open}>
+        <button
+          onClick={() => setOpen(true)}
+          className="lg:hidden min-w-11 flex items-center justify-center rounded-md text-white/80 hover:bg-white/10"
+          aria-label="Mở menu"
+          title="Mở menu"
+          aria-expanded={open}
+        >
           <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" /></svg>
         </button>
+        {collapsed && (
+          <button
+            onClick={onToggleCollapse}
+            className="hidden lg:flex min-w-11 items-center justify-center rounded-md text-white/80 hover:bg-white/10"
+            aria-label="Mở thanh bên"
+            title="Mở thanh bên"
+            aria-expanded={false}
+          >
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" /></svg>
+          </button>
+        )}
       </header>
       {open && (
         <div className="lg:hidden fixed inset-0 z-50">
@@ -546,7 +574,7 @@ function DemoBanner({ go }: { go: (section: string) => void }) {
 /** Các mục quản trị chỉ quản trị hệ thống dùng */
 const SYSTEM_ITEMS = ["nguoi-dung", "du-lieu-ca-nhan", "nhat-ky-dang-nhap", "he-thong"]
 /** Ban giám hiệu: xem và ra quyết định (duyệt mất, mua sắm, thanh lý, kế hoạch, điểm thi đua), xem báo cáo */
-const PRINCIPAL_ITEMS = ["tong-quan", "muon-tra", "xac-nhan-mat", "de-xuat", "ghi-giam", "ke-hoach", "thi-dua", "toi-thieu", "bao-cao", "so-sach", "thong-bao"]
+const PRINCIPAL_ITEMS = ["tong-quan", "muon-tra", "xac-nhan-mat", "de-xuat", "ghi-giam", "ke-hoach", "thi-dua", "toi-thieu", "bao-cao", "so-sach", "thong-bao", "nguoi-dung"]
 function menuAllowed(user: ReturnType<typeof useAuth>["user"], _group: string, id: string) {
   if (!user) return false
   if (id === "cuoi-nam" && (user.isEquipment || user.isPrincipal || user.isSysadmin)) return true
@@ -703,7 +731,7 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
         {tab === "loginlog" && (user?.isSysadmin ? <LoginLogTab /> : <p className="text-sm text-gray-500">Chỉ quản trị hệ thống.</p>)}
         {tab === "system" && (user?.isSysadmin ? <SystemTab /> : <p className="text-sm text-gray-500">Chỉ quản trị hệ thống.</p>)}
         {tab === "datareq" && (user?.isSysadmin ? <DataRequestsTab /> : <p className="text-sm text-gray-500">Chỉ quản trị hệ thống.</p>)}
-        {tab === "users" && (user?.isSysadmin ? <UsersTab /> : <p className="text-sm text-gray-500">Chỉ quản trị hệ thống quản lý người dùng.</p>)}
+        {tab === "users" && ((user?.isSysadmin || user?.isPrincipal) ? <UsersTab /> : <p className="text-sm text-gray-500">Chỉ quản trị hệ thống hoặc Ban giám hiệu quản lý phân công người dùng.</p>)}
         {tab === "proposals" && <ProposalsTab subjects={SUBJECTS} />}
         {tab === "records" && <AdminSummary onPick={(st) => { setFilterStatus(st); setFilterSubject(""); setSearch("") }} active={filterStatus} refreshKey={records} />}
         {tab === "records" && (
@@ -785,7 +813,7 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
                                 </tr>
                               )}
                               <tr className={isOverdue(r) ? "bg-rose-50/50" : "hover:bg-gray-50/60"}>
-                              <td className="px-2.5 py-2.5 font-medium text-gray-900 whitespace-nowrap">{r.teacherName}{(r.code || r.roomName) && <div className="text-xs text-gray-500 font-normal">{[r.code, r.roomName].filter(Boolean).join(" · ")}</div>}{r.needsSpecialApproval && <div className="text-xs font-bold text-violet-700" title={r.specialReason}>{r.specialApproval ? "Đã duyệt đặc biệt" : "Cần duyệt đặc biệt"}</div>}</td>
+                              <td className="px-2.5 py-2.5 font-medium text-gray-900 whitespace-nowrap">{r.teacherName}{(r.code || r.roomName) && <div className="text-xs text-gray-500 font-normal">{[r.code, r.roomName].filter(Boolean).join(" · ")}</div>}{r.needsSpecialApproval && <div className="text-xs font-bold text-violet-700" title={r.specialReason}>{r.specialApproval ? "Đã duyệt đặc biệt" : "Cần duyệt đặc biệt"}</div>}{r.urgentReason && <div className="text-xs text-amber-800 font-normal max-w-[200px] truncate" title={r.urgentReason}>Gấp: {r.urgentReason}</div>}{r.approvedBy && <div className="text-xs text-gray-500 font-normal">Duyệt: {r.approvedBy}</div>}</td>
                               <td className="px-2.5 py-2.5 text-gray-700 whitespace-nowrap">
                                 <div className="font-medium">{r.className}</div>
                                 <div className="text-xs text-gray-500">{r.period || "-"}</div>
@@ -1143,6 +1171,8 @@ export default function AppContent() {
     document.title = (name ? `${name} – ` : "") + "Quản lý thiết bị THCS Lê Độ"
   }, [page])
   const [refreshKey, setRefreshKey] = useState(0)
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => { try { return localStorage.getItem("sidebar-collapsed") === "1" } catch { return false } })
+  const toggleSidebar = useCallback(() => setSidebarCollapsed((c) => { const next = !c; try { localStorage.setItem("sidebar-collapsed", next ? "1" : "0") } catch { /* bỏ qua */ }; return next }), [])
   // Mở phiếu đăng ký mượn: theo ngày chọn, nhân bản phiếu cũ, hoặc theo môn
   const [borrowPreset, setBorrowPreset] = useState<{ date?: string; clone?: BorrowRecord; subjectId?: string; draft?: BorrowDraft; key?: number } | null>(null)
   const openBorrow = useCallback((o: { date?: string; clone?: BorrowRecord; subjectId?: string; draft?: BorrowDraft }) => { setBorrowPreset({ ...o, key: Date.now() }); setPage("muon") }, [setPage])
@@ -1155,11 +1185,11 @@ export default function AppContent() {
   const currentSubjectId = SUBJECTS.find((s) => s.id === page)?.id
 
   return (
-    <div className="min-h-screen bg-[#f7f6f2] font-sans workspace lg:pl-72">
-      <Sidebar page={page} setPage={setPage} />
-      <NotificationBell go={setPage} />
+    <div className={`min-h-screen bg-[#f7f6f2] font-sans workspace ${sidebarCollapsed ? "pt-14" : "lg:pl-72"}`}>
+      <Sidebar page={page} setPage={setPage} collapsed={sidebarCollapsed} onToggleCollapse={toggleSidebar} />
+      <NotificationBell go={setPage} collapsed={sidebarCollapsed} />
       {offline && (
-        <div role="alert" className="fixed top-14 lg:top-0 inset-x-0 lg:left-72 z-30 bg-amber-50 border-b border-amber-200 text-amber-900 text-sm px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+        <div role="alert" className={`fixed top-14 inset-x-0 z-30 bg-amber-50 border-b border-amber-200 text-amber-900 text-sm px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 ${sidebarCollapsed ? "" : "lg:top-0 lg:left-72"}`}>
           <span>Chưa kết nối được máy chủ (có thể đang khởi động hoặc cơ sở dữ liệu đang tạm dừng).</span>
           <button onClick={() => window.location.reload()} className="font-semibold underline">Tải lại</button>
         </div>
@@ -1195,6 +1225,7 @@ export default function AppContent() {
       <ChatWidget
         key={user?.id || "anon"}
         subjectId={currentSubjectId}
+        collapsed={sidebarCollapsed}
         onFillForm={fillFormFromChat}
         onRecordCreated={() => setRefreshKey((k) => k + 1)}
       />
