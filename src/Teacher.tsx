@@ -550,6 +550,7 @@ export function BorrowPage({ go, preset, onDone }: { go: (p: string) => void; pr
   const [avail, setAvail] = useState<AvailableItem[] | null>(null)
   const [rooms, setRooms] = useState<Room[]>([])
   const [error, setError] = useState(""), [busy, setBusy] = useState(false), [done, setDone] = useState<BorrowRecord | null>(null)
+  const submittingRef = useRef(false)
 
   useEffect(() => { if (user) fetchMyRecords().then(setMineAll).catch(() => {}) }, [user])
   // Môn mặc định: môn thầy cô mượn gần nhất
@@ -624,6 +625,7 @@ export function BorrowPage({ go, preset, onDone }: { go: (p: string) => void; pr
     }
   }
   const submit = async () => {
+    if (submittingRef.current) return
     setError("")
     setErrField("")
     if (!subjectId) return focusErr("subject", "Chọn môn học", "b-subject")
@@ -634,6 +636,7 @@ export function BorrowPage({ go, preset, onDone }: { go: (p: string) => void; pr
     const over = picked.find(([id, n]) => { const a = avail?.find((x) => x.id === id); return a && n > a.available })
     if (over) return setError(`“${nameOf(over[0])}” chỉ còn ${avail?.find((x) => x.id === over[0])?.available} trong thời gian này`)
     const items: BorrowItem[] = picked.map(([equipmentId, quantity]) => ({ equipmentId, quantity }))
+    submittingRef.current = true
     setBusy(true)
     try {
       const hrsNow = hoursUntilBorrow(from, useSlots)
@@ -642,7 +645,7 @@ export function BorrowPage({ go, preset, onDone }: { go: (p: string) => void; pr
       const r = await createRecord({ subjectId, subjectName: SUBJECTS.find((s) => s.id === subjectId)?.name, teacherName: user.name, className: className.trim().toUpperCase(),
         equipment: picked.map(([id, n]) => `${nameOf(id)} (x${n})`).join(", "), borrowDate: toVn(from), returnDate: toVn(to), notes, periods: useSlots, periodPPCT, lessonName, usageType, roomId: roomId || undefined, items, ...(ur ? { urgentReason: ur } : {}) })
       setDone(r)
-    } catch (e) { setError(e instanceof Error ? e.message : "Có lỗi xảy ra") } finally { setBusy(false) }
+    } catch (e) { setError(e instanceof Error ? e.message : "Có lỗi xảy ra") } finally { submittingRef.current = false; setBusy(false) }
   }
   const SlotBtn = ({ s }: { s: string }) => <button type="button" onClick={() => { toggleSlot(s); if (errField === "slots") setErrField("") }} aria-pressed={slots.includes(s)} className={`w-full h-11 rounded-lg text-sm font-semibold border ${slots.includes(s) ? "bg-[#14264b] text-white border-[#14264b]" : "bg-white border-[#e5e2da] hover:border-[#14264b]"}`}>{s.slice(1)}</button>
   const recent = mineAll.filter((r) => r.items?.length).slice(0, 8)

@@ -682,15 +682,27 @@ export function confirmLoss(id, user, note) {
   });
 }
 
-export function rejectLoss(id, user, note) {
+export function rejectLoss(id, user, note, quality = {}) {
   return serial(async () => {
     const lr = await lossCol().get(id);
     if (!lr) return { error: "Không tìm thấy báo mất", status: 404 };
     if (lr.status !== "Chờ xác nhận") return { error: "Báo mất này đã được xử lý", status: 409 };
-    // Không mất: thiết bị quay lại nhóm "tốt"
-    await applyDelta(lr.equipmentId, { qtyLostPending: -lr.quantity, qtyGood: lr.quantity }, { kind: "Tìm thấy", refId: lr.id, by: user.name, note });
-    const doc = await lossCol().update(id, { status: "Không mất (đã tìm thấy)", decidedBy: user.name, decidedAt: new Date().toISOString(), decisionNote: str(note, 300) });
-    await markRecordLoss(lr, { item: { lostStatus: "Đã tìm thấy" } });
+    const legacy = quality.foundGood === undefined && quality.foundBroken === undefined;
+    const foundGood = legacy ? lr.quantity : quality.foundGood;
+    const foundBroken = legacy ? 0 : quality.foundBroken;
+    if (!Number.isSafeInteger(foundGood) || foundGood < 0 ||
+        !Number.isSafeInteger(foundBroken) || foundBroken < 0 || foundGood + foundBroken !== lr.quantity)
+      return { status: 400, error: "Số tốt và số hỏng phải là số nguyên không âm, tổng bằng số lượng báo mất." };
+
+    const updated = await applyDelta(lr.equipmentId,
+      { qtyLostPending: -lr.quantity, qtyGood: foundGood, qtyBroken: foundBroken },
+      { kind: "Tìm thấy", refId: lr.id, byId: user.id, by: user.name, note });
+    if (!updated) return { error: "Không tìm thấy thiết bị trong kho.", status: 409 };
+    const doc = await lossCol().update(id, {
+      status: "Không mất (đã tìm thấy)", foundGood, foundBroken, byId: user.id,
+      decidedBy: user.name, decidedAt: new Date().toISOString(), decisionNote: str(note, 300),
+    });
+    await markRecordLoss(lr, { item: { lostStatus: "Đã tìm thấy", foundGood, foundBroken } });
     await refreshCache();
     return { value: doc };
   });

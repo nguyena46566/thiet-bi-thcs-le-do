@@ -49,7 +49,7 @@ export function startAudit(user, body = {}) {
       createdAt: new Date().toISOString(), createdBy: user.name,
       items: list.map((e) => ({
         equipmentId: e.id, name: e.name, subjectId: e.subjectId, location: e.location,
-        assetIds: e.assets.map(asset => asset.id), scanned: [], sysGood: e.qtyGood, sysBroken: e.qtyBroken, out: out.get(e.id) || 0,
+        assetIds: e.assets.map(asset => asset.id), scanned: [], sysGood: e.qtyGood, sysBroken: e.qtyBroken, sysRepair: e.qtyRepair || 0, out: out.get(e.id) || 0,
         countGood: null, countBroken: null, note: "",
       })),
     };
@@ -84,7 +84,7 @@ export async function getAudit(id) {
       at: last?.returnedAt || change?.createdAt,
       code: last?.code,
     } : null;
-    return { ...row, lastTrace };
+    return { ...row, sysRepair: row.sysRepair ?? 0, lastTrace };
   });
   return { value: { ...a, items } };
 }
@@ -694,7 +694,7 @@ export function registerOperationRoutes(app, { requireAuth, requireAdmin, wrap }
   for (const [path, fn] of [["confirm", confirmLoss], ["reject", rejectLoss]]) {
     app.post(`/api/loss-reports/:id/${path}`, requireAdmin, wrap(async (req, res) => {
       if (!canConfirm(req.session.user)) return res.status(403).json({ error: "Chỉ Ban giám hiệu được xác nhận thiết bị bị mất" });
-      send(res, await fn(req.params.id, req.session.user, req.body?.note));
+      send(res, await fn(req.params.id, req.session.user, req.body?.note, req.body || {}));
     }));
   }
 

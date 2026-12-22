@@ -129,7 +129,7 @@ export function AuditTab({ subjects }: { subjects: Subject[] }) {
   const exportAudit = (a: Audit) => exportExcel(`Bien-ban-kiem-ke-${(a.finishedAt || a.createdAt).slice(0, 10)}.xlsx`, [{
     name: "Biên bản kiểm kê",
     rows: a.items.map((i, n) => ({ "STT": n + 1, "Thiết bị": i.name, "Môn": subjects.find((s) => s.id === i.subjectId)?.name, "Vị trí": i.location,
-      "Tốt (sổ)": i.sysGood, "Hỏng (sổ)": i.sysBroken, "Đang cho mượn": i.out, "Phải có trong phòng": i.expected ?? expected(i),
+      "Tốt (sổ)": i.sysGood, "Hỏng (sổ)": i.sysBroken, "Đang cho mượn": i.out, "Đang gửi sửa": i.sysRepair ?? 0, "Phải có trong phòng": i.expected ?? expected(i),
       "Đếm được – tốt": i.countGood ?? "", "Đếm được – hỏng": i.countBroken ?? (i.countGood === null ? "" : i.sysBroken), "Chênh lệch": i.diff ?? diffOf(i) ?? "", "Ghi chú": i.note })),
   }])
 
@@ -176,7 +176,7 @@ export function AuditTab({ subjects }: { subjects: Subject[] }) {
         <label className="flex items-center gap-1.5 text-sm text-gray-600 mb-2"><input type="checkbox" checked={onlyTodo} onChange={(e) => setOnlyTodo(e.target.checked)} />{done ? "Chỉ hiện dòng có chênh lệch" : "Chỉ hiện dòng chưa đếm hoặc có chênh lệch"}</label>
         <div className={`${card} overflow-x-auto`}>
           <table className="w-full text-sm">
-            <thead><tr className="bg-gray-50 border-b border-gray-100">{["Thiết bị", "Tốt (sổ)", "Mượn", "Hỏng (sổ)", "Phải có", "Đếm: tốt", "Đếm: hỏng", "Lệch", "Ghi chú"].map((h) => <th key={h} className={`px-2.5 py-2.5 text-sm font-semibold text-gray-600 bg-[#faf9f5] whitespace-nowrap ${["Tốt (sổ)", "Mượn", "Hỏng (sổ)", "Phải có", "Đếm: tốt", "Đếm: hỏng", "Lệch"].includes(h) ? "text-right tabular-nums" : "text-left"}`}>{h || <span className="sr-only">Thao tác</span>}</th>)}</tr></thead>
+            <thead><tr className="bg-gray-50 border-b border-gray-100">{["Thiết bị", "Tốt (sổ)", "Mượn", "Đang sửa", "Hỏng (sổ)", "Phải có", "Đếm: tốt", "Đếm: hỏng", "Lệch", "Ghi chú"].map((h) => <th key={h} className={`px-2.5 py-2.5 text-sm font-semibold text-gray-600 bg-[#faf9f5] whitespace-nowrap ${["Tốt (sổ)", "Mượn", "Đang sửa", "Hỏng (sổ)", "Phải có", "Đếm: tốt", "Đếm: hỏng", "Lệch"].includes(h) ? "text-right tabular-nums" : "text-left"}`}>{h || <span className="sr-only">Thao tác</span>}</th>)}</tr></thead>
             <tbody className="divide-y divide-gray-50">
               {items.map((i) => {
                 const d = done ? i.diff ?? null : diffOf(i)
@@ -200,6 +200,7 @@ export function AuditTab({ subjects }: { subjects: Subject[] }) {
                     </td>
                     <td className="px-2.5 py-2.5 text-right tabular-nums text-gray-600">{i.sysGood}</td>
                     <td className="px-2.5 py-2.5 text-right tabular-nums text-gray-600">{i.out}</td>
+                    <td className="px-2.5 py-2.5 text-right tabular-nums text-amber-700">{i.sysRepair ?? 0}</td>
                     <td className="px-2.5 py-2.5 text-right tabular-nums text-gray-600">{i.sysBroken}</td>
                     <td className="px-2.5 py-2.5 text-right tabular-nums font-semibold">{i.expected ?? expected(i)}</td>
                     <td className={`px-2.5 py-2.5 w-20 ${done ? "text-right tabular-nums" : ""}`}>{done ? (i.countGood ?? "–") : <input type="number" min={0} aria-label={`Đếm tốt: ${i.name}`} className={`${field} px-2 text-right tabular-nums`} value={i.countGood ?? ""} onChange={(e) => setItem(i.equipmentId, { countGood: numOrNull(e.target.value), ...(e.target.value === "" && { scanned: [] }) })} />}</td>
@@ -1231,17 +1232,40 @@ export function LossTab() {
   const load = useCallback(() => { fetchLossReports().then(setD).catch((e) => setError(e.message)) }, [])
   useEffect(() => { load() }, [load])
   const [lDlg, setLDlg] = useState<ConfirmDialogState | null>(null)
+  const [foundDlg, setFoundDlg] = useState<{ r: LossReport; good: number; broken: number; note: string; err: string } | null>(null)
   const act = (r: LossReport, ok: boolean) => {
+    if (!ok) {
+      setFoundDlg({ r, good: r.quantity, broken: 0, note: "", err: "" })
+      return
+    }
     setLDlg({
-      title: ok ? `Xác nhận MẤT ${r.quantity} “${r.name}”?` : `Xác nhận KHÔNG mất ${r.quantity} “${r.name}”?`,
-      inputLabel: ok ? "Ghi chú (có thể để trống)" : "Ghi chú (đã tìm thấy ở đâu…)",
-      danger: ok,
-      confirmText: ok ? "Xác nhận mất" : "Đã tìm thấy",
+      title: `Xác nhận MẤT ${r.quantity} “${r.name}”?`,
+      inputLabel: "Ghi chú (có thể để trống)",
+      danger: true,
+      confirmText: "Xác nhận mất",
       onConfirm: async (note) => {
         setBusy(r.id); setError("")
-        try { await (ok ? confirmLoss : rejectLoss)(r.id, note); load() } finally { setBusy("") }
+        try { await confirmLoss(r.id, note); load() } finally { setBusy("") }
       },
     })
+  }
+  const submitFound = async () => {
+    if (!foundDlg) return
+    const { r, good, broken, note } = foundDlg
+    if (!Number.isInteger(good) || !Number.isInteger(broken) || good < 0 || broken < 0 || good + broken !== r.quantity) {
+      setFoundDlg({ ...foundDlg, err: `Tổng số tốt + hỏng phải bằng đúng ${r.quantity}.` })
+      return
+    }
+    setBusy(r.id); setFoundDlg({ ...foundDlg, err: "" })
+    try {
+      await rejectLoss(r.id, note, { foundGood: good, foundBroken: broken })
+      setFoundDlg(null)
+      load()
+    } catch (e) {
+      setFoundDlg((cur) => (cur ? { ...cur, err: e instanceof Error ? e.message : "Lỗi xử lý báo mất" } : null))
+    } finally {
+      setBusy("")
+    }
   }
   if (!d) return <p className="text-sm text-gray-500">{error || "Đang tải…"}</p>
   const pending = d.reports.filter((r) => r.status === "Chờ xác nhận")
@@ -1252,6 +1276,38 @@ export function LossTab() {
       {d.principalConfigured && !d.canConfirm && <p className="text-sm text-gray-500">Việc xác nhận mất do Ban giám hiệu thực hiện; nhân viên thiết bị ghi xác minh và in biên bản.</p>}
       <Err msg={error} />
       <ConfirmDialog state={lDlg} onClose={() => setLDlg(null)} />
+      {foundDlg && (() => {
+        const { r, good, broken, note, err } = foundDlg
+        const valid = Number.isInteger(good) && Number.isInteger(broken) && good >= 0 && broken >= 0 && good + broken === r.quantity
+        const isBusy = busy === r.id
+        return (
+          <div role="dialog" aria-modal="true" aria-labelledby="found-dlg-title" className="fixed inset-0 z-[60] bg-black/40 flex items-center justify-center p-4" onKeyDown={(e) => { if (e.key === "Escape" && !isBusy) setFoundDlg(null) }} onClick={(e) => { if (e.target === e.currentTarget && !isBusy) setFoundDlg(null) }}>
+            <div className="bg-white rounded-lg shadow-xl max-w-md w-full p-5 space-y-3">
+              <h3 id="found-dlg-title" className="text-base font-bold text-gray-900">Kiểm tra chất lượng thiết bị tìm thấy</h3>
+              <p className="text-sm text-gray-600">{r.name} · tổng <strong>{r.quantity}</strong> đơn vị cần phân loại trước khi nhập lại kho.</p>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="found-good" className="block text-xs font-medium text-gray-700 mb-1">Còn tốt</label>
+                  <input id="found-good" type="number" min={0} max={r.quantity} step={1} className={`${field} text-right tabular-nums`} value={good} onChange={(e) => { const g = Math.max(0, Math.min(r.quantity, Math.floor(Number(e.target.value) || 0))); setFoundDlg({ ...foundDlg, good: g, broken: r.quantity - g, err: "" }) }} />
+                </div>
+                <div>
+                  <label htmlFor="found-broken" className="block text-xs font-medium text-gray-700 mb-1">Hỏng cần sửa</label>
+                  <input id="found-broken" type="number" min={0} max={r.quantity} step={1} className={`${field} text-right tabular-nums`} value={broken} onChange={(e) => { const b = Math.max(0, Math.min(r.quantity, Math.floor(Number(e.target.value) || 0))); setFoundDlg({ ...foundDlg, broken: b, good: r.quantity - b, err: "" }) }} />
+                </div>
+              </div>
+              <div>
+                <label htmlFor="found-note" className="block text-xs font-medium text-gray-700 mb-1">Ghi chú (tìm thấy ở đâu, tình trạng…)</label>
+                <input id="found-note" className={field} value={note} onChange={(e) => setFoundDlg({ ...foundDlg, note: e.target.value })} placeholder="VD: Tìm thấy ở phòng thí nghiệm 2, kiểm tra hỏng 1 chiếc" />
+              </div>
+              {err && <div role="alert" className="text-xs text-rose-600 font-medium">{err}</div>}
+              <div className="flex justify-end gap-2 pt-1">
+                <button type="button" disabled={isBusy} onClick={() => setFoundDlg(null)} className={btnGhost}>Hủy</button>
+                <button type="button" disabled={isBusy || !valid} onClick={submitFound} className={btnPrimary}>{isBusy ? "Đang lưu…" : "Xác nhận đã tìm thấy"}</button>
+              </div>
+            </div>
+          </div>
+        )
+      })()}
       <div className={`${card} overflow-hidden`}>
         <div className="px-5 py-4 border-b border-gray-100"><h2 className="font-bold text-gray-900">Chờ xác nhận ({pending.length})</h2></div>
         {pending.length === 0 ? <p className="p-8 text-center text-sm text-gray-500">Không có báo mất nào đang chờ</p> : (
@@ -1284,7 +1340,12 @@ export function LossTab() {
             <thead><tr className="bg-gray-50">{["Thiết bị", "SL", "Nguồn", "Kết quả", "Người xác nhận", "Thời gian"].map((h) => <th key={h} className={th}>{h || <span className="sr-only">Thao tác</span>}</th>)}</tr></thead>
             <tbody className="divide-y divide-gray-50">{done.map((r) => (
               <tr key={r.id}><td className="px-3 py-2">{r.name}{r.decisionNote && <div className="text-xs text-gray-500">{r.decisionNote}</div>}<div className="flex gap-2 mt-1"><button onClick={() => setTraceId(r.equipmentId)} className="text-xs font-semibold text-[#14264b] hover:underline">Truy vết</button><button onClick={() => printLossMinutes(r)} className="text-xs font-semibold text-[#14264b] hover:underline">In biên bản</button></div></td><td className="px-3 py-2">{r.quantity}</td><td className="px-4 py-3 text-xs">{src(r)}</td>
-                <td className={`px-4 py-3 text-xs font-semibold ${r.status === "Đã xác nhận mất" ? "text-red-600" : "text-green-700"}`}>{r.status}</td><td className="px-4 py-3 text-xs">{r.decidedBy}</td><td className="px-4 py-3 text-xs whitespace-nowrap">{fmtTime(r.decidedAt)}</td></tr>
+                <td className={`px-4 py-3 text-xs font-semibold ${r.status === "Đã xác nhận mất" ? "text-red-600" : "text-green-700"}`}>
+                  <div>{r.status}</div>
+                  {r.status === "Không mất (đã tìm thấy)" && (r.foundGood !== undefined || r.foundBroken !== undefined) && (
+                    <div className="font-normal text-gray-600 mt-0.5">Tốt: {r.foundGood ?? r.quantity} · Hỏng: {r.foundBroken ?? 0}</div>
+                  )}
+                </td><td className="px-4 py-3 text-xs">{r.decidedBy}</td><td className="px-4 py-3 text-xs whitespace-nowrap">{fmtTime(r.decidedAt)}</td></tr>
             ))}</tbody>
           </table></div>
         )}
