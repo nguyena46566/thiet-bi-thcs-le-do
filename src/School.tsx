@@ -7,7 +7,8 @@ import { EmptyState } from "./UiHelpers"
 import { showToast } from "./Toast"
 import {
   fetchRooms, createRoom, updateRoom, deleteRoom, fetchProposals, fetchProposalSuggestions, createProposal, decideProposal, markProposalPurchased, fetchShortages,
-  type Room, type Proposal, type ProposalItem, type ProposalSuggestion, type ShortageReport,
+  type Room, type Proposal, type ProposalItem, type ProposalSuggestion, type ShortageReport, type SellerSearchResult,
+  searchProposalSellers,
 } from "@/api"
 import type { Subject } from "./Inventory"
 
@@ -113,9 +114,23 @@ function ProposalForm({ subjects, initialItems, initialPurpose = "", onCancel, o
   const defaultSubjectId = scoped ? (allowedSubjects[0]?.id || "") : ""
   const [purpose, setPurpose] = useState(initialPurpose)
   const [items, setItems] = useState<ProposalItem[]>(initialItems?.length ? initialItems : [emptyItem(defaultSubjectId)])
+  const [sellerSearch, setSellerSearch] = useState<Record<number, SellerSearchResult>>({})
+  const [sellerBusy, setSellerBusy] = useState<Record<number, boolean>>({})
+  const [sellerErrors, setSellerErrors] = useState<Record<number, string>>({})
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
   const setItem = (i: number, p: Partial<ProposalItem>) => setItems(items.map((x, j) => (j === i ? { ...x, ...p } : x)))
+  const searchSellers = async (i: number) => {
+    const item = items[i]
+    const query = item?.name.trim() || ""
+    if (query.length < 2) return
+    setSellerBusy({ ...sellerBusy, [i]: true }); setSellerErrors({ ...sellerErrors, [i]: "" })
+    try {
+      const result = await searchProposalSellers(query, item.subjectId)
+      setSellerSearch({ ...sellerSearch, [i]: result })
+    } catch (e) { setSellerErrors({ ...sellerErrors, [i]: e instanceof Error ? e.message : "Không tìm được nơi bán" }) }
+    finally { setSellerBusy((v) => ({ ...v, [i]: false })) }
+  }
   const send = async () => {
     setError(""); setBusy(true)
     try { await createProposal({ purpose, items: items.filter((x) => x.name.trim()) }); showToast("Đã gửi đề xuất mua sắm"); onDone() }
@@ -127,15 +142,36 @@ function ProposalForm({ subjects, initialItems, initialPurpose = "", onCancel, o
       <Err msg={error} />
       {scoped && <p className="text-xs text-[#14264b] bg-[#14264b]/5 border border-[#14264b]/15 rounded-md px-3 py-2">Phạm vi đề xuất: <strong>Thiết bị dùng chung</strong> và các môn bạn được phân công phụ trách.</p>}
       <div><label className={label} htmlFor="pp-purpose">Mục đích</label><input id="pp-purpose" className={field} value={purpose} onChange={(e) => setPurpose(e.target.value)} placeholder="VD: Bổ sung thiết bị thực hành lớp 7" /></div>
-      {items.map((it, i) => (
-        <div key={i} className="grid grid-cols-2 sm:grid-cols-6 gap-2 items-end">
-          <div className="col-span-2"><label className={label}>Tên thiết bị *</label><input aria-label="Tên thiết bị" className={field} value={it.name} onChange={(e) => setItem(i, { name: e.target.value })} /></div>
-          <div><label className={label}>Môn</label><select aria-label="Môn" className={field} value={it.subjectId} onChange={(e) => setItem(i, { subjectId: e.target.value })}>{!scoped && <option value="">—</option>}{allowedSubjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></div>
-          <div><label className={label}>Số lượng</label><input aria-label="Số lượng" type="number" min={1} className={field} value={it.quantity} onChange={(e) => setItem(i, { quantity: Math.max(1, Math.floor(Number(e.target.value) || 1)) })} /></div>
-          <div><label className={label}>Đơn giá dự kiến</label><input aria-label="Đơn giá dự kiến" type="number" min={0} className={field} value={it.estPrice} onChange={(e) => setItem(i, { estPrice: Math.max(0, Math.floor(Number(e.target.value) || 0)) })} /></div>
-          <div><label className={label}>Lý do</label><input aria-label="Lý do" className={field} value={it.reason} onChange={(e) => setItem(i, { reason: e.target.value })} /></div>
+      {items.map((it, i) => {
+        const found = sellerSearch[i]?.query === it.name.trim() ? sellerSearch[i] : null
+        return <div key={i} className="space-y-2 border-b border-gray-100 pb-3 last:border-0">
+          <div className="grid grid-cols-2 sm:grid-cols-6 gap-2 items-end">
+            <div className="col-span-2"><label className={label}>Tên thiết bị *</label><input aria-label="Tên thiết bị" className={field} value={it.name} onChange={(e) => setItem(i, { name: e.target.value })} /></div>
+            <div><label className={label}>Môn</label><select aria-label="Môn" className={field} value={it.subjectId} onChange={(e) => setItem(i, { subjectId: e.target.value })}>{!scoped && <option value="">—</option>}{allowedSubjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></div>
+            <div><label className={label}>Số lượng</label><input aria-label="Số lượng" type="number" min={1} className={field} value={it.quantity} onChange={(e) => setItem(i, { quantity: Math.max(1, Math.floor(Number(e.target.value) || 1)) })} /></div>
+            <div><label className={label}>Đơn giá dự kiến</label><input aria-label="Đơn giá dự kiến" type="number" min={0} className={field} value={it.estPrice} onChange={(e) => setItem(i, { estPrice: Math.max(0, Math.floor(Number(e.target.value) || 0)) })} /></div>
+            <div><label className={label}>Lý do</label><input aria-label="Lý do" className={field} value={it.reason} onChange={(e) => setItem(i, { reason: e.target.value })} /></div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" disabled={sellerBusy[i] || it.name.trim().length < 2} onClick={() => searchSellers(i)} className="px-3 py-2 rounded-lg border border-[#cbd3e2] bg-[#f7f9fc] text-[#14264b] text-sm font-semibold disabled:opacity-50">{sellerBusy[i] ? "Đang tìm nơi bán…" : "Tìm 5 nơi bán & giá"}</button>
+            {found && <span className="text-xs text-gray-500">Tra lúc {fmt(found.fetchedAt)} · giá tham khảo, cần xác nhận lại với nơi bán</span>}
+          </div>
+          {sellerErrors[i] && <p role="alert" className="text-sm text-rose-700">{sellerErrors[i]}</p>}
+          {found && <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+            {found.offers.map((offer, n) => <article key={`${offer.url}-${n}`} className="rounded-lg border border-[#e5e2da] p-3 bg-[#fcfbf8]">
+              <p className="font-semibold text-sm text-gray-900 line-clamp-2">{offer.title}</p>
+              <p className="mt-1 text-xs text-gray-600">{offer.seller}{offer.rating ? ` · ★ ${offer.rating}${offer.reviews ? ` (${offer.reviews})` : ""}` : ""}</p>
+              <p className="mt-2 text-lg font-bold tabular-nums text-[#14264b]">{money(offer.price)}</p>
+              <div className="mt-2 flex flex-wrap gap-3 text-sm">
+                <a href={offer.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-blue-700 underline">Mở trang bán</a>
+                <button type="button" onClick={() => setItem(i, { estPrice: offer.price })} className="font-semibold text-[#14264b] underline">Dùng giá này</button>
+              </div>
+            </article>)}
+            {!found.offers.length && <p className="text-sm text-gray-600">Không tìm thấy kết quả có giá công khai cho tên này. Hãy thử tên cụ thể hơn hoặc nhập giá báo giá thủ công.</p>}
+            {found.notice && <p className="sm:col-span-2 xl:col-span-3 text-xs text-amber-800">{found.notice}</p>}
+          </div>}
         </div>
-      ))}
+      })}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <button type="button" onClick={() => setItems([...items, emptyItem(defaultSubjectId)])} className="text-sm font-semibold text-[#14264b] hover:underline">+ Thêm dòng</button>
       </div>

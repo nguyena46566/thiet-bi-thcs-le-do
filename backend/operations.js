@@ -776,6 +776,37 @@ export function registerOperationRoutes(app, { requireAuth, requireAdmin, wrap }
     const safe = (all.filter((p) => (u.isAdmin && req.query.mine !== "1") || p.userId === u.id)).map(({ emailToken, emailTokenExpires, ...p }) => p);
     res.json({ proposals: safe, canDecide: canConfirm(u) });
   }));
+  // Tra giá tham khảo từ Google Shopping qua SerpApi. Kết quả không được AI suy đoán
+  // và không lưu vào hồ sơ đề xuất; người lập phải tự chọn mức giá trước khi gửi.
+  app.get("/api/proposals/seller-search", requireAuth, wrap(async (req, res) => {
+    const query = str(req.query.query, 150).trim();
+    const subjectId = str(req.query.subjectId, 40).trim();
+    const user = req.session.user;
+    const scoped = !user.isAdmin && Array.isArray(user.subjects) && user.subjects.length > 0;
+    if (query.length < 2) return res.status(400).json({ error: "Nhập tên thiết bị cần tìm giá" });
+    if (subjectId && !SUBJECTS.some((s) => s.id === subjectId)) return res.status(400).json({ error: "Môn học không hợp lệ" });
+    if (scoped && (!subjectId || !(subjectId === "dung-chung" || user.subjects.includes(subjectId))))
+      return res.status(403).json({ error: "Chỉ tìm giá thiết bị dùng chung hoặc thuộc môn được phân công" });
+    const key = process.env.SERPAPI_KEY || process.env.SERPAPI_API_KEY;
+    if (!key) return res.status(503).json({ error: "Chưa cấu hình dịch vụ tìm giá. Quản trị viên cần thêm SERPAPI_KEY để tra nơi bán và giá trực tuyến." });
+
+    const params = new URLSearchParams({ engine: "google_shopping", q: query, api_key: key, gl: "vn", hl: "vi", location: "Da Nang, Vietnam", num: "20" });
+    const response = await fetch(`https://serpapi.com/search.json?${params}`, { signal: AbortSignal.timeout(15000) });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok || payload.error) return res.status(502).json({ error: "Dịch vụ tìm giá đang gặp sự cố. Thử lại sau." });
+    const seen = new Set();
+    const offers = (Array.isArray(payload.shopping_results) ? payload.shopping_results : []).flatMap((row) => {
+      const url = typeof row.link === "string" ? row.link : "";
+      let host = "";
+      try { const parsed = new URL(url); if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return []; host = parsed.hostname.toLowerCase().replace(/^www\./, ""); } catch { return []; }
+      const seller = str(row.source || host, 100).trim();
+      const price = Number(row.extracted_price);
+      if (!host || seen.has(host) || !seller || !Number.isFinite(price) || price <= 0 || !row.title) return [];
+      seen.add(host);
+      return [{ title: str(row.title, 200), seller, url, price: Math.round(price), rating: row.rating != null && Number.isFinite(Number(row.rating)) ? Number(row.rating) : null, reviews: row.reviews != null && Number.isFinite(Number(row.reviews)) ? Number(row.reviews) : null }];
+    }).slice(0, 5);
+    res.json({ query, fetchedAt: new Date().toISOString(), offers, notice: offers.length < 5 ? `Tìm thấy ${offers.length} nơi bán có giá hiển thị; không tự điền giá cho kết quả thiếu giá.` : undefined });
+  }));
   app.post("/api/proposals", requireAuth, wrap(async (req, res) => {
     const u = req.session.user;
     const rows = Array.isArray(req.body?.items) ? req.body.items : [];

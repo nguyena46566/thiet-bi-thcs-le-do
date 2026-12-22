@@ -513,6 +513,10 @@ export interface HeadReview { group: string; by: string; opinion: "Đồng ý" |
 export const fetchProposals = (mine = false) => call<{ proposals: Proposal[]; canDecide: boolean }>("GET", `/api/proposals${mine ? "?mine=1" : ""}`);
 export interface ProposalSuggestion { source: string; sources?: string[]; mon?: string; name: string; subjectId: string; equipmentId: string | null; quantity: number; estPrice: number; reason: string }
 export const fetchProposalSuggestions = () => call<ProposalSuggestion[]>("GET", "/api/proposals/suggest");
+export interface SellerOffer { title: string; seller: string; url: string; price: number; rating?: number | null; reviews?: number | null }
+export interface SellerSearchResult { query: string; fetchedAt: string; offers: SellerOffer[]; notice?: string }
+export const searchProposalSellers = (query: string, subjectId = "") =>
+  call<SellerSearchResult>("GET", `/api/proposals/seller-search?query=${encodeURIComponent(query)}&subjectId=${encodeURIComponent(subjectId)}`);
 export interface YearEndReport {
   schoolYear: string;
   librarianOnly: boolean;
