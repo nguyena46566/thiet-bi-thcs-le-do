@@ -12,7 +12,7 @@ import {
   type Equipment, type Purchase, type PenaltyEntry, type PointRules, type TeacherScore, type BorrowRecord,
 } from "@/api"
 
-import { AssetLabels } from "./AssetLabels"
+import { AssetLabels, LotLabels } from "./AssetLabels"
 import { printQrLabels, exportExcel, EquipmentHistoryDialog } from "./Operations"
 
 export type Subject = { id: string; name: string; color: string }
@@ -146,8 +146,8 @@ export function HandoverDialog({
 export function ReturnDialog({ record, subjects, onClose, onDone }: { record: BorrowRecord; subjects: Subject[]; onClose: () => void; onDone: () => void }) {
   const rules = useRules()
   const [inventory, setInventory] = useState<Equipment[]>([])
-  const [rows, setRows] = useState<{ equipmentId: string; borrowed?: number; damaged: number; lost: number; consumed: number; handedIds: string[]; assetIds: string[] }[]>(
-    (record.items || []).map((it) => ({ equipmentId: it.equipmentId, borrowed: it.quantity, damaged: 0, lost: 0, consumed: 0, handedIds: it.assetIds || [], assetIds: it.assetIds || [] })),
+  const [rows, setRows] = useState<{ equipmentId: string; borrowed?: number; damaged: number; lost: number; consumed: number; handedIds: string[]; assetIds: string[]; missingAcc: Record<string, number> }[]>(
+    (record.items || []).map((it) => ({ equipmentId: it.equipmentId, borrowed: it.quantity, damaged: 0, lost: 0, consumed: 0, handedIds: it.assetIds || [], assetIds: it.assetIds || [], missingAcc: {} })),
   )
   const [consumedInit, setConsumedInit] = useState(false)
   const [note, setNote] = useState("")
@@ -173,14 +173,12 @@ export function ReturnDialog({ record, subjects, onClose, onDone }: { record: Bo
   const save = async () => {
     setBusy(true); setError("")
     try {
-      await returnRecord(record.id, {
-        items: rows
-          .filter((r) => r.damaged || r.lost || r.consumed || r.assetIds.length > 0)
-          .map(({ equipmentId, damaged, lost, consumed, assetIds }) => ({
-            equipmentId, damaged, lost, consumed, ...(assetIds.length ? { assetIds } : {}),
-          })),
-        note,
+      const payloadItems = rows.flatMap(({ equipmentId, damaged, lost, consumed, assetIds, missingAcc }) => {
+        const missingAccessories = Object.entries(missingAcc).filter(([, q]) => q > 0).map(([name, quantity]) => ({ name, quantity }))
+        if (!damaged && !lost && !consumed && !assetIds.length && !missingAccessories.length) return []
+        return [{ equipmentId, damaged, lost, consumed, ...(assetIds.length ? { assetIds } : {}), ...(missingAccessories.length ? { missingAccessories } : {}) }]
       })
+      await returnRecord(record.id, { items: payloadItems, note })
       onDone()
     } catch (e) { setError(e instanceof Error ? e.message : "Lỗi") } finally { setBusy(false) }
   }
@@ -202,6 +200,7 @@ export function ReturnDialog({ record, subjects, onClose, onDone }: { record: Bo
             {rows.length === 0 && <tr><td colSpan={5} className="px-3 py-3 text-gray-500 text-center text-xs">Phiếu nhập tay không có mã thiết bị. Nếu có hỏng/mất, thêm thiết bị ở ô bên dưới.</td></tr>}
             {rows.map((r, i) => {
               const eqAssets = byId.get(r.equipmentId)?.assets || []
+              const eqAcc = byId.get(r.equipmentId)?.accessories || []
               const maxAssets = r.borrowed ?? 999
               const toggleAsset = (aid: string) => setRows(rows.map((x, j) => {
                 if (j !== i) return x
@@ -229,6 +228,25 @@ export function ReturnDialog({ record, subjects, onClose, onDone }: { record: Bo
                       })}
                     </div>
                   )}
+                  {eqAcc.length > 0 && r.borrowed !== undefined && (
+                    <div className="mt-2 rounded bg-gray-50 border border-gray-200 p-2 space-y-1">
+                      <div className="text-[11px] font-semibold text-gray-600">Phụ kiện thiếu (nếu có):</div>
+                      {eqAcc.map((acc) => {
+                        const maxMiss = acc.quantity * r.borrowed!
+                        const cur = r.missingAcc[acc.name] || 0
+                        return (
+                          <div key={acc.name} className="flex items-center justify-between gap-2 text-xs">
+                            <span className="text-gray-700 truncate">{acc.name} (tối đa {maxMiss})</span>
+                            <input type="number" min={0} max={maxMiss} aria-label={`Thiếu ${acc.name}`} className="w-16 border border-gray-300 rounded px-2 py-0.5 text-xs bg-white" value={cur}
+                              onChange={(e) => {
+                                const v = Math.min(maxMiss, Math.max(0, Math.floor(Number(e.target.value) || 0)))
+                                setRows(rows.map((x, j) => (j === i ? { ...x, missingAcc: { ...x.missingAcc, [acc.name]: v } } : x)))
+                              }} />
+                          </div>
+                        )
+                      })}
+                    </div>
+                  )}
                 </td>
                 <td className="px-4 py-3 text-center text-gray-500">{r.borrowed ?? "–"}</td>
                 {(["damaged", "lost"] as const).map((k) => (
@@ -244,7 +262,7 @@ export function ReturnDialog({ record, subjects, onClose, onDone }: { record: Bo
         </table>
       </div>
       {subjectEq.length > 0 && (
-        <select className={`${field} mb-3`} value="" aria-label="Thêm thiết bị hỏng hoặc mất" onChange={(e) => e.target.value && setRows([...rows, { equipmentId: e.target.value, damaged: 0, lost: 0, consumed: 0, handedIds: [], assetIds: [] }])}>
+        <select className={`${field} mb-3`} value="" aria-label="Thêm thiết bị hỏng hoặc mất" onChange={(e) => e.target.value && setRows([...rows, { equipmentId: e.target.value, damaged: 0, lost: 0, consumed: 0, handedIds: [], assetIds: [], missingAcc: {} }])}>
           <option value="">+ Thêm thiết bị hỏng/mất khác của môn này…</option>
           {subjectEq.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
         </select>
@@ -283,7 +301,8 @@ function EquipmentForm({ initial, subjects, onClose, onSaved }: { initial: Parti
   const save = async () => {
     setBusy(true); setError("")
     try {
-      const body = { ...f, keywords: kw.split(",").map((s) => s.trim()).filter(Boolean) }
+      const accessories = (f.accessories || []).map((a) => ({ name: a.name.trim(), quantity: Math.max(1, Math.floor(Number(a.quantity) || 1)) })).filter((a) => a.name)
+      const body = { ...f, keywords: kw.split(",").map((s) => s.trim()).filter(Boolean), accessories }
       if (initial.id) await updateEquipment(initial.id, body); else await createEquipment(body)
       showToast("Đã lưu thiết bị")
       onSaved()
@@ -350,6 +369,19 @@ function EquipmentForm({ initial, subjects, onClose, onSaved }: { initial: Parti
         <div><label className={label}>Vị trí cất</label><input className={field} value={f.location || ""} onChange={(e) => setF({ ...f, location: e.target.value })} placeholder="VD: Phòng thiết bị – Tủ Lí 2" /></div>
         <div><label className={label}>Từ khóa (giúp trợ lý AI tìm, cách nhau bằng dấu phẩy)</label><input className={field} value={kw} onChange={(e) => setKw(e.target.value)} /></div>
         <div><label className={label}>Ghi chú</label><input className={field} value={f.note || ""} onChange={(e) => setF({ ...f, note: e.target.value })} /></div>
+        <div className="border-t border-gray-100 pt-3 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className={label}>Phụ kiện theo bộ (tùy chọn, tối đa 30)</span>
+            <button type="button" disabled={(f.accessories || []).length >= 30} onClick={() => setF({ ...f, accessories: [...(f.accessories || []), { name: "", quantity: 1 }] })} className="text-xs font-semibold text-[#14264b] hover:underline disabled:opacity-40">+ Thêm phụ kiện</button>
+          </div>
+          {(f.accessories || []).map((acc, idx) => (
+            <div key={idx} className="flex items-center gap-2">
+              <input aria-label={`Tên phụ kiện ${idx + 1}`} placeholder="VD: Dây nối, pin, ống nghiệm…" maxLength={120} className={`${field} flex-1`} value={acc.name} onChange={(e) => setF({ ...f, accessories: (f.accessories || []).map((x, j) => (j === idx ? { ...x, name: e.target.value } : x)) })} />
+              <input aria-label={`Số lượng phụ kiện ${idx + 1}`} type="number" min={1} className={`${field} w-20`} value={acc.quantity} onChange={(e) => setF({ ...f, accessories: (f.accessories || []).map((x, j) => (j === idx ? { ...x, quantity: Math.max(1, Math.floor(Number(e.target.value) || 1)) } : x)) })} />
+              <button type="button" aria-label={`Xóa phụ kiện ${idx + 1}`} onClick={() => setF({ ...f, accessories: (f.accessories || []).filter((_, j) => j !== idx) })} className="px-2 py-2 text-gray-500 hover:text-red-600">✕</button>
+            </div>
+          ))}
+        </div>
       </div>
       <div className="flex justify-end gap-2 mt-5">
         <button onClick={onClose} className={btnGhost}>Hủy</button>
@@ -381,7 +413,7 @@ export function InventoryTab({ subjects }: { subjects: Subject[] }) {
     (catFilter === "all" || (catFilter === "shared" ? e.subjectId === "dung-chung" : e.subjectId !== "dung-chung")) &&
     (!subject || e.subjectId === subject) &&
     (!onlyIssue || e.qtyBroken > 0 || e.qtyLost > 0 || e.qtyRepair > 0 || (e.qtyLostPending || 0) > 0) &&
-    (!q || fold([e.name, e.location, e.id, e.topic, ...(e.assets || []).flatMap(a => [a.id, a.serialNo, a.location]), ...(e.keywords || [])].join(" ")).includes(fold(q))))
+    (!q || fold([e.name, e.location, e.id, e.topic, ...(e.assets || []).flatMap(a => [a.id, a.serialNo, a.location]), ...(e.lots || []).flatMap(l => [l.code, l.supplier || ""]), ...(e.keywords || [])].join(" ")).includes(fold(q))))
   const pages = Math.max(1, Math.ceil(shown.length / PAGE))
   const pageItems = shown.slice((pageNo - 1) * PAGE, pageNo * PAGE)
   const exportList = () => exportExcel("Danh-muc-thiet-bi.xlsx", [{ name: "Danh mục thiết bị", rows: shown.map((e, i) => ({
@@ -457,6 +489,7 @@ export function InventoryTab({ subjects }: { subjects: Subject[] }) {
             onUpdate={asset => setList(prev => prev?.map(e => e.id !== asset.equipmentId ? e : {
               ...e, assets: [asset, ...(e.assets || []).filter(a => a.id !== asset.id)]
             }) || null)} />
+          <LotLabels rows={shown} onPrint={items => printQrLabels(items, subjects)} onSaved={load} />
           <button onClick={() => setEditing(emptyEq(subject || subjects[0].id))} className={btnPrimary}>+ Thêm thiết bị</button>
         </div>
         {list === null ? <p className="p-6 text-sm text-gray-500">Đang tải…</p> : shown.length === 0 ? (

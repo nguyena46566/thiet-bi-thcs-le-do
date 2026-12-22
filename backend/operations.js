@@ -474,7 +474,7 @@ export function startReminderScheduler(isReady) {
 // =====================================================================
 // CHI TIẾT THIẾT BỊ (quét mã QR)
 // =====================================================================
-export async function equipmentDetail(id, user, assetId) {
+export async function equipmentDetail(id, user, assetId, lotCode) {
   const eq = getEquipment(id);
   if (!eq) return { error: "Không tìm thấy thiết bị", status: 404 };
   const active = await db.records.findActive();
@@ -486,6 +486,13 @@ export async function equipmentDetail(id, user, assetId) {
   }
   const { unitPrice, ...pub } = withDerived(eq);
   const out = { equipment: user.isAdmin ? { ...pub, unitPrice } : pub, subjectName: SUBJECTS.find((s) => s.id === eq.subjectId)?.name, days };
+  if (lotCode !== undefined) {
+    const code = typeof lotCode === "string" ? lotCode.trim().toUpperCase() : "";
+    const lot = code && await db.collection("lots").get(code);
+    if (lot?.equipmentId !== id) return { error: "Không tìm thấy lô của vật tư này.", status: 404 };
+    const { qtyInitial, qtyConsumed, qtyRemaining, expiry } = lot;
+    out.lot = { ...(user.isAdmin ? lot : { id: code, code, equipmentId: id, qtyInitial, qtyConsumed, qtyRemaining, expiry }), unit: eq.unit };
+  }
   if (assetId) {
     const asset = await db.collection("assets").get(assetId);
     if (asset?.equipmentId !== id) return { error: "Không tìm thấy tem của thiết bị này.", status: 404 };
@@ -512,7 +519,7 @@ export async function equipmentDetail(id, user, assetId) {
 export function registerOperationRoutes(app, { requireAuth, requireAdmin, wrap }) {
   const send = (res, r, ok = 200) => (r.error ? res.status(r.status || 400).json({ error: r.error, ...(r.id ? { id: r.id } : {}) }) : res.status(ok).json(r.value));
 
-  app.get("/api/inventory/equipment/:id/detail", requireAuth, wrap(async (req, res) => send(res, await equipmentDetail(req.params.id, req.session.user, req.query.asset))));
+  app.get("/api/inventory/equipment/:id/detail", requireAuth, wrap(async (req, res) => send(res, await equipmentDetail(req.params.id, req.session.user, req.query.asset, req.query.lot))));
 
   // ---------- Hóa chất, vật tư tiêu hao (UC33, R10) ----------
   app.get("/api/inventory/alerts", requireAdmin, wrap(async (req, res) => {
@@ -574,14 +581,15 @@ export function registerOperationRoutes(app, { requireAuth, requireAdmin, wrap }
       const ret = (r.returnReport?.items || []).find((x) => x.equipmentId === id);
       return { id: r.id, code: r.code || "", teacherName: r.teacherName, className: r.className, subjectName: r.subjectName, borrowDate: r.borrowDate, returnDate: r.returnDate,
         period: r.period || "", status: r.status, quantity: it.quantity, createdAt: r.createdAt, approvedAt: r.approvedAt || null, approvedBy: r.approvedBy || "",
-        returnedAt: r.returnedAt || null, damaged: ret?.damaged || 0, lost: ret?.lost || 0, lostStatus: ret?.lostStatus || "", roomName: r.roomName || "" };
+        returnedAt: r.returnedAt || null, damaged: ret?.damaged || 0, lost: ret?.lost || 0, ...(ret?.missingAccessories && { missingAccessories: ret.missingAccessories }),
+        lostStatus: ret?.lostStatus || "", roomName: r.roomName || "" };
     });
     const losses = (await lossCol().all()).filter((x) => x.equipmentId === id).map(({ emailToken, emailTokenExpires, ...x }) => x);
     // Mốc cuối cùng thiết bị còn được xác nhận đủ: kiểm kê không chênh lệch, hoặc lần trả không thiếu
     const audits = (await auditCol().all()).filter((a) => a.status === "Hoàn tất");
     const okAudit = audits.map((a) => ({ at: a.finishedAt, title: a.title, row: (a.items || []).find((i) => i.equipmentId === id) }))
       .filter((x) => x.row && x.row.countGood !== null && !x.row.diff).sort((a, b) => b.at.localeCompare(a.at))[0];
-    const okReturn = loans.filter((l) => l.status === "Trả" && !l.lost && l.returnedAt).sort((a, b) => b.returnedAt.localeCompare(a.returnedAt))[0];
+    const okReturn = loans.filter((l) => l.status === "Trả" && !l.lost && !l.missingAccessories?.length && l.returnedAt).sort((a, b) => b.returnedAt.localeCompare(a.returnedAt))[0];
     const since = [okAudit?.at, okReturn?.returnedAt].filter(Boolean).sort().pop() || null;
     const candidates = loans.filter((l) => l.status !== "Từ chối" && l.status !== "Chờ duyệt" && (!since || (l.approvedAt || l.createdAt) >= since))
       .sort((a, b) => (b.approvedAt || b.createdAt).localeCompare(a.approvedAt || a.createdAt));

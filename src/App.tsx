@@ -1138,7 +1138,7 @@ const PAGES = new Set<string>(["home", "noiquy", "admin", "mine", "dang-nhap", "
 function readHash(): Page {
   const h = decodeURIComponent(window.location.hash.replace(/^#\/?/, ""))
   if (/^admin\/[a-z-]+$/.test(h)) return h // các mục trong trang quản trị
-  if (/^thiet-bi\/[\w.-]+(?:\/LD-[A-F0-9]{12})?$/.test(h)) return h // trang chi tiết thiết bị (mở từ mã QR)
+  if (/^thiet-bi\/[\w.-]+(?:\/(?:LD-[A-F0-9]{12}|LO-[A-Z0-9-]+))?$/i.test(h)) return h // trang chi tiết thiết bị (mở từ mã QR)
   return PAGES.has(h) ? h : "home"
 }
 
@@ -1209,7 +1209,11 @@ export default function AppContent() {
       {(page === "thong-tin" || page === "noiquy") && <InfoPage go={setPage} equipmentRules={<NoiQuyContent />} pointsRules={user ? <PointsRulesText /> : undefined} />}
       {page.startsWith("admin") && <AdminPage section={page.split("/")[1]} go={(sec) => setPage(`admin/${sec}`)} />}
       {page === "mine" && <MyRecordsPage setPage={setPage} />}
-      {page.startsWith("thiet-bi/") && <EquipmentPage key={page} id={page.split("/")[1]} asset={page.split("/")[2]} isAdmin={!!user?.isAdmin} loggedIn={!!user} login={login} onBorrow={fillFormFromChat} goHome={() => setPage("home")} />}
+      {page.startsWith("thiet-bi/") && (() => {
+        const [, eqId, subCode] = page.split("/")
+        const isLot = !!subCode && /^LO-/i.test(subCode)
+        return <EquipmentPage key={page} id={eqId} asset={isLot ? undefined : subCode} lot={isLot ? subCode.toUpperCase() : undefined} isAdmin={!!user?.isAdmin} loggedIn={!!user} login={login} onBorrow={fillFormFromChat} goHome={() => setPage("home")} />
+      })()}
       {SUBJECTS.some((s) => s.id === page) && (
         <SubjectPage
           key={page}

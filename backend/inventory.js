@@ -49,7 +49,7 @@ function withDerived(eq) {
   if (eq.qtyLostPending) parts.push(`chờ xác nhận mất ${eq.qtyLostPending}`);
   const expired = isExpired(eq);
   if (expired) parts.push("HẾT HẠN – không cho mượn");
-  return { ...eq, kind: eq.kind || "Thiết bị", expired, stock: expired ? 0 : eq.qtyGood, condition: parts.join(", ") };
+  return { accessories: [], ...eq, kind: eq.kind || "Thiết bị", expired, stock: expired ? 0 : eq.qtyGood, condition: parts.join(", ") };
 }
 
 async function refreshCache() {
@@ -103,7 +103,12 @@ export async function listInventory() {
     if (!groups.has(asset.equipmentId)) groups.set(asset.equipmentId, []);
     groups.get(asset.equipmentId).push(asset);
   }
-  return rows.map(row => ({ ...row, assets: groups.get(row.id) || [] }));
+  const lots = new Map();
+  for (const lot of await db.collection("lots").all()) {
+    if (!lots.has(lot.equipmentId)) lots.set(lot.equipmentId, []);
+    lots.get(lot.equipmentId).push(lot);
+  }
+  return rows.map(row => ({ ...row, assets: groups.get(row.id) || [], lots: lots.get(row.id) || [] }));
 }
 
 // Một tem đại diện cho một chiếc đã kiểm tra thực tế. Cấp tem không tăng tồn kho.
@@ -132,8 +137,86 @@ export function saveAsset(equipmentId, body, user) {
   });
 }
 
+function validateAccessories(rows) {
+  if (!Array.isArray(rows) || rows.length > 30) return { error: "Danh sách phụ kiện tối đa 30 mục." };
+  const names = new Set();
+  const value = [];
+  for (const row of rows) {
+    const name = typeof row?.name === "string" ? row.name.normalize("NFC").trim().replace(/\s+/g, " ") : "";
+    if (!name || name.length > 120 || names.has(name.toLowerCase()))
+      return { error: "Tên phụ kiện phải khác nhau và dài từ 1 đến 120 ký tự." };
+    if (!Number.isSafeInteger(row.quantity) || row.quantity < 1)
+      return { error: "Số lượng phụ kiện phải là số nguyên dương." };
+    names.add(name.toLowerCase());
+    value.push({ name, quantity: row.quantity });
+  }
+  return { value };
+}
+
+// Mã in trên tem là khóa duy nhất của lô. Chỉ cập nhật khi có id tường minh.
+function saveLot(equipmentId, body, user) {
+  return serial(async () => {
+    const eq = await equipmentCol().get(equipmentId);
+    if (!eq) return { error: "Không tìm thấy vật tư.", status: 404 };
+    if (!["Hóa chất", "Vật tư tiêu hao"].includes(eq.kind))
+      return { error: "Chỉ quản lý lô cho hóa chất hoặc vật tư tiêu hao." };
+
+    const lots = db.collection("lots");
+    const editing = body.id !== undefined;
+    const requested = body.code ?? body.lotCode ?? "";
+    if (typeof requested !== "string" || (editing && typeof body.id !== "string"))
+      return { error: "Mã lô không hợp lệ." };
+    const code = requested.trim().toUpperCase();
+    const month = todayVN().toISOString().slice(0, 7).replace("-", "");
+    const id = editing ? body.id.trim().toUpperCase() : code || `LO-${month}-${newId().slice(0, 4).toUpperCase()}`;
+    if (!/^LO-[A-Z0-9]+(?:-[A-Z0-9]+)*$/.test(id) || id.length > 60 || (code && code !== id))
+      return { error: "Mã lô phải bắt đầu bằng LO- và không thể đổi sau khi cấp." };
+    const prior = await lots.get(id);
+    const duplicate = { error: "Mã lô đã tồn tại.", status: 409 };
+    if (editing && prior?.equipmentId !== equipmentId) return { error: "Không tìm thấy lô.", status: 404 };
+    if (!editing && prior) return duplicate;
+
+    const qtyInitial = body.qtyInitial === undefined ? prior?.qtyInitial : body.qtyInitial;
+    const qtyConsumed = body.qtyConsumed === undefined ? prior?.qtyConsumed ?? 0 : body.qtyConsumed;
+    const valid = n => Number.isSafeInteger(n) && n >= 0;
+    if (!valid(qtyInitial) || !qtyInitial || !valid(qtyConsumed) || qtyConsumed > qtyInitial)
+      return { error: "Số nhập phải là số nguyên dương, số tiêu hao từ 0 đến số nhập." };
+    const qtyRemaining = qtyInitial - qtyConsumed;
+    if (body.qtyRemaining !== undefined && body.qtyRemaining !== qtyRemaining)
+      return { error: "Số còn lại phải bằng số nhập trừ số tiêu hao." };
+    const expiry = body.expiry === undefined ? prior?.expiry ?? "" : body.expiry;
+    if (typeof expiry !== "string" || (expiry && (!/^(?:\d{1,2}\/\d{1,2}\/\d{4}|\d{4}-\d{2}-\d{2})$/.test(expiry) || !parseDate(expiry))))
+      return { error: "Hạn dùng của lô không hợp lệ." };
+    const now = new Date().toISOString();
+    const lot = {
+      id, code: id, equipmentId, qtyInitial, qtyConsumed, qtyRemaining,
+      expiry: expiry ? formatDate(parseDate(expiry)) : "",
+      supplier: str(body.supplier ?? prior?.supplier, 150), note: str(body.note ?? prior?.note, 300),
+      createdAt: prior?.createdAt ?? now, createdBy: prior?.createdBy ?? user.name,
+      updatedAt: now, updatedBy: user.name,
+    };
+    if (editing) await lots.update(id, lot);
+    else {
+      try { await lots.insert(lot); }
+      catch (err) {
+        if (err.code === "23505") return duplicate;
+        throw err;
+      }
+    }
+    // Theo dõi phân bổ lô độc lập với các phiếu ghi tăng, xuất dùng của kho.
+    await logChange(eq, eq, { always: true, kind: editing ? "Sửa lô" : "Thêm lô", refId: id,
+      by: user.name, byId: user.id, note: `${id} · nhập ${qtyInitial}, tiêu hao ${qtyConsumed}, còn ${qtyRemaining} ${eq.unit || ""}` });
+    return { value: { ...lot, unit: eq.unit } };
+  });
+}
+
 function validateEquipment(b, partial = false) {
   const out = {};
+  if (b.accessories !== undefined) {
+    const checked = validateAccessories(b.accessories);
+    if (checked.error) return checked;
+    out.accessories = checked.value;
+  }
   if (!partial || b.name !== undefined) {
     out.name = str(b.name, 150);
     if (!out.name) return { error: "Tên thiết bị không được để trống" };
@@ -209,6 +292,8 @@ export function updateEquipment(id, body, by) {
     const v = validateEquipment(body, true);
     if (v.error) return v;
     const before = await equipmentCol().get(id);
+    if (v.value.kind === "Thiết bị" && before.kind !== v.value.kind && (await db.collection("lots").all()).some(l => l.equipmentId === id))
+      return { error: "Không thể đổi vật tư đã có lô thành thiết bị.", status: 409 };
     // Số "mất" và "đang sửa" phát sinh từ phiếu xác nhận mất, bảo trì: không sửa tay để tránh che giấu thất thoát
     for (const k of ["qtyLost", "qtyRepair"]) {
       if (v.value[k] !== undefined && v.value[k] !== (before[k] || 0)) return { error: "Số thiết bị mất, đang sửa chỉ thay đổi qua phiếu xác nhận mất và phiếu bảo trì", status: 409 };
@@ -230,6 +315,8 @@ export function deleteEquipment(id, by) {
     }
     const left = (before.qtyGood || 0) + (before.qtyBroken || 0) + (before.qtyRepair || 0) + (before.qtyLostPending || 0);
     if (left > 0) return { error: `Còn ${left} thiết bị trong kho: hãy ghi giảm (thanh lý, điều chuyển) trước khi xóa khỏi danh mục`, status: 409 };
+    if ((await db.collection("lots").all()).some(l => l.equipmentId === id))
+      return { error: "Không thể xóa vật tư đã có lô.", status: 409 };
     await equipmentCol().remove(id);
     await logChange(before, { id: before.id, name: before.name }, { kind: "Xóa khỏi danh mục", by: by?.name || "", always: true });
     await refreshCache();
@@ -255,6 +342,7 @@ export async function logChange(before, after, meta = {}) {
   await changeCol().insert({
     id: newId(), createdAt: new Date().toISOString(), equipmentId: eq.id, name: eq.name,
     kind: meta.kind || "khác", refId: meta.refId || null, by: meta.by || "", byId: meta.byId || null, note: str(meta.note, 300), diff,
+    ...(meta.missingAccessories && { missingAccessories: meta.missingAccessories }),
     before: Object.fromEntries(QTY_KEYS.map(k => [k, before?.[k] || 0])),
     after: Object.fromEntries(QTY_KEYS.map(k => [k, after?.[k] || 0])),
   });
@@ -439,14 +527,16 @@ export async function assignAssets(record, rows, returning = false) {
  * Số hỏng + mất của mỗi thiết bị không vượt số lượng mượn (nếu phiếu có danh sách mã thiết bị).
  */
 async function validateReturnItems(record, items) {
-  if (Array.isArray(items) && items.length > 20 && items.some(i => i?.assetIds !== undefined)) return { error: "Tối đa 20 dòng trả." };
+  if (Array.isArray(items) && items.length > 20 && items.some(i => i?.assetIds !== undefined || i?.missingAccessories !== undefined)) return { error: "Tối đa 20 dòng trả." };
   const tagged = await assignAssets(record, items, true);
   if (tagged.error) return tagged;
   const out = [];
   for (const it of (Array.isArray(items) ? items : []).slice(0, 20)) {
     const damaged = int(it?.damaged ?? 0, 0, 1000), lost = int(it?.lost ?? 0, 0, 1000), consumed = int(it?.consumed ?? 0, 0, 100000);
     if (damaged === null || lost === null || consumed === null) return { error: "Số lượng hỏng/mất/đã dùng không hợp lệ" };
-    if (!damaged && !lost && !consumed && !it?.assetIds?.length) continue;
+    const missing = validateAccessories(it?.missingAccessories === undefined ? [] : it.missingAccessories);
+    if (missing.error) return missing;
+    if (!damaged && !lost && !consumed && !it?.assetIds?.length && !missing.value.length) continue;
     const eq = await equipmentCol().get(it.equipmentId);
     if (!eq) return { error: "Thiết bị trong báo cáo trả không tồn tại" };
     if (out.some(row => row.equipmentId === eq.id) || damaged + lost + consumed > eq.qtyGood)
@@ -454,7 +544,14 @@ async function validateReturnItems(record, items) {
     const borrowed = (record.items || []).find((x) => x.equipmentId === eq.id)?.quantity;
     if (borrowed !== undefined && damaged + lost + consumed > borrowed) return { error: `"${eq.name}": số hỏng + mất + đã dùng vượt số lượng đã mượn (${borrowed})` };
     if (consumed && (eq.kind || "Thiết bị") === "Thiết bị") return { error: `"${eq.name}" là thiết bị, không ghi “đã dùng hết”` };
-    out.push({ equipmentId: eq.id, name: eq.name, damaged, lost, consumed, ...(it.assetIds?.length && { assetIds: it.assetIds }), unitPrice: eq.unitPrice || 0 });
+    for (const part of missing.value) {
+      const spec = eq.accessories?.find(a => a.name.toLowerCase() === part.name.toLowerCase());
+      if (!spec || !borrowed || part.quantity > spec.quantity * borrowed)
+        return { error: "Phụ kiện không thuộc bộ đã mượn hoặc số thiếu vượt số đã giao." };
+      part.name = spec.name;
+    }
+    out.push({ equipmentId: eq.id, name: eq.name, damaged, lost, consumed,
+      ...(missing.value.length && { missingAccessories: missing.value }), ...(it.assetIds?.length && { assetIds: it.assetIds }), unitPrice: eq.unitPrice || 0 });
   }
   return { value: out };
 }
@@ -480,9 +577,11 @@ export async function processReturnLocked(record, body, admin) {
   }
   const lossReportIds = [];
   for (const it of items) {
+    const shortage = it.missingAccessories?.map(a => `${a.name} × ${a.quantity}`).join(", ");
     // Thiết bị báo mất chưa tính là mất ngay: chờ Ban giám hiệu xác nhận
     await applyDelta(it.equipmentId, { qtyGood: -(it.damaged + it.lost + (it.consumed || 0)), qtyBroken: it.damaged, qtyLostPending: it.lost, qtyConsumed: it.consumed || 0 },
-      { kind: "Trả thiết bị", refId: record.id, by: admin.name, byId: admin.id, always: true, note: `Phiếu ${record.code || ""} của ${record.teacherName}, lớp ${record.className}${note ? ` – ${note}` : ""}` });
+      { kind: "Trả thiết bị", refId: record.id, by: admin.name, byId: admin.id, always: true,
+        missingAccessories: it.missingAccessories, note: `${shortage ? `Thiếu phụ kiện: ${shortage}. ` : ""}Phiếu ${record.code || ""} của ${record.teacherName}, lớp ${record.className}${note ? ` – ${note}` : ""}` });
     if (it.lost) {
       it.lostStatus = "Chờ xác nhận";
       const lr = await createLossReport({ equipmentId: it.equipmentId, name: it.name, quantity: it.lost, unitPrice: it.unitPrice,
@@ -608,6 +707,8 @@ export function registerInventoryRoutes(app, { requireAuth, requireAdmin, wrap }
 
   app.get("/api/inventory/equipment", requireAdmin, wrap(async (req, res) => res.json(await listInventory())));
   app.post("/api/inventory/equipment", requireAdmin, wrap(async (req, res) => send(res, await createEquipment(req.body || {}, req.session.user), 201)));
+  app.post("/api/inventory/equipment/:id/lots", requireAdmin, wrap(async (req, res) =>
+    send(res, await saveLot(req.params.id, req.body || {}, req.session.user), req.body?.id === undefined ? 201 : 200)));
   app.post("/api/inventory/equipment/:id/assets", requireAdmin, wrap(async (req, res) =>
     send(res, await saveAsset(req.params.id, req.body || {}, req.session.user))));
   app.patch("/api/inventory/equipment/:id", requireAdmin, wrap(async (req, res) => send(res, await updateEquipment(req.params.id, req.body || {}, req.session.user))));

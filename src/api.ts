@@ -69,7 +69,7 @@ export interface BorrowRecord {
   specialApproval?: { note: string; by: string; at: string };
   /** Biên bản trả: hỏng / mất / trễ hạn */
   returnReport?: {
-    items: { equipmentId: string; name: string; damaged: number; lost: number; consumed?: number; unitPrice: number; lostStatus?: string; assetIds?: string[] }[];
+    items: { equipmentId: string; name: string; damaged: number; lost: number; consumed?: number; unitPrice: number; lostStatus?: string; assetIds?: string[]; missingAccessories?: Accessory[] }[];
     note: string; lateDays: number; returnedOn: string; pointsDeducted: number; compensation: number;
   } | null;
 }
@@ -376,8 +376,19 @@ export const saveAsset = (id: string, body: Pick<Asset, "serialNo" | "location">
 export const fetchMaintenanceLimits = (id: string) =>
   call<{ good: number; broken: number; held: number }>("GET", "/api/maintenance/limits/" + encodeURIComponent(id))
 
+export type Accessory = { name: string; quantity: number }
+export type EquipmentLot = {
+  id: string; code: string; equipmentId: string; qtyInitial: number; qtyConsumed: number; qtyRemaining: number;
+  expiry: string; supplier?: string; note?: string; unit?: string;
+  createdAt?: string; createdBy?: string; updatedAt?: string; updatedBy?: string;
+}
+export const saveLot = (equipmentId: string, body: { id?: string; code?: string; qtyInitial?: number; qtyConsumed?: number; expiry?: string; supplier?: string; note?: string }) =>
+  call<EquipmentLot>("POST", "/api/inventory/equipment/" + encodeURIComponent(equipmentId) + "/lots", body)
+
 export interface Equipment {
   assets?: Asset[];
+  accessories?: Accessory[];
+  lots?: EquipmentLot[];
   id: string;
   name: string;
   imageUrl?: string;
@@ -420,7 +431,7 @@ export interface PenaltyEntry {
 }
 export interface PointRules { startPoints: number; lockBelow: number; latePerDay: number; lateMaxPerRecord: number; damagePerUnit: number; lossPerUnit: number }
 export interface TeacherScore { userId: string; teacherName: string; score: number; locked: boolean; records: number; late: number; damaged: number; lost: number }
-export interface ReturnReportInput { items: { equipmentId: string; damaged: number; lost: number; consumed?: number; assetIds?: string[] }[]; note?: string }
+export interface ReturnReportInput { items: { equipmentId: string; damaged: number; lost: number; consumed?: number; assetIds?: string[]; missingAccessories?: Accessory[] }[]; note?: string }
 
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, {
@@ -465,7 +476,7 @@ export const createMaintenance = (b: { equipmentId: string; quantity: number; so
 export const completeMaintenance = (id: string, b: { repaired: number; disposed: number; cost: number; note: string }) => call<Maintenance>("POST", `/api/maintenance/${encodeURIComponent(id)}/complete`, b);
 export const fetchReport = (from: string, to: string) => call<Report>("GET", `/api/reports?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`);
 export const sendRemindersNow = () => call<{ due: number; overdue: number; sent: number; noEmail: number }>("POST", "/api/cron/reminders");
-export const fetchEquipmentDetail = (id: string, asset?: string) => call<{ lastReturn?: { at: string; code?: string; by?: string }; asset?: Asset; equipment: Equipment; subjectName: string; days: { date: string; available: number }[]; history?: { id: string; teacherName: string; className: string; borrowDate: string; returnDate: string; status: string; quantity: number }[]; maintenance?: Maintenance[] }>("GET", `/api/inventory/equipment/${encodeURIComponent(id)}/detail` + (asset ? "?asset=" + encodeURIComponent(asset) : ""));
+export const fetchEquipmentDetail = (id: string, asset?: string, lot?: string) => call<{ lastReturn?: { at: string; code?: string; by?: string }; asset?: Asset; lot?: EquipmentLot; equipment: Equipment; subjectName: string; days: { date: string; available: number }[]; history?: { id: string; teacherName: string; className: string; borrowDate: string; returnDate: string; status: string; quantity: number }[]; maintenance?: Maintenance[] }>("GET", `/api/inventory/equipment/${encodeURIComponent(id)}/detail` + (lot ? "?lot=" + encodeURIComponent(lot) : asset ? "?asset=" + encodeURIComponent(asset) : ""));
 
 // ============ GHI GIẢM ============
 export interface Disposal { effectiveDate?: string; id: string; equipmentId: string; name: string; subjectId: string; quantity: number; source: "good" | "broken" | "lost"; status?: "Chờ duyệt" | "Đã duyệt" | "Từ chối"; decisionNote?: string; decidedBy?: string; reason: string; decisionNo: string; note: string; date: string; unitPrice: number; value: number; createdBy: string; createdAt: string }

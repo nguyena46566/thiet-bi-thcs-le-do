@@ -745,14 +745,14 @@ export function YearEndReportTab() {
   )
 }
 
-export function EquipmentPage({ id, asset, isAdmin, loggedIn, login, onBorrow, goHome }: { id: string; asset?: string; isAdmin: boolean; loggedIn: boolean; login: () => void; onBorrow: (d: BorrowDraft) => void; goHome: () => void }) {
+export function EquipmentPage({ id, asset, lot, isAdmin, loggedIn, login, onBorrow, goHome }: { id: string; asset?: string; lot?: string; isAdmin: boolean; loggedIn: boolean; login: () => void; onBorrow: (d: BorrowDraft) => void; goHome: () => void }) {
   const [d, setD] = useState<Detail | null>(null)
   const [error, setError] = useState("")
   const [mine, setMine] = useState<EquipmentIssue[]>([])
   const [rep, setRep] = useState({ open: false, quantity: 1, note: "" })
   const [repMsg, setRepMsg] = useState("")
   const loadMine = useCallback(() => { fetchMyIssues().then((l) => setMine(l.filter((i) => i.equipmentId === id))).catch(() => {}) }, [id])
-  useEffect(() => { if (loggedIn) { fetchEquipmentDetail(id, asset).then(setD).catch((e) => setError(e.message)); loadMine() } }, [id, asset, loggedIn, loadMine])
+  useEffect(() => { if (loggedIn) { fetchEquipmentDetail(id, asset, lot).then(setD).catch((e) => setError(e.message)); loadMine() } }, [id, asset, lot, loggedIn, loadMine])
   const sendIssue = async () => {
     setRepMsg(""); setError("")
     try { await reportIssue(id, asset ? 1 : rep.quantity, asset ? "[" + asset + "] " + rep.note : rep.note); setRep({ open: false, quantity: 1, note: "" }); setRepMsg("Đã gửi báo hỏng. Nhân viên thiết bị sẽ kiểm tra và xác nhận."); loadMine() } catch (e) { setError(e instanceof Error ? e.message : "Lỗi") }
@@ -773,8 +773,28 @@ export function EquipmentPage({ id, asset, isAdmin, loggedIn, login, onBorrow, g
             <h1 className="text-xl font-extrabold text-[#14264b] mb-1">{e.name}</h1>
             <p className="text-sm text-gray-600">Vị trí: {d.asset?.location || e.location || "chưa ghi"}</p>
             {d.asset && <p className="font-semibold break-all">{d.asset.id} · Số tài sản / sê-ri {d.asset.serialNo}</p>}
+            {d.lot && <p className="font-semibold break-all text-[#14264b]">Lô {d.lot.code}{d.lot.expiry ? ` · HSD ${d.lot.expiry}` : ""}</p>}
           </div>
         </div>
+        {d.lot && (
+          <div className="mb-4 rounded-md border border-[#14264b]/20 bg-[#14264b]/5 p-3.5 text-sm space-y-1">
+            <h2 className="font-semibold text-[#14264b]">Thông tin lô vật tư ({d.lot.code})</h2>
+            <div className="grid grid-cols-3 gap-2 text-center pt-1">
+              <div className="bg-white rounded py-1.5"><div className="font-bold">{d.lot.qtyInitial}</div><div className="text-xs text-gray-500">Nhập ({d.lot.unit || e.unit || "đv"})</div></div>
+              <div className="bg-white rounded py-1.5"><div className="font-bold text-amber-700">{d.lot.qtyConsumed}</div><div className="text-xs text-gray-500">Tiêu hao</div></div>
+              <div className="bg-white rounded py-1.5"><div className="font-bold text-green-700">{d.lot.qtyRemaining}</div><div className="text-xs text-gray-500">Còn lại</div></div>
+            </div>
+            <p className="text-xs text-gray-700 pt-1">Hạn sử dụng: <strong>{d.lot.expiry || "Không ghi"}</strong>{d.lot.supplier ? ` · NCC: ${d.lot.supplier}` : ""}{d.lot.note ? ` · ${d.lot.note}` : ""}</p>
+          </div>
+        )}
+        {!!e.accessories?.length && (
+          <div className="mb-4 rounded-md border border-gray-200 bg-gray-50/70 p-3.5 text-sm">
+            <h2 className="font-semibold text-gray-900 mb-1.5">Phụ kiện trong mỗi bộ ({e.accessories.length})</h2>
+            <ul className="grid sm:grid-cols-2 gap-1 text-xs text-gray-700">
+              {e.accessories.map((a) => <li key={a.name}>• {a.name} <strong>×{a.quantity}</strong></li>)}
+            </ul>
+          </div>
+        )}
         <h2 className="font-semibold mb-2">Tổng số theo loại thiết bị</h2>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center mb-4">
           {[["Tốt", e.qtyGood, "text-green-700"], ["Hỏng", e.qtyBroken, "text-amber-700"], ["Đang sửa", e.qtyRepair, "text-amber-700"], ["Mất", e.qtyLost, "text-rose-700"]].map(([l, v, c]) => (
