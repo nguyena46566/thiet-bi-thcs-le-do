@@ -4,7 +4,7 @@ import { useAuth } from "@/AuthContext"
 import { ConfirmDialog, type ConfirmDialogState } from "./ConfirmDialog"
 import { ToastHost, showToast } from "./Toast"
 import { EmptyState } from "./UiHelpers"
-import { InventoryTab, PurchasesTab, PointsTab, ReturnDialog, MyPointsCard } from "./Inventory"
+import { InventoryTab, PurchasesTab, PointsTab, ReturnDialog, HandoverDialog, MyPointsCard } from "./Inventory"
 import { AuditTab, MaintenanceTab, ReportsTab, YearEndReportTab, EquipmentPage, Dashboard, DisposalTab, BooksTab, LossTab, isOverduePending } from "./Operations"
 import { ChemicalsTab, PlansTab, DecisionsTab } from "./Planning"
 import { PendingPage } from "./Login"
@@ -21,6 +21,7 @@ import ChatWidget from "@/ChatWidget"
 import {
   fetchRecords,
   fetchMyRecords,
+  fetchInventory,
   updateRecordStatus,
   rejectStaleRecords,
   deleteRecord,
@@ -28,6 +29,7 @@ import {
   fetchUnreadCount,
   markNotificationRead,
   markAllNotificationsRead,
+  type Equipment,
   type BorrowRecord,
   type BorrowDraft,
   type RecordStatus,
@@ -580,6 +582,7 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
   const [rejectStaleBusy, setRejectStaleBusy] = useState(false)
   const [rejectStaleErr, setRejectStaleErr] = useState("")
   const [recDlg, setRecDlg] = useState<{ kind: "approve_special" | "reject" | "delete" | "error" | "info"; id?: string; title: string; label?: string; requireNote?: boolean; msg?: string } | null>(null)
+  const [handover, setHandover] = useState<{ record: BorrowRecord; inventory: Equipment[] } | null>(null)
   const [recNote, setRecNote] = useState("")
   const [recBusy, setRecBusy] = useState(false)
   const [recErr, setRecErr] = useState("")
@@ -636,7 +639,18 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
 
   const handleStatusChange = async (id: string, newStatus: RecordStatus) => {
     const rec = records.find((r) => r.id === id)
-    if (newStatus === "Mượn" && rec?.needsSpecialApproval) {
+    if (newStatus === "Mượn" && rec?.status === "Chờ duyệt" && rec.items?.length) {
+      let inv: Equipment[]
+      try { inv = await fetchInventory() }
+      catch (err) {
+        setRecErr("")
+        setRecDlg({ kind: "error", title: "Không thể tải danh mục thiết bị", msg: err instanceof Error ? err.message : "Không kiểm tra được danh sách tem. Vui lòng thử lại." })
+        return
+      }
+      const hasAssets = rec.items.some((it) => (inv.find((e) => e.id === it.equipmentId)?.assets?.length || 0) > 0)
+      if (hasAssets) { setHandover({ record: rec, inventory: inv }); return }
+    }
+    if (newStatus === "Mượn" && rec?.status === "Chờ duyệt" && rec.needsSpecialApproval) {
       setRecNote(""); setRecErr("")
       setRecDlg({ kind: "approve_special", id, title: "Xác nhận duyệt đặc biệt", label: `${rec.specialReason}. Ghi xác nhận đã được Ban giám hiệu đồng ý (bắt buộc):`, requireNote: true })
       return
@@ -749,7 +763,7 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
                   <div className="hidden sm:block overflow-x-auto">
                     <table className="w-full text-sm">
                       <thead><tr className="bg-gray-50 border-b border-gray-100">
-                        {["Giáo viên", "Lớp", "Môn", "Tiết", "Đồ dùng", "Mượn", "Trả", "Trạng thái", "Thao tác"].map((h) => <th key={h} className="px-4 py-3 text-left text-sm font-semibold text-gray-600 bg-[#faf9f5] whitespace-nowrap">{h}</th>)}
+                        {["Giáo viên", "Lớp · Tiết", "Môn", "Đồ dùng", "Ngày", "Trạng thái", "Thao tác"].map((h) => <th key={h} className="px-2.5 py-2.5 text-left text-sm font-semibold text-gray-600 bg-[#faf9f5] whitespace-nowrap">{h}</th>)}
                       </tr></thead>
                       <tbody className="divide-y divide-gray-50">
                         {shownRecords.map((r, idx) => {
@@ -758,7 +772,7 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
                             <Fragment key={r.id}>
                               {idx === firstStaleIdx && (
                                 <tr className="bg-amber-50/70">
-                                  <td colSpan={9} className="px-4 py-3 text-xs font-bold text-amber-900">
+                                  <td colSpan={7} className="px-4 py-3 text-xs font-bold text-amber-900">
                                     <div className="flex flex-wrap items-center gap-2">
                                       <span>Quá ngày, chưa duyệt ({stalePendingCount})</span>
                                       {(user?.isEquipment || user?.isPrincipal) && (
@@ -771,24 +785,28 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
                                 </tr>
                               )}
                               <tr className={isOverdue(r) ? "bg-rose-50/50" : "hover:bg-gray-50/60"}>
-                              <td className="px-3 py-3 font-medium text-gray-900 whitespace-nowrap">{r.teacherName}{(r.code || r.roomName) && <div className="text-xs text-gray-500 font-normal">{[r.code, r.roomName].filter(Boolean).join(" · ")}</div>}{r.needsSpecialApproval && <div className="text-xs font-bold text-violet-700" title={r.specialReason}>{r.specialApproval ? "Đã duyệt đặc biệt" : "Cần duyệt đặc biệt"}</div>}</td>
-                              <td className="px-3 py-3 text-gray-600">{r.className}</td>
-                              <td className="px-3 py-3"><span className="px-2 py-0.5 rounded-full text-xs font-bold text-white whitespace-nowrap" style={{ backgroundColor: badgeColor(sub?.color) }}>{r.subjectName}</span></td>
-                              <td className="px-3 py-3 text-gray-600 text-xs whitespace-nowrap">{r.period || "-"}</td>
-                              <td className="px-3 py-3 text-gray-700 min-w-[180px] max-w-[280px]">
+                              <td className="px-2.5 py-2.5 font-medium text-gray-900 whitespace-nowrap">{r.teacherName}{(r.code || r.roomName) && <div className="text-xs text-gray-500 font-normal">{[r.code, r.roomName].filter(Boolean).join(" · ")}</div>}{r.needsSpecialApproval && <div className="text-xs font-bold text-violet-700" title={r.specialReason}>{r.specialApproval ? "Đã duyệt đặc biệt" : "Cần duyệt đặc biệt"}</div>}</td>
+                              <td className="px-2.5 py-2.5 text-gray-700 whitespace-nowrap">
+                                <div className="font-medium">{r.className}</div>
+                                <div className="text-xs text-gray-500">{r.period || "-"}</div>
+                              </td>
+                              <td className="px-2.5 py-2.5"><span className="px-2 py-0.5 rounded-full text-xs font-bold text-white whitespace-nowrap" style={{ backgroundColor: badgeColor(sub?.color) }}>{r.subjectName}</span></td>
+                              <td className="px-2.5 py-2.5 text-gray-700 min-w-[130px] max-w-[200px]">
                                 <div className="line-clamp-2" title={r.equipment}>{r.equipment}</div>
                                 {r.notes && <div className="text-xs text-gray-500 truncate" title={r.notes}>Ghi chú: {r.notes}</div>}
                               </td>
-                              <td className="px-3 py-3 text-gray-600 whitespace-nowrap text-xs">{r.borrowDate}</td>
-                              <td className="px-3 py-3 text-gray-600 whitespace-nowrap text-xs">{r.returnDate}</td>
-                              <td className="px-3 py-3"><StatusBadge r={r} small />
+                              <td className="px-2.5 py-2.5 text-gray-600 whitespace-nowrap text-xs tabular-nums">
+                                <div>{r.borrowDate}</div>
+                                {r.returnDate && r.returnDate !== r.borrowDate && <div className="text-gray-500">→ {r.returnDate}</div>}
+                              </td>
+                              <td className="px-2.5 py-2.5"><StatusBadge r={r} small />
                                 {r.returnReport && (r.returnReport.items.length > 0 || r.returnReport.lateDays > 0) && (
                                   <div className="text-xs text-rose-600 mt-1 whitespace-nowrap" title={r.returnReport.note || undefined}>
                                     {[r.returnReport.lateDays > 0 && `trễ ${r.returnReport.lateDays} ngày`, r.returnReport.items.some((x) => x.damaged) && `hỏng ${r.returnReport.items.reduce((a, x) => a + x.damaged, 0)}`, r.returnReport.items.some((x) => x.lost) && `mất ${r.returnReport.items.reduce((a, x) => a + x.lost, 0)}`].filter(Boolean).join(" · ")}
                                   </div>
                                 )}
                               </td>
-                              <td className="px-3 py-3">
+                              <td className="px-2.5 py-2.5 whitespace-nowrap">
                                 <div className="flex gap-1.5">{renderActions(r)}</div>
                               </td>
                             </tr>
@@ -845,6 +863,7 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
         {tab === "reports" && <ReportsTab />}
         {tab === "year-end" && <YearEndReportTab />}
         {returning && <ReturnDialog record={returning} subjects={SUBJECTS} onClose={() => setReturning(null)} onDone={() => { setReturning(null); showToast("Đã xác nhận trả thiết bị"); loadData(); loadNotifs() }} />}
+        {handover && <HandoverDialog record={handover.record} inventory={handover.inventory} subjects={SUBJECTS} onClose={() => setHandover(null)} onDone={() => { setHandover(null); showToast("Đã duyệt và giao thiết bị"); loadData(); loadNotifs() }} />}
 
         {tab === "notifications" && (
           <div className="bg-white rounded-lg shadow-sm border border-gray-100 overflow-hidden">
@@ -1091,7 +1110,7 @@ const PAGES = new Set<string>(["home", "noiquy", "admin", "mine", "dang-nhap", "
 function readHash(): Page {
   const h = decodeURIComponent(window.location.hash.replace(/^#\/?/, ""))
   if (/^admin\/[a-z-]+$/.test(h)) return h // các mục trong trang quản trị
-  if (/^thiet-bi\/[\w.-]+$/.test(h)) return h // trang chi tiết thiết bị (mở từ mã QR)
+  if (/^thiet-bi\/[\w.-]+(?:\/LD-[A-F0-9]{12})?$/.test(h)) return h // trang chi tiết thiết bị (mở từ mã QR)
   return PAGES.has(h) ? h : "home"
 }
 
@@ -1160,7 +1179,7 @@ export default function AppContent() {
       {(page === "thong-tin" || page === "noiquy") && <InfoPage go={setPage} equipmentRules={<NoiQuyContent />} pointsRules={user ? <PointsRulesText /> : undefined} />}
       {page.startsWith("admin") && <AdminPage section={page.split("/")[1]} go={(sec) => setPage(`admin/${sec}`)} />}
       {page === "mine" && <MyRecordsPage setPage={setPage} />}
-      {page.startsWith("thiet-bi/") && <EquipmentPage key={page} id={page.slice(9)} isAdmin={!!user?.isAdmin} loggedIn={!!user} login={login} onBorrow={fillFormFromChat} goHome={() => setPage("home")} />}
+      {page.startsWith("thiet-bi/") && <EquipmentPage key={page} id={page.split("/")[1]} asset={page.split("/")[2]} isAdmin={!!user?.isAdmin} loggedIn={!!user} login={login} onBorrow={fillFormFromChat} goHome={() => setPage("home")} />}
       {SUBJECTS.some((s) => s.id === page) && (
         <SubjectPage
           key={page}

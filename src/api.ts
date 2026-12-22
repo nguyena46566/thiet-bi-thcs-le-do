@@ -26,6 +26,7 @@ export type RecordStatus = "Mượn" | "Trả" | "Chờ duyệt" | "Từ chối"
 export interface BorrowItem {
   equipmentId: string;
   quantity: number;
+  assetIds?: string[];
 }
 
 export interface BorrowRecord {
@@ -62,7 +63,7 @@ export interface BorrowRecord {
   specialApproval?: { note: string; by: string; at: string };
   /** Biên bản trả: hỏng / mất / trễ hạn */
   returnReport?: {
-    items: { equipmentId: string; name: string; damaged: number; lost: number; consumed?: number; unitPrice: number; lostStatus?: string }[];
+    items: { equipmentId: string; name: string; damaged: number; lost: number; consumed?: number; unitPrice: number; lostStatus?: string; assetIds?: string[] }[];
     note: string; lateDays: number; returnedOn: string; pointsDeducted: number; compensation: number;
   } | null;
 }
@@ -153,12 +154,18 @@ export async function createRecord(data: NewRecordInput): Promise<BorrowRecord> 
 
 export const rejectStaleRecords = (ids: string[], reason: string) => call<{ rejected: number; skipped: number }>("POST", "/api/records/reject-stale", { confirm: "TU-CHOI-QUA-NGAY", ids, reason });
 
-export async function updateRecordStatus(id: string, status: RecordStatus, reason?: string, specialApprovalNote?: string): Promise<BorrowRecord> {
+export async function updateRecordStatus(
+  id: string,
+  status: RecordStatus,
+  reason?: string,
+  specialApprovalNote?: string,
+  items?: { equipmentId: string; assetIds: string[] }[],
+): Promise<BorrowRecord> {
   const res = await fetch(`${API_BASE}/api/records/${encodeURIComponent(id)}/status`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     credentials: "include",
-    body: JSON.stringify({ status, reason, specialApprovalNote }),
+    body: JSON.stringify({ status, reason, specialApprovalNote, ...(items !== undefined ? { items } : {}) }),
   });
   if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(e.error || "Không thể cập nhật trạng thái"); }
   return res.json();
@@ -325,7 +332,14 @@ export async function sendChat(
 
 // ============ KHO THIẾT BỊ, NHẬP KHO, ĐIỂM THI ĐUA ============
 
+export type Asset = { id: string; equipmentId: string; serialNo: string; location: string }
+export const saveAsset = (id: string, body: Pick<Asset, "serialNo" | "location"> & { id?: string }) =>
+  call<Asset>("POST", "/api/inventory/equipment/" + encodeURIComponent(id) + "/assets", body)
+export const fetchMaintenanceLimits = (id: string) =>
+  call<{ good: number; broken: number; held: number }>("GET", "/api/maintenance/limits/" + encodeURIComponent(id))
+
 export interface Equipment {
+  assets?: Asset[];
   id: string;
   name: string;
   imageUrl?: string;
@@ -368,7 +382,7 @@ export interface PenaltyEntry {
 }
 export interface PointRules { startPoints: number; lockBelow: number; latePerDay: number; lateMaxPerRecord: number; damagePerUnit: number; lossPerUnit: number }
 export interface TeacherScore { userId: string; teacherName: string; score: number; locked: boolean; records: number; late: number; damaged: number; lost: number }
-export interface ReturnReportInput { items: { equipmentId: string; damaged: number; lost: number; consumed?: number }[]; note?: string }
+export interface ReturnReportInput { items: { equipmentId: string; damaged: number; lost: number; consumed?: number; assetIds?: string[] }[]; note?: string }
 
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, {
@@ -396,9 +410,9 @@ export const unlockTeacher = (b: { userId: string; teacherName: string }) => cal
 export const returnRecord = (id: string, returnReport: ReturnReportInput) => call<BorrowRecord>("PATCH", `/api/records/${encodeURIComponent(id)}/status`, { status: "Trả", returnReport });
 
 // ============ KIỂM KÊ, BẢO TRÌ, BÁO CÁO ============
-export interface AuditItem { equipmentId: string; name: string; subjectId: string; location: string; sysGood: number; sysBroken: number; out: number; countGood: number | null; countBroken: number | null; note: string; expected?: number; diff?: number }
+export interface AuditItem { scanned?: string[]; assetIds?: string[]; equipmentId: string; name: string; subjectId: string; location: string; sysGood: number; sysBroken: number; out: number; countGood: number | null; countBroken: number | null; note: string; expected?: number; diff?: number }
 export interface Audit { id: string; status: "Đang kiểm kê" | "Hoàn tất"; title: string; subjectId: string; createdAt: string; createdBy: string; finishedAt?: string; items: AuditItem[]; summary?: { counted: number; notCounted: number; missing: number; surplus: number; discrepancies: number }; itemCount?: number; countedCount?: number }
-export interface Maintenance { id: string; equipmentId: string; name: string; subjectId: string; quantity: number; source: "good" | "broken"; kind: string; content: string; vendor: string; date: string; status: "Đang thực hiện" | "Hoàn thành"; cost: number; repaired?: number; disposed?: number; resultNote?: string; finishedOn?: string; createdBy: string }
+export interface Maintenance { id: string; equipmentId: string; name: string; subjectId: string; quantity: number; source: "good" | "broken"; kind: string; content: string; vendor: string; date: string; status: "Đang thực hiện" | "Hoàn thành"; cost: number; repaired?: number; disposed?: number; proposedDisposal?: number; disposalId?: string | null; resultNote?: string; finishedOn?: string; createdBy: string; assetIds?: string[] }
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Report = any
 
@@ -409,14 +423,14 @@ export const saveAudit = (id: string, items: { equipmentId: string; countGood: n
 export const finishAudit = (id: string) => call<Audit>("POST", `/api/audits/${encodeURIComponent(id)}/finish`);
 export const cancelAudit = (id: string) => call<boolean>("DELETE", `/api/audits/${encodeURIComponent(id)}`);
 export const fetchMaintenance = () => call<Maintenance[]>("GET", "/api/maintenance");
-export const createMaintenance = (b: { equipmentId: string; quantity: number; source: string; kind: string; content: string; vendor: string; date: string }) => call<Maintenance>("POST", "/api/maintenance", b);
+export const createMaintenance = (b: { equipmentId: string; quantity: number; source: string; kind: string; content: string; vendor: string; date: string; assetIds?: string[] }) => call<Maintenance>("POST", "/api/maintenance", b);
 export const completeMaintenance = (id: string, b: { repaired: number; disposed: number; cost: number; note: string }) => call<Maintenance>("POST", `/api/maintenance/${encodeURIComponent(id)}/complete`, b);
 export const fetchReport = (from: string, to: string) => call<Report>("GET", `/api/reports?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`);
 export const sendRemindersNow = () => call<{ due: number; overdue: number; sent: number; noEmail: number }>("POST", "/api/cron/reminders");
-export const fetchEquipmentDetail = (id: string) => call<{ equipment: Equipment; subjectName: string; days: { date: string; available: number }[]; history?: { id: string; teacherName: string; className: string; borrowDate: string; returnDate: string; status: string; quantity: number }[]; maintenance?: Maintenance[] }>("GET", `/api/inventory/equipment/${encodeURIComponent(id)}/detail`);
+export const fetchEquipmentDetail = (id: string, asset?: string) => call<{ lastReturn?: { at: string; code?: string; by?: string }; asset?: Asset; equipment: Equipment; subjectName: string; days: { date: string; available: number }[]; history?: { id: string; teacherName: string; className: string; borrowDate: string; returnDate: string; status: string; quantity: number }[]; maintenance?: Maintenance[] }>("GET", `/api/inventory/equipment/${encodeURIComponent(id)}/detail` + (asset ? "?asset=" + encodeURIComponent(asset) : ""));
 
 // ============ GHI GIẢM ============
-export interface Disposal { id: string; equipmentId: string; name: string; subjectId: string; quantity: number; source: "good" | "broken" | "lost"; status?: "Chờ duyệt" | "Đã duyệt" | "Từ chối"; decisionNote?: string; decidedBy?: string; reason: string; decisionNo: string; note: string; date: string; unitPrice: number; value: number; createdBy: string; createdAt: string }
+export interface Disposal { effectiveDate?: string; id: string; equipmentId: string; name: string; subjectId: string; quantity: number; source: "good" | "broken" | "lost"; status?: "Chờ duyệt" | "Đã duyệt" | "Từ chối"; decisionNote?: string; decidedBy?: string; reason: string; decisionNo: string; note: string; date: string; unitPrice: number; value: number; createdBy: string; createdAt: string }
 export const fetchDisposals = () => call<Disposal[]>("GET", "/api/disposals");
 export const createDisposal = (b: { equipmentId: string; quantity: number; source: string; reason: string; decisionNo: string; note: string; date: string }) => call<Disposal>("POST", "/api/disposals", b);
 

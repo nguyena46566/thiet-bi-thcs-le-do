@@ -18,7 +18,7 @@ import {
   requireAdmin,
 } from "./auth.js";
 import notifications from "./notifications.js";
-import { initInventory, registerInventoryRoutes, processReturn, undoReturn, scoreOf, RULES, schoolYearOf } from "./inventory.js";
+import { initInventory, registerInventoryRoutes, processReturnLocked, undoReturnLocked, checkAssets, assignAssets, scoreOf, RULES, schoolYearOf } from "./inventory.js";
 import { registerOperationRoutes, startReminderScheduler } from "./operations.js";
 import { initMinlist, registerMinlistRoutes } from "./minlist.js";
 import { registerPlanningRoutes } from "./planning.js";
@@ -27,7 +27,7 @@ import { registerRolePageRoutes } from "./rolepages.js";
 import { registerOpsRoutes, logLogin, pruneLoginLog } from "./ops.js";
 import { registerDemoRoutes } from "./demo.js";
 import { registerPrivacyRoutes, anonymizeOldGuests } from "./privacy.js";
-import { listInventory } from "./inventory.js";
+import { listInventory, serial } from "./inventory.js";
 import { sendBorrowNotification, sendStatusEmail } from "./mailer.js";
 import { createChatRouter } from "./chat.js";
 import { SUBJECTS } from "./chatTools.js";
@@ -216,7 +216,7 @@ app.get("/api/records/mine", requireAuth, wrap(async (req, res) => {
   res.json(list.map(({ userEmail, ...r }) => r));
 }));
 
-app.post("/api/records", requireAuth, wrap(async (req, res) => {
+app.post("/api/records", requireAuth, wrap((req, res) => serial(async () => {
   const user = req.session.user;
   const b = req.body || {};
 
@@ -260,6 +260,7 @@ app.post("/api/records", requireAuth, wrap(async (req, res) => {
   // Phiếu do chatbot soạn có danh sách mã thiết bị -> kiểm tra tồn kho thật
   let items;
   if (Array.isArray(b.items) && b.items.length) {
+    if (b.items.length > 20 && b.items.some(i => i?.assetIds !== undefined)) return res.status(400).json({ error: "Tối đa 20 dòng thiết bị." });
     items = [];
     const active = await db.records.findActive();
     for (const it of b.items.slice(0, 20)) {
@@ -267,13 +268,16 @@ app.post("/api/records", requireAuth, wrap(async (req, res) => {
       const qty = Math.floor(Number(it?.quantity));
       if (!eq || !qty || qty < 1 || qty > 100) return res.status(400).json({ error: "Danh sách thiết bị không hợp lệ" });
       if (isExpired(eq)) return res.status(409).json({ error: `“${eq.name}” đã hết hạn sử dụng (${eq.expiry}), không cho mượn.` });
+      if (items.some((row) => row.equipmentId === eq.id)) return res.status(400).json({ error: "Gộp thiết bị trùng mã vào một dòng trước khi gửi." });
       const av = availabilityOf(eq, from, to, active, slots);
       if (av.available < qty) {
         const who = av.conflicts.slice(0, 3).map((c) => `${c.teacherName} (lớp ${c.className}, ${c.quantity})`).join(", ");
         return res.status(409).json({ error: `Trùng lịch: “${eq.name}” chỉ còn ${av.available}/${av.stock} lúc ${av.at} (bạn cần ${qty})${who ? `. Đã đăng ký trước: ${who}` : ""}.` });
       }
-      items.push({ equipmentId: eq.id, quantity: qty });
+      items.push({ equipmentId: eq.id, quantity: qty, ...(it.assetIds !== undefined && { assetIds: it.assetIds }) });
     }
+    const conflict = await checkAssets(items);
+    if (conflict) return res.status(conflict.status || 400).json({ error: conflict.error });
   }
 
   // Phòng bộ môn (nếu chọn): không cho hai phiếu dùng cùng phòng ở cùng tiết
@@ -335,9 +339,9 @@ app.post("/api/records", requireAuth, wrap(async (req, res) => {
   });
   sendBorrowNotification(newRecord); // không chờ gửi mail xong mới trả lời
   res.status(201).json(newRecord);
-}));
+})));
 
-app.patch("/api/records/:id/status", requireAdmin, wrap(async (req, res) => {
+app.patch("/api/records/:id/status", requireAdmin, wrap((req, res) => serial(async () => {
   const { status } = req.body || {};
   if (!STATUSES.includes(status)) return res.status(400).json({ error: "Sai trạng thái" });
   const reason = str(req.body?.reason, 300);
@@ -350,6 +354,12 @@ app.patch("/api/records/:id/status", requireAdmin, wrap(async (req, res) => {
   // Người đăng ký không tự duyệt phiếu của chính mình (nhân viên thiết bị kiêm giáo viên nhờ người khác duyệt)
   if (existing.status === "Chờ duyệt" && status === "Mượn" && existing.userId && existing.userId === me.id) return res.status(403).json({ error: "Không tự duyệt phiếu mượn của chính mình, hãy nhờ người khác duyệt" });
   const changes = { status, updatedAt: new Date().toISOString() };
+  if (status === "Mượn" || status === "Chờ duyệt") {
+    const handover = existing.status === "Chờ duyệt" && status === "Mượn";
+    const assigned = await assignAssets(existing, handover ? req.body.items : existing.returnReport?.items, !handover);
+    if (assigned.error) return res.status(assigned.status || 400).json({ error: assigned.error });
+    if (assigned.value.length) changes.items = assigned.value;
+  }
   if (status === "Từ chối") changes.adminNote = reason;
   if (status === "Mượn" && existing.status === "Chờ duyệt") {
     if (existing.needsSpecialApproval) {
@@ -363,13 +373,13 @@ app.patch("/api/records/:id/status", requireAdmin, wrap(async (req, res) => {
   if (status === "Trả" && existing.status !== "Trả") {
     changes.returnedAt = changes.updatedAt;
     // Ghi nhận hỏng / mất, tính điểm trả trễ
-    const r = await processReturn(existing, req.body?.returnReport, req.session.user);
+    const r = await processReturnLocked(existing, req.body?.returnReport, req.session.user);
     if (r.error) return res.status(r.status || 400).json({ error: r.error });
     Object.assign(changes, r.value);
   }
   if (existing.status === "Trả" && status !== "Trả") {
     // Hoàn tác trả: trả lại số lượng kho, xóa điểm đã trừ của phiếu này
-    const u = await undoReturn(existing);
+    const u = await undoReturnLocked(existing);
     if (u.error) return res.status(u.status || 400).json({ error: u.error });
     changes.returnReport = null;
     changes.returnedAt = null;
@@ -387,7 +397,7 @@ app.patch("/api/records/:id/status", requireAdmin, wrap(async (req, res) => {
     recordId: req.params.id, userId: req.session.user.id, userName: req.session.user.name,
   });
   res.json(updated);
-}));
+})));
 
 app.post("/api/records/reject-stale", requireAuth, wrap(async (req, res) => {
   const me = req.session.user;
@@ -519,6 +529,7 @@ if (isProd) {
 // ============ Xử lý lỗi chung ============
 app.use((err, req, res, next) => {
   if (res.headersSent) return next(err);
+  if (err.code === "STOCK_CONFLICT") return res.status(409).json({ error: err.message });
   if (err.type === "entity.parse.failed" || err.type === "entity.too.large") {
     return res.status(400).json({ error: "Dữ liệu gửi lên không hợp lệ" });
   }

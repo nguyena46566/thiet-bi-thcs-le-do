@@ -1,4 +1,4 @@
-import { lazy, Suspense } from "react"
+import { lazy, Suspense, useEffect } from "react"
 import { AuthProvider, useAuth } from "./AuthContext"
 import { LoginPage, PendingPage } from "./Login"
 import { ToastHost } from "./Toast"
@@ -8,6 +8,13 @@ const Workspace = lazy(() => import("./App"))
 function Gate() {
   const { loading, slow, user, offline, pending } = useAuth()
   const setPage = (page: string) => { window.location.hash = page === "home" ? "" : page }
+  useEffect(() => {
+    const target = sessionStorage.getItem("equipmentLanding")
+    if (!loading && target) {
+      sessionStorage.removeItem("equipmentLanding")
+      if (user && target.startsWith("#thiet-bi/")) window.location.hash = target
+    }
+  }, [loading, user])
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50">

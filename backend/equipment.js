@@ -180,7 +180,7 @@ export const getEquipment = (id) => {
 const ACTIVE_STATUS = new Set(["Chờ duyệt", "Mượn"]);
 
 /** Số lượng thiết bị một phiếu giữ (theo mã nếu có, không thì đoán theo tên) */
-function qtyInRecord(eq, r, nameNorm) {
+export function qtyInRecord(eq, r, nameNorm) {
   if (Array.isArray(r.items) && r.items.length) return r.items.reduce((a, it) => a + (it.equipmentId === eq.id ? Number(it.quantity) || 1 : 0), 0);
   const text = ` ${normalize(r.equipment)} `;
   const i = text.indexOf(` ${nameNorm} `);
@@ -224,6 +224,33 @@ function usableStock(eq) {
   // Có dữ liệu kho: chỉ tính số thiết bị còn tốt
   if (eq.qtyGood !== undefined) return Math.max(0, Number(eq.qtyGood) || 0);
   return /hỏng|đang sửa|thanh lý/i.test(eq.condition || "") ? 0 : Number(eq.stock) || 0;
+}
+
+// Khi chưa có ngày nhận lại, giữ đủ cho cả các lịch đã đặt trong tương lai.
+// Mức cao nhất chỉ có thể tăng vào ngày bắt đầu một phiếu hoặc hôm nay.
+export function committedStock(eq, records, today = todayVN()) {
+  const days = new Set([today.getTime()]);
+  const relevant = [];
+  const name = normalize(eq.name);
+  let lent = 0;
+  for (const r of records) {
+    if (!ACTIVE_STATUS.has(r.status)) continue;
+    const qty = qtyInRecord(eq, r, name);
+    if (!qty) continue;
+    if (r.status === "Mượn") lent += qty;
+    const start = parseDate(r.borrowDate);
+    if (start && start >= today) {
+      days.add(start.getTime());
+      days.add(start.getTime() + 864e5); // từ ngày sau, phiếu nhiều ngày giữ cả buổi sáng
+    }
+    relevant.push(r);
+  }
+  let peak = lent;
+  for (const time of days) {
+    const day = new Date(time);
+    peak = Math.max(peak, bookedQuantity(eq, day, day, relevant).booked);
+  }
+  return peak;
 }
 
 export function availabilityOf(eq, from, to, records, slots = null, exceptId = null) {

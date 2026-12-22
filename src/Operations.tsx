@@ -6,7 +6,7 @@ import { showToast } from "./Toast"
 import { EqImg } from "@/EqImage"
 import {
   fetchAudits, startAudit, fetchAudit, saveAudit, finishAudit, cancelAudit,
-  fetchInventory, fetchMaintenance, createMaintenance, completeMaintenance, fetchReport, fetchEquipmentDetail,
+  fetchInventory, fetchMaintenanceLimits, fetchMaintenance, createMaintenance, completeMaintenance, fetchReport, fetchEquipmentDetail,
   fetchDisposals, createDisposal, decideDisposal, fetchCapabilities, type Capabilities, reportIssue, fetchIssues, fetchMyIssues, resolveIssue, type EquipmentIssue, fetchRecords, fetchNotifications, fetchLossReports, confirmLoss, rejectLoss, fetchRooms, fetchRoomLog,
   fetchEquipmentHistory, verifyLoss, fetchAlerts, fetchChanges, fetchYearEndReport, type EquipmentHistory, type YearEndReport,
   type Audit, type AuditItem, type Equipment, type Maintenance, type Report, type BorrowDraft, type Disposal, type BorrowRecord, type Notification, type LossReport, type Room,
@@ -71,7 +71,7 @@ export function AuditTab({ subjects }: { subjects: Subject[] }) {
   const diffOf = (i: AuditItem) => (i.countGood === null ? null : i.countGood + (i.countBroken ?? i.sysBroken) - expected(i))
   const setItem = (id: string, patch: Partial<AuditItem>) => current && setCurrent({ ...current, items: current.items.map((i) => (i.equipmentId === id ? { ...i, ...patch } : i)) })
   const numOrNull = (v: string) => (v === "" ? null : Math.max(0, Math.floor(Number(v) || 0)))
-  const payload = () => current!.items.map(({ equipmentId, countGood, countBroken, note }) => ({ equipmentId, countGood, countBroken, note }))
+  const payload = () => current!.items.map(({ equipmentId, countGood, countBroken, note, scanned }) => ({ equipmentId, countGood, countBroken, note, scanned }))
 
   const save = async () => { if (!current) return; setBusy(true); setError(""); try { setCurrent(await saveAudit(current.id, payload())); showToast("Đã lưu nháp kiểm kê") } catch (e) { setError(e instanceof Error ? e.message : "Lỗi") } finally { setBusy(false) } }
   const [dlg, setDlg] = useState<ConfirmDialogState | null>(null)
@@ -101,12 +101,28 @@ export function AuditTab({ subjects }: { subjects: Subject[] }) {
   const onScan = (ev: React.FormEvent) => {
     ev.preventDefault(); if (!current) return
     const raw = scan.trim(); if (!raw) return
-    const id = decodeURIComponent(raw.split("#").pop()!.split("/").pop() || "")
-    const it = current.items.find((x) => x.equipmentId === id)
     setScan("")
-    if (!it) { setScanMsg(""); setError(`Mã “${id}” không thuộc đợt kiểm kê này`); return }
-    setError(""); const n = (it.countGood ?? 0) + 1
-    setCurrent({ ...current, items: current.items.map((x) => (x.equipmentId === id ? { ...x, countGood: n } : x)) })
+    setScanMsg("")
+    const parts = raw.split("#").pop()!.split("/")
+    const code = parts[parts.length - 1] || ""
+    const asset = /^LD-[A-F0-9]{12}$/i.test(code) ? code.toUpperCase() : ""
+    const it = current.items.find(x => asset ? x.assetIds?.includes(asset) : x.equipmentId === code)
+    if (!it || (asset && parts.length > 1 && parts[parts.length - 2] !== it.equipmentId)) {
+      setError("Mã không thuộc đợt kiểm kê này")
+      return
+    }
+    if (asset && it.scanned?.includes(asset)) {
+      setError("Đã đếm tem " + asset + " trong đợt này.")
+      return
+    }
+    if (!asset && it.assetIds?.length) {
+      setError("Hãy quét tem từng chiếc hoặc nhập tổng số đếm trực tiếp.")
+      return
+    }
+    setError("")
+    const n = (it.countGood ?? 0) + 1
+    const scanned = asset ? [...(it.scanned || []), asset] : it.scanned
+    setCurrent({ ...current, items: current.items.map(x => x === it ? { ...x, countGood: n, scanned } : x) })
     setScanMsg(`${it.name}: đã đếm ${n}`)
   }
   const fillBook = () => current && setCurrent({ ...current, items: current.items.map((i) => (i.countGood === null ? { ...i, countGood: Math.max(0, i.sysGood - i.out), countBroken: i.sysBroken } : i)) })
@@ -128,8 +144,9 @@ export function AuditTab({ subjects }: { subjects: Subject[] }) {
         {!done && (
           <form onSubmit={onScan} className={`${card} p-4 mb-4 flex flex-wrap items-center gap-2`}>
             <label htmlFor="au-scan" className="text-sm font-semibold text-gray-700">Quét mã QR thiết bị</label>
-            <input id="au-scan" autoComplete="off" className="flex-1 min-w-[220px] border border-[#e5e2da] rounded-lg px-4 py-3 text-sm" placeholder="Quét nhãn (hoặc gõ mã thiết bị) rồi Enter: mỗi lần quét đếm thêm 1" value={scan} onChange={(e) => setScan(e.target.value)} />
+            <input id="au-scan" autoComplete="off" className="flex-1 min-w-[220px] border border-[#e5e2da] rounded-lg px-4 py-3 text-sm" placeholder="Quét tem hoặc nhập mã rồi nhấn Enter" value={scan} onChange={(e) => setScan(e.target.value)} />
             <button type="submit" className={btnGhost}>Đếm thêm 1</button>
+            <p className="w-full text-sm text-gray-600">Mỗi tem riêng chỉ đếm một lần. Xóa số đếm tốt của dòng để quét lại từ đầu.</p>
             {scanMsg && <span role="status" className="w-full text-sm text-green-700">{scanMsg}</span>}
           </form>
         )}
@@ -159,21 +176,21 @@ export function AuditTab({ subjects }: { subjects: Subject[] }) {
         <label className="flex items-center gap-1.5 text-sm text-gray-600 mb-2"><input type="checkbox" checked={onlyTodo} onChange={(e) => setOnlyTodo(e.target.checked)} />{done ? "Chỉ hiện dòng có chênh lệch" : "Chỉ hiện dòng chưa đếm hoặc có chênh lệch"}</label>
         <div className={`${card} overflow-x-auto`}>
           <table className="w-full text-sm">
-            <thead><tr className="bg-gray-50 border-b border-gray-100">{["Thiết bị", "Tốt (sổ)", "Đang mượn", "Hỏng (sổ)", "Phải có", "Đếm: tốt", "Đếm: hỏng", "Chênh lệch", "Ghi chú"].map((h) => <th key={h} className={th}>{h || <span className="sr-only">Thao tác</span>}</th>)}</tr></thead>
+            <thead><tr className="bg-gray-50 border-b border-gray-100">{["Thiết bị", "Tốt (sổ)", "Mượn", "Hỏng (sổ)", "Phải có", "Đếm: tốt", "Đếm: hỏng", "Lệch", "Ghi chú"].map((h) => <th key={h} className={`px-2.5 py-2.5 text-sm font-semibold text-gray-600 bg-[#faf9f5] whitespace-nowrap ${["Tốt (sổ)", "Mượn", "Hỏng (sổ)", "Phải có", "Đếm: tốt", "Đếm: hỏng", "Lệch"].includes(h) ? "text-right tabular-nums" : "text-left"}`}>{h || <span className="sr-only">Thao tác</span>}</th>)}</tr></thead>
             <tbody className="divide-y divide-gray-50">
               {items.map((i) => {
                 const d = done ? i.diff ?? null : diffOf(i)
                 return (
                   <tr key={i.equipmentId} className={d ? (d < 0 ? "bg-rose-50/60" : "bg-amber-50/60") : ""}>
-                    <td className="px-4 py-3 min-w-[200px]"><div className="font-medium text-gray-900">{i.name}</div><div className="text-xs text-gray-500">{i.location}</div></td>
-                    <td className="px-4 py-3 text-gray-600">{i.sysGood}</td>
-                    <td className="px-4 py-3 text-gray-600">{i.out}</td>
-                    <td className="px-4 py-3 text-gray-600">{i.sysBroken}</td>
-                    <td className="px-4 py-3 font-semibold">{i.expected ?? expected(i)}</td>
-                    <td className="px-4 py-3 w-24">{done ? i.countGood ?? "–" : <input type="number" min={0} aria-label={`Đếm tốt: ${i.name}`} className={`${field} px-2`} value={i.countGood ?? ""} onChange={(e) => setItem(i.equipmentId, { countGood: numOrNull(e.target.value) })} />}</td>
-                    <td className="px-4 py-3 w-24">{done ? i.countBroken ?? "–" : <input type="number" min={0} aria-label={`Đếm hỏng: ${i.name}`} placeholder={String(i.sysBroken)} className={`${field} px-2`} value={i.countBroken ?? ""} onChange={(e) => setItem(i.equipmentId, { countBroken: numOrNull(e.target.value) })} />}</td>
-                    <td className={`px-4 py-3 font-bold ${d === null ? "text-gray-300" : d < 0 ? "text-rose-600" : d > 0 ? "text-amber-600" : "text-green-600"}`}>{d === null ? "–" : d > 0 ? `+${d}` : d}</td>
-                    <td className="px-4 py-3 min-w-[140px]">{done ? <span className="text-xs text-gray-500">{i.note}</span> : <input aria-label={`Ghi chú: ${i.name}`} className={`${field} px-2`} value={i.note} onChange={(e) => setItem(i.equipmentId, { note: e.target.value })} />}</td>
+                    <td className="px-2.5 py-2.5 min-w-[190px]"><div className="font-medium text-gray-900">{i.name}</div><div className="text-xs text-gray-500">{i.location}</div></td>
+                    <td className="px-2.5 py-2.5 text-right tabular-nums text-gray-600">{i.sysGood}</td>
+                    <td className="px-2.5 py-2.5 text-right tabular-nums text-gray-600">{i.out}</td>
+                    <td className="px-2.5 py-2.5 text-right tabular-nums text-gray-600">{i.sysBroken}</td>
+                    <td className="px-2.5 py-2.5 text-right tabular-nums font-semibold">{i.expected ?? expected(i)}</td>
+                    <td className={`px-2.5 py-2.5 w-20 ${done ? "text-right tabular-nums" : ""}`}>{done ? (i.countGood ?? "–") : <input type="number" min={0} aria-label={`Đếm tốt: ${i.name}`} className={`${field} px-2 text-right tabular-nums`} value={i.countGood ?? ""} onChange={(e) => setItem(i.equipmentId, { countGood: numOrNull(e.target.value), ...(e.target.value === "" && { scanned: [] }) })} />}</td>
+                    <td className={`px-2.5 py-2.5 w-20 ${done ? "text-right tabular-nums" : ""}`}>{done ? (i.countBroken ?? "–") : <input type="number" min={0} aria-label={`Đếm hỏng: ${i.name}`} placeholder={String(i.sysBroken)} className={`${field} px-2 text-right tabular-nums`} value={i.countBroken ?? ""} onChange={(e) => setItem(i.equipmentId, { countBroken: numOrNull(e.target.value) })} />}</td>
+                    <td className={`px-2.5 py-2.5 text-right tabular-nums font-bold ${d === null ? "text-gray-300" : d < 0 ? "text-rose-600" : d > 0 ? "text-amber-600" : "text-green-600"}`}>{d === null ? "–" : d > 0 ? `+${d}` : d}</td>
+                    <td className="px-2.5 py-2.5 min-w-[130px]">{done ? <span className="text-xs text-gray-500">{i.note}</span> : <input aria-label={`Ghi chú: ${i.name}`} className={`${field} px-2`} value={i.note} onChange={(e) => setItem(i.equipmentId, { note: e.target.value })} />}</td>
                   </tr>
                 )
               })}
@@ -232,7 +249,7 @@ export function AuditTab({ subjects }: { subjects: Subject[] }) {
 export function MaintenanceTab({ subjects }: { subjects: Subject[] }) {
   const [inventory, setInventory] = useState<Equipment[]>([])
   const [list, setList] = useState<Maintenance[] | null>(null)
-  const [f, setF] = useState({ equipmentId: "", quantity: 1, source: "broken", kind: "Sửa chữa", content: "", vendor: "", date: todayIso() })
+  const [f, setF] = useState({ equipmentId: "", quantity: 1, source: "broken", kind: "Sửa chữa", content: "", vendor: "", date: todayIso(), assetIds: [] as string[] })
   const [done, setDone] = useState<Maintenance | null>(null)
   const [res, setRes] = useState({ repaired: 0, disposed: 0, cost: 0, note: "" })
   const [error, setError] = useState("")
@@ -242,8 +259,24 @@ export function MaintenanceTab({ subjects }: { subjects: Subject[] }) {
     fetchMaintenance().then(setList).catch((e) => setError(e.message))
   }, [])
   useEffect(() => { load() }, [load])
+  useEffect(() => {
+    if (!done) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setDone(null) }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [done])
   const eq = inventory.find((e) => e.id === f.equipmentId)
-  const maxQty = eq ? (f.source === "good" ? eq.qtyGood : eq.qtyBroken) : 0
+  const [limits, setLimits] = useState<{ id: string; good: number; broken: number; held: number }>()
+  useEffect(() => {
+    let active = true
+    setLimits(undefined)
+    if (eq) fetchMaintenanceLimits(eq.id)
+      .then(data => { if (active) setLimits({ ...data, id: eq.id }) })
+      .catch(err => { if (active) setError(err.message) })
+    return () => { active = false }
+  }, [eq])
+  const available = limits && limits.id === eq?.id ? limits : undefined
+  const maxQty = (f.source === "good" ? available?.good : available?.broken) ?? 0
   const [issues, setIssues] = useState<EquipmentIssue[]>([])
   const [mDlg, setMDlg] = useState<ConfirmDialogState | null>(null)
   const loadIssues = useCallback(() => { fetchIssues().then(setIssues).catch(() => {}) }, [])
@@ -264,8 +297,12 @@ export function MaintenanceTab({ subjects }: { subjects: Subject[] }) {
 
   const create = async () => {
     setBusy(true); setError("")
-    try { await createMaintenance({ ...f, date: isoToVn(f.date) }); setF({ ...f, equipmentId: "", quantity: 1, content: "", vendor: "" }); load() }
-    catch (e) { setError(e instanceof Error ? e.message : "Lỗi") } finally { setBusy(false) }
+    try {
+      const { assetIds, ...rest } = f
+      await createMaintenance({ ...rest, date: isoToVn(f.date), ...(assetIds.length ? { assetIds } : {}) })
+      setF({ ...f, equipmentId: "", quantity: 1, content: "", vendor: "", assetIds: [] })
+      load()
+    } catch (e) { setError(e instanceof Error ? e.message : "Lỗi") } finally { setBusy(false) }
   }
   const complete = async () => {
     if (!done) return
@@ -298,31 +335,61 @@ export function MaintenanceTab({ subjects }: { subjects: Subject[] }) {
         <ConfirmDialog state={mDlg} onClose={() => setMDlg(null)} />
         {broken.length > 0 && <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-4 py-3 mb-3">Đang có {broken.reduce((s, e) => s + e.qtyBroken, 0)} thiết bị hỏng chờ xử lý ({broken.length} loại).</p>}
         <div className="space-y-3">
-          <div className="grid grid-cols-2 gap-3">
-            <div><label className={label} htmlFor="m-kind">Loại công việc</label><select id="m-kind" className={field} value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value, source: e.target.value === "Bảo dưỡng" ? "good" : "broken" })}><option>Sửa chữa</option><option>Bảo dưỡng</option></select></div>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1 2xl:grid-cols-2">
+            <div><label className={label} htmlFor="m-kind">Loại công việc</label><select id="m-kind" className={field} value={f.kind} onChange={(e) => setF({ ...f, quantity: 1, kind: e.target.value, source: e.target.value === "Bảo dưỡng" ? "good" : "broken" })}><option>Sửa chữa</option><option>Bảo dưỡng</option></select></div>
             <div><label className={label} htmlFor="m-date">Ngày gửi</label><input id="m-date" type="date" className={field} value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></div>
           </div>
           <div><label className={label} htmlFor="m-eq">Thiết bị *</label>
-            <select id="m-eq" className={field} value={f.equipmentId} onChange={(e) => setF({ ...f, equipmentId: e.target.value })}>
+            <select id="m-eq" className={field} value={f.equipmentId} onChange={(e) => setF({ ...f, quantity: 1, equipmentId: e.target.value, assetIds: [] })}>
               <option value="">Chọn thiết bị…</option>
               {subjects.map((s) => (
                 <optgroup key={s.id} label={s.name}>{inventory.filter((e) => e.subjectId === s.id).map((e) => <option key={e.id} value={e.id}>{e.name} (tốt {e.qtyGood}, hỏng {e.qtyBroken})</option>)}</optgroup>
               ))}
             </select>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid gap-3">
             <div><span className={label}>Lấy từ nhóm</span>
-              <div className="flex gap-3 text-sm pt-1.5">
-                <label className="flex items-center gap-1"><input type="radio" checked={f.source === "broken"} onChange={() => setF({ ...f, source: "broken" })} />Đang hỏng</label>
-                <label className="flex items-center gap-1"><input type="radio" checked={f.source === "good"} onChange={() => setF({ ...f, source: "good" })} />Đang tốt</label>
+              <div className="flex flex-wrap gap-3 text-sm pt-1.5">
+                <label className="flex items-center gap-1"><input type="radio" checked={f.source === "broken"} onChange={() => setF({ ...f, quantity: 1, source: "broken" })} />Đang hỏng</label>
+                <label className="flex items-center gap-1"><input type="radio" checked={f.source === "good"} onChange={() => setF({ ...f, quantity: 1, source: "good" })} />Đang tốt</label>
               </div>
             </div>
             <div><label className={label} htmlFor="m-qty">Số lượng {eq && `(tối đa ${maxQty})`}</label><input id="m-qty" type="number" min={1} max={maxQty || undefined} className={field} value={f.quantity} onChange={(e) => setF({ ...f, quantity: Math.max(1, Math.floor(Number(e.target.value) || 1)) })} /></div>
           </div>
+          {eq && available && <p role="status" className="text-sm text-gray-700">
+            {f.source === "good" && available.held > 0 && "Đang mượn hoặc giữ lịch: " + available.held + ". "}
+            {maxQty === 0 ? "Không còn thiết bị có thể gửi từ nhóm này." : f.quantity > maxQty ? "Chỉ có thể gửi tối đa " + maxQty + "." : ""}
+          </p>}
+          {!!eq?.assets?.length && (
+            <div>
+              <span className={label}>Chọn tem từng chiếc (tùy chọn, tối đa {f.quantity})</span>
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                {eq.assets.map((a) => {
+                  const checked = f.assetIds.includes(a.id)
+                  const disabled = !checked && f.assetIds.length >= f.quantity
+                  return (
+                    <label key={a.id} className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md border text-xs cursor-pointer ${checked ? "bg-[#14264b] text-white border-[#14264b]" : disabled ? "bg-gray-50 text-gray-400 border-gray-200 cursor-not-allowed" : "bg-white text-gray-800 border-gray-300 hover:bg-gray-50"}`}>
+                      <input type="checkbox" className="sr-only" checked={checked} disabled={disabled} onChange={() => setF((prev) => ({
+                        ...prev,
+                        assetIds: checked ? prev.assetIds.filter((x) => x !== a.id) : [...prev.assetIds, a.id],
+                      }))} />
+                      <span className="font-mono font-semibold">{a.id}</span>
+                      <span className="opacity-80">· {a.serialNo}</span>
+                    </label>
+                  )
+                })}
+              </div>
+              {f.assetIds.length > f.quantity && (
+                <p role="alert" className="text-xs text-rose-700 mt-1.5">
+                  Đã chọn {f.assetIds.length} tem, vượt số lượng {f.quantity}. Hãy bỏ bớt tem hoặc tăng số lượng.
+                </p>
+              )}
+            </div>
+          )}
           <div><label className={label} htmlFor="m-content">Nội dung</label><input id="m-content" className={field} value={f.content} onChange={(e) => setF({ ...f, content: e.target.value })} placeholder="VD: thay bóng đèn, hiệu chỉnh vạch chia" /></div>
           <div><label className={label} htmlFor="m-vendor">Đơn vị thực hiện</label><input id="m-vendor" className={field} value={f.vendor} onChange={(e) => setF({ ...f, vendor: e.target.value })} placeholder="VD: Tổ Vật lí / Công ty…" /></div>
         </div>
-        <div className="flex justify-end mt-4"><button onClick={create} disabled={busy || !f.equipmentId || f.quantity > maxQty} className={btnPrimary}>Gửi bảo trì</button></div>
+        <div className="flex justify-end mt-4"><button onClick={create} disabled={busy || !f.equipmentId || f.quantity > maxQty || f.assetIds.length > f.quantity} className={btnPrimary}>Gửi bảo trì</button></div>
       </div>
 
       <div className="min-w-0 lg:col-span-3 space-y-6">
@@ -332,7 +399,7 @@ export function MaintenanceTab({ subjects }: { subjects: Subject[] }) {
             <ul className="divide-y divide-gray-50">
               {running.map((m) => (
                 <li key={m.id} className="px-5 py-3 flex flex-wrap items-center justify-between gap-2">
-                  <div><div className="font-medium text-gray-900">{m.name} × {m.quantity}</div><div className="text-xs text-gray-500">{m.kind} · gửi {m.date}{m.vendor ? ` · ${m.vendor}` : ""}{m.content ? ` · ${m.content}` : ""}</div></div>
+                  <div><div className="font-medium text-gray-900">{m.name} × {m.quantity}</div><div className="text-xs text-gray-500">{m.kind} · gửi {m.date}{m.vendor ? ` · ${m.vendor}` : ""}{m.content ? ` · ${m.content}` : ""}{m.assetIds?.length ? ` · Tem: ${m.assetIds.join(", ")}` : ""}</div></div>
                   <button onClick={() => { setDone(m); setRes({ repaired: m.quantity, disposed: 0, cost: 0, note: "" }) }} className={btnPrimary}>Hoàn thành</button>
                 </li>
               ))}
@@ -346,7 +413,7 @@ export function MaintenanceTab({ subjects }: { subjects: Subject[] }) {
               <thead><tr className="bg-gray-50">{["Thiết bị", "Thời gian", "Kết quả", "Chi phí", ""].map((h) => <th key={h} className={th}>{h || <span className="sr-only">Thao tác</span>}</th>)}</tr></thead>
               <tbody className="divide-y divide-gray-50">{finished.map((m) => (
                 <tr key={m.id}><td className="px-4 py-3 font-medium min-w-[200px]">{m.name}{m.resultNote && <div className="text-xs text-gray-500">{m.resultNote}</div>}</td><td className="px-4 py-3 text-xs text-gray-600 whitespace-nowrap"><div className="font-medium text-gray-700">{m.kind}</div>{m.date} → {m.finishedOn}</td>
-                  <td className="px-4 py-3 text-xs whitespace-nowrap"><div className="text-green-700 font-semibold">{m.repaired} sửa được</div><div className={m.disposed ? "text-rose-600 font-semibold" : "text-gray-500"}>{m.disposed} thanh lý</div></td><td className="px-4 py-3 whitespace-nowrap">{money(m.cost)}</td><td className="px-4 py-3 whitespace-nowrap"><button onClick={() => printDamageMinutes(m, inventory.find((e) => e.id === m.equipmentId))} className="text-xs font-semibold text-[#14264b] hover:underline whitespace-nowrap">In biên bản</button></td></tr>
+                  <td className="px-4 py-3 text-xs whitespace-nowrap"><div className="text-green-700 font-semibold">{m.repaired} sửa được</div>{m.proposedDisposal ? <div className="text-amber-700 font-semibold">{m.proposedDisposal} đề nghị thanh lý</div> : null}{(m.disposed || !m.proposedDisposal) ? <div className={m.disposed ? "text-rose-600 font-semibold" : "text-gray-500"}>{m.disposed || 0} thanh lý</div> : null}</td><td className="px-4 py-3 whitespace-nowrap">{money(m.cost)}</td><td className="px-4 py-3 whitespace-nowrap"><button onClick={() => printDamageMinutes(m, inventory.find((e) => e.id === m.equipmentId))} className="text-xs font-semibold text-[#14264b] hover:underline whitespace-nowrap">In biên bản</button></td></tr>
               ))}</tbody>
             </table></div>
           )}
@@ -357,11 +424,11 @@ export function MaintenanceTab({ subjects }: { subjects: Subject[] }) {
         <div className="fixed inset-0 z-[60] bg-black/40 flex items-center justify-center p-3" onMouseDown={(e) => { if (e.target === e.currentTarget) setDone(null) }}>
           <div role="dialog" aria-modal="true" aria-label="Hoàn thành bảo trì" className="bg-white rounded-lg shadow-2xl w-full max-w-md p-5">
             <h2 className="font-bold text-gray-900 mb-1">Hoàn thành: {done.name} × {done.quantity}</h2>
-            <p className="text-xs text-gray-500 mb-4">Thiết bị sửa được quay về nhóm “tốt”; không sửa được thì ghi thanh lý (rời khỏi kho).</p>
+            <p className="text-xs text-gray-500 mb-4">Thiết bị sửa được quay về nhóm “tốt”; không sửa được sẽ chuyển về nhóm “hỏng” và tạo đề nghị thanh lý chờ Ban giám hiệu duyệt.</p>
             <Err msg={error} />
             <div className="grid grid-cols-3 gap-3 mb-3">
               <div><label className={label} htmlFor="c-rep">Sửa được</label><input id="c-rep" type="number" min={0} max={done.quantity} className={field} value={res.repaired} onChange={(e) => { const v = Math.min(done.quantity, Math.max(0, Math.floor(Number(e.target.value) || 0))); setRes({ ...res, repaired: v, disposed: done.quantity - v }) }} /></div>
-              <div><label className={label} htmlFor="c-dis">Thanh lý</label><input id="c-dis" type="number" min={0} max={done.quantity} className={field} value={res.disposed} onChange={(e) => { const v = Math.min(done.quantity, Math.max(0, Math.floor(Number(e.target.value) || 0))); setRes({ ...res, disposed: v, repaired: done.quantity - v }) }} /></div>
+              <div><label className={label} htmlFor="c-dis">Không sửa được</label><input id="c-dis" type="number" min={0} max={done.quantity} className={field} value={res.disposed} onChange={(e) => { const v = Math.min(done.quantity, Math.max(0, Math.floor(Number(e.target.value) || 0))); setRes({ ...res, disposed: v, repaired: done.quantity - v }) }} /></div>
               <div><label className={label} htmlFor="c-cost">Chi phí (đ)</label><input id="c-cost" type="number" min={0} className={field} value={res.cost} onChange={(e) => setRes({ ...res, cost: Math.max(0, Math.floor(Number(e.target.value) || 0)) })} /></div>
             </div>
             <div className="mb-4"><label className={label} htmlFor="c-note">Kết quả / ghi chú</label><input id="c-note" className={field} value={res.note} onChange={(e) => setRes({ ...res, note: e.target.value })} /></div>
@@ -424,7 +491,7 @@ export function ReportsTab() {
     { name: "Danh sách phiếu", rows: r.records.map((x: Report) => ({ "Ngày mượn": x.borrowDate, "Ngày trả": x.returnDate, "Giáo viên": x.teacherName, "Lớp": x.className, "Môn": x.subject, "Tiết": x.period, "Thiết bị": x.equipment, "Số lượng": x.quantity, "Trạng thái": x.status, "Trễ (ngày)": x.lateDays, "Hỏng": x.damaged, "Mất": x.lost })) },
     { name: "Kho hiện tại", rows: r.inventory.map((e: Report) => ({ "Thiết bị": e.name, "Môn": e.subject, "Tốt": e.good, "Hỏng": e.broken, "Đang sửa": e.repair, "Mất": e.lost, "Đã thanh lý": e.disposed, "Đơn giá (đ)": e.unitPrice, "Thành tiền (đ)": (e.good + e.broken + e.repair) * e.unitPrice, "Vị trí": e.location })) },
     { name: "Nhập kho", rows: r.purchases.flatMap((p: Report) => p.items.map((it: Report) => ({ "Ngày": p.date, "Nhà cung cấp": p.supplier, "Thiết bị": it.name, "Số lượng": it.quantity, "Đơn giá (đ)": it.unitPrice, "Thành tiền (đ)": it.amount, "Người lập": p.createdBy }))) },
-    { name: "Bảo trì", rows: r.maintenance.map((m: Report) => ({ "Ngày gửi": m.date, "Thiết bị": m.name, "Số lượng": m.quantity, "Loại": m.kind, "Nội dung": m.content, "Đơn vị": m.vendor, "Trạng thái": m.status, "Sửa được": m.repaired ?? "", "Thanh lý": m.disposed ?? "", "Chi phí (đ)": m.cost })) },
+    { name: "Bảo trì", rows: r.maintenance.map((m: Report) => ({ "Ngày gửi": m.date, "Thiết bị": m.name, "Số lượng": m.quantity, "Loại": m.kind, "Nội dung": m.content, "Đơn vị": m.vendor, "Trạng thái": m.status, "Sửa được": m.repaired ?? "", "Đề nghị thanh lý": m.proposedDisposal ?? "", "Đã thanh lý trực tiếp": m.disposed ?? "", "Chi phí (đ)": m.cost })) },
   ])
 
   const maxSubj = r ? Math.max(1, ...r.bySubject.map((s: Report) => s.count)) : 1
@@ -504,20 +571,21 @@ export function ReportsTab() {
 // ===================================================================
 // NHÃN QR
 // ===================================================================
-export async function printQrLabels(items: Equipment[], subjects: Subject[]) {
+export async function printQrLabels(items: (Equipment & { assetCode?: string })[], subjects: Subject[]) {
+  const w = window.open("", "_blank")
+  if (!w) { alert("Hãy cho phép cửa sổ mới để in nhãn."); return }
   const QR = await import("qrcode")
   const base = `${window.location.origin}${window.location.pathname}#thiet-bi/`
   const cells = await Promise.all(items.map(async (e) => {
-    const img = await QR.toDataURL(base + encodeURIComponent(e.id), { margin: 1, width: 220, errorCorrectionLevel: "M" })
+    const img = await QR.toDataURL(base + encodeURIComponent(e.id) + (e.assetCode ? "/" + e.assetCode : ""), { margin: 4, width: 360, errorCorrectionLevel: "M" })
     const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!)
-    return `<div class="l"><img src="${img}" alt=""><div><b>${esc(e.name)}</b><span>${esc(subjects.find((s) => s.id === e.subjectId)?.name || "")}${e.location ? " · " + esc(e.location) : ""}</span><code>${esc(e.id)}</code></div></div>`
+    return `<div class="l"><img src="${img}" alt=""><div><b>${esc(e.name)}</b><span>${esc(subjects.find((s) => s.id === e.subjectId)?.name || "")}${e.location ? " · " + esc(e.location) : ""}</span><code>${esc(e.assetCode || "Loại: " + e.id)}</code></div></div>`
   }))
-  const w = window.open("", "_blank")
-  if (!w) { alert("Trình duyệt chặn cửa sổ mới. Hãy cho phép pop-up để in nhãn."); return }
+
   w.document.write(`<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>Nhãn QR thiết bị</title><style>
     body{font-family:'Be Vietnam Pro',system-ui,sans-serif;margin:12mm}h1{font-size:14px;margin:0 0 8px}p{font-size:11px;color:#555;margin:0 0 12px}
-    .g{display:grid;grid-template-columns:repeat(3,1fr);gap:4mm}.l{display:flex;gap:3mm;align-items:center;border:1px dashed #999;border-radius:2mm;padding:2.5mm;break-inside:avoid}
-    .l img{width:24mm;height:24mm}.l b{display:block;font-size:10.5px;line-height:1.25}.l span{display:block;font-size:9px;color:#444;margin-top:1mm}.l code{display:block;font-size:8px;color:#888;margin-top:1mm}
+    .g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4mm}.l{display:flex;gap:3mm;align-items:center;border:1px dashed #999;border-radius:2mm;padding:2.5mm;break-inside:avoid}
+    .l>div{min-width:0;overflow-wrap:anywhere}.l img{width:30mm;height:30mm;flex:none}.l b{display:block;font-size:10.5px;line-height:1.25}.l span{display:block;font-size:9px;color:#444;margin-top:1mm}.l code{display:block;font-size:11px;color:#111;margin-top:1mm}
     @media print{h1,p,button{display:none}body{margin:8mm}}</style></head><body>
     <h1>Nhãn QR thiết bị – Trường THCS Lê Độ (${items.length} nhãn)</h1><p>In ra giấy, cắt theo đường nét đứt và dán lên thiết bị/tủ. Quét bằng camera điện thoại để mở thông tin thiết bị.</p>
     <button onclick="window.print()">In nhãn</button><div class="g">${cells.join("")}</div></body></html>`)
@@ -677,17 +745,17 @@ export function YearEndReportTab() {
   )
 }
 
-export function EquipmentPage({ id, isAdmin, loggedIn, login, onBorrow, goHome }: { id: string; isAdmin: boolean; loggedIn: boolean; login: () => void; onBorrow: (d: BorrowDraft) => void; goHome: () => void }) {
+export function EquipmentPage({ id, asset, isAdmin, loggedIn, login, onBorrow, goHome }: { id: string; asset?: string; isAdmin: boolean; loggedIn: boolean; login: () => void; onBorrow: (d: BorrowDraft) => void; goHome: () => void }) {
   const [d, setD] = useState<Detail | null>(null)
   const [error, setError] = useState("")
   const [mine, setMine] = useState<EquipmentIssue[]>([])
   const [rep, setRep] = useState({ open: false, quantity: 1, note: "" })
   const [repMsg, setRepMsg] = useState("")
   const loadMine = useCallback(() => { fetchMyIssues().then((l) => setMine(l.filter((i) => i.equipmentId === id))).catch(() => {}) }, [id])
-  useEffect(() => { if (loggedIn) { fetchEquipmentDetail(id).then(setD).catch((e) => setError(e.message)); loadMine() } }, [id, loggedIn, loadMine])
+  useEffect(() => { if (loggedIn) { fetchEquipmentDetail(id, asset).then(setD).catch((e) => setError(e.message)); loadMine() } }, [id, asset, loggedIn, loadMine])
   const sendIssue = async () => {
     setRepMsg(""); setError("")
-    try { await reportIssue(id, rep.quantity, rep.note); setRep({ open: false, quantity: 1, note: "" }); setRepMsg("Đã gửi báo hỏng. Nhân viên thiết bị sẽ kiểm tra và xác nhận."); loadMine() } catch (e) { setError(e instanceof Error ? e.message : "Lỗi") }
+    try { await reportIssue(id, asset ? 1 : rep.quantity, asset ? "[" + asset + "] " + rep.note : rep.note); setRep({ open: false, quantity: 1, note: "" }); setRepMsg("Đã gửi báo hỏng. Nhân viên thiết bị sẽ kiểm tra và xác nhận."); loadMine() } catch (e) { setError(e instanceof Error ? e.message : "Lỗi") }
   }
 
   const wrap = (children: React.ReactNode) => <main className="pt-20 lg:pt-10 pb-24 px-4 lg:px-10"><div className="max-w-2xl mx-auto">{children}</div></main>
@@ -703,10 +771,12 @@ export function EquipmentPage({ id, isAdmin, loggedIn, login, onBorrow, goHome }
           <div className="min-w-0 flex-1">
             <div className="text-xs text-gray-500 mb-1">{d.subjectName}{e.grades?.length ? ` · lớp ${e.grades.join(", ")}` : ""}</div>
             <h1 className="text-xl font-extrabold text-[#14264b] mb-1">{e.name}</h1>
-            <p className="text-sm text-gray-600">Vị trí: {e.location || "chưa ghi"}</p>
+            <p className="text-sm text-gray-600">Vị trí: {d.asset?.location || e.location || "chưa ghi"}</p>
+            {d.asset && <p className="font-semibold break-all">{d.asset.id} · Số tài sản / sê-ri {d.asset.serialNo}</p>}
           </div>
         </div>
-        <div className="grid grid-cols-4 gap-2 text-center mb-4">
+        <h2 className="font-semibold mb-2">Tổng số theo loại thiết bị</h2>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center mb-4">
           {[["Tốt", e.qtyGood, "text-green-700"], ["Hỏng", e.qtyBroken, "text-amber-700"], ["Đang sửa", e.qtyRepair, "text-amber-700"], ["Mất", e.qtyLost, "text-rose-700"]].map(([l, v, c]) => (
             <div key={String(l)} className="bg-gray-50 rounded-md py-2"><div className={`text-xl font-bold ${c}`}>{v}</div><div className="text-xs text-gray-500">{l}</div></div>
           ))}
@@ -726,7 +796,7 @@ export function EquipmentPage({ id, isAdmin, loggedIn, login, onBorrow, goHome }
         {error && <div role="alert" className="bg-red-50 border border-red-200 text-red-700 rounded-lg px-4 py-3 text-sm mb-3">{error}</div>}
         {rep.open ? (
           <div className="space-y-2">
-            <div className="grid grid-cols-3 gap-2"><div><label htmlFor="iss-q" className="block text-xs font-semibold text-gray-600 mb-1">Số lượng hỏng</label><input id="iss-q" type="number" min={1} max={e.qtyGood} className="w-full border border-[#e5e2da] rounded-lg px-4 py-3 text-sm" value={rep.quantity} onChange={(x) => setRep({ ...rep, quantity: Math.max(1, Math.floor(Number(x.target.value) || 1)) })} /></div>
+            <div className="grid grid-cols-3 gap-2"><div><label htmlFor="iss-q" className="block text-xs font-semibold text-gray-600 mb-1">Số lượng hỏng</label><input id="iss-q" disabled={!!asset} type="number" min={1} max={e.qtyGood} className="w-full border border-[#e5e2da] rounded-lg px-4 py-3 text-sm" value={rep.quantity} onChange={(x) => setRep({ ...rep, quantity: Math.max(1, Math.floor(Number(x.target.value) || 1)) })} /></div>
               <div className="col-span-2"><label htmlFor="iss-n" className="block text-xs font-semibold text-gray-600 mb-1">Tình trạng hỏng *</label><input id="iss-n" className="w-full border border-[#e5e2da] rounded-lg px-4 py-3 text-sm" placeholder="VD: vỡ ống, gãy chân đế" value={rep.note} onChange={(x) => setRep({ ...rep, note: x.target.value })} /></div></div>
             <div className="flex gap-2 justify-end"><button onClick={() => setRep({ ...rep, open: false })} className={btnGhost}>Hủy</button><button disabled={!rep.note.trim()} onClick={sendIssue} className={btnPrimary}>Gửi báo hỏng</button></div>
           </div>
@@ -735,9 +805,10 @@ export function EquipmentPage({ id, isAdmin, loggedIn, login, onBorrow, goHome }
       </div>
       {isAdmin && d.history && (
         <div className={`${card} p-5 mb-4`}>
-          <h2 className="font-bold text-gray-900 mb-2">Lịch sử mượn gần đây</h2>
+          <h2 className="font-bold text-gray-900 mb-2">{d.asset ? "Lịch sử mượn của chiếc này" : "Lịch sử mượn của loại thiết bị này"}</h2>
+          {d.lastReturn && <p className="mb-3">Lần trả gần nhất · {fmtTime(d.lastReturn.at)} {d.lastReturn.code} {d.lastReturn.by && "· Người nhận: " + d.lastReturn.by}</p>}
           {d.history.length === 0 ? <p className="text-sm text-gray-500">Chưa có</p> : <ul className="text-sm divide-y divide-gray-50">{d.history.map((h) => <li key={h.id} className="py-1.5 flex justify-between gap-2"><span>{h.teacherName} · {h.className} · ×{h.quantity}</span><span className="text-gray-500 text-xs whitespace-nowrap">{h.borrowDate} · {h.status}</span></li>)}</ul>}
-          {!!d.maintenance?.length && (<><h2 className="font-bold text-gray-900 mt-4 mb-2">Bảo trì</h2><ul className="text-sm divide-y divide-gray-50">{d.maintenance.map((m) => <li key={m.id} className="py-1.5 flex justify-between gap-2"><span>{m.kind} ×{m.quantity}{m.content ? ` · ${m.content}` : ""}</span><span className="text-gray-500 text-xs whitespace-nowrap">{m.date} · {m.status}</span></li>)}</ul></>)}
+          {!!d.maintenance?.length && (<><h2 className="font-bold text-gray-900 mt-4 mb-2">{d.asset ? "Bảo trì của chiếc này" : "Bảo trì theo loại thiết bị"}</h2><ul className="text-sm divide-y divide-gray-50">{d.maintenance.map((m) => <li key={m.id} className="py-1.5 flex justify-between gap-2"><span>{m.kind} ×{m.quantity}{m.content ? ` · ${m.content}` : ""}</span><span className="text-gray-500 text-xs whitespace-nowrap">{m.date} · {m.status}</span></li>)}</ul></>)}
         </div>
       )}
     </>,
@@ -934,15 +1005,15 @@ export function DisposalTab({ subjects }: { subjects: Subject[] }) {
         </div>
         <div className="flex justify-end mt-4"><button onClick={save} disabled={busy || !f.equipmentId || f.quantity > max || (caps?.viewOnlyAdmin ?? false)} className={btnPrimary}>{proposeOnly ? "Gửi đề nghị" : "Ghi giảm"}</button></div>
       </div>
-      <div className={`lg:col-span-3 ${card} overflow-hidden`}>
+      <div className={`min-w-0 lg:col-span-3 ${card} overflow-hidden`}>
         <div className="px-5 py-4 border-b border-gray-100 flex justify-between gap-2 flex-wrap"><h2 className="font-bold text-gray-900">Lịch sử ghi giảm</h2>
           <div className="flex items-center gap-3"><span className="text-sm text-gray-500">Giá trị: <strong className="text-gray-800">{money(total)}</strong></span>
             <button disabled={!list?.length} onClick={() => exportExcel("Ghi-giam-thiet-bi.xlsx", [{ name: "Ghi giảm", rows: (list || []).map((d) => ({ "Ngày": d.date, "Thiết bị": d.name, "Số lượng": d.quantity, "Lý do": d.reason, "Số QĐ/BB": d.decisionNo, "Đơn giá (đ)": d.unitPrice, "Giá trị (đ)": d.value, "Ghi chú": d.note, "Người lập": d.createdBy })) }])} className={btnGhost}>Xuất Excel</button></div>
         </div>
         {list === null ? <p className="p-6 text-sm text-gray-500">Đang tải…</p> : list.length === 0 ? <p className="p-8 text-center text-sm text-gray-500">Chưa có chứng từ ghi giảm</p> : (
-          <div className="overflow-x-auto"><table className="w-full text-sm min-w-[560px]">
-            <thead><tr className="bg-gray-50">{["Ngày", "Thiết bị", "SL", "Lý do · trạng thái", "Số QĐ · giá trị", ""].map((h) => <th key={h} className={th}>{h || <span className="sr-only">Thao tác</span>}</th>)}</tr></thead>
-            <tbody className="divide-y divide-gray-50">{list.map((d) => <tr key={d.id}><td className="px-4 py-3 text-xs whitespace-nowrap">{d.date}</td><td className="px-4 py-3 min-w-[170px]">{d.name}{d.note && <div className="text-xs text-gray-500">{d.note}</div>}</td><td className="px-4 py-3 font-semibold">{d.quantity}</td><td className="px-4 py-3 min-w-[150px]"><div>{d.reason}</div><div className="text-xs mt-1">{d.status === "Chờ duyệt" ? (caps?.canDecide ? <span className="flex gap-1.5"><button onClick={() => setDlg({ title: "Duyệt đề nghị thanh lý", inputLabel: "Số quyết định thanh lý của Hiệu trưởng", required: true, onConfirm: async (no) => { await decideDisposal(d.id, true, no, ""); load() } })} className="px-2 py-1 rounded-md bg-[#14264b] text-white font-semibold">Duyệt</button><button onClick={() => setDlg({ title: "Không duyệt đề nghị thanh lý", inputLabel: "Lý do không duyệt", required: true, onConfirm: async (n) => { await decideDisposal(d.id, false, "", n); load() } })} className="px-2 py-1 rounded-md bg-gray-100 font-semibold">Từ chối</button></span> : <span className="text-amber-700 font-semibold">Chờ Ban giám hiệu duyệt</span>) : d.status === "Từ chối" ? <span className="text-red-700 font-semibold" title={d.decisionNote}>Không duyệt</span> : <span className="text-green-700 font-semibold">Đã ghi giảm</span>}</div></td><td className="px-4 py-3 text-xs whitespace-nowrap"><div>{d.decisionNo || <span className="text-gray-400">—</span>}</div><div className="font-semibold text-gray-800 mt-0.5">{money(d.value)}</div></td><td className="px-3 py-2"><button disabled={d.status === "Chờ duyệt" || d.status === "Từ chối"} onClick={() => printDisposalMinutes(d, inventory.find((e) => e.id === d.equipmentId))} className="text-xs font-semibold text-[#14264b] hover:underline whitespace-nowrap">In biên bản</button></td></tr>)}</tbody>
+          <div className="overflow-x-auto"><table className="w-full text-sm">
+            <thead><tr className="bg-gray-50">{["Ngày", "Thiết bị", "SL", "Lý do · trạng thái", "Số QĐ · giá trị", ""].map((h) => <th key={h} className={`px-2.5 py-2.5 text-sm font-semibold text-gray-600 bg-[#faf9f5] whitespace-nowrap ${["SL", "Số QĐ · giá trị"].includes(h) ? "text-right tabular-nums" : "text-left"}`}>{h || <span className="sr-only">Thao tác</span>}</th>)}</tr></thead>
+            <tbody className="divide-y divide-gray-50">{list.map((d) => <tr key={d.id}><td className="px-2.5 py-2.5 text-xs whitespace-nowrap tabular-nums">{d.date}</td><td className="px-2.5 py-2.5 min-w-[140px]">{d.name}{d.note && <div className="text-xs text-gray-500">{d.note}</div>}</td><td className="px-2.5 py-2.5 text-right tabular-nums font-semibold">{d.quantity}</td><td className="px-2.5 py-2.5 min-w-[130px]"><div>{d.reason}</div><div className="text-xs mt-1">{d.status === "Chờ duyệt" ? (caps?.canDecide ? <span className="flex gap-1.5"><button onClick={() => setDlg({ title: "Duyệt đề nghị thanh lý", inputLabel: "Số quyết định thanh lý của Hiệu trưởng", required: true, onConfirm: async (no) => { await decideDisposal(d.id, true, no, ""); load() } })} className="px-2 py-1 rounded-md bg-[#14264b] text-white font-semibold">Duyệt</button><button onClick={() => setDlg({ title: "Không duyệt đề nghị thanh lý", inputLabel: "Lý do không duyệt", required: true, onConfirm: async (n) => { await decideDisposal(d.id, false, "", n); load() } })} className="px-2 py-1 rounded-md bg-gray-100 font-semibold">Từ chối</button></span> : <span className="text-amber-700 font-semibold">Chờ Ban giám hiệu duyệt</span>) : d.status === "Từ chối" ? <span className="text-red-700 font-semibold" title={d.decisionNote}>Không duyệt</span> : <span className="text-green-700 font-semibold">Đã ghi giảm</span>}</div></td><td className="px-2.5 py-2.5 text-right tabular-nums text-xs whitespace-nowrap"><div>{d.decisionNo || <span className="text-gray-400">—</span>}</div><div className="font-semibold text-gray-800 mt-0.5">{money(d.value)}</div></td><td className="px-2.5 py-2"><button disabled={d.status === "Chờ duyệt" || d.status === "Từ chối"} onClick={() => printDisposalMinutes(d, inventory.find((e) => e.id === d.equipmentId))} className="text-xs font-semibold text-[#14264b] hover:underline whitespace-nowrap">In biên bản</button></td></tr>)}</tbody>
           </table></div>
         )}
         <ConfirmDialog state={dlg} onClose={() => setDlg(null)} />
@@ -1050,8 +1121,8 @@ export function BooksTab({ subjects }: { subjects: Subject[] }) {
       const [m, d] = await Promise.all([fetchMaintenance(), fetchDisposals()])
       const inRange = (x: string) => { const t = parseVnDate(x); return !!t && t >= new Date(from) && t <= new Date(to + "T23:59:59") }
       const rows: (string | number)[][] = [
-        ...m.filter((x) => inRange(x.date) && (!subjectId || x.subjectId === subjectId)).map((x) => [x.date, x.name, x.quantity, `${x.kind}: ${x.content || ""}`, x.status === "Hoàn thành" ? `Sửa được ${x.repaired}, thanh lý ${x.disposed}` : "Đang thực hiện", (x.cost || 0).toLocaleString("vi-VN")]),
-        ...d.filter((x) => inRange(x.date) && (!subjectId || x.subjectId === subjectId)).map((x) => [x.date, x.name, x.quantity, `Ghi giảm: ${x.reason}${x.decisionNo ? ` (${x.decisionNo})` : ""}`, x.note || "", (x.value || 0).toLocaleString("vi-VN")]),
+        ...m.filter((x) => inRange(x.date) && (!subjectId || x.subjectId === subjectId)).map((x) => [x.date, x.name, x.quantity, `${x.kind}: ${x.content || ""}`, x.status === "Hoàn thành" ? `Sửa được ${x.repaired}, ${x.proposedDisposal ? "đề nghị thanh lý " + x.proposedDisposal : "thanh lý " + (x.disposed || 0)}` : "Đang thực hiện", (x.cost || 0).toLocaleString("vi-VN")]),
+        ...d.filter(x => !x.status || x.status === "Đã duyệt").map(x => ({ ...x, date: x.effectiveDate || x.date })).filter((x) => inRange(x.date) && (!subjectId || x.subjectId === subjectId)).map((x) => [x.date, x.name, x.quantity, `Ghi giảm: ${x.reason}${x.decisionNo ? ` (${x.decisionNo})` : ""}`, x.note || "", (x.value || 0).toLocaleString("vi-VN")]),
       ].sort((a, b) => (parseVnDate(String(a[0]))?.getTime() || 0) - (parseVnDate(String(b[0]))?.getTime() || 0)).map((r, i) => [i + 1, ...r])
       const head = ["STT", "Ngày", "Thiết bị", "Số lượng", "Nội dung", "Kết quả / ghi chú", "Chi phí / giá trị (đ)"]
       if (excel) await exportExcel("So-sua-chua-thanh-ly.xlsx", [{ name: "Sửa chữa – thanh lý", rows: rows.map((row) => Object.fromEntries(head.map((h, i) => [h, row[i]]))) }])
@@ -1369,7 +1440,7 @@ export function printDamageMinutes(m: Maintenance, e?: Equipment) {
       <h2>Nội dung kiểm tra</h2>
       ${table(["Tên thiết bị", "Mã", "Năm sử dụng", "Nước sản xuất", "Số lượng", "Tình trạng hư hỏng"], [[m.name, m.equipmentId, e?.yearInUse || "", e?.origin || "", m.quantity, m.content || ""]])}
       <p>Ngày phát hiện, gửi kiểm tra: ${esc(m.date)}. Hình thức: ${esc(m.kind)}${m.vendor ? `; đơn vị thực hiện: ${esc(m.vendor)}` : ""}.</p>
-      <h2>Đề xuất</h2><p>${m.status === "Hoàn thành" ? `Kết quả: sửa được ${m.repaired ?? 0}, không sửa được (đề nghị thanh lý) ${m.disposed ?? 0}. ${esc(m.resultNote || "")}` : "Sửa chữa / thay thế / thanh lý: ………………"}</p>
+      <h2>Đề xuất</h2><p>${m.status === "Hoàn thành" ? `Kết quả: sửa được ${m.repaired ?? 0}, không sửa được (đề nghị thanh lý) ${m.proposedDisposal ?? m.disposed ?? 0}. ${esc(m.resultNote || "")}` : "Sửa chữa / thay thế / thanh lý: ………………"}</p>
       <p>Kinh phí: ${m.cost ? `${m.cost.toLocaleString("vi-VN")} đồng` : "……………… đồng"}.</p>${dots(2)}`,
     signs: [["Người sử dụng", "(Ký, ghi rõ họ tên)"], ["Nhân viên thiết bị", "(Ký, ghi rõ họ tên)"], ["Hiệu trưởng", "(Ký, đóng dấu)"]],
   })

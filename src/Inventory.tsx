@@ -8,10 +8,11 @@ import { showToast } from "./Toast"
 import { printHtml, esc, table } from "./printing"
 import {
   fetchInventory, createEquipment, updateEquipment, deleteEquipment, fetchPurchases, createPurchase,
-  fetchMyPoints, fetchAllPoints, fetchTeacherPoints, adjustPoints, unlockTeacher, returnRecord, fold, fetchCapabilities, importPrices,
+  fetchMyPoints, fetchAllPoints, fetchTeacherPoints, adjustPoints, unlockTeacher, returnRecord, updateRecordStatus, fold, fetchCapabilities, importPrices,
   type Equipment, type Purchase, type PenaltyEntry, type PointRules, type TeacherScore, type BorrowRecord,
 } from "@/api"
 
+import { AssetLabels } from "./AssetLabels"
 import { printQrLabels, exportExcel, EquipmentHistoryDialog } from "./Operations"
 
 export type Subject = { id: string; name: string; color: string }
@@ -53,12 +54,100 @@ function useRules() {
   return rules
 }
 
+// DUYỆT GIAO THIẾT BỊ: chọn tem từng chiếc (tùy chọn)
+export function HandoverDialog({
+  record, inventory, subjects, onClose, onDone,
+}: {
+  record: BorrowRecord; inventory: Equipment[]; subjects: Subject[]; onClose: () => void; onDone: () => void
+}) {
+  const byId = useMemo(() => new Map(inventory.map((e) => [e.id, e])), [inventory])
+  const [picked, setPicked] = useState<Record<string, string[]>>(() =>
+    Object.fromEntries((record.items || []).map((it) => [it.equipmentId, it.assetIds || []])),
+  )
+  const [note, setNote] = useState("")
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState("")
+
+  const toggle = (eqId: string, assetId: string, max: number) => {
+    setPicked((prev) => {
+      const cur = prev[eqId] || []
+      if (cur.includes(assetId)) return { ...prev, [eqId]: cur.filter((x) => x !== assetId) }
+      if (cur.length >= max) return prev
+      return { ...prev, [eqId]: [...cur, assetId] }
+    })
+  }
+
+  const save = async () => {
+    setBusy(true); setError("")
+    try {
+      const items = (record.items || [])
+        .filter((it) => (byId.get(it.equipmentId)?.assets?.length || 0) > 0 || (it.assetIds?.length || 0) > 0)
+        .map((it) => ({ equipmentId: it.equipmentId, assetIds: picked[it.equipmentId] || [] }))
+      await updateRecordStatus(record.id, "Mượn", undefined, record.needsSpecialApproval ? note.trim() : undefined, items)
+      onDone()
+    } catch (e) { setError(e instanceof Error ? e.message : "Lỗi") } finally { setBusy(false) }
+  }
+
+  return (
+    <Modal title="Duyệt và giao thiết bị" onClose={onClose} wide>
+      <ErrorBox msg={error} />
+      <div className="text-sm text-gray-700 mb-4 space-y-1">
+        <div><strong>{record.teacherName}</strong> · lớp {record.className} · {subjects.find((s) => s.id === record.subjectId)?.name}</div>
+        <div className="text-gray-500">{record.equipment}</div>
+        <div>Ngày mượn: <strong>{record.borrowDate}</strong> → <strong>{record.returnDate}</strong></div>
+      </div>
+      <div className="space-y-3 mb-4">
+        {(record.items || []).map((it) => {
+          const eq = byId.get(it.equipmentId)
+          const assets = eq?.assets || []
+          const cur = picked[it.equipmentId] || []
+          return (
+            <div key={it.equipmentId} className="border border-gray-200 rounded-md p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-semibold text-gray-900 mb-1">
+                <span>{eq?.name || it.equipmentId} (SL: {it.quantity})</span>
+                {assets.length > 0 && <span className="text-xs font-normal text-gray-500">Đã chọn {cur.length}/{it.quantity} tem</span>}
+              </div>
+              {assets.length === 0 ? (
+                <p className="text-xs text-gray-500">Chưa cấp tem riêng — giao theo số lượng.</p>
+              ) : (
+                <div className="flex flex-wrap gap-2 pt-1">
+                  {assets.map((a) => {
+                    const checked = cur.includes(a.id)
+                    const disabled = !checked && cur.length >= it.quantity
+                    return (
+                      <label key={a.id} className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border text-xs cursor-pointer ${checked ? "bg-[#14264b] text-white border-[#14264b]" : disabled ? "bg-gray-50 text-gray-400 border-gray-200 cursor-not-allowed" : "bg-white text-gray-800 border-gray-300 hover:bg-gray-50"}`}>
+                        <input type="checkbox" className="sr-only" checked={checked} disabled={disabled} onChange={() => toggle(it.equipmentId, a.id, it.quantity)} />
+                        <span className="font-mono font-semibold">{a.id}</span>
+                        <span className="opacity-80">· {a.serialNo}</span>
+                      </label>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+          )
+        })}
+      </div>
+      {record.needsSpecialApproval && (
+        <div className="mb-4">
+          <label className={label} htmlFor="ho-special-note">{record.specialReason}. Ghi xác nhận đã được Ban giám hiệu đồng ý (bắt buộc):</label>
+          <input id="ho-special-note" className={field} value={note} onChange={(e) => setNote(e.target.value)} />
+        </div>
+      )}
+      <div className="flex justify-end gap-2">
+        <button type="button" onClick={onClose} className={btnGhost}>Hủy</button>
+        <button type="button" onClick={save} disabled={busy || (record.needsSpecialApproval && !note.trim())} className={btnPrimary}>{busy ? "Đang lưu…" : "Xác nhận giao"}</button>
+      </div>
+    </Modal>
+  )
+}
+
 // TRẢ THIẾT BỊ: ghi hỏng / mất
 export function ReturnDialog({ record, subjects, onClose, onDone }: { record: BorrowRecord; subjects: Subject[]; onClose: () => void; onDone: () => void }) {
   const rules = useRules()
   const [inventory, setInventory] = useState<Equipment[]>([])
-  const [rows, setRows] = useState<{ equipmentId: string; borrowed?: number; damaged: number; lost: number; consumed: number }[]>(
-    (record.items || []).map((it) => ({ equipmentId: it.equipmentId, borrowed: it.quantity, damaged: 0, lost: 0, consumed: 0 })),
+  const [rows, setRows] = useState<{ equipmentId: string; borrowed?: number; damaged: number; lost: number; consumed: number; handedIds: string[]; assetIds: string[] }[]>(
+    (record.items || []).map((it) => ({ equipmentId: it.equipmentId, borrowed: it.quantity, damaged: 0, lost: 0, consumed: 0, handedIds: it.assetIds || [], assetIds: it.assetIds || [] })),
   )
   const [consumedInit, setConsumedInit] = useState(false)
   const [note, setNote] = useState("")
@@ -84,7 +173,14 @@ export function ReturnDialog({ record, subjects, onClose, onDone }: { record: Bo
   const save = async () => {
     setBusy(true); setError("")
     try {
-      await returnRecord(record.id, { items: rows.filter((r) => r.damaged || r.lost || r.consumed).map(({ equipmentId, damaged, lost, consumed }) => ({ equipmentId, damaged, lost, consumed })), note })
+      await returnRecord(record.id, {
+        items: rows
+          .filter((r) => r.damaged || r.lost || r.consumed || r.assetIds.length > 0)
+          .map(({ equipmentId, damaged, lost, consumed, assetIds }) => ({
+            equipmentId, damaged, lost, consumed, ...(assetIds.length ? { assetIds } : {}),
+          })),
+        note,
+      })
       onDone()
     } catch (e) { setError(e instanceof Error ? e.message : "Lỗi") } finally { setBusy(false) }
   }
@@ -104,9 +200,36 @@ export function ReturnDialog({ record, subjects, onClose, onDone }: { record: Bo
           <thead className="bg-gray-50 text-xs text-gray-500"><tr><th className="text-left px-3 py-2">Thiết bị</th><th className="px-4 py-3 w-20">Mượn</th><th className="px-4 py-3 w-24">Hỏng</th><th className="px-4 py-3 w-24">Mất</th><th className="px-4 py-3 w-24">Đã dùng hết</th><th className="w-8" /></tr></thead>
           <tbody className="divide-y divide-gray-50">
             {rows.length === 0 && <tr><td colSpan={5} className="px-3 py-3 text-gray-500 text-center text-xs">Phiếu nhập tay không có mã thiết bị. Nếu có hỏng/mất, thêm thiết bị ở ô bên dưới.</td></tr>}
-            {rows.map((r, i) => (
+            {rows.map((r, i) => {
+              const eqAssets = byId.get(r.equipmentId)?.assets || []
+              const maxAssets = r.borrowed ?? 999
+              const toggleAsset = (aid: string) => setRows(rows.map((x, j) => {
+                if (j !== i) return x
+                if (x.handedIds.includes(aid)) return x
+                if (x.assetIds.includes(aid)) return { ...x, assetIds: x.assetIds.filter((a) => a !== aid) }
+                if (x.assetIds.length >= maxAssets) return x
+                return { ...x, assetIds: [...x.assetIds, aid] }
+              }))
+              return (
               <tr key={r.equipmentId}>
-                <td className="px-3 py-2">{byId.get(r.equipmentId)?.name || r.equipmentId}</td>
+                <td className="px-3 py-2">
+                  <div>{byId.get(r.equipmentId)?.name || r.equipmentId}</div>
+                  {eqAssets.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 mt-1.5">
+                      {eqAssets.map((a) => {
+                        const locked = r.handedIds.includes(a.id)
+                        const checked = locked || r.assetIds.includes(a.id)
+                        const disabled = locked || (!checked && r.assetIds.length >= maxAssets)
+                        return (
+                          <label key={a.id} title={locked ? "Tem đã ghi nhận khi giao (cố định)" : undefined} className={`inline-flex items-center gap-1 px-2 py-0.5 rounded border text-xs ${locked ? "bg-[#14264b]/85 text-white border-[#14264b] cursor-default" : checked ? "bg-[#14264b] text-white border-[#14264b] cursor-pointer" : disabled ? "bg-gray-50 text-gray-400 border-gray-200 cursor-not-allowed" : "bg-white text-gray-700 border-gray-300 hover:bg-gray-50 cursor-pointer"}`}>
+                            <input type="checkbox" className="sr-only" checked={checked} disabled={disabled} onChange={() => toggleAsset(a.id)} />
+                            <span className="font-mono">{a.id}</span>
+                          </label>
+                        )
+                      })}
+                    </div>
+                  )}
+                </td>
                 <td className="px-4 py-3 text-center text-gray-500">{r.borrowed ?? "–"}</td>
                 {(["damaged", "lost"] as const).map((k) => (
                   <td key={k} className="px-3 py-2"><input type="number" min={0} max={r.borrowed ?? 999} aria-label={k === "damaged" ? "Số hỏng" : "Số mất"} className={field} value={r[k]}
@@ -115,12 +238,13 @@ export function ReturnDialog({ record, subjects, onClose, onDone }: { record: Bo
                 <td className="px-3 py-2">{isConsumable(r.equipmentId) ? <input type="number" min={0} max={r.borrowed ?? 999} aria-label="Số đã dùng hết" className={field} value={r.consumed} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, consumed: Math.max(0, Math.floor(Number(e.target.value) || 0)) } : x)))} /> : <span className="text-xs text-gray-300">—</span>}</td>
                 <td>{r.borrowed === undefined && <button onClick={() => setRows(rows.filter((_, j) => j !== i))} className="text-gray-500 hover:text-red-600 px-2" aria-label="Bỏ dòng">✕</button>}</td>
               </tr>
-            ))}
+              )
+            })}
           </tbody>
         </table>
       </div>
       {subjectEq.length > 0 && (
-        <select className={`${field} mb-3`} value="" aria-label="Thêm thiết bị hỏng hoặc mất" onChange={(e) => e.target.value && setRows([...rows, { equipmentId: e.target.value, damaged: 0, lost: 0, consumed: 0 }])}>
+        <select className={`${field} mb-3`} value="" aria-label="Thêm thiết bị hỏng hoặc mất" onChange={(e) => e.target.value && setRows([...rows, { equipmentId: e.target.value, damaged: 0, lost: 0, consumed: 0, handedIds: [], assetIds: [] }])}>
           <option value="">+ Thêm thiết bị hỏng/mất khác của môn này…</option>
           {subjectEq.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
         </select>
@@ -257,7 +381,7 @@ export function InventoryTab({ subjects }: { subjects: Subject[] }) {
     (catFilter === "all" || (catFilter === "shared" ? e.subjectId === "dung-chung" : e.subjectId !== "dung-chung")) &&
     (!subject || e.subjectId === subject) &&
     (!onlyIssue || e.qtyBroken > 0 || e.qtyLost > 0 || e.qtyRepair > 0 || (e.qtyLostPending || 0) > 0) &&
-    (!q || fold([e.name, e.location, e.id, e.topic, ...(e.keywords || [])].join(" ")).includes(fold(q))))
+    (!q || fold([e.name, e.location, e.id, e.topic, ...(e.assets || []).flatMap(a => [a.id, a.serialNo, a.location]), ...(e.keywords || [])].join(" ")).includes(fold(q))))
   const pages = Math.max(1, Math.ceil(shown.length / PAGE))
   const pageItems = shown.slice((pageNo - 1) * PAGE, pageNo * PAGE)
   const exportList = () => exportExcel("Danh-muc-thiet-bi.xlsx", [{ name: "Danh mục thiết bị", rows: shown.map((e, i) => ({
@@ -328,7 +452,11 @@ export function InventoryTab({ subjects }: { subjects: Subject[] }) {
             {([["list", "Danh sách"], ["tree", "Thư mục"]] as const).map(([k, l]) => <button key={k} onClick={() => setView(k)} aria-pressed={view === k} className={`px-3 py-1.5 rounded-md text-sm font-medium ${view === k ? "bg-white shadow-sm text-[#14264b]" : "text-gray-600"}`}>{l}</button>)}
           </div>
           <button onClick={exportList} disabled={!shown.length} className={btnGhost}>Xuất Excel</button>
-          <button onClick={() => printQrLabels(shown, subjects)} disabled={!shown.length} className={btnGhost} title="In nhãn mã QR cho các thiết bị đang hiển thị">In nhãn QR ({shown.length})</button>
+          <button onClick={() => printQrLabels(shown, subjects)} disabled={!shown.length} className={btnGhost} title="In nhãn mã QR cho các thiết bị đang hiển thị">In nhãn QR theo loại ({shown.length})</button>
+          <AssetLabels rows={shown} onPrint={items => printQrLabels(items, subjects)}
+            onUpdate={asset => setList(prev => prev?.map(e => e.id !== asset.equipmentId ? e : {
+              ...e, assets: [asset, ...(e.assets || []).filter(a => a.id !== asset.id)]
+            }) || null)} />
           <button onClick={() => setEditing(emptyEq(subject || subjects[0].id))} className={btnPrimary}>+ Thêm thiết bị</button>
         </div>
         {list === null ? <p className="p-6 text-sm text-gray-500">Đang tải…</p> : shown.length === 0 ? (
@@ -471,7 +599,7 @@ export function PurchasesTab({ subjects }: { subjects: Subject[] }) {
         </div>
       </div>
 
-      <div className="lg:col-span-3 bg-white rounded-lg shadow-sm border border-gray-100 overflow-hidden">
+      <div className="min-w-0 lg:col-span-3 bg-white rounded-lg shadow-sm border border-gray-100 overflow-hidden">
         <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
           <h2 className="font-bold text-gray-900">Lịch sử nhập kho</h2>
           <span className="text-sm text-gray-500">Tổng chi: <strong className="text-gray-800">{money(grandTotal)}</strong></span>

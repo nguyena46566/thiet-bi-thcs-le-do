@@ -8,8 +8,8 @@
  */
 import db, { newId } from "./database.js";
 import { SUBJECTS } from "./chatTools.js";
-import { parseDate, formatDate, todayVN, getEquipment, availabilityOf, normalizeSlots, slotLabel, requestCells, recordCovers, recordSlots, isExpired as isExpiredEq } from "./equipment.js";
-import { serial, applyDelta, refreshCache, withDerived, equipmentCol, purchaseCol, penaltyCol, int, str, schoolYearOf, createLossReport, listLossReports, confirmLoss, rejectLoss, logChange, listChanges, lossCol } from "./inventory.js";
+import { parseDate, formatDate, todayVN, getEquipment, committedStock, availabilityOf, normalizeSlots, slotLabel, requestCells, recordCovers, recordSlots, isExpired as isExpiredEq } from "./equipment.js";
+import { checkAssets, listInventory, serial, applyDelta, refreshCache, withDerived, equipmentCol, purchaseCol, penaltyCol, int, str, schoolYearOf, createLossReport, listLossReports, confirmLoss, rejectLoss, logChange, listChanges, lossCol } from "./inventory.js";
 import { principalConfigured, canDecide } from "./auth.js";
 import notifications from "./notifications.js";
 import { sendReminderEmail } from "./mailer.js";
@@ -42,14 +42,14 @@ export function startAudit(user, body = {}) {
     if (drafts.length) return { error: "Đang có một đợt kiểm kê chưa hoàn tất", status: 409, id: drafts[0].id };
     const subjectId = SUBJECTS.some((s) => s.id === body.subjectId) ? body.subjectId : "";
     const only = Array.isArray(body.equipmentIds) && body.equipmentIds.length ? new Set(body.equipmentIds) : null; // kiểm kê một phần theo danh sách thiết bị
-    const list = (await refreshCache()).filter((e) => (!subjectId || e.subjectId === subjectId) && (!only || only.has(e.id)));
+    const list = (await listInventory()).filter((e) => (!subjectId || e.subjectId === subjectId) && (!only || only.has(e.id)));
     const out = await lentOut();
     const doc = {
       id: newId(), status: "Đang kiểm kê", title: str(body.title, 120) || `Kiểm kê ${formatDate(todayVN())}`, subjectId,
       createdAt: new Date().toISOString(), createdBy: user.name,
       items: list.map((e) => ({
         equipmentId: e.id, name: e.name, subjectId: e.subjectId, location: e.location,
-        sysGood: e.qtyGood, sysBroken: e.qtyBroken, out: out.get(e.id) || 0,
+        assetIds: e.assets.map(asset => asset.id), scanned: [], sysGood: e.qtyGood, sysBroken: e.qtyBroken, out: out.get(e.id) || 0,
         countGood: null, countBroken: null, note: "",
       })),
     };
@@ -68,7 +68,8 @@ export function saveAuditCounts(id, body) {
     const a = await auditCol().get(id);
     if (!a) return { error: "Không tìm thấy đợt kiểm kê", status: 404 };
     if (a.status !== "Đang kiểm kê") return { error: "Đợt kiểm kê đã kết thúc", status: 409 };
-    const byId = new Map(a.items.map((i) => [i.equipmentId, i]));
+    const rows = structuredClone(a.items);
+    const byId = new Map(rows.map((i) => [i.equipmentId, i]));
     for (const it of Array.isArray(body?.items) ? body.items.slice(0, 2000) : []) {
       const row = byId.get(it?.equipmentId);
       if (!row) continue;
@@ -77,11 +78,20 @@ export function saveAuditCounts(id, body) {
       if ((it.countGood !== null && it.countGood !== "" && g === null) || (it.countBroken !== null && it.countBroken !== "" && b === null)) {
         return { error: `“${row.name}”: số đếm phải là số nguyên từ 0 trở lên` };
       }
+      if (it.scanned !== undefined) {
+        if (!Array.isArray(it.scanned) || new Set(it.scanned).size !== it.scanned.length || it.scanned.length > (g || 0))
+          return { error: "Trùng tem hoặc số đếm ít hơn số tem đã quét." };
+        for (const code of it.scanned) {
+          if (typeof code !== "string" || !row.assetIds?.includes(code))
+            return { error: "Tem không thuộc dòng kiểm kê này." };
+        }
+        row.scanned = it.scanned;
+      }
       row.countGood = g;
       row.countBroken = b;
       if (it.note !== undefined) row.note = str(it.note, 200);
     }
-    const updated = await auditCol().update(id, { items: a.items, updatedAt: new Date().toISOString() });
+    const updated = await auditCol().update(id, { items: rows, updatedAt: new Date().toISOString() });
     return { value: updated };
   });
 }
@@ -101,6 +111,11 @@ export function finishAudit(id, user) {
     const counted = a.items.filter((i) => i.countGood !== null);
     if (!counted.length) return { error: "Chưa nhập số đếm cho thiết bị nào" };
     const out = await lentOut();
+    for (const row of counted) {
+      const eq = await equipmentCol().get(row.equipmentId);
+      if (eq && (eq.qtyGood !== row.sysGood || eq.qtyBroken !== row.sysBroken || (out.get(eq.id) || 0) !== row.out))
+        return { error: "Tồn kho đã thay đổi trong lúc kiểm kê. Hãy kiểm đếm lại trong đợt mới: " + eq.name, status: 409 };
+    }
     let missing = 0, surplus = 0;
     for (const row of counted) {
       const eq = await equipmentCol().get(row.equipmentId);
@@ -154,6 +169,19 @@ export async function cancelAudit(id) {
 // =====================================================================
 export const listMaintenance = () => maintCol().all();
 
+async function reservedForDisposal(id, source) {
+  return (await disposalCol().all())
+    .filter(d => d.status === "Chờ duyệt" && d.equipmentId === id && d.source === source)
+    .reduce((sum, d) => sum + d.quantity, 0);
+}
+
+export async function maintenanceLimits(eq) {
+  const held = committedStock(eq, await db.records.findActive());
+  const good = Math.max(0, eq.qtyGood - held - await reservedForDisposal(eq.id, "good"));
+  const broken = Math.max(0, eq.qtyBroken - await reservedForDisposal(eq.id, "broken"));
+  return { good, broken, held };
+}
+
 export function createMaintenance(body, user) {
   return serial(async () => {
     const eq = await equipmentCol().get(body?.equipmentId);
@@ -161,11 +189,17 @@ export function createMaintenance(body, user) {
     const qty = int(body.quantity, 1, 10000);
     if (qty === null) return { error: "Số lượng không hợp lệ" };
     const source = body.source === "good" ? "qtyGood" : "qtyBroken";
-    if ((eq[source] || 0) < qty) return { error: `Chỉ có ${eq[source] || 0} thiết bị ${source === "qtyGood" ? "tốt" : "hỏng"} để gửi bảo trì` };
+    const conflict = await checkAssets([{ equipmentId: eq.id, quantity: qty, assetIds: body.assetIds }]);
+    if (conflict) return conflict;
+    const limits = await maintenanceLimits(eq);
+    const max = source === "qtyGood" ? limits.good : limits.broken;
+    if (qty > max) return { status: 409, error: `Chỉ có thể gửi ${max} thiết bị ${source === "qtyGood" ? "tốt" : "hỏng"}. Đã trừ số đang mượn, giữ lịch hoặc chờ ghi giảm.` };
+    const maintenanceId = newId();
     const date = parseDate(body.date) || todayVN();
-    await applyDelta(eq.id, { [source]: -qty, qtyRepair: qty }, { kind: "Gửi bảo trì", by: user.name, note: str(body.content, 200) });
+    await applyDelta(eq.id, { [source]: -qty, qtyRepair: qty }, { kind: "Gửi bảo trì", refId: maintenanceId, byId: user.id, by: user.name, note: str(body.content, 200) });
     const doc = {
-      id: newId(), equipmentId: eq.id, name: eq.name, subjectId: eq.subjectId, quantity: qty,
+      ...(body.assetIds !== undefined && { assetIds: body.assetIds }),
+      id: maintenanceId, equipmentId: eq.id, name: eq.name, subjectId: eq.subjectId, quantity: qty,
       source: source === "qtyGood" ? "good" : "broken", kind: body.kind === "Bảo dưỡng" ? "Bảo dưỡng" : "Sửa chữa",
       content: str(body.content, 300), vendor: str(body.vendor, 150), date: formatDate(date),
       status: "Đang thực hiện", cost: 0, createdBy: user.name, createdAt: new Date().toISOString(),
@@ -185,11 +219,18 @@ export function completeMaintenance(id, body, user) {
     const disposed = int(body?.disposed ?? 0, 0, m.quantity);
     const cost = int(body?.cost ?? 0, 0, 1_000_000_000);
     if (repaired === null || disposed === null || cost === null || repaired + disposed !== m.quantity) {
-      return { error: `Số sửa được + số thanh lý phải bằng ${m.quantity}` };
+      return { error: `Số sửa được + số không sửa được phải bằng ${m.quantity}` };
     }
-    await applyDelta(m.equipmentId, { qtyRepair: -m.quantity, qtyGood: repaired, qtyDisposed: disposed }, { kind: "Hoàn thành bảo trì", refId: m.id, by: user.name, note: `Sửa được ${repaired}, thanh lý ${disposed}` });
+    const eq = await equipmentCol().get(m.equipmentId);
+    if (!eq || eq.qtyRepair < m.quantity) return { status: 409, error: "Số đang bảo trì đã thay đổi. Kiểm tra lại phiếu." };
+    // Số không sửa được vẫn thuộc kho hỏng cho tới khi có quyết định.
+    await applyDelta(eq.id, { qtyRepair: -m.quantity, qtyGood: repaired, qtyBroken: disposed },
+      { kind: "Hoàn thành bảo trì", refId: m.id, by: user.name, byId: user.id, note: `Sửa được ${repaired}, đề nghị thanh lý ${disposed}` });
+    const proposal = disposed ? await insertProposal(eq, disposed, {
+      source: "broken", reason: "Hư hỏng không sửa được", note: "Từ phiếu bảo trì " + m.id, maintenanceId: m.id,
+    }, user) : null;
     const doc = await maintCol().update(id, {
-      status: "Hoàn thành", repaired, disposed, cost, resultNote: str(body?.note, 300),
+      status: "Hoàn thành", repaired, disposed: 0, proposedDisposal: disposed, disposalId: proposal?.id || null, cost, resultNote: str(body?.note, 300),
       finishedAt: new Date().toISOString(), finishedOn: formatDate(todayVN()), finishedBy: user.name,
     });
     await refreshCache();
@@ -211,8 +252,12 @@ export function createDisposal(body, user) {
     if (!eq) return { error: "Chọn thiết bị cần ghi giảm" };
     const qty = int(body.quantity, 1, 10000);
     if (qty === null) return { error: "Số lượng không hợp lệ" };
-    const key = BUCKETS[body.source] || "qtyBroken";
-    if ((eq[key] || 0) < qty) return { error: `Chỉ có ${eq[key] || 0} thiết bị ở nhóm đã chọn` };
+    const source = body.source in BUCKETS ? body.source : "broken";
+    const key = BUCKETS[source];
+    const pending = await reservedForDisposal(eq.id, source);
+    const held = source === "good" ? committedStock(eq, await db.records.findActive()) : 0;
+    const avail = Math.max(0, (eq[key] || 0) - pending - held);
+    if (avail < qty) return { error: `Chỉ còn ${avail} thiết bị ở nhóm đã chọn${held ? ` (đã trừ ${held} đang mượn/đặt trước)` : ""}` };
     const reason = DISPOSAL_REASONS.includes(body.reason) ? body.reason : "Thanh lý";
     const date = parseDate(body.date) || todayVN();
     await applyDelta(eq.id, { [key]: -qty, qtyDisposed: qty }, { kind: "Ghi giảm", by: user.name, note: `${body.reason || "Thanh lý"}${body.decisionNo ? ` – QĐ ${str(body.decisionNo, 60)}` : ""}` });
@@ -238,19 +283,26 @@ export function requestDisposal(body, user) {
     const qty = int(body.quantity, 1, 10000);
     if (qty === null) return { error: "Số lượng không hợp lệ" };
     if (!DISPOSAL_REASONS.includes(body.reason)) return { error: "Chọn lý do ghi giảm" };
-    const key = BUCKETS[body.source] || "qtyBroken";
+    const source = body.source in BUCKETS ? body.source : "broken";
+    const key = BUCKETS[source];
     const pending = (await disposalCol().all()).filter((d) => d.status === "Chờ duyệt" && d.equipmentId === eq.id && (BUCKETS[d.source] || "qtyBroken") === key).reduce((a, d) => a + d.quantity, 0);
-    if ((eq[key] || 0) - pending < qty) return { error: `Chỉ còn ${(eq[key] || 0) - pending} thiết bị ở nhóm đã chọn (đã trừ ${pending} đang chờ duyệt thanh lý)` };
-    const date = parseDate(body.date) || todayVN();
-    const doc = {
-      id: newId(), status: "Chờ duyệt", equipmentId: eq.id, name: eq.name, subjectId: eq.subjectId, quantity: qty, source: body.source in BUCKETS ? body.source : "broken",
-      reason: body.reason, decisionNo: "", note: str(body.note, 300), date: formatDate(date), unitPrice: eq.unitPrice || 0, value: qty * (eq.unitPrice || 0),
-      createdBy: user.name, createdById: user.id, createdAt: new Date().toISOString(),
-    };
-    await disposalCol().insert(doc);
-    await notifications.createNotification({ type: "system", title: "Đề nghị thanh lý chờ duyệt", message: `${user.name} đề nghị ghi giảm ${qty} ${eq.name} (${doc.reason})`, userId: user.id, userName: user.name }).catch(() => {});
-    return { value: doc };
+    const held = source === "good" ? committedStock(eq, await db.records.findActive()) : 0;
+    const avail = Math.max(0, (eq[key] || 0) - pending - held);
+    if (avail < qty) return { error: `Chỉ còn ${avail} thiết bị ở nhóm đã chọn${pending ? ` (đã trừ ${pending} đang chờ duyệt thanh lý)` : ""}${held ? ` (đã trừ ${held} đang mượn/đặt trước)` : ""}` };
+    return { value: await insertProposal(eq, qty, { ...body, maintenanceId: null }, user) };
   });
+}
+
+async function insertProposal(eq, qty, body, user) {
+  const date = parseDate(body.date) || todayVN();
+  const doc = {
+    id: newId(), maintenanceId: body.maintenanceId || null, status: "Chờ duyệt", equipmentId: eq.id, name: eq.name, subjectId: eq.subjectId, quantity: qty, source: body.source in BUCKETS ? body.source : "broken",
+    reason: body.reason, decisionNo: "", note: str(body.note, 300), date: formatDate(date), unitPrice: eq.unitPrice || 0, value: qty * (eq.unitPrice || 0),
+    createdBy: user.name, createdById: user.id, createdAt: new Date().toISOString(),
+  };
+  await disposalCol().insert(doc);
+  await notifications.createNotification({ type: "system", title: "Đề nghị thanh lý chờ duyệt", message: `${user.name} đề nghị ghi giảm ${qty} ${eq.name} (${doc.reason})`, userId: user.id, userName: user.name }).catch(() => {});
+  return doc;
 }
 
 export function decideDisposal(id, approve, decisionNo, note, user) {
@@ -258,18 +310,22 @@ export function decideDisposal(id, approve, decisionNo, note, user) {
     const d = await disposalCol().get(id);
     if (!d) return { error: "Không tìm thấy đề nghị thanh lý", status: 404 };
     if (d.status !== "Chờ duyệt") return { error: "Đề nghị đã được xử lý", status: 409 };
-    const stamp = { decidedBy: user.name, decidedAt: new Date().toISOString() };
+    const stamp = { decidedById: user.id, decidedBy: user.name, decidedAt: new Date().toISOString() };
     if (!approve) {
       if (!str(note, 300)) return { error: "Không duyệt cần ghi lý do", status: 400 };
       return { value: await disposalCol().update(id, { ...stamp, status: "Từ chối", decisionNote: str(note, 300) }) };
     }
     const no = str(decisionNo, 60);
     if (!no) return { error: "Duyệt thanh lý cần ghi số quyết định", status: 400 };
-    const eq = await equipmentCol().get(d.equipmentId), key = BUCKETS[d.source] || "qtyBroken";
-    if (!eq || (eq[key] || 0) < d.quantity) return { error: "Số lượng thiết bị trong kho không còn đủ để thanh lý", status: 409 };
-    await applyDelta(eq.id, { [key]: -d.quantity, qtyDisposed: d.quantity }, { kind: "Ghi giảm", by: user.name, note: `${d.reason} – QĐ ${no}; đề nghị bởi ${d.createdBy}` });
+    const eq = await equipmentCol().get(d.equipmentId);
+    const source = d.source in BUCKETS ? d.source : "broken";
+    const key = BUCKETS[source];
+    const held = eq && source === "good" ? committedStock(eq, await db.records.findActive()) : 0;
+    const avail = eq ? Math.max(0, (eq[key] || 0) - held) : 0;
+    if (!eq || avail < d.quantity) return { error: held ? `Chỉ còn ${avail} thiết bị chưa đặt/mượn để thanh lý` : "Số lượng thiết bị trong kho không còn đủ để thanh lý", status: 409 };
+    await applyDelta(eq.id, { [key]: -d.quantity, qtyDisposed: d.quantity }, { kind: "Ghi giảm", by: user.name, byId: user.id, refId: d.id, note: `${d.reason} – QĐ ${no}; đề nghị bởi ${d.createdBy}` });
     await refreshCache();
-    return { value: await disposalCol().update(id, { ...stamp, status: "Đã duyệt", decisionNo: no, decisionNote: str(note, 300) }) };
+    return { value: await disposalCol().update(id, { ...stamp, status: "Đã duyệt", effectiveDate: formatDate(todayVN()), decisionNo: no, decisionNote: str(note, 300) }) };
   });
 }
 
@@ -334,7 +390,10 @@ export async function buildReport(q) {
   const purchases = (await purchaseCol().all()).filter((p) => inRange(p.date, from, to));
   const maintenance = (await maintCol().all()).filter((m) => inRange(m.date, from, to));
   const penalties = (await penaltyCol().all()).filter((p) => isoIn(p.createdAt, from, to));
-  const disposals = (await disposalCol().all()).filter((d) => inRange(d.date, from, to));
+  const disposals = (await disposalCol().all())
+    .filter(d => !d.status || d.status === "Đã duyệt")
+    .map(d => ({ ...d, date: d.effectiveDate || d.date }))
+    .filter(d => inRange(d.date, from, to));
 
   const invBySubject = SUBJECTS.map((s) => {
     const list = inventory.filter((e) => e.subjectId === s.id);
@@ -415,7 +474,7 @@ export function startReminderScheduler(isReady) {
 // =====================================================================
 // CHI TIẾT THIẾT BỊ (quét mã QR)
 // =====================================================================
-export async function equipmentDetail(id, user) {
+export async function equipmentDetail(id, user, assetId) {
   const eq = getEquipment(id);
   if (!eq) return { error: "Không tìm thấy thiết bị", status: 404 };
   const active = await db.records.findActive();
@@ -427,12 +486,22 @@ export async function equipmentDetail(id, user) {
   }
   const { unitPrice, ...pub } = withDerived(eq);
   const out = { equipment: user.isAdmin ? { ...pub, unitPrice } : pub, subjectName: SUBJECTS.find((s) => s.id === eq.subjectId)?.name, days };
+  if (assetId) {
+    const asset = await db.collection("assets").get(assetId);
+    if (asset?.equipmentId !== id) return { error: "Không tìm thấy tem của thiết bị này.", status: 404 };
+    out.asset = asset;
+  }
   if (user.isAdmin) {
     const all = await db.records.findAll();
-    out.history = all.filter((r) => (r.items || []).some((x) => x.equipmentId === id)).slice(0, 10)
+    const matches = row => row.equipmentId === id && (!assetId || row.assetIds?.includes(assetId));
+    const records = all.filter(r => r.items?.some(matches) || (assetId && r.returnReport?.items?.some(matches)));
+    const last = records.filter(r => r.status === "Trả" && r.returnedAt)
+      .sort((a, b) => b.returnedAt.localeCompare(a.returnedAt))[0];
+    if (last) out.lastReturn = { at: last.returnedAt, code: last.code, by: last.returnReport?.receivedBy };
+    out.history = records.slice(0, 10)
       .map((r) => ({ id: r.id, teacherName: r.teacherName, className: r.className, borrowDate: r.borrowDate, returnDate: r.returnDate, status: r.status,
-        quantity: r.items.find((x) => x.equipmentId === id)?.quantity }));
-    out.maintenance = (await maintCol().all()).filter((m) => m.equipmentId === id).slice(0, 10);
+        quantity: assetId ? 1 : r.items?.find(matches)?.quantity }));
+    out.maintenance = (await maintCol().all()).filter(matches).slice(0, 10);
   }
   return { value: out };
 }
@@ -443,7 +512,7 @@ export async function equipmentDetail(id, user) {
 export function registerOperationRoutes(app, { requireAuth, requireAdmin, wrap }) {
   const send = (res, r, ok = 200) => (r.error ? res.status(r.status || 400).json({ error: r.error, ...(r.id ? { id: r.id } : {}) }) : res.status(ok).json(r.value));
 
-  app.get("/api/inventory/equipment/:id/detail", requireAuth, wrap(async (req, res) => send(res, await equipmentDetail(req.params.id, req.session.user))));
+  app.get("/api/inventory/equipment/:id/detail", requireAuth, wrap(async (req, res) => send(res, await equipmentDetail(req.params.id, req.session.user, req.query.asset))));
 
   // ---------- Hóa chất, vật tư tiêu hao (UC33, R10) ----------
   app.get("/api/inventory/alerts", requireAdmin, wrap(async (req, res) => {
@@ -575,6 +644,11 @@ export function registerOperationRoutes(app, { requireAuth, requireAdmin, wrap }
     send(res, out);
   }));
 
+  app.get("/api/maintenance/limits/:id", requireAdmin, wrap(async (req, res) => {
+    const eq = await equipmentCol().get(req.params.id);
+    if (!eq) return res.status(404).json({ error: "Không tìm thấy thiết bị" });
+    res.json(await maintenanceLimits(eq));
+  }));
   app.get("/api/maintenance", requireAdmin, wrap(async (req, res) => res.json(await listMaintenance())));
   app.post("/api/maintenance", requireAdmin, wrap(async (req, res) => send(res, await createMaintenance(req.body || {}, req.session.user), 201)));
   app.post("/api/maintenance/:id/complete", requireAdmin, wrap(async (req, res) => send(res, await completeMaintenance(req.params.id, req.body || {}, req.session.user))));

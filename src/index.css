@@ -88,10 +88,23 @@ aside :focus-visible { outline-color: #d99b26 !important; }
     height: 1.25rem;
     flex-shrink: 0;
   }
-  .workspace :is(button, label, p, h1, h2, h3) { overflow-wrap: anywhere; }
+  .workspace :is(button, label, p, h1, h2, h3) { overflow-wrap: break-word; }
+  .workspace label:has(> input[type="radio"]) { white-space: nowrap; }
+  .workspace div:has(> label > input[type="radio"]) { flex-wrap: wrap; row-gap: 0.375rem; }
   .workspace :is(button, select, input, textarea):focus-visible { outline-width: 3px !important; }
   .workspace :is(div, section, article):has(> table) { overflow-x: auto; }
   .workspace :is(th, td) { overflow-wrap: break-word; }
   .workspace .sidebar-scroll button { text-align: left; }
   .workspace [role="dialog"] { overflow-y: auto; }
+}
+
+@media screen and (max-width: 639px) {
+  .workspace input[type="date"] {
+    font-size: 0.9375rem;
+    padding-inline: 0.5rem;
+  }
+  .workspace .grid-cols-7 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.375rem;
+  }
 }
