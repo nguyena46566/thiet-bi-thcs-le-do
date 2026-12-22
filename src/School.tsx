@@ -1,5 +1,5 @@
 // Phòng bộ môn và đề xuất mua sắm
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { useAuth } from "./AuthContext"
 import { ConfirmDialog, type ConfirmDialogState } from "./ConfirmDialog"
 import { GenericStatusBadge } from "./StatusBadge"
@@ -193,13 +193,19 @@ export function ProposalsTab({ subjects = [] }: { subjects?: Subject[] }) {
   const [dlgErr, setDlgErr] = useState("")
   const [error, setError] = useState("")
   const [shortage, setShortage] = useState<ShortageReport | null>(null)
+  const [shortageBusy, setShortageBusy] = useState(false)
+  const [shortageErr, setShortageErr] = useState("")
+  const shortageReqRef = useRef(0)
   const [classCount, setClassCount] = useState(20)
   const load = useCallback(() => { fetchProposals().then(setD).catch((e) => setError(e.message)) }, [])
-  useEffect(() => {
-    let off = false
-    fetchShortages({ classCount }).then((r) => { if (!off) setShortage(r) }).catch(() => {})
-    return () => { off = true }
-  }, [classCount])
+  const loadShortage = useCallback((cc: number) => {
+    const reqId = ++shortageReqRef.current
+    setShortageBusy(true); setShortageErr("")
+    fetchShortages({ classCount: cc })
+      .then((r) => { if (shortageReqRef.current === reqId) { setShortage(r); setShortageBusy(false) } })
+      .catch((e) => { if (shortageReqRef.current === reqId) { setShortageErr(e instanceof Error ? e.message : "Không thể tải dự báo thiếu"); setShortageBusy(false) } })
+  }, [])
+  useEffect(() => { loadShortage(classCount) }, [classCount, loadShortage])
   useEffect(() => { load() }, [load])
   const submitDlg = async () => {
     if (!dlg) return
@@ -207,7 +213,7 @@ export function ProposalsTab({ subjects = [] }: { subjects?: Subject[] }) {
     try {
       if (dlg.kind === "decide") await decideProposal(dlg.p.id, dlg.approve, dlgNote)
       else await markProposalPurchased(dlg.p.id, dlgNote)
-      setDlg(null); load()
+      setDlg(null); load(); loadShortage(classCount)
     } catch (e) { setDlgErr(e instanceof Error ? e.message : "Lỗi") }
     finally { setDlgBusy(false) }
   }
@@ -255,12 +261,25 @@ export function ProposalsTab({ subjects = [] }: { subjects?: Subject[] }) {
           </div>
         </details>
       )}
-      {shortage && shortage.items.length > 0 && (
+      {shortageErr && (
+        <div role="alert" className={`${card} px-5 py-3.5 bg-rose-50/60 border-rose-200 flex flex-wrap items-center justify-between gap-3 text-sm text-rose-800`}>
+          <span>Không tải được dự báo thiếu thiết bị: {shortageErr}</span>
+          <button type="button" disabled={shortageBusy} onClick={() => loadShortage(classCount)} className="px-3 py-1.5 rounded-md bg-white border border-rose-300 text-rose-800 font-semibold hover:bg-rose-50 disabled:opacity-50">
+            {shortageBusy ? "Đang tải…" : "Thử lại"}
+          </button>
+        </div>
+      )}
+      {shortage && shortage.items.length > 0 && (() => {
+        const netTotal = shortage.items.reduce((sum, x) => sum + Math.max(0, x.netShortage ?? x.needed), 0)
+        const netItems = shortage.items.filter((x) => (x.netShortage ?? x.needed) > 0)
+        return (
         <section className={`${card} overflow-hidden`}>
           <div className="px-5 py-3.5 bg-[#faf9f5] border-b border-[#e5e2da] flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-base font-semibold text-[#181a1f]">Đề xuất bổ sung thiết bị thiếu (bàn ghế, CSVC dùng chung &amp; thiết bị dạy học)</h2>
-              <p className="text-sm text-[#555b66] mt-0.5">Phát hiện <strong>{shortage.totalShortageTypes}</strong> mục cần bổ sung ({shortage.sharedCount} thiết bị dùng chung, {shortage.teachingCount} thiết bị dạy học · tổng <strong>{shortage.totalUnitsNeeded}</strong> đơn vị).</p>
+              <p className="text-sm text-[#555b66] mt-0.5">
+                Phát hiện <strong>{shortage.totalShortageTypes}</strong> mục thiếu định mức ({shortage.sharedCount} thiết bị dùng chung, {shortage.teachingCount} thiết bị dạy học · cần mua thực tế <strong>{netTotal}</strong> đơn vị{netTotal !== shortage.totalUnitsNeeded ? ` / ${shortage.totalUnitsNeeded} trước khấu trừ` : ""}).
+              </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <label className="text-sm text-[#555b66] flex items-center gap-1.5">
@@ -270,14 +289,15 @@ export function ProposalsTab({ subjects = [] }: { subjects?: Subject[] }) {
               {!d.canDecide && (
                 <button
                   type="button"
+                  disabled={shortageBusy || !!shortageErr || netItems.length === 0}
                   onClick={() => {
-                    setDraftItems(shortage.items.map((x) => ({ name: x.name, subjectId: x.subjectId, quantity: x.needed, estPrice: 0, reason: x.reason })))
+                    setDraftItems(netItems.map((x) => ({ name: x.name, subjectId: x.subjectId, equipmentId: x.id, quantity: x.netShortage ?? x.needed, estPrice: 0, reason: x.reason })))
                     setDraftPurpose(`Bổ sung thiết bị thiếu cho ${classCount} lớp học (bàn ghế, thiết bị dùng chung & dạy học)`)
                     setCreateOpen(true)
                   }}
                   className={btnPrimary}
                 >
-                  Tạo đề xuất từ danh sách thiếu
+                  {shortageBusy ? "Đang cập nhật…" : "Tạo đề xuất từ danh sách thiếu"}
                 </button>
               )}
             </div>
@@ -286,30 +306,38 @@ export function ProposalsTab({ subjects = [] }: { subjects?: Subject[] }) {
             <table className="w-full text-left border-collapse text-sm">
               <thead>
                 <tr className="border-b border-[#e5e2da] text-[#555b66] bg-white">
-                  <th className="py-2.5 px-5">Thiết bị</th>
-                  <th className="py-2.5 px-4">Phân loại</th>
-                  <th className="py-2.5 px-4 text-right">Còn tốt</th>
-                  <th className="py-2.5 px-4 text-right">Định mức</th>
-                  <th className="py-2.5 px-4 text-right">Cần bổ sung</th>
-                  <th className="py-2.5 px-5">Lý do</th>
+                  <th className="py-2.5 px-4">Thiết bị</th>
+                  <th className="py-2.5 px-3">Phân loại</th>
+                  <th className="py-2.5 px-3 text-right">Còn tốt</th>
+                  <th className="py-2.5 px-3 text-right">Đang sửa</th>
+                  <th className="py-2.5 px-3 text-right">Đã duyệt mua</th>
+                  <th className="py-2.5 px-3 text-right">Định mức</th>
+                  <th className="py-2.5 px-3 text-right">Cần mua thực tế</th>
+                  <th className="py-2.5 px-4">Lý do</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#efede6]">
-                {shortage.items.slice(0, 8).map((x) => (
+                {shortage.items.slice(0, 8).map((x) => {
+                  const net = x.netShortage ?? x.needed
+                  return (
                   <tr key={x.id}>
-                    <td className="py-2.5 px-5 font-medium text-[#181a1f]">{x.name}</td>
-                    <td className="py-2.5 px-4 text-[#555b66]">{x.category === "shared" ? "Dùng chung trường" : "Thiết bị dạy học"}</td>
-                    <td className="py-2.5 px-4 text-right tabular-nums">{x.qtyGood}</td>
-                    <td className="py-2.5 px-4 text-right tabular-nums">{x.targetStock ?? "—"}</td>
-                    <td className="py-2.5 px-4 text-right font-semibold text-rose-700 tabular-nums">+{x.needed}</td>
-                    <td className="py-2.5 px-5 text-[#555b66]">{x.reason}</td>
+                    <td className="py-2.5 px-4 font-medium text-[#181a1f]">{x.name}</td>
+                    <td className="py-2.5 px-3 text-[#555b66]">{x.category === "shared" ? "Dùng chung trường" : "Thiết bị dạy học"}</td>
+                    <td className="py-2.5 px-3 text-right tabular-nums">{x.qtyGood}</td>
+                    <td className="py-2.5 px-3 text-right tabular-nums text-amber-700">{x.qtyRepair ?? 0}</td>
+                    <td className="py-2.5 px-3 text-right tabular-nums text-blue-700">{x.orderedQty ?? 0}</td>
+                    <td className="py-2.5 px-3 text-right tabular-nums">{x.targetStock ?? "—"}</td>
+                    <td className={`py-2.5 px-3 text-right font-semibold tabular-nums ${net > 0 ? "text-rose-700" : "text-green-700"}`}>{net > 0 ? `+${net}` : "0"}</td>
+                    <td className="py-2.5 px-4 text-[#555b66]">{x.reason}</td>
                   </tr>
-                ))}
+                  )
+                })}
               </tbody>
             </table>
           </div>
         </section>
-      )}
+        )
+      })()}
       <div className="flex flex-wrap gap-2 items-center">
         {["Chờ duyệt", "Đã duyệt", "Đã mua", "Từ chối", ""].map((s) => (
           <button key={s || "all"} onClick={() => setFilter(s)} aria-pressed={filter === s} className={`px-3 py-1.5 rounded-lg text-sm font-medium ${filter === s ? "bg-[#14264b] text-white" : "bg-gray-100 text-gray-700 hover:bg-gray-200"}`}>
@@ -326,7 +354,7 @@ export function ProposalsTab({ subjects = [] }: { subjects?: Subject[] }) {
           <span className="ml-auto text-sm text-gray-500">Tổng dự kiến: <strong className="text-gray-800">{money(total)}</strong></span>
         )}
       </div>
-      {createOpen && <ProposalForm subjects={subjects} initialItems={draftItems} initialPurpose={draftPurpose} onCancel={() => { setCreateOpen(false); setDraftItems(undefined) }} onDone={() => { setCreateOpen(false); setDraftItems(undefined); load() }} />}
+      {createOpen && <ProposalForm subjects={subjects} initialItems={draftItems} initialPurpose={draftPurpose} onCancel={() => { setCreateOpen(false); setDraftItems(undefined) }} onDone={() => { setCreateOpen(false); setDraftItems(undefined); load(); loadShortage(classCount) }} />}
       {sugOpen && (() => {
         const list = sugList || []
         const subjOpts = [...new Set(list.map((x) => x.mon ? `mon:${x.mon}` : x.subjectId ? `id:${x.subjectId}` : "").filter(Boolean))]

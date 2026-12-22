@@ -341,7 +341,30 @@ export function searchEquipment({ query = "", subjectId, grade, category, limit 
 
 // ---------- Phân tích thiếu hụt / đề xuất bổ sung (bàn ghế, thiết bị dùng chung & dạy học) ----------
 
-export function analyzeShortages({ category, classCount } = {}) {
+function approvedQuantities(equipment, proposals) {
+  const key = (subject, name) => [subject || "", String(name).normalize("NFC").trim().replace(/\s+/g, " ").toLowerCase()].join("\n");
+  const names = new Map();
+  for (const eq of equipment) {
+    for (const subject of new Set(["", eq.subjectId || ""])) {
+      const k = key(subject, eq.name);
+      // Không tự phân bổ một đề xuất theo tên cho nhiều thiết bị trùng tên.
+      names.set(k, names.has(k) ? null : eq.id);
+    }
+  }
+  const totals = new Map();
+  for (const proposal of proposals) {
+    if (proposal.status !== "Đã duyệt" || proposal.purchasedAt) continue;
+    for (const row of proposal.items || []) {
+      const id = row.equipmentId || names.get(key(row.subjectId, row.name));
+      const qty = Number(row.quantity);
+      if (id && Number.isSafeInteger(qty) && qty > 0) totals.set(id, (totals.get(id) || 0) + qty);
+    }
+  }
+  return totals;
+}
+
+export function analyzeShortages({ category, classCount, proposals = [] } = {}) {
+  const orders = approvedQuantities(listEquipment(), proposals);
   const classes = readCatalog("classes.json");
   const useSample = classes.length > 0 && (!classCount || classCount === classes.length);
   const seating = useSample && category !== "teaching" ? {
@@ -360,6 +383,8 @@ export function analyzeShortages({ category, classCount } = {}) {
     const lost = Number(e.qtyLost || 0);
     const computedTarget = seating && e.id === "dc-ban-ghe-hs" ? seating.desks : e.perClass && classCount ? e.perClass * classCount : (e.targetStock || 0);
     const deficit = computedTarget > good ? computedTarget - good : 0;
+    const qtyRepair = Number(e.qtyRepair || 0);
+    const orderedQty = orders.get(e.id) || 0;
     const replaceNeed = broken + lost;
     const needed = Math.max(deficit, replaceNeed);
     if (needed <= 0) continue;
@@ -376,6 +401,9 @@ export function analyzeShortages({ category, classCount } = {}) {
       location: e.location || "",
       qtyGood: good,
       targetStock: computedTarget || null,
+      qtyRepair,
+      orderedQty,
+      netShortage: Math.max(0, computedTarget - good - qtyRepair - orderedQty),
       broken,
       lost,
       needed,

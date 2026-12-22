@@ -1107,15 +1107,34 @@ function MyRecordsPage({ setPage }: { setPage: (p: Page) => void }) {
                     <span>Mượn: <strong className="font-medium text-gray-800">{r.borrowDate}</strong>{r.period ? ` (${r.period})` : ""}</span>
                     <span>Trả: <strong className="font-medium text-gray-800">{r.returnDate}</strong></span>
                     {r.periodPPCT && <span>PPCT: {r.periodPPCT}</span>}
+                    {(() => {
+                      const tags = Array.from(new Set([
+                        ...(r.items || []).flatMap((it) => it.assetIds || []),
+                        ...(r.returnReport?.items || []).flatMap((it) => it.assetIds || []),
+                      ]))
+                      return tags.length > 0 ? <span className="font-mono text-xs text-[#14264b]">Tem: {tags.join(", ")}</span> : null
+                    })()}
                   </div>
                   {r.status === "Từ chối" && r.adminNote && <p className="mt-2 text-sm text-red-700">Lý do từ chối: {r.adminNote}</p>}
-                  {r.returnReport && (r.returnReport.items.length > 0 || r.returnReport.lateDays > 0) && (
-                    <p className="mt-2 text-sm text-rose-700">
-                      Biên bản trả ngày {r.returnReport.returnedOn}: {[r.returnReport.lateDays > 0 && `trễ ${r.returnReport.lateDays} ngày`, ...r.returnReport.items.map((x) => [x.damaged && `hỏng ${x.damaged} ${x.name}`, x.lost && `báo mất ${x.lost} ${x.name} (${x.lostStatus || "đã ghi mất"})`].filter(Boolean).join(", "))].filter(Boolean).join("; ")}
-                      {r.returnReport.pointsDeducted < 0 && ` · trừ ${-r.returnReport.pointsDeducted} điểm`}
-                      {r.returnReport.compensation > 0 && ` · bồi thường ${r.returnReport.compensation.toLocaleString("vi-VN")} đ`}
-                    </p>
-                  )}
+                  {r.returnReport && (() => {
+                    const rr = r.returnReport
+                    const parts = [
+                      rr.lateDays > 0 && `trễ ${rr.lateDays} ngày`,
+                      ...rr.items.map((x) => [
+                        x.damaged && `hỏng ${x.damaged} ${x.name}`,
+                        x.lost && `báo mất ${x.lost} ${x.name} (${x.lostStatus || "đã ghi mất"})`,
+                        x.missingAccessories?.length && `thiếu phụ kiện ${x.name}: ${x.missingAccessories.map((m) => `${m.name} ×${m.quantity}`).join(", ")}`,
+                      ].filter(Boolean).join(", ")),
+                    ].filter(Boolean)
+                    if (!parts.length && rr.pointsDeducted >= 0 && !rr.compensation) return null
+                    return (
+                      <p className="mt-2 text-sm text-rose-700">
+                        Biên bản trả ngày {rr.returnedOn}: {parts.join("; ")}
+                        {rr.pointsDeducted < 0 && ` · trừ ${-rr.pointsDeducted} điểm`}
+                        {rr.compensation > 0 && ` · bồi thường ${rr.compensation.toLocaleString("vi-VN")} đ`}
+                      </p>
+                    )
+                  })()}
                   {r.status === "Chờ duyệt" && (
                     <div className="mt-3">
                       <button onClick={() => cancel(r)} className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-[#e5e2da] text-gray-700 hover:border-red-300 hover:text-red-700">Hủy yêu cầu</button>

@@ -73,7 +73,7 @@ export function AuditTab({ subjects }: { subjects: Subject[] }) {
   const numOrNull = (v: string) => (v === "" ? null : Math.max(0, Math.floor(Number(v) || 0)))
   const payload = () => current!.items.map(({ equipmentId, countGood, countBroken, note, scanned }) => ({ equipmentId, countGood, countBroken, note, scanned }))
 
-  const save = async () => { if (!current) return; setBusy(true); setError(""); try { setCurrent(await saveAudit(current.id, payload())); showToast("Đã lưu nháp kiểm kê") } catch (e) { setError(e instanceof Error ? e.message : "Lỗi") } finally { setBusy(false) } }
+  const save = async () => { if (!current) return; setBusy(true); setError(""); try { await saveAudit(current.id, payload()); setCurrent(await fetchAudit(current.id)); showToast("Đã lưu nháp kiểm kê") } catch (e) { setError(e instanceof Error ? e.message : "Lỗi") } finally { setBusy(false) } }
   const [dlg, setDlg] = useState<ConfirmDialogState | null>(null)
   const finish = () => {
     if (!current) return
@@ -182,7 +182,22 @@ export function AuditTab({ subjects }: { subjects: Subject[] }) {
                 const d = done ? i.diff ?? null : diffOf(i)
                 return (
                   <tr key={i.equipmentId} className={d ? (d < 0 ? "bg-rose-50/60" : "bg-amber-50/60") : ""}>
-                    <td className="px-2.5 py-2.5 min-w-[190px]"><div className="font-medium text-gray-900">{i.name}</div><div className="text-xs text-gray-500">{i.location}</div></td>
+                    <td className="px-2.5 py-2.5 min-w-[190px]">
+                      <div className="font-medium text-gray-900">{i.name}</div>
+                      <div className="text-xs text-gray-500">{i.location}</div>
+                      {d !== null && d < 0 && i.lastTrace && (
+                        <div className="text-[11px] text-rose-800 mt-1 space-y-0.5">
+                          {(i.lastTrace.by || i.lastTrace.kind) && (
+                            <div>Cập nhật: <strong>{i.lastTrace.by || "—"}</strong>{i.lastTrace.kind ? ` (${i.lastTrace.kind})` : ""}</div>
+                          )}
+                          {i.lastTrace.code ? (
+                            <div>Phiếu trả gần nhất: <span className="font-mono font-semibold">{i.lastTrace.code}</span>{i.lastTrace.at ? ` · ${fmtTime(i.lastTrace.at)}` : ""}</div>
+                          ) : i.lastTrace.at ? (
+                            <div>Lúc: {fmtTime(i.lastTrace.at)}</div>
+                          ) : null}
+                        </div>
+                      )}
+                    </td>
                     <td className="px-2.5 py-2.5 text-right tabular-nums text-gray-600">{i.sysGood}</td>
                     <td className="px-2.5 py-2.5 text-right tabular-nums text-gray-600">{i.out}</td>
                     <td className="px-2.5 py-2.5 text-right tabular-nums text-gray-600">{i.sysBroken}</td>
@@ -1356,8 +1371,8 @@ export function EquipmentHistoryDialog({ id, onClose }: { id: string; onClose: (
                 <div className="relative overflow-x-auto"><table className="w-full text-sm">
                   <thead><tr className="bg-gray-50">{["Số phiếu", "Giáo viên", "Lớp", "Mượn – trả", "Tiết", "SL", "Trạng thái", "Khi trả"].map((x) => <th key={x} className={th}>{x}</th>)}</tr></thead>
                   <tbody className="divide-y divide-gray-50">{h.trace.candidates.map((l) => (
-                    <tr key={l.id}><td className="px-4 py-3 text-xs font-mono">{l.code}</td><td className="px-4 py-3 font-medium">{l.teacherName}</td><td className="px-3 py-2">{l.className}</td><td className="px-4 py-3 text-xs whitespace-nowrap">{l.borrowDate} – {l.returnDate}</td><td className="px-4 py-3 text-xs">{l.period}</td><td className="px-3 py-2">{l.quantity}</td><td className="px-4 py-3 text-xs">{l.status}</td>
-                      <td className={`px-4 py-3 text-xs ${l.lost ? "text-red-600 font-semibold" : ""}`}>{l.status === "Trả" ? [l.damaged && `hỏng ${l.damaged}`, l.lost && `mất ${l.lost}${l.lostStatus ? ` (${l.lostStatus})` : ""}`].filter(Boolean).join(", ") || "đủ" : "đang giữ"}</td></tr>
+                    <tr key={l.id}><td className="px-4 py-3 text-xs font-mono">{l.code}{l.assetIds?.length ? <div className="text-[11px] text-[#14264b]">{l.assetIds.join(", ")}</div> : null}</td><td className="px-4 py-3 font-medium">{l.teacherName}</td><td className="px-3 py-2">{l.className}</td><td className="px-4 py-3 text-xs whitespace-nowrap">{l.borrowDate} – {l.returnDate}</td><td className="px-4 py-3 text-xs">{l.period}</td><td className="px-3 py-2">{l.quantity}</td><td className="px-4 py-3 text-xs">{l.status}</td>
+                      <td className={`px-4 py-3 text-xs ${l.lost || l.missingAccessories?.length ? "text-red-600 font-semibold" : ""}`}>{l.status === "Trả" ? [l.damaged && `hỏng ${l.damaged}`, l.lost && `mất ${l.lost}${l.lostStatus ? ` (${l.lostStatus})` : ""}`, l.missingAccessories?.length && `thiếu PK: ${l.missingAccessories.map((m) => `${m.name} ×${m.quantity}`).join(", ")}`].filter(Boolean).join(", ") || "đủ" : "đang giữ"}</td></tr>
                   ))}</tbody>
                 </table></div>
               )}
@@ -1367,7 +1382,7 @@ export function EquipmentHistoryDialog({ id, onClose }: { id: string; onClose: (
               <div className="overflow-x-auto max-h-[28rem]"><table className="w-full text-sm">
                 <thead className="sticky top-0 z-10 bg-gray-50"><tr className="bg-gray-50">{["Thời gian", "Nghiệp vụ", "Thay đổi", "Người thực hiện", "Ghi chú"].map((x) => <th key={x} className={th}>{x}</th>)}</tr></thead>
                 <tbody className="divide-y divide-gray-50">{h.changes.map((c) => (
-                  <tr key={c.id}><td className="px-4 py-3 text-xs whitespace-nowrap">{vnTime(c.createdAt)}</td><td className="px-4 py-3 font-medium whitespace-nowrap">{c.kind}</td><td className="px-4 py-3 text-xs">{diffText(c.diff) || "—"}</td><td className="px-4 py-3 text-xs">{c.by}</td><td className="px-4 py-3 text-xs text-gray-600">{c.note}</td></tr>
+                  <tr key={c.id}><td className="px-4 py-3 text-xs whitespace-nowrap">{vnTime(c.createdAt)}</td><td className="px-4 py-3 font-medium whitespace-nowrap">{c.kind}</td><td className="px-4 py-3 text-xs">{diffText(c.diff) || "—"}</td><td className="px-4 py-3 text-xs">{c.by}</td><td className="px-4 py-3 text-xs text-gray-600">{c.note}{c.missingAccessories?.length && !/thiếu phụ kiện/i.test(c.note || "") ? ` · Thiếu phụ kiện: ${c.missingAccessories.map((m) => `${m.name} ×${m.quantity}`).join(", ")}` : ""}</td></tr>
                 ))}</tbody>
               </table></div>
             )
@@ -1376,7 +1391,7 @@ export function EquipmentHistoryDialog({ id, onClose }: { id: string; onClose: (
               <div className="overflow-x-auto max-h-[28rem]"><table className="w-full text-sm">
                 <thead className="sticky top-0 z-10 bg-gray-50"><tr className="bg-gray-50">{["Số phiếu", "Giáo viên", "Lớp", "Ngày", "Tiết", "SL", "Trạng thái", "Duyệt", "Trả"].map((x) => <th key={x} className={th}>{x}</th>)}</tr></thead>
                 <tbody className="divide-y divide-gray-50">{h.loans.map((l) => (
-                  <tr key={l.id}><td className="px-4 py-3 text-xs font-mono">{l.code}</td><td className="px-3 py-2">{l.teacherName}</td><td className="px-3 py-2">{l.className}</td><td className="px-4 py-3 text-xs whitespace-nowrap">{l.borrowDate}</td><td className="px-4 py-3 text-xs">{l.period}</td><td className="px-3 py-2">{l.quantity}</td><td className="px-4 py-3 text-xs">{l.status}</td><td className="px-4 py-3 text-xs whitespace-nowrap">{vnTime(l.approvedAt)}</td><td className="px-4 py-3 text-xs whitespace-nowrap">{vnTime(l.returnedAt)}</td></tr>
+                  <tr key={l.id}><td className="px-4 py-3 text-xs font-mono">{l.code}{l.assetIds?.length ? <div className="text-[11px] text-[#14264b]">{l.assetIds.join(", ")}</div> : null}</td><td className="px-3 py-2">{l.teacherName}</td><td className="px-3 py-2">{l.className}</td><td className="px-4 py-3 text-xs whitespace-nowrap">{l.borrowDate}</td><td className="px-4 py-3 text-xs">{l.period}</td><td className="px-3 py-2">{l.quantity}</td><td className="px-4 py-3 text-xs">{l.status}{l.missingAccessories?.length ? <div className="text-rose-700">Thiếu PK: {l.missingAccessories.map((m) => `${m.name} ×${m.quantity}`).join(", ")}</div> : null}</td><td className="px-4 py-3 text-xs whitespace-nowrap">{vnTime(l.approvedAt)}</td><td className="px-4 py-3 text-xs whitespace-nowrap">{vnTime(l.returnedAt)}</td></tr>
                 ))}</tbody>
               </table></div>
             )

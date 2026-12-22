@@ -8,7 +8,7 @@
  */
 import db, { newId } from "./database.js";
 import { SUBJECTS } from "./chatTools.js";
-import { parseDate, formatDate, todayVN, getEquipment, committedStock, availabilityOf, normalizeSlots, slotLabel, requestCells, recordCovers, recordSlots, isExpired as isExpiredEq } from "./equipment.js";
+import { analyzeShortages, parseDate, formatDate, todayVN, getEquipment, committedStock, availabilityOf, normalizeSlots, slotLabel, requestCells, recordCovers, recordSlots, isExpired as isExpiredEq } from "./equipment.js";
 import { checkAssets, listInventory, serial, applyDelta, refreshCache, withDerived, equipmentCol, purchaseCol, penaltyCol, int, str, schoolYearOf, createLossReport, listLossReports, confirmLoss, rejectLoss, logChange, listChanges, lossCol } from "./inventory.js";
 import { principalConfigured, canDecide } from "./auth.js";
 import notifications from "./notifications.js";
@@ -60,7 +60,33 @@ export function startAudit(user, body = {}) {
 
 export async function getAudit(id) {
   const a = await auditCol().get(id);
-  return a ? { value: a } : { error: "Không tìm thấy đợt kiểm kê", status: 404 };
+  if (!a) return { error: "Không tìm thấy đợt kiểm kê", status: 404 };
+  const [changes, records] = await Promise.all([listChanges(), db.records.findAll()]);
+  const updates = new Map(), returns = new Map();
+  for (const change of changes) {
+    const prev = updates.get(change.equipmentId);
+    if (!prev || change.createdAt > prev.createdAt) updates.set(change.equipmentId, change);
+  }
+  for (const record of records) {
+    if (record.status !== "Trả" || !record.returnedAt) continue;
+    for (const row of [...(record.items || []), ...(record.returnReport?.items || [])]) {
+      const prev = returns.get(row.equipmentId);
+      if (!prev || record.returnedAt > prev.returnedAt) returns.set(row.equipmentId, record);
+    }
+  }
+  // Người cập nhật kho và phiếu trả gần nhất có thể thuộc hai sự kiện khác nhau.
+  const items = a.items.map(row => {
+    const change = updates.get(row.equipmentId);
+    const last = returns.get(row.equipmentId);
+    const lastTrace = change || last ? {
+      by: change?.by || last?.returnReport?.receivedBy,
+      kind: change?.kind || "Trả thiết bị",
+      at: last?.returnedAt || change?.createdAt,
+      code: last?.code,
+    } : null;
+    return { ...row, lastTrace };
+  });
+  return { value: { ...a, items } };
 }
 
 export function saveAuditCounts(id, body) {
@@ -579,8 +605,9 @@ export function registerOperationRoutes(app, { requireAuth, requireAdmin, wrap }
     const loans = all.filter((r) => (r.items || []).some((x) => x.equipmentId === id)).map((r) => {
       const it = r.items.find((x) => x.equipmentId === id);
       const ret = (r.returnReport?.items || []).find((x) => x.equipmentId === id);
+      const assetIds = [...new Set([...(it.assetIds || []), ...(ret?.assetIds || [])])];
       return { id: r.id, code: r.code || "", teacherName: r.teacherName, className: r.className, subjectName: r.subjectName, borrowDate: r.borrowDate, returnDate: r.returnDate,
-        period: r.period || "", status: r.status, quantity: it.quantity, createdAt: r.createdAt, approvedAt: r.approvedAt || null, approvedBy: r.approvedBy || "",
+        period: r.period || "", status: r.status, quantity: it.quantity, assetIds, createdAt: r.createdAt, approvedAt: r.approvedAt || null, approvedBy: r.approvedBy || "",
         returnedAt: r.returnedAt || null, damaged: ret?.damaged || 0, lost: ret?.lost || 0, ...(ret?.missingAccessories && { missingAccessories: ret.missingAccessories }),
         lostStatus: ret?.lostStatus || "", roomName: r.roomName || "" };
     });
@@ -736,6 +763,12 @@ export function registerOperationRoutes(app, { requireAuth, requireAdmin, wrap }
 
   // ---------- Đề xuất mua sắm ----------
   const propCol = () => db.collection("proposals");
+  app.get("/api/inventory/shortages", requireAuth, wrap(async (req, res) => {
+    const category = ["teaching", "shared"].includes(req.query.category) ? req.query.category : undefined;
+    const count = Number(req.query.classCount);
+    const classCount = Number.isFinite(count) && count > 0 ? count : undefined;
+    res.json(analyzeShortages({ category, classCount, proposals: await propCol().all() }));
+  }));
   app.get("/api/proposals", requireAuth, wrap(async (req, res) => {
     const u = req.session.user;
     const all = await propCol().all();

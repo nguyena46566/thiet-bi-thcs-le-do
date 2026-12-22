@@ -301,10 +301,13 @@ export interface ShortageItem {
   category: "teaching" | "shared";
   location: string;
   qtyGood: number;
+  qtyRepair?: number;
+  orderedQty?: number;
   targetStock: number | null;
   broken: number;
   lost: number;
   needed: number;
+  netShortage?: number;
   reason: string;
 }
 
@@ -318,7 +321,7 @@ export interface ShortageReport {
 }
 
 export async function fetchShortages(params?: { category?: "teaching" | "shared"; classCount?: number }): Promise<ShortageReport> {
-  const url = new URL(`${API_BASE}/api/equipment/shortages`, window.location.origin);
+  const url = new URL(`${API_BASE}/api/inventory/shortages`, window.location.origin);
   if (params?.category) url.searchParams.set("category", params.category);
   if (params?.classCount) url.searchParams.set("classCount", String(params.classCount));
   const res = await fetch(url.toString(), { credentials: "include" });
@@ -459,7 +462,7 @@ export const unlockTeacher = (b: { userId: string; teacherName: string }) => cal
 export const returnRecord = (id: string, returnReport: ReturnReportInput) => call<BorrowRecord>("PATCH", `/api/records/${encodeURIComponent(id)}/status`, { status: "Trả", returnReport });
 
 // ============ KIỂM KÊ, BẢO TRÌ, BÁO CÁO ============
-export interface AuditItem { scanned?: string[]; assetIds?: string[]; equipmentId: string; name: string; subjectId: string; location: string; sysGood: number; sysBroken: number; out: number; countGood: number | null; countBroken: number | null; note: string; expected?: number; diff?: number }
+export interface AuditItem { scanned?: string[]; assetIds?: string[]; lastTrace?: { by?: string; kind?: string; at?: string; code?: string } | null; equipmentId: string; name: string; subjectId: string; location: string; sysGood: number; sysBroken: number; out: number; countGood: number | null; countBroken: number | null; note: string; expected?: number; diff?: number }
 export interface Audit { id: string; status: "Đang kiểm kê" | "Hoàn tất"; title: string; subjectId: string; createdAt: string; createdBy: string; finishedAt?: string; items: AuditItem[]; summary?: { counted: number; notCounted: number; missing: number; surplus: number; discrepancies: number }; itemCount?: number; countedCount?: number }
 export interface Maintenance { id: string; equipmentId: string; name: string; subjectId: string; quantity: number; source: "good" | "broken"; kind: string; content: string; vendor: string; date: string; status: "Đang thực hiện" | "Hoàn thành"; cost: number; repaired?: number; disposed?: number; proposedDisposal?: number; disposalId?: string | null; resultNote?: string; finishedOn?: string; createdBy: string; assetIds?: string[] }
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -531,8 +534,8 @@ export const decideProposal = (id: string, approve: boolean, note: string) => ca
 export const markProposalPurchased = (id: string, note: string) => call<Proposal>("POST", `/api/proposals/${encodeURIComponent(id)}/purchased`, { note });
 
 // ============ TRUY VẾT THIẾT BỊ, XÁC MINH MẤT ============
-export interface ChangeEntry { id: string; createdAt: string; equipmentId: string; name: string; kind: string; refId: string | null; by: string; note: string; diff: Record<string, number> }
-export interface LoanEntry { id: string; code: string; teacherName: string; className: string; subjectName: string; borrowDate: string; returnDate: string; period: string; status: string; quantity: number; createdAt: string; approvedAt: string | null; approvedBy: string; returnedAt: string | null; damaged: number; lost: number; lostStatus: string; roomName: string }
+export interface ChangeEntry { id: string; createdAt: string; equipmentId: string; name: string; kind: string; refId: string | null; by: string; note: string; diff: Record<string, number>; missingAccessories?: Accessory[] }
+export interface LoanEntry { id: string; code: string; teacherName: string; className: string; subjectName: string; borrowDate: string; returnDate: string; period: string; status: string; quantity: number; createdAt: string; approvedAt: string | null; approvedBy: string; returnedAt: string | null; damaged: number; lost: number; lostStatus: string; roomName: string; assetIds?: string[]; missingAccessories?: Accessory[] }
 export interface EquipmentHistory {
   equipment: Equipment & { deleted?: boolean };
   changes: ChangeEntry[]; loans: LoanEntry[]; losses: LossReport[];
