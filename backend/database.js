@@ -115,7 +115,7 @@ async function createPgDriver(databaseUrl) {
       if (search) {
         params.push(`%${escapeLike(search)}%`);
         const p = `$${params.length}`;
-        where.push(`(data->>'teacherName' ILIKE ${p} OR data->>'equipment' ILIKE ${p} OR data->>'className' ILIKE ${p})`);
+        where.push(`(data->>'teacherName' ILIKE ${p} OR data->>'equipment' ILIKE ${p} OR data->>'className' ILIKE ${p} OR data->>'code' ILIKE ${p})`);
       }
       const sql = `SELECT data FROM records ${where.length ? "WHERE " + where.join(" AND ") : ""} ORDER BY created_at DESC`;
       const { rows } = await q(sql, params);
@@ -282,7 +282,7 @@ function createFileDriver() {
       if (search) {
         const s = search.toLowerCase();
         list = list.filter((r) =>
-          [r.teacherName, r.equipment, r.className].some((v) => String(v || "").toLowerCase().includes(s))
+          [r.teacherName, r.equipment, r.className, r.code].some((v) => String(v || "").toLowerCase().includes(s))
         );
       }
       return [...list].sort(byNewest);

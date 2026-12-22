@@ -46,6 +46,59 @@ function Modal({ title, onClose, children, wide }: { title: string; onClose: () 
   )
 }
 
+export function BorrowDetails({ record, onClose }: { record: BorrowRecord; onClose: () => void }) {
+  const report = record.returnReport
+  const time = (value?: string) => value && !Number.isNaN(Date.parse(value))
+    ? new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeStyle: "medium", timeZone: "Asia/Ho_Chi_Minh" }).format(new Date(value))
+    : "Chưa ghi nhận"
+  const slots = record.periods?.map(slot => `${slot.startsWith("C") ? "Chiều" : "Sáng"} ${slot.slice(1)}`).join(", ")
+  const notes = report?.items?.flatMap(item => {
+    const details = [
+      item.damaged > 0 && `hỏng ${item.damaged}`,
+      item.lost > 0 && `báo mất ${item.lost}${item.lostStatus ? ` (${item.lostStatus})` : ""}`,
+      (item.consumed ?? 0) > 0 && `đã dùng ${item.consumed}`,
+      item.missingAccessories?.length && `thiếu ${item.missingAccessories.map(a => `${a.name} ×${a.quantity}`).join(", ")}`,
+      item.assetIds?.length && `tem trả ${item.assetIds.join(", ")}`,
+    ].filter(Boolean)
+    return details.length ? [`${item.name}: ${details.join(" · ")}`] : []
+  }) || []
+  const handoverTags = [...new Set(record.items?.flatMap(item => item.assetIds || []) || [])]
+  return (
+    <Modal title={`Chi tiết phiếu ${record.code || "mượn thiết bị"}`} onClose={onClose} wide>
+      <div className="space-y-4 text-sm break-words">
+        <p className="font-semibold">{record.status === "Trả" ? "Đã trả" : record.status === "Mượn" ? "Đang mượn" : record.status}</p>
+        <p>{record.teacherName} · Lớp {record.className} · {record.subjectName}</p>
+        <p>{record.equipment}</p>
+        <p>Mượn {record.borrowDate} · Hẹn trả {record.returnDate}{slots || record.period ? ` · ${slots || record.period}` : ""}</p>
+        {record.notes && <p>Ghi chú phiếu · {record.notes}</p>}
+        <section className="rounded-lg border border-gray-200 p-3">
+          <h3 className="font-bold">Gửi phiếu</h3>
+          <p>{time(record.createdAt)}</p>
+        </section>
+        <section className="rounded-lg border border-gray-200 p-3">
+          <h3 className="font-bold">Duyệt và giao thiết bị</h3>
+          <p>{time(record.approvedAt)}{record.approvedBy ? ` · ${record.approvedBy}` : ""}</p>
+          <p className="text-gray-600">Hệ thống lưu một mốc chung khi phiếu chuyển sang Đang mượn.</p>
+          {handoverTags.length > 0 && <p>Tem giao · {handoverTags.join(", ")}</p>}
+          {record.specialApproval?.note && <p>Xác nhận đặc biệt · {record.specialApproval.note}</p>}
+          {record.status === "Từ chối" && record.adminNote && <p>Lý do từ chối · {record.adminNote}</p>}
+        </section>
+        <section className="rounded-lg border border-gray-200 p-3">
+          <h3 className="font-bold">Biên bản nhận trả</h3>
+          <p>{record.returnedAt ? time(record.returnedAt) : report?.returnedOn || "Chưa ghi nhận"}{report?.receivedBy ? ` · ${report.receivedBy}` : ""}</p>
+          {report ? <>
+            <p>{report.lateDays > 0 ? `Trả trễ ${report.lateDays} ngày` : "Không trễ hạn"}</p>
+            {report.note && <p>Ghi chú nhận trả · {report.note}</p>}
+            {notes.length > 0 ? <ul className="list-disc pl-5">{notes.map((note, index) => <li key={index}>{note}</li>)}</ul> : <p>Không có hỏng, mất hoặc thiếu phụ kiện được ghi trong biên bản.</p>}
+            {report.pointsDeducted < 0 && <p>Trừ {-report.pointsDeducted} điểm</p>}
+            {report.compensation > 0 && <p>Bồi thường {report.compensation.toLocaleString("vi-VN")} đ</p>}
+          </> : record.returnedAt && <p>Phiếu không có biên bản chi tiết.</p>}
+        </section>
+      </div>
+    </Modal>
+  )
+}
+
 const ErrorBox = ({ msg }: { msg: string }) => (msg ? <div role="alert" className="bg-red-50 border border-red-200 text-red-700 rounded-lg px-4 py-3 text-sm mb-3">{msg}</div> : null)
 
 function useRules() {

@@ -70,7 +70,7 @@ export interface BorrowRecord {
   /** Biên bản trả: hỏng / mất / trễ hạn */
   returnReport?: {
     items: { equipmentId: string; name: string; damaged: number; lost: number; consumed?: number; unitPrice: number; lostStatus?: string; assetIds?: string[]; missingAccessories?: Accessory[] }[];
-    note: string; lateDays: number; returnedOn: string; pointsDeducted: number; compensation: number;
+    note: string; lateDays: number; returnedOn: string; receivedBy?: string; pointsDeducted: number; compensation: number;
   } | null;
 }
 

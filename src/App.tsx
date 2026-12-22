@@ -4,7 +4,7 @@ import { useAuth } from "@/AuthContext"
 import { ConfirmDialog, type ConfirmDialogState } from "./ConfirmDialog"
 import { ToastHost, showToast } from "./Toast"
 import { EmptyState } from "./UiHelpers"
-import { InventoryTab, PurchasesTab, PointsTab, ReturnDialog, HandoverDialog, MyPointsCard } from "./Inventory"
+import { InventoryTab, PurchasesTab, PointsTab, BorrowDetails, ReturnDialog, HandoverDialog, MyPointsCard } from "./Inventory"
 import { AuditTab, MaintenanceTab, ReportsTab, YearEndReportTab, EquipmentPage, Dashboard, DisposalTab, BooksTab, LossTab, isOverduePending } from "./Operations"
 import { ChemicalsTab, PlansTab, DecisionsTab } from "./Planning"
 import { PendingPage } from "./Login"
@@ -596,6 +596,7 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
   useEffect(() => { if (blocked && firstAllowed) go(firstAllowed) }, [blocked, firstAllowed, go])
   useEffect(() => { if (tab === "notifications") loadNotifsRef.current?.() }, [tab])
   const loadNotifsRef = useRef<(() => void) | null>(null)
+  const [details, setDetails] = useState<BorrowRecord | null>(null)
   const [returning, setReturning] = useState<BorrowRecord | null>(null)
   const [records, setRecords] = useState<BorrowRecord[]>([])
   const [filterSubject, setFilterSubject] = useState("")
@@ -746,7 +747,7 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
         {tab === "records" && (
           <div className="bg-white rounded-lg shadow-sm border border-gray-100 overflow-hidden">
             <div className="p-4 border-b border-gray-100 flex flex-wrap gap-3 items-center">
-              <input type="search" aria-label="Tìm kiếm" placeholder="Tìm giáo viên, lớp, đồ dùng..." className="border border-[#e5e2da] rounded-md px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#14264b]/50 bg-white w-full sm:w-64 placeholder:text-gray-500" value={search} onChange={(e) => setSearch(e.target.value)} />
+              <input type="search" aria-label="Tìm phiếu theo mã, giáo viên, lớp hoặc đồ dùng" placeholder="Tìm mã phiếu, giáo viên, lớp, đồ dùng..." className="border border-[#e5e2da] rounded-md px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#14264b]/50 bg-white w-full sm:w-64 placeholder:text-gray-500" value={search} onChange={(e) => setSearch(e.target.value)} />
               <select aria-label="Lọc theo môn" className={selectCls} value={filterSubject} onChange={(e) => setFilterSubject(e.target.value)}>
                 <option value="">Tất cả môn</option>
                 {SUBJECTS.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
@@ -770,6 +771,7 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
               const btn = "px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap"
               const renderActions = (r: (typeof records)[number]) => (
                 <>
+                  <button type="button" onClick={() => setDetails(r)} className={`${btn} bg-blue-50 text-[#14264b] hover:bg-blue-100`}>Xem chi tiết</button>
                   {r.status === "Chờ duyệt" && <button onClick={() => handleStatusChange(r.id, "Mượn")} className={`${btn} bg-green-700 hover:bg-green-800 text-white`}>Duyệt</button>}
                   {r.status === "Chờ duyệt" && <button onClick={() => handleStatusChange(r.id, "Từ chối")} className={`${btn} bg-red-50 hover:bg-red-100 text-red-700`}>Từ chối</button>}
                   {r.status === "Mượn" && <button onClick={() => setReturning(r)} className={`${btn} bg-[#14264b] hover:bg-[#1d3566] text-white`}>Đã trả</button>}
@@ -890,6 +892,7 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
         {tab === "maintenance" && <MaintenanceTab subjects={SUBJECTS} />}
         {tab === "reports" && <ReportsTab />}
         {tab === "year-end" && <YearEndReportTab />}
+        {details && <BorrowDetails record={details} onClose={() => setDetails(null)} />}
         {returning && <ReturnDialog record={returning} subjects={SUBJECTS} onClose={() => setReturning(null)} onDone={() => { setReturning(null); showToast("Đã xác nhận trả thiết bị"); loadData(); loadNotifs() }} />}
         {handover && <HandoverDialog record={handover.record} inventory={handover.inventory} subjects={SUBJECTS} onClose={() => setHandover(null)} onDone={() => { setHandover(null); showToast("Đã duyệt và giao thiết bị"); loadData(); loadNotifs() }} />}
 
