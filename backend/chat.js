@@ -3,7 +3,8 @@
  * Nhà cung cấp: DeepSeek (khi có DEEPSEEK_API_KEY) hoặc Google Gemini (GEMINI_API_KEY)
  */
 import { Router } from "express";
-import { TOOLS, SUBJECTS, runTool } from "./chatTools.js";
+import db from "./database.js";
+import { TOOLS, SUBJECTS, runTool, chatCanAccess } from "./chatTools.js";
 import { todayVN, formatDate } from "./equipment.js";
 
 const MAX_TURNS = 12;
@@ -41,6 +42,7 @@ const hasProviderKey = (p) => (p === "claude" ? !!getClaudeKey() : p === "deepse
 export function getProviderOrder() {
   const auto = ["claude", "deepseek", "gemini"].filter(hasProviderKey);
   const pref = (process.env.AI_PROVIDER || "auto").trim().toLowerCase();
+  if (pref === "off" || pref === "none") return [];
   if (["claude", "deepseek", "gemini"].includes(pref) && hasProviderKey(pref)) {
     return [pref, ...auto.filter((p) => p !== pref)];
   }
@@ -233,11 +235,11 @@ export const OUT_OF_SCOPE_MESSAGE =
   "tìm thiết bị, gợi ý thiết bị theo bài dạy, kiểm tra thiết bị còn hay hết, nội quy mượn/trả và soạn phiếu mượn.";
 
 // ---------- System prompt ----------
-export function buildSystem(user, subjectId) {
+export function buildSystem(_user, subjectId) {
   const now = todayVN();
   const weekday = ["Chủ nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"][now.getUTCDay()];
   const today = `${weekday}, ${formatDate(now)}`;
-  const name = String(user?.name || "").replace(/[\r\n]+/g, " ").slice(0, 60) || "(không rõ)";
+
   const subject = SUBJECTS.find((s) => s.id === subjectId);
   return `Bạn là "Trợ lý thiết bị" của thư viện thiết bị dạy học, Trường THCS Lê Độ. Bạn CHỈ hỗ trợ giáo viên trong việc quản lý, mượn và trả thiết bị dạy học của trường.
 
@@ -273,7 +275,7 @@ NGUYÊN TẮC KHI TRẢ LỜI:
 - Ngày dùng định dạng DD/MM/YYYY. Hôm nay là ${today} (giờ Việt Nam).
 - Trả lời bằng tiếng Việt, ngắn gọn, thân thiện. Không dùng bảng hay tiêu đề Markdown.
 
-Ngữ cảnh: tài khoản đang đăng nhập tên "${name}".${subject ? ` Giáo viên đang xem trang môn ${subject.name}; ưu tiên môn này.` : ""}`;
+Ngữ cảnh: người dùng đã đăng nhập.${subject ? ` Giáo viên đang xem trang môn ${subject.name}; ưu tiên môn này.` : ""}`;
 }
 
 // ---------- Gọi Gemini generateContent API ----------
@@ -408,7 +410,7 @@ export function createChatRouter({ requireAuth } = {}) {
   router.post("/", requireAuth, async (req, res) => {
     const user = req.session.user;
     const order = getProviderOrder();
-    if (!order.length) return res.status(503).json({ error: "Trợ lý AI chưa được cấu hình (thiếu ANTHROPIC_API_KEY, DEEPSEEK_API_KEY hoặc GEMINI_API_KEY)." });
+
 
     const rawMessages = req.body?.messages;
     if (!Array.isArray(rawMessages)) return res.status(400).json({ error: "Tin nhắn không hợp lệ." });
@@ -421,17 +423,31 @@ export function createChatRouter({ requireAuth } = {}) {
     }
     while (messages.length && messages[0].role !== "user") messages.shift();
     if (!messages.length) return res.status(400).json({ error: "Tin nhắn không hợp lệ." });
+    const manual = { reply: "Trợ lý AI hiện không hoạt động. Mở Gợi ý thiết bị theo giáo án mẫu hoặc trang Môn học để tra cứu. Chọn Đăng ký mượn, điền môn, lớp, ngày và tiết, chọn thiết bị và số lượng rồi bấm Gửi phiếu mượn.", draft: null, mode: "manual" };
+    if (!order.length) return res.json(manual);
 
     if (rateLimited(user.id)) return res.status(429).json({ error: "Bạn gửi hơi nhanh, vui lòng thử lại sau ít phút." });
     if (dailyLimited(user.id)) return res.status(429).json({ error: "Bạn đã dùng hết lượt hỏi hôm nay" });
 
-    const subjectId = SUBJECTS.some((s) => s.id === req.body?.context?.subjectId)
+    const subjectId = SUBJECTS.some((s) => s.id === req.body?.context?.subjectId && chatCanAccess(user, s.id))
       ? req.body.context.subjectId : undefined;
 
     const ctx = { user, draft: null };
     const system = buildSystem(user, subjectId);
     const LABELS = { claude: "Claude", deepseek: "DeepSeek", gemini: "Gemini" };
     try {
+      const directory = await db.collection("users").all();
+      const names = [...new Set([user.name, ...directory.map(account => account.name)])]
+        .filter(name => typeof name === "string" && name.trim().length >= 3)
+        .sort((a, b) => b.length - a.length);
+      for (const message of messages) {
+        message.content = message.content
+          .replace(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/gi, "[email]")
+          .replace(/(?:\+84|0)(?:[ .-]*\d){9,10}(?!\d)/g, "[số điện thoại]")
+          .replace(/\b[6-9]A[1-9]\d*\b/gi, "[lớp]");
+        for (const name of names) message.content = message.content.replace(
+          new RegExp(name.replace(/[.*+?^$\{\}()|[\]\\]/g, "\\$&"), "gi"), "[tên]");
+      }
       let reply, lastErr;
       for (const p of order) {
         ctx.draft = null;
@@ -443,22 +459,14 @@ export function createChatRouter({ requireAuth } = {}) {
           break;
         } catch (err) {
           lastErr = err;
-          console.warn(`[chat] ${LABELS[p]} lỗi ${err?.status || err?.name}: ${String(err?.message).slice(0, 200)} → chuyển dự phòng`);
+          console.warn(`[chat] ${LABELS[p]} lỗi ${err?.status || err?.name}: ${err?.name || "Error"} → chuyển dự phòng`);
         }
       }
       if (lastErr) throw lastErr;
       res.json({ reply, draft: ctx.draft });
     } catch (err) {
-      console.error("Chat error:", err?.status || err?.name, err?.message);
-      // Google chặn Gemini theo vị trí IP của máy chủ (hay gặp với Render vùng Singapore)
-      if (err?.status === 400 && /location is not supported/i.test(err?.message || "")) return res.status(503).json({ error: "Trợ lý AI tạm không dùng được: Google không nhận yêu cầu từ vị trí máy chủ hiện tại. Các chức năng khác vẫn hoạt động bình thường." });
-      if (err?.status === 401) return res.status(503).json({ error: "Khóa API của trợ lý AI không hợp lệ. Báo quản trị hệ thống kiểm tra lại." });
-      if (err?.status === 402) return res.status(503).json({ error: "Tài khoản DeepSeek đã hết tiền. Báo quản trị hệ thống nạp thêm." });
-      if (err?.status === 429) return res.status(429).json({ error: "Trợ lý đang bận, vui lòng thử lại sau 1 phút." });
-      if (err?.status === 503) return res.status(503).json({ error: "Model đang quá tải, vui lòng thử lại sau ít phút." });
-      if (err?.name === "TimeoutError") return res.status(504).json({ error: "Trợ lý phản hồi quá lâu, vui lòng thử lại." });
-      // Không trả nguyên văn lỗi của nhà cung cấp AI cho người dùng (có thể lộ cấu hình)
-      res.status(502).json({ error: "Trợ lý đang gặp sự cố, vui lòng thử lại sau." });
+      console.warn("Chat provider unavailable:", err?.status || err?.name);
+      return res.json(manual);
     }
   });
 

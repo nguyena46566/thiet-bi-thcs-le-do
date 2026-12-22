@@ -3,7 +3,7 @@
  * LLM chỉ "gọi" công cụ; dữ liệu thật luôn lấy từ danh mục/CSDL của website.
  */
 import {
-  searchEquipment, checkAvailability, suggestForLesson, searchRules, analyzeShortages,
+  searchEquipment, suggestForLesson, searchRules, analyzeShortages,
   getEquipment, availabilityOf, parseDate, formatDate, hoursUntilBorrow, MIN_NOTICE_HOURS,
 } from "./equipment.js";
 import db from "./database.js";
@@ -72,6 +72,7 @@ export const TOOLS = [
         equipmentIds: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 6, description: "Mã thiết bị lấy từ kết quả search_equipment / suggest_for_lesson." },
         borrowDate: { type: "string", description: "DD/MM/YYYY" },
         returnDate: { type: "string", description: "DD/MM/YYYY; bỏ trống nếu mượn trả trong ngày." },
+        slot: { type: "string", enum: ["S1", "S2", "S3", "S4", "S5", "C1", "C2", "C3", "C4", "C5"] },
       },
       required: ["equipmentIds", "borrowDate"],
     },
@@ -86,8 +87,7 @@ export const TOOLS = [
       type: "object",
       properties: {
         subjectId: { type: "string", enum: SUBJECT_IDS },
-        teacherName: { type: "string" },
-        className: { type: "string", description: "Ví dụ 8A1" },
+        className: { type: "string", description: "Ví dụ 8A1, có thể điền sau trên ứng dụng." },
         items: {
           type: "array", minItems: 1, maxItems: 6,
           items: {
@@ -151,11 +151,11 @@ async function draftBorrowRequest(input, ctx) {
   const lines = [];
   const items = [];
   const conflicts = [];
-  for (const it of input.items || []) {
-    const eq = getEquipment(it.equipmentId);
-    if (!eq) return { ok: false, error: `Không có thiết bị mã "${it.equipmentId}" trong danh mục.` };
-    const qty = Math.floor(Number(it.quantity));
-    if (!qty || qty < 1) return { ok: false, error: `Số lượng của "${eq.name}" không hợp lệ.` };
+  for (const it of input.items.slice(0, 6)) {
+    const eq = getEquipment(it?.equipmentId);
+    if (!eq || !chatCanAccess(ctx.user, eq.subjectId)) return { ok: false, error: "Thiết bị không có trong danh mục được phép tra cứu." };
+    const qty = Number(it.quantity);
+    if (!Number.isSafeInteger(qty) || qty < 1) return { ok: false, error: `Số lượng của "${eq.name}" không hợp lệ.` };
     const av = availabilityOf(eq, from, to, records, period ? [`S${period.replace(/\D/g, "")}`] : null);
     if (av.available < qty) conflicts.push({ name: eq.name, requested: qty, available: av.available });
     lines.push(`${eq.name} (x${qty})`);
@@ -165,12 +165,12 @@ async function draftBorrowRequest(input, ctx) {
     return { ok: false, error: "Không đủ thiết bị trong khoảng ngày này.", conflicts };
   }
 
-  const teacherName = String(input.teacherName || ctx.user?.name || "").trim().slice(0, 80);
+  const teacherName = String(ctx.user?.name || "").trim().slice(0, 80);
   ctx.draft = {
     subjectId: subject.id,
     subjectName: subject.name,
     teacherName,
-    className: String(input.className || "").trim().slice(0, 20),
+    className: String(input.className || "").trim() === "[lớp]" ? "" : String(input.className || "").trim().slice(0, 20),
     equipment: lines.join(", "),
     items,
     borrowDate: formatDate(from),
@@ -193,25 +193,67 @@ async function draftBorrowRequest(input, ctx) {
     message: missing.length
       ? `Đã soạn bản nháp còn thiếu: ${missing.join(", ")}. Giáo viên có thể bấm "Điền vào form" rồi tự điền nốt, hoặc trả lời bạn để bổ sung. Phiếu CHƯA được gửi.`
       : "Đã soạn bản nháp đầy đủ, giáo viên có thể bấm 'Gửi yêu cầu' hoặc 'Điền vào form' để sửa. Phiếu CHƯA được gửi.",
-    draft: ctx.draft,
+    missing,
   };
 }
 
+export function chatCanAccess(user, subjectId) {
+  return Boolean(user && (user.isAdmin || !user.subjects?.length ||
+    subjectId === "dung-chung" || user.subjects.includes(subjectId)));
+}
+
+// Chỉ chuyển trường tra cứu cần thiết, không chuyển chi tiết phiếu giữ chỗ.
+const publicEquipment = ({ id, equipmentId, name, subjectId, stock, booked, available, error }) =>
+  ({ id, equipmentId, name, subjectId, stock, booked, available, error });
+
 export async function runTool(name, input = {}, ctx = {}) {
+  const { user } = ctx;
+  if (!input || typeof input !== "object" || Array.isArray(input)) return { error: "Tham số không hợp lệ." };
+  if (!user) return { error: "Cần đăng nhập." };
+  const scope = !user.isAdmin && user.subjects?.length ? [...new Set([...user.subjects, "dung-chung"])] : null;
+  const denied = { error: "Dữ liệu nằm ngoài phạm vi được phép tra cứu." };
+  if (input.subjectId && !chatCanAccess(user, input.subjectId)) return denied;
+
   switch (name) {
-    case "search_equipment":
-      return { results: searchEquipment(input) };
-    case "suggest_for_lesson":
-      return suggestForLesson(input);
-    case "suggest_shortages":
-      return analyzeShortages(input);
-    case "check_availability":
-      return checkAvailability(input);
+    case "search_equipment": {
+      const subjects = input.subjectId ? [input.subjectId] : scope || [undefined];
+      const limit = Math.max(1, Math.min(20, Number(input.limit) || 8));
+      return { results: subjects.flatMap(subjectId => searchEquipment({ ...input, subjectId, limit }))
+        .slice(0, limit).map(publicEquipment) };
+    }
+    case "suggest_for_lesson": {
+      if (scope && !input.subjectId) return { error: "Hãy chọn môn phụ trách để tra cứu bài học." };
+      const result = await suggestForLesson(input);
+      return { source: result.source, lesson: result.lesson, note: result.note,
+        equipment: result.equipment.filter(eq => chatCanAccess(user, eq.subjectId)).map(publicEquipment) };
+    }
+    case "suggest_shortages": {
+      const { items } = analyzeShortages(input);
+      return { items: items.filter(eq => chatCanAccess(user, eq.subjectId))
+        .map(({ id, name, subjectId, qtyGood, targetStock, netShortage, needed }) =>
+          ({ id, name, subjectId, qtyGood, targetStock, netShortage, needed })) };
+    }
+    case "check_availability": {
+      if (!Array.isArray(input.equipmentIds)) return { error: "Cần danh sách mã thiết bị." };
+      const equipmentIds = input.equipmentIds.slice(0, 20);
+      if (equipmentIds.some(id => { const eq = getEquipment(id); return !eq || !chatCanAccess(user, eq.subjectId); })) return denied;
+      const from = parseDate(input.borrowDate);
+      const to = parseDate(input.returnDate || input.borrowDate);
+      if (!from || !to || to < from) return { error: "Cần ngày mượn và trả hợp lệ." };
+      const { slot } = input;
+      if (slot !== undefined && !/^[SC][1-5]$/.test(slot)) return { error: "Tiết không hợp lệ." };
+      const records = await db.records.findActive();
+      return { borrowDate: formatDate(from), returnDate: formatDate(to), slot,
+        items: equipmentIds.map(id => {
+          const eq = getEquipment(id);
+          return publicEquipment({ equipmentId: id, name: eq.name, ...availabilityOf(eq, from, to, records, slot ? [slot] : null) });
+        }) };
+    }
     case "draft_borrow_request":
       return draftBorrowRequest(input, ctx);
     case "get_rules":
       return { sections: searchRules(input.question) };
     default:
-      return { error: `Công cụ không tồn tại: ${name}` };
+      return { error: "Công cụ không tồn tại." };
   }
 }
