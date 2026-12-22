@@ -163,7 +163,7 @@ function ProposalForm({ subjects, initialItems, initialPurpose = "", onCancel, o
               <p className="mt-1 text-xs text-gray-600">{offer.seller}{offer.rating ? ` · ★ ${offer.rating}${offer.reviews ? ` (${offer.reviews})` : ""}` : ""}</p>
               <p className="mt-2 text-lg font-bold tabular-nums text-[#14264b]">{money(offer.price)}</p>
               <div className="mt-2 flex flex-wrap gap-3 text-sm">
-                <a href={offer.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-blue-700 underline">Mở trang bán</a>
+                <a href={offer.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-blue-700 underline">Xem giá và nơi bán</a>
                 <button type="button" onClick={() => setItem(i, { estPrice: offer.price })} className="font-semibold text-[#14264b] underline">Dùng giá này</button>
               </div>
             </article>)}

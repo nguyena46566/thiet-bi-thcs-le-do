@@ -796,13 +796,16 @@ export function registerOperationRoutes(app, { requireAuth, requireAdmin, wrap }
     if (!response.ok || payload.error) return res.status(502).json({ error: "Dịch vụ tìm giá đang gặp sự cố. Thử lại sau." });
     const seen = new Set();
     const offers = (Array.isArray(payload.shopping_results) ? payload.shopping_results : []).flatMap((row) => {
-      const url = typeof row.link === "string" ? row.link : "";
+      // Google Shopping exposes product_link for product listings; inline results
+      // may instead expose link. The former opens Google's seller comparison page.
+      const url = typeof row.product_link === "string" ? row.product_link : typeof row.link === "string" ? row.link : "";
       let host = "";
       try { const parsed = new URL(url); if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return []; host = parsed.hostname.toLowerCase().replace(/^www\./, ""); } catch { return []; }
       const seller = str(row.source || host, 100).trim();
       const price = Number(row.extracted_price);
-      if (!host || seen.has(host) || !seller || !Number.isFinite(price) || price <= 0 || !row.title) return [];
-      seen.add(host);
+      const sellerKey = seller.toLocaleLowerCase("vi");
+      if (!host || seen.has(sellerKey) || !seller || !Number.isFinite(price) || price <= 0 || !row.title) return [];
+      seen.add(sellerKey);
       return [{ title: str(row.title, 200), seller, url, price: Math.round(price), rating: row.rating != null && Number.isFinite(Number(row.rating)) ? Number(row.rating) : null, reviews: row.reviews != null && Number.isFinite(Number(row.reviews)) ? Number(row.reviews) : null }];
     }).slice(0, 5);
     res.json({ query, fetchedAt: new Date().toISOString(), offers, notice: offers.length < 5 ? `Tìm thấy ${offers.length} nơi bán có giá hiển thị; không tự điền giá cho kết quả thiếu giá.` : undefined });
