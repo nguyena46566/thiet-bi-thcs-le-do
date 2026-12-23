@@ -1,3 +1,4 @@
+import { proposalForGroup } from "./rolepages.js";
 /**
  * Phân hệ vận hành kho (đợt 2 + 3):
  *  - Kiểm kê định kỳ: đếm thực tế, so với sổ sách, tự điều chỉnh kho
@@ -1044,20 +1045,20 @@ export function registerOperationRoutes(app, { requireAuth, requireAdmin, wrap }
   }));
   // Ban giám hiệu bấm nút trong email (không cần đăng nhập)
   // Tổ trưởng cho ý kiến về đề xuất của tổ mình trước khi Ban giám hiệu quyết định (không chặn quy trình)
-  app.post("/api/proposals/:id/review", requireAuth, wrap(async (req, res) => {
+  app.post("/api/proposals/:id/review", requireAuth, wrap((req, res) => serial(async () => {
     const u = req.session.user;
     if (!u.isHead) return res.status(403).json({ error: "Chỉ tổ trưởng chuyên môn cho ý kiến về đề xuất của tổ" });
     const p = await propCol().get(req.params.id);
     if (!p) return res.status(404).json({ error: "Không tìm thấy đề xuất" });
     if (p.status !== "Chờ duyệt") return res.status(409).json({ error: "Đề xuất đã được xử lý, không cho ý kiến nữa" });
-    if (!p.items.some((it) => SUBJECTS.find((s) => s.id === it.subjectId)?.group === u.group)) return res.status(403).json({ error: "Đề xuất này không thuộc môn của tổ thầy/cô" });
+    if (!proposalForGroup(p, u.group)) return res.status(403).json({ error: "Đề xuất này không thuộc môn của tổ thầy/cô" });
     const opinion = ["Đồng ý", "Không đồng ý"].includes(req.body?.opinion) ? req.body.opinion : null;
     if (!opinion) return res.status(400).json({ error: "Chọn Đồng ý hoặc Không đồng ý" });
     const note = str(req.body?.note, 300);
     if (opinion === "Không đồng ý" && !note) return res.status(400).json({ error: "Không đồng ý cần ghi lý do" });
     const reviews = [...(p.headReviews || []).filter((r) => r.group !== u.group), { group: u.group, by: u.name, userId: u.id, opinion, note, at: new Date().toISOString() }];
-    res.json(await propCol().update(p.id, { headReviews: reviews }));
-  }));
+    res.json(proposalForGroup(await propCol().update(p.id, { headReviews: reviews }), u.group));
+  })));
   app.post("/api/proposals/:id/purchased", requireAdmin, wrap(async (req, res) => {
     if (!req.session.user.isEquipment) return res.status(403).json({ error: "Chỉ nhân viên thiết bị được đánh dấu đã mua" });
     const p = await propCol().get(req.params.id);

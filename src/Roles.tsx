@@ -6,7 +6,7 @@ import { Avatar } from "@/Avatar"
 import {
   changeMyPassword, fetchUsers, approveUser, rejectUser, updateUser, createUser, resetUserPassword,
   fetchPrincipalOverview, fetchHeadOverview, confirmLoss, rejectLoss, decideProposal, updateRecordStatus, fold, decideDisposal, reviewProposal,
-  type AppUser, type RoleLog, type BorrowRecord, type Proposal, type LossReport, type Plan,
+  type AppUser, type RoleLog, type BorrowRecord, type Proposal, type LossReport, type Plan, type ShortageItem, type PrincipalApprovalCounts,
 } from "@/api"
 import { useAuth } from "./AuthContext"
 import { printDoc } from "./Operations"
@@ -78,7 +78,7 @@ export function ChangePassword() {
 // TRANG BAN GIÁM HIỆU
 export function PrincipalPage({ go }: { go: (p: string) => void }) {
   const { user } = useAuth()
-  const [d, setD] = useState<{ losses: LossReport[]; proposals: Proposal[]; plans: Plan[]; special: BorrowRecord[]; disposals: import("@/api").Disposal[]; directEdits: { id: string; name: string; by: string; createdAt: string; diff: Record<string, number>; note: string }[]; stats: { monthRecords: number; borrowing: number; overdue: number; pending: number } } | null>(null)
+  const [d, setD] = useState<{ losses: LossReport[]; proposals: Proposal[]; plans: Plan[]; special: BorrowRecord[]; disposals: import("@/api").Disposal[]; approvalCounts?: PrincipalApprovalCounts; approvalTotal?: number; directEdits: { id: string; name: string; by: string; createdAt: string; diff: Record<string, number>; note: string }[]; stats: { monthRecords: number; borrowing: number; overdue: number; pending: number } } | null>(null)
   const [error, setError] = useState("")
   const [pDlg, setPDlg] = useState<{ kind: "proposal"; id: string; approve: boolean } | { kind: "special"; id: string; approve: boolean } | null>(null)
   const [cDlg, setCDlg] = useState<ConfirmDialogState | null>(null)
@@ -87,14 +87,32 @@ export function PrincipalPage({ go }: { go: (p: string) => void }) {
   const [pErr, setPErr] = useState("")
   const load = useCallback(() => { fetchPrincipalOverview().then(setD).catch((e) => setError(e.message)) }, [])
   useEffect(() => { load() }, [load])
-  const total = d ? d.losses.length + d.proposals.length + d.plans.length + d.special.length + d.disposals.length : 0
+  const counts: PrincipalApprovalCounts = d
+    ? d.approvalCounts || {
+        losses: d.losses.length,
+        proposals: d.proposals.length,
+        plans: d.plans.length,
+        disposals: d.disposals.length,
+        special: d.special.filter((r) => r.userId !== user?.id).length,
+      }
+    : { losses: 0, proposals: 0, plans: 0, disposals: 0, special: 0 }
+  const total = d ? (d.approvalTotal ?? (counts.losses + counts.proposals + counts.plans + counts.disposals + counts.special)) : 0
+  const quickGroups: { key: keyof PrincipalApprovalCounts; label: string; route: string; panelId: string; hasRows: boolean }[] = d
+    ? [
+        { key: "losses", label: "Xác nhận mất", route: "admin/xac-nhan-mat", panelId: "bgh-losses", hasRows: d.losses.length > 0 },
+        { key: "proposals", label: "Đề xuất mua sắm", route: "admin/de-xuat", panelId: "bgh-proposals", hasRows: d.proposals.length > 0 },
+        { key: "special", label: "Mượn đặc biệt", route: "admin/muon-tra", panelId: "bgh-special", hasRows: d.special.length > 0 },
+        { key: "disposals", label: "Thanh lý / ghi giảm", route: "admin/ghi-giam", panelId: "bgh-disposals", hasRows: d.disposals.length > 0 },
+        { key: "plans", label: "Kế hoạch", route: "admin/ke-hoach", panelId: "bgh-plans", hasRows: d.plans.length > 0 },
+      ]
+    : []
   const zeroItems = d
     ? [
-        ...(d.losses.length === 0 ? [{ label: "Xác nhận thiết bị bị mất", count: 0 }] : []),
-        ...(d.proposals.length === 0 ? [{ label: "Đề xuất mua sắm", count: 0 }] : []),
-        ...(d.special.length === 0 ? [{ label: "Phiếu mượn dài ngày thiết bị giá trị cao", count: 0 }] : []),
-        ...(d.disposals.length === 0 ? [{ label: "Đề nghị thanh lý (ghi giảm)", count: 0 }] : []),
-        ...(d.plans.length === 0 ? [{ label: "Kế hoạch chờ duyệt", count: 0 }] : []),
+        ...(counts.losses === 0 && d.losses.length === 0 ? [{ label: "Xác nhận thiết bị bị mất", count: 0 }] : []),
+        ...(counts.proposals === 0 && d.proposals.length === 0 ? [{ label: "Đề xuất mua sắm", count: 0 }] : []),
+        ...(counts.special === 0 && d.special.length === 0 ? [{ label: "Phiếu mượn dài ngày thiết bị giá trị cao", count: 0 }] : []),
+        ...(counts.disposals === 0 && d.disposals.length === 0 ? [{ label: "Đề nghị thanh lý (ghi giảm)", count: 0 }] : []),
+        ...(counts.plans === 0 && d.plans.length === 0 ? [{ label: "Kế hoạch chờ duyệt", count: 0 }] : []),
       ]
     : []
   return (
@@ -115,9 +133,30 @@ export function PrincipalPage({ go }: { go: (p: string) => void }) {
             <div className="xl:col-span-3"><StatCard label="Phiếu chờ duyệt" value={d.stats.pending} tone={d.stats.pending > 0 ? "warn" : "ok"} onClick={() => go("admin/muon-tra")} /></div>
           </DashboardGrid>
 
+          <section aria-label="Trung tâm phê duyệt" className="bg-white rounded-lg border border-[#e5e2da] p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <h2 className="text-sm font-bold text-[#181a1f]">Trung tâm phê duyệt</h2>
+              <span className="text-xs text-[#555b66]">Tổng cần quyết định: <strong className="text-[#14264b] tabular-nums">{total}</strong></span>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+              {quickGroups.map((g) => (
+                <button
+                  key={g.key}
+                  type="button"
+                  onClick={() => (g.hasRows ? document.getElementById(g.panelId)?.scrollIntoView({ behavior: "smooth" }) : go(g.route))}
+                  className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-md border text-left text-sm transition-colors ${counts[g.key] > 0 ? "border-[#14264b]/30 bg-amber-50/60 hover:bg-amber-50 text-[#181a1f]" : "border-[#e5e2da] bg-[#faf9f5] hover:bg-white text-[#555b66]"}`}
+                >
+                  <span className="font-medium truncate">{g.label}</span>
+                  <span className={`px-2 py-0.5 rounded-full text-xs font-bold tabular-nums ${counts[g.key] > 0 ? "bg-[#14264b] text-white" : "bg-gray-200 text-gray-600"}`}>{counts[g.key]}</span>
+                </button>
+              ))}
+            </div>
+          </section>
+
           <DashboardGrid>
             {d.losses.length > 0 && (
-              <Panel title="Xác nhận thiết bị bị mất" count={d.losses.length} onMore={() => go("admin/xac-nhan-mat")} className="xl:col-span-6">
+              <div id="bgh-losses" className="xl:col-span-6">
+              <Panel title="Xác nhận thiết bị bị mất" count={counts.losses} onMore={() => go("admin/xac-nhan-mat")}>
                 <ul className="divide-y divide-gray-50 -my-2">
                   {d.losses.slice(0, 5).map((x) => (
                     <li key={x.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2">
@@ -127,9 +166,11 @@ export function PrincipalPage({ go }: { go: (p: string) => void }) {
                   ))}
                 </ul>
               </Panel>
+              </div>
             )}
             {d.proposals.length > 0 && (
-              <Panel title="Đề xuất mua sắm" count={d.proposals.length} onMore={() => go("admin/de-xuat")} className="xl:col-span-6">
+              <div id="bgh-proposals" className="xl:col-span-6">
+              <Panel title="Đề xuất mua sắm" count={counts.proposals} onMore={() => go("admin/de-xuat")}>
                 <ul className="divide-y divide-gray-50 -my-2">
                   {d.proposals.slice(0, 5).map((p) => (
                     <li key={p.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2">
@@ -139,9 +180,11 @@ export function PrincipalPage({ go }: { go: (p: string) => void }) {
                   ))}
                 </ul>
               </Panel>
+              </div>
             )}
             {d.special.length > 0 && (
-              <Panel title="Phiếu mượn dài ngày thiết bị giá trị cao" count={d.special.length} onMore={() => go("admin/muon-tra")} className="xl:col-span-6">
+              <div id="bgh-special" className="xl:col-span-6">
+              <Panel title="Phiếu mượn dài ngày thiết bị giá trị cao" count={counts.special} onMore={() => go("admin/muon-tra")}>
                 <ul className="divide-y divide-gray-50 -my-2">
                   {d.special.slice(0, 5).map((r) => (
                     <li key={r.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2">
@@ -155,9 +198,11 @@ export function PrincipalPage({ go }: { go: (p: string) => void }) {
                   ))}
                 </ul>
               </Panel>
+              </div>
             )}
             {d.disposals.length > 0 && (
-              <Panel title="Đề nghị thanh lý (ghi giảm)" count={d.disposals.length} onMore={() => go("admin/ghi-giam")} className="xl:col-span-6">
+              <div id="bgh-disposals" className="xl:col-span-6">
+              <Panel title="Đề nghị thanh lý (ghi giảm)" count={counts.disposals} onMore={() => go("admin/ghi-giam")}>
                 <ul className="divide-y divide-gray-50 -my-2">
                   {d.disposals.slice(0, 5).map((x) => (
                     <li key={x.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2">
@@ -167,9 +212,11 @@ export function PrincipalPage({ go }: { go: (p: string) => void }) {
                   ))}
                 </ul>
               </Panel>
+              </div>
             )}
             {d.plans.length > 0 && (
-              <Panel title="Kế hoạch chờ duyệt" count={d.plans.length} onMore={() => go("admin/ke-hoach")} className="xl:col-span-6">
+              <div id="bgh-plans" className="xl:col-span-6">
+              <Panel title="Kế hoạch chờ duyệt" count={counts.plans} onMore={() => go("admin/ke-hoach")}>
                 <ul className="divide-y divide-gray-50 -my-2">
                   {d.plans.slice(0, 5).map((p) => (
                     <li key={p.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2">
@@ -179,6 +226,7 @@ export function PrincipalPage({ go }: { go: (p: string) => void }) {
                   ))}
                 </ul>
               </Panel>
+              </div>
             )}
             {zeroItems.length > 0 && (
               <div className="md:col-span-2 xl:col-span-6">
@@ -247,7 +295,7 @@ export function PrincipalPage({ go }: { go: (p: string) => void }) {
 // TRANG TỔ TRƯỞNG CHUYÊN MÔN
 export function HeadPage({ WeekGrid }: { WeekGrid: (p: { records: BorrowRecord[] }) => React.ReactElement }) {
   const { user } = useAuth()
-  const [d, setD] = useState<{ group: string; subjects: { id: string; name: string }[]; records: BorrowRecord[]; proposals: Proposal[] } | null>(null)
+  const [d, setD] = useState<{ group: string; subjects: { id: string; name: string }[]; records: BorrowRecord[]; proposals: Proposal[]; shortages?: ShortageItem[] } | null>(null)
   const [subject, setSubject] = useState("")
   const [error, setError] = useState("")
   const [dlg, setDlg] = useState<ConfirmDialogState | null>(null)
@@ -266,6 +314,9 @@ export function HeadPage({ WeekGrid }: { WeekGrid: (p: { records: BorrowRecord[]
     },
   })
   const recs = useMemo(() => (d?.records || []).filter((r) => !subject || r.subjectId === subject), [d, subject])
+  const filteredShortages = useMemo(() => (d?.shortages || []).filter((x) => !subject || x.subjectId === subject), [d, subject])
+  const filteredProposals = useMemo(() => (d?.proposals || []).filter((p) => !subject || p.items.some((i) => i.subjectId === subject)), [d, subject])
+  const subjectName = useCallback((id: string) => d?.subjects.find((s) => s.id === id)?.name || id, [d])
   const byTeacher = useMemo(() => {
     const m = new Map<string, { n: number; late: number; practice: number }>()
     for (const r of recs) { if (r.status === "Từ chối") continue; const x = m.get(r.teacherName) || { n: 0, late: 0, practice: 0 }; x.n++; if (r.usageType === "Thực hành") x.practice++; m.set(r.teacherName, x) }
@@ -290,9 +341,14 @@ export function HeadPage({ WeekGrid }: { WeekGrid: (p: { records: BorrowRecord[]
       )}
       {d && (
         <div className="space-y-6">
-          <div className="flex flex-wrap gap-2">
-            <button onClick={() => setSubject("")} aria-pressed={!subject} className={`px-3 py-1.5 rounded-lg text-sm font-medium ${!subject ? "bg-[#14264b] text-white" : "bg-gray-100 text-gray-700"}`}>Cả tổ</button>
-            {d.subjects.map((s) => <button key={s.id} onClick={() => setSubject(s.id)} aria-pressed={subject === s.id} className={`px-3 py-1.5 rounded-lg text-sm font-medium ${subject === s.id ? "bg-[#14264b] text-white" : "bg-gray-100 text-gray-700"}`}>{s.name}</button>)}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap gap-2">
+              <button onClick={() => setSubject("")} aria-pressed={!subject} className={`px-3 py-1.5 rounded-lg text-sm font-medium ${!subject ? "bg-[#14264b] text-white" : "bg-gray-100 text-gray-700"}`}>Cả tổ</button>
+              {d.subjects.map((s) => <button key={s.id} onClick={() => setSubject(s.id)} aria-pressed={subject === s.id} className={`px-3 py-1.5 rounded-lg text-sm font-medium ${subject === s.id ? "bg-[#14264b] text-white" : "bg-gray-100 text-gray-700"}`}>{s.name}</button>)}
+            </div>
+            <button type="button" onClick={() => document.getElementById("head-shortages")?.scrollIntoView({ behavior: "smooth" })} className="px-3 py-1.5 rounded-lg text-sm font-medium border border-amber-200 bg-amber-50 text-amber-900 hover:bg-amber-100">
+              Thiết bị thiếu / hỏng ({filteredShortages.length})
+            </button>
           </div>
 
           <DashboardGrid className="!grid-cols-2 md:!grid-cols-2 xl:!grid-cols-12">
@@ -320,10 +376,50 @@ export function HeadPage({ WeekGrid }: { WeekGrid: (p: { records: BorrowRecord[]
                 )}
               </Panel>
             </div>
-            <Panel title="Đề xuất mua sắm của tổ" count={d.proposals.length} emptyText="Chưa có đề xuất" className="md:col-span-2 xl:col-span-12">
-              {d.proposals.length > 0 && (<>
+            <div id="head-shortages" className="md:col-span-2 xl:col-span-12">
+              <Panel title="Thiết bị thiếu / hỏng của tổ" count={filteredShortages.length} emptyText="Không có thiết bị thiếu hoặc hỏng">
+                {filteredShortages.length > 0 && (<>
+                  <div className="sm:hidden divide-y divide-gray-100">
+                    {filteredShortages.map((x) => (
+                      <div key={x.id} className="py-3 space-y-1 text-sm">
+                        <div className="font-semibold text-gray-900">{x.name}</div>
+                        <div className="text-xs text-gray-500">{subjectName(x.subjectId)}</div>
+                        <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-700 tabular-nums">
+                          <span>Còn tốt: <strong>{x.qtyGood}</strong></span>
+                          <span>Hỏng: <strong>{x.broken}</strong></span>
+                          <span>Mất: <strong>{x.lost}</strong></span>
+                          <span>Đang sửa: <strong>{x.qtyRepair ?? 0}</strong></span>
+                          <span className="text-rose-700">Cần bổ sung: <strong>{x.netShortage ?? x.needed}</strong></span>
+                        </div>
+                        {x.reason && <div className="text-xs text-gray-500">{x.reason}</div>}
+                      </div>
+                    ))}
+                  </div>
+                  <div className="hidden sm:block overflow-x-auto">
+                    <table className="w-full text-sm">
+                      <thead><tr className="bg-gray-50">{["Thiết bị", "Môn", "Còn tốt", "Hỏng / Mất", "Đang sửa", "Cần bổ sung", "Ghi chú"].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
+                      <tbody className="divide-y divide-gray-50">
+                        {filteredShortages.map((x) => (
+                          <tr key={x.id}>
+                            <td className="px-3 py-2 font-medium text-gray-900">{x.name}</td>
+                            <td className="px-3 py-2 whitespace-nowrap text-gray-700">{subjectName(x.subjectId)}</td>
+                            <td className="px-3 py-2 tabular-nums">{x.qtyGood}</td>
+                            <td className="px-3 py-2 tabular-nums whitespace-nowrap">{x.broken} / {x.lost}</td>
+                            <td className="px-3 py-2 tabular-nums">{x.qtyRepair ?? 0}</td>
+                            <td className="px-3 py-2 tabular-nums font-semibold text-rose-700">{x.netShortage ?? x.needed}</td>
+                            <td className="px-3 py-2 text-xs text-gray-600">{x.reason}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>)}
+              </Panel>
+            </div>
+            <Panel title="Đề xuất mua sắm của tổ" count={filteredProposals.length} emptyText="Chưa có đề xuất" className="md:col-span-2 xl:col-span-12">
+              {filteredProposals.length > 0 && (<>
                 <div className="sm:hidden divide-y divide-gray-100">
-                  {d.proposals.map((p) => {
+                  {filteredProposals.map((p) => {
                     const mine = (p.headReviews || []).find((x) => x.group === d.group)
                     return (
                       <div key={p.id} className="p-4 space-y-2 text-sm">
@@ -346,7 +442,7 @@ export function HeadPage({ WeekGrid }: { WeekGrid: (p: { records: BorrowRecord[]
                   })}
                 </div>
                 <div className="hidden sm:block overflow-x-auto"><table className="w-full text-sm"><thead><tr className="bg-gray-50">{["Người đề xuất", "Thiết bị", "Dự kiến", "Trạng thái", "Ý kiến của tổ"].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
-                  <tbody className="divide-y divide-gray-50">{d.proposals.map((p) => <tr key={p.id}><td className="px-3 py-2">{p.userName}</td><td className="px-3 py-2">{p.items.map((i) => `${i.name} ×${i.quantity}`).join(", ")}</td><td className="px-4 py-3 whitespace-nowrap">{p.total.toLocaleString("vi-VN")} đ</td><td className="px-4 py-3 text-xs font-semibold">{p.status}</td><td className="px-4 py-3 text-xs">{(() => { const mine = (p.headReviews || []).find((x) => x.group === d.group); return mine ? <span><strong className={mine.opinion === "Đồng ý" ? "text-green-700" : "text-red-700"}>{mine.opinion}</strong>{mine.note ? ` – ${mine.note}` : ""}</span> : p.status === "Chờ duyệt" ? <span className="flex gap-1.5"><button onClick={() => review(p.id, "Đồng ý")} className="px-2 py-1 rounded-md bg-[#14264b] text-white font-semibold">Đồng ý</button><button onClick={() => review(p.id, "Không đồng ý")} className="px-2 py-1 rounded-md bg-gray-100 font-semibold">Không đồng ý</button></span> : "—" })()}</td></tr>)}</tbody></table></div>
+                  <tbody className="divide-y divide-gray-50">{filteredProposals.map((p) => <tr key={p.id}><td className="px-3 py-2">{p.userName}</td><td className="px-3 py-2">{p.items.map((i) => `${i.name} ×${i.quantity}`).join(", ")}</td><td className="px-4 py-3 whitespace-nowrap">{p.total.toLocaleString("vi-VN")} đ</td><td className="px-4 py-3 text-xs font-semibold">{p.status}</td><td className="px-4 py-3 text-xs">{(() => { const mine = (p.headReviews || []).find((x) => x.group === d.group); return mine ? <span><strong className={mine.opinion === "Đồng ý" ? "text-green-700" : "text-red-700"}>{mine.opinion}</strong>{mine.note ? ` – ${mine.note}` : ""}</span> : p.status === "Chờ duyệt" ? <span className="flex gap-1.5"><button onClick={() => review(p.id, "Đồng ý")} className="px-2 py-1 rounded-md bg-[#14264b] text-white font-semibold">Đồng ý</button><button onClick={() => review(p.id, "Không đồng ý")} className="px-2 py-1 rounded-md bg-gray-100 font-semibold">Không đồng ý</button></span> : "—" })()}</td></tr>)}</tbody></table></div>
               </>)}
             </Panel>
           </DashboardGrid>
