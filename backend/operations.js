@@ -777,7 +777,7 @@ export function registerOperationRoutes(app, { requireAuth, requireAdmin, wrap }
     res.json({ proposals: safe, canDecide: canConfirm(u) });
   }));
   // Tra giá tham khảo từ Google Shopping qua SerpApi. Kết quả không được AI suy đoán
-  // và không lưu vào hồ sơ đề xuất; người lập phải tự chọn mức giá trước khi gửi.
+  // và chỉ lưu nguồn khi người lập chọn mức giá trước khi gửi.
   app.get("/api/proposals/seller-search", requireAuth, wrap(async (req, res) => {
     const query = str(req.query.query, 150).trim();
     const subjectId = str(req.query.subjectId, 40).trim();
@@ -810,6 +810,17 @@ export function registerOperationRoutes(app, { requireAuth, requireAdmin, wrap }
     }).slice(0, 5);
     res.json({ query, fetchedAt: new Date().toISOString(), offers, notice: offers.length < 5 ? `Tìm thấy ${offers.length} nơi bán có giá hiển thị; không tự điền giá cho kết quả thiếu giá.` : undefined });
   }));
+  // Báo giá do người lập chọn. Chỉ lưu liên kết tham khảo, không truy cập URL này.
+  function proposalSellerReference(ref, price) {
+    if (!ref || typeof ref !== "object" || !Number.isSafeInteger(price) || price <= 0 || ref.price !== price) return {};
+    try {
+      const url = new URL(ref.url);
+      if (!["https:", "http:"].includes(url.protocol) || url.username || url.password || url.href.length > 1500) return {};
+      const fetchedAt = typeof ref.fetchedAt === "string" && Number.isFinite(Date.parse(ref.fetchedAt)) ? new Date(ref.fetchedAt).toISOString() : "";
+      if (!fetchedAt || !str(ref.seller, 100)) return {};
+      return { sellerReference: { seller: str(ref.seller, 100), title: str(ref.title, 200), url: url.href, price, fetchedAt } };
+    } catch { return {}; }
+  }
   app.post("/api/proposals", requireAuth, wrap(async (req, res) => {
     const u = req.session.user;
     const rows = Array.isArray(req.body?.items) ? req.body.items : [];
@@ -828,6 +839,7 @@ export function registerOperationRoutes(app, { requireAuth, requireAdmin, wrap }
       name: str(it?.name, 150), subjectId: SUBJECTS.some((s) => s.id === it?.subjectId) ? it.subjectId : (scoped ? getEquipment(it?.equipmentId)?.subjectId : ""),
       equipmentId: getEquipment(it?.equipmentId) ? it.equipmentId : null,
       quantity: int(it?.quantity, 1, 10000), estPrice: int(it?.estPrice ?? 0, 0, 1_000_000_000) ?? 0, reason: str(it?.reason, 300),
+      ...proposalSellerReference(it?.sellerReference, it?.estPrice),
     })).filter((it) => it.name);
     if (!items.length || items.some((it) => !it.quantity)) return res.status(400).json({ error: "Cần ít nhất một thiết bị, số lượng từ 1 trở lên" });
     const doc = { id: newId(), status: "Chờ duyệt", items, total: items.reduce((a, it) => a + it.quantity * it.estPrice, 0), purpose: str(req.body?.purpose, 300),
@@ -855,6 +867,16 @@ export function registerOperationRoutes(app, { requireAuth, requireAdmin, wrap }
       return "";
     };
     const raw = [];
+    // Bổ sung hóa chất và vật tư dưới mức tối thiểu, đã trừ lượng được duyệt mua.
+    const shortage = analyzeShortages({ proposals: await propCol().all() });
+    for (const row of shortage.items) {
+      const eq = byId.get(row.id);
+      if (!eq || !["Hóa chất", "Vật tư tiêu hao"].includes(eq.kind) || row.netShortage <= 0) continue;
+      raw.push({ source: "Hóa chất/vật tư thiếu", mon: "", name: eq.name,
+        subjectId: validSubj.has(eq.subjectId) ? eq.subjectId : "", equipmentId: eq.id,
+        quantity: Math.ceil(row.netShortage), estPrice: Number(eq.unitPrice) || 0,
+        reason: `Tồn sử dụng ${row.qtyGood}, mức cần ${row.targetStock}, đã duyệt mua ${row.orderedQty || 0}` });
+    }
     // 1 & 2. TT38 Thiếu / Chưa có
     const mlItems = await db.collection("minlist").all();
     const mlSet = (await db.collection("settings").get("school")) || {};

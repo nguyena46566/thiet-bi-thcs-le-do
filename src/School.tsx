@@ -146,16 +146,17 @@ function ProposalForm({ subjects, initialItems, initialPurpose = "", onCancel, o
         const found = sellerSearch[i]?.query === it.name.trim() ? sellerSearch[i] : null
         return <div key={i} className="space-y-2 border-b border-gray-100 pb-3 last:border-0">
           <div className="grid grid-cols-2 sm:grid-cols-6 gap-2 items-end">
-            <div className="col-span-2"><label className={label}>Tên thiết bị *</label><input aria-label="Tên thiết bị" className={field} value={it.name} onChange={(e) => setItem(i, { name: e.target.value })} /></div>
-            <div><label className={label}>Môn</label><select aria-label="Môn" className={field} value={it.subjectId} onChange={(e) => setItem(i, { subjectId: e.target.value })}>{!scoped && <option value="">—</option>}{allowedSubjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></div>
+            <div className="col-span-2"><label className={label}>Tên thiết bị *</label><input aria-label="Tên thiết bị" className={field} value={it.name} onChange={(e) => setItem(i, { name: e.target.value, equipmentId: null, sellerReference: undefined })} /></div>
+            <div><label className={label}>Môn</label><select aria-label="Môn" className={field} value={it.subjectId} onChange={(e) => setItem(i, { subjectId: e.target.value, equipmentId: null, sellerReference: undefined })}>{!scoped && <option value="">—</option>}{allowedSubjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></div>
             <div><label className={label}>Số lượng</label><input aria-label="Số lượng" type="number" min={1} className={field} value={it.quantity} onChange={(e) => setItem(i, { quantity: Math.max(1, Math.floor(Number(e.target.value) || 1)) })} /></div>
-            <div><label className={label}>Đơn giá dự kiến</label><input aria-label="Đơn giá dự kiến" type="number" min={0} className={field} value={it.estPrice} onChange={(e) => setItem(i, { estPrice: Math.max(0, Math.floor(Number(e.target.value) || 0)) })} /></div>
+            <div><label className={label}>Đơn giá dự kiến</label><input aria-label="Đơn giá dự kiến" type="number" min={0} className={field} value={it.estPrice} onChange={(e) => setItem(i, { estPrice: Math.max(0, Math.floor(Number(e.target.value) || 0)), sellerReference: undefined })} /></div>
             <div><label className={label}>Lý do</label><input aria-label="Lý do" className={field} value={it.reason} onChange={(e) => setItem(i, { reason: e.target.value })} /></div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <button type="button" disabled={sellerBusy[i] || it.name.trim().length < 2} onClick={() => searchSellers(i)} className="px-3 py-2 rounded-lg border border-[#cbd3e2] bg-[#f7f9fc] text-[#14264b] text-sm font-semibold disabled:opacity-50">{sellerBusy[i] ? "Đang tìm nơi bán…" : "Tìm 5 nơi bán & giá"}</button>
             {found && <span className="text-xs text-gray-500">Tra lúc {fmt(found.fetchedAt)} · giá tham khảo, cần xác nhận lại với nơi bán</span>}
           </div>
+          {it.sellerReference && <p className="text-sm text-[#14264b]">Báo giá đã chọn · <a href={it.sellerReference.url} target="_blank" rel="noopener noreferrer" className="underline">{it.sellerReference.seller}</a> · {money(it.sellerReference.price)}</p>}
           {sellerErrors[i] && <p role="alert" className="text-sm text-rose-700">{sellerErrors[i]}</p>}
           {found && <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
             {found.offers.map((offer, n) => <article key={`${offer.url}-${n}`} className="rounded-lg border border-[#e5e2da] p-3 bg-[#fcfbf8]">
@@ -164,7 +165,7 @@ function ProposalForm({ subjects, initialItems, initialPurpose = "", onCancel, o
               <p className="mt-2 text-lg font-bold tabular-nums text-[#14264b]">{money(offer.price)}</p>
               <div className="mt-2 flex flex-wrap gap-3 text-sm">
                 <a href={offer.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-blue-700 underline">Xem giá và nơi bán</a>
-                <button type="button" onClick={() => setItem(i, { estPrice: offer.price })} className="font-semibold text-[#14264b] underline">Dùng giá này</button>
+                <button type="button" onClick={() => setItem(i, { estPrice: offer.price, sellerReference: { ...offer, fetchedAt: found.fetchedAt } })} className="font-semibold text-[#14264b] underline">Dùng giá này</button>
               </div>
             </article>)}
             {!found.offers.length && <p className="text-sm text-gray-600">Không tìm thấy kết quả có giá công khai cho tên này. Hãy thử tên cụ thể hơn hoặc nhập giá báo giá thủ công.</p>}
@@ -402,13 +403,13 @@ export function ProposalsTab({ subjects = [] }: { subjects?: Subject[] }) {
           <div role="dialog" aria-modal="true" aria-labelledby="sug-dlg-title" className="fixed inset-0 z-[60] bg-black/40 flex items-center justify-center p-4" onKeyDown={(e) => { if (e.key === "Escape") setSugOpen(false) }} onClick={(e) => { if (e.target === e.currentTarget) setSugOpen(false) }}>
             <div className="bg-white rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden">
               <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between gap-2">
-                <h3 id="sug-dlg-title" className="text-base font-bold text-gray-900">Gợi ý đề xuất từ kiểm kê &amp; TT38</h3>
+                <h3 id="sug-dlg-title" className="text-base font-bold text-gray-900">Gợi ý đề xuất mua sắm</h3>
                 <button type="button" onClick={() => setSugOpen(false)} aria-label="Đóng" className="min-w-[36px] min-h-[36px] rounded-lg hover:bg-gray-100 text-gray-500">✕</button>
               </div>
               <div className="px-5 py-3 border-b border-gray-100 flex flex-wrap gap-2 items-center bg-gray-50">
                 <select aria-label="Lọc theo nguồn" className="border border-[#e5e2da] rounded-lg px-3.5 py-2.5 text-sm bg-white" value={sugSrc} onChange={(e) => setSugSrc(e.target.value)}>
                   <option value="">Mọi nguồn</option>
-                  {["TT38 thiếu", "TT38 chưa có", "Hỏng chưa sửa", "Kiểm kê thiếu"].map((s) => <option key={s} value={s}>{s}</option>)}
+                  {["TT38 thiếu", "TT38 chưa có", "Hỏng chưa sửa", "Kiểm kê thiếu", "Hóa chất/vật tư thiếu"].map((s) => <option key={s} value={s}>{s}</option>)}
                 </select>
                 <select aria-label="Lọc theo môn" className="border border-[#e5e2da] rounded-lg px-3.5 py-2.5 text-sm bg-white" value={sugSubj} onChange={(e) => setSugSubj(e.target.value)}>
                   <option value="">Mọi môn</option>
@@ -487,7 +488,7 @@ export function ProposalsTab({ subjects = [] }: { subjects?: Subject[] }) {
                 <GenericStatusBadge status={p.status} tone={p.status === "Đã duyệt" ? "blue" : undefined} />
               </div>
               <table className="w-full text-sm mt-2"><tbody>{p.items.map((it, i) => (
-                <tr key={i} className="border-t border-gray-50"><td className="py-1.5">{it.name}{it.reason && <span className="block text-xs text-gray-500">{it.reason}</span>}</td><td className="py-1.5 text-right tabular-nums whitespace-nowrap">{it.quantity} × {money(it.estPrice)}</td><td className="py-1.5 text-right tabular-nums font-semibold whitespace-nowrap w-32">{money(it.quantity * it.estPrice)}</td></tr>
+                <tr key={i} className="border-t border-gray-50"><td className="py-1.5">{it.name}{it.reason && <span className="block text-xs text-gray-500">{it.reason}</span>}{it.sellerReference && <a className="block text-sm text-blue-700 underline" href={it.sellerReference.url} target="_blank" rel="noopener noreferrer">Báo giá · {it.sellerReference.seller}</a>}</td><td className="py-1.5 text-right tabular-nums whitespace-nowrap">{it.quantity} × {money(it.estPrice)}</td><td className="py-1.5 text-right tabular-nums font-semibold whitespace-nowrap w-32">{money(it.quantity * it.estPrice)}</td></tr>
               ))}</tbody></table>
               <div className="flex flex-wrap items-center justify-between gap-2 mt-2">
                 <span className="text-xs text-gray-500">{p.decidedBy ? `BGH: ${p.decidedBy}${p.decisionNote ? ` – ${p.decisionNote}` : ""}` : ""}{p.purchaseNote ? ` · Mua: ${p.purchaseNote}` : ""}</span>

@@ -4,6 +4,7 @@
  * Dữ liệu sinh qua các hàm nghiệp vụ (ghi tăng, trả có hỏng/mất, kiểm kê, bảo trì, ghi giảm) để kho, nhật ký, điểm thi đua khớp nhau.
  */
 import crypto from "crypto";
+import { AsyncLocalStorage } from "node:async_hooks";
 import zlib from "zlib";
 import db, { newId } from "./database.js";
 import { SUBJECTS } from "./chatTools.js";
@@ -11,20 +12,38 @@ import { formatDate, todayVN, slotLabel } from "./equipment.js";
 import { refreshCache, equipmentCol, createEquipment, createPurchase, processReturn, adjustPoints } from "./inventory.js";
 import { startAudit, saveAuditCounts, finishAudit, createMaintenance, completeMaintenance, createDisposal, requestDisposal } from "./operations.js";
 import { reloadUsers, testAccountsEnabled } from "./users.js";
-import { DOC_TABLES } from "./database.js";
 import { PRIVACY_VERSION } from "./privacy.js";
 
+// Chỉ ghi nhận bản ghi do chính phiên tạo mẫu thêm vào. Các yêu cầu khác vẫn chạy độc lập.
+const demoWrites = new AsyncLocalStorage();
+function remember(table, id) {
+  const writes = demoWrites.getStore();
+  if (!writes || !id || table === "settings") return;
+  if (!writes[table]) writes[table] = new Set();
+  writes[table].add(id);
+}
+const collection = db.collection.bind(db);
+db.collection = (table) => {
+  const col = collection(table);
+  return { ...col, insert: async (doc) => {
+    const result = await col.insert(doc);
+    remember(table, doc.id);
+    return result;
+  } };
+};
+const createRecord = db.records.create.bind(db.records);
+db.records.create = async (record) => {
+  const result = await createRecord(record);
+  remember("__records", record.id);
+  return result;
+};
+// Không phát thông báo mẫu ra hộp thư chung hoặc đẩy thông báo thật khỏi giới hạn lưu.
+const createNotification = db.notifications.create.bind(db.notifications);
+db.notifications.create = async (notification) => demoWrites.getStore()
+  ? notification : createNotification(notification);
 const settings = () => db.collection("settings");
 const hashPw = (pw) => { const salt = crypto.randomBytes(16).toString("hex"); return `${salt}:${crypto.scryptSync(pw, salt, 32).toString("hex")}`; };
 const randomPw = () => { const A = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"; return Array.from(crypto.randomBytes(12), (b) => A[b % A.length]).join("") + "9a"; };
-/** Mã của mọi bản ghi hiện có, theo từng bảng: dùng để biết dữ liệu mẫu đã thêm những bản ghi nào */
-async function snapshotIds() {
-  const out = {};
-  for (const t of DOC_TABLES) if (t !== "settings") out[t] = new Set((await db.collection(t).all()).map((d) => d.id));
-  out.__records = new Set((await db.records.findAll()).map((d) => d.id));
-  out.__notifications = new Set((await db.notifications.list({ limit: 5000 })).map((d) => d.id));
-  return out;
-}
 /** Tài khoản có sẵn vai trò để thử từng chức năng mà không phải tự gán quyền */
 const ROLE_ACCOUNTS = [
   ["tb.mau", "Nhân viên thiết bị (mẫu)", ["equipment"], "", "Nhân viên thiết bị"],
@@ -45,7 +64,9 @@ const at = (d, h = 8) => { const x = new Date(d); x.setHours(h, Math.floor(rnd()
 const HO = ["Nguyễn", "Trần", "Lê", "Phạm", "Hoàng", "Vũ", "Đỗ", "Bùi", "Ngô", "Đặng", "Lý", "Phan", "Trịnh", "Lưu", "Mai", "Đinh"];
 const DEM = ["Văn", "Thị", "Minh", "Gia", "Ngọc", "Đức", "Thu", "Bảo", "Quang", "Khánh", "Hải", "Thanh"];
 const TEN = ["An", "Bình", "Chi", "Dũng", "Giang", "Hà", "Hải", "Hương", "Khoa", "Linh", "Long", "Mai", "Nam", "Ngân", "Phúc", "Quân", "Thảo", "Trang", "Tuấn", "Vy", "Yến", "Huy", "My", "Nhi", "Đạt", "Hiếu", "Kiên", "Lâm", "Ánh", "Tâm"];
-const CLASSES = [6, 7, 8, 9].flatMap((g) => [1, 2, 3, 4].map((n) => `${g}A${n}`));
+const CLASSES = [6, 7, 8, 9].flatMap((g) => [1, 2, 3, 4, 5].map((n) => `${g}A${n}`));
+const STUDENTS = [32,34,35,37,40,33,32,40,38,36,37,39,36,35,38,34,40,38,36,32];
+const classSize = (name) => STUDENTS[CLASSES.indexOf(name)] || 0;
 const TEACHERS = [
   ["gv.hong", "Nguyễn Thị Hồng", "hoa-hoc", "Giáo viên Hóa học"], ["gv.nam", "Trần Văn Nam", "vat-li", "Giáo viên Vật lí"],
   ["gv.mai", "Lê Thị Mai", "sinh-hoc", "Giáo viên Sinh học"], ["gv.ducanh", "Phạm Đức Anh", "cong-nghe", "Giáo viên Công nghệ"],
@@ -62,14 +83,35 @@ const LESSONS = {
 };
 const SLOTS = ["S1", "S2", "S3", "S4", "S5", "C1", "C2", "C3"];
 
+let seeding = false;
 export async function seedDemo(opts = {}) {
+  if (seeding) return { error: "Đang tạo dữ liệu mẫu.", status: 409 };
+  seeding = true;
+  const writes = {};
+  try {
+    return await demoWrites.run(writes, () => seedTrackedDemo(opts));
+  } catch (error) {
+    // Nếu tạo dở, chỉ hoàn tác những ID đã ghi trong phiên này.
+    for (const [table, ids] of Object.entries(writes)) {
+      for (const id of ids) {
+        try {
+          if (table === "__records") await db.records.remove(id);
+          else await db.collection(table).remove(id);
+        } catch (cleanupError) { console.error("Demo cleanup:", table, id, cleanupError.message); }
+      }
+    }
+    await reloadUsers();
+    await refreshCache();
+    throw error;
+  } finally { seeding = false; }
+}
+async function seedTrackedDemo(opts) {
   if (await settings().get("demoManifest")) return { error: "Đã có dữ liệu mẫu. Xóa dữ liệu mẫu trước khi tạo lại.", status: 409 };
   const existing = new Set((await db.collection("users").all()).flatMap((u) => [u.username, u.id]));
   const clash = DEMO_USERNAMES.find((u) => existing.has(u) || existing.has(`pw-${u}`));
   if (clash) return { error: `Đã có tài khoản “${clash}” nên không tạo được tài khoản giáo viên mẫu. Đổi tên tài khoản đó rồi tạo lại.`, status: 409 };
   // 1. Ghi nhớ mã các bản ghi đang có; sau khi tạo, phần mới thêm chính là dữ liệu mẫu (xóa dữ liệu mẫu chỉ xóa đúng phần này)
-  const before = await snapshotIds();
-  const schoolBefore = !!(await settings().get("school"));
+
   const common = testAccountsEnabled() && !opts.randomPasswords; // chế độ thử nghiệm: mật khẩu chung Test@2026; còn lại: mỗi tài khoản một mật khẩu ngẫu nhiên
   const passwords = {};
   const pwOf = (u) => { const p = common ? "Test@2026" : randomPw(); if (!common) passwords[u] = p; return p; };
@@ -162,7 +204,7 @@ export async function seedDemo(opts = {}) {
     const r = {
       id: newId(), code: `PM${sy.slice(2, 4)}${sy.slice(7, 9)}-${String(seq).padStart(4, "0")}`, group: subj.group, lessonName: pick(LESSONS[o.subjectId] || ["Bài học"]), usageType: rnd() < 0.6 ? "Thực hành" : "Biểu diễn",
       periods: [slot], subjectId: subj.id, subjectName: subj.name, teacherName: t[1], className: o.className || pick(CLASSES), equipment: text, items, quantity: items.reduce((a, it) => a + it.quantity, 0),
-      borrowDate: formatDate(o.from), returnDate: formatDate(o.to || o.from), notes: "", period: slotLabel([slot]), periodPPCT: `Tiết ${5 + Math.floor(rnd() * 40)}`, status: o.status,
+      borrowDate: formatDate(o.from), returnDate: formatDate(o.to || o.from), notes: "[MẪU]", period: slotLabel([slot]), periodPPCT: `Tiết ${5 + Math.floor(rnd() * 40)}`, status: o.status,
       userId: `pw-${t[0]}`, userName: t[1], userEmail: "", createdByAdmin: false, createdAt: at(addDays(o.from, -2), 14), demo: true,
       ...(room && { roomId: room.id, roomName: room.name }), ...(o.extra || {}),
     };
@@ -232,10 +274,16 @@ export async function seedDemo(opts = {}) {
     [TEACHERS[4], "Phần mềm và mô hình Toán", [{ name: "Bộ hình học trực quan (hình chóp)", subjectId: "toan-hoc", quantity: 8, estPrice: 250000, reason: "Lớp 8 thiếu" }], "Chờ duyệt"],
     [TEACHERS[9], "Bóng rổ thay thế", [{ name: "Quả bóng rổ size 7", subjectId: "gdtc", quantity: 10, estPrice: 280000, reason: "Bóng mòn, xì hơi" }], "Từ chối"],
   ]) {
-    await props.insert({ id: newId(), status, items: items.map((i) => ({ ...i, equipmentId: null })), total: items.reduce((a, i) => a + i.quantity * i.estPrice, 0), purpose, userId: `pw-${t[0]}`, userName: t[1], createdAt: at(addDays(T, -8 + Math.floor(rnd() * 6)), 16), demo: true,
+    await props.insert({ id: newId(), status, items: items.map((i) => ({ ...i, equipmentId: null })), total: items.reduce((a, i) => a + i.quantity * i.estPrice, 0), purpose: `[MẪU] ${purpose}`, userId: `pw-${t[0]}`, userName: t[1], createdAt: at(addDays(T, -8 + Math.floor(rnd() * 6)), 16), demo: true,
       ...(status !== "Chờ duyệt" && { decidedBy: bgh.name, decidedAt: at(addDays(T, -1), 10), decisionNote: status === "Từ chối" ? "Để sang học kỳ II" : "Đồng ý, mua trong tháng" }) });
   }
-  inc("Đề xuất mua sắm", 4);
+  await props.insert({ id: newId(), status: "Chờ duyệt", demo: true, userId: "pw-tb.mau",
+    userName: "Nhân viên thiết bị (mẫu)", createdAt: now, purpose: "[MẪU] Bổ sung vật tư sau tiêu hao",
+    items: [{ name: "Cồn đốt (mẫu)", subjectId: "hoa-hoc", equipmentId: extraIds["Cồn đốt"],
+      quantity: 2, estPrice: 45000, reason: "[MẪU] Bổ sung về mức tối thiểu",
+      sellerReference: { seller: "[MẪU] Cửa hàng A", title: "Báo giá giả lập", url: "https://example.com/", price: 45000, fetchedAt: now } }],
+    total: 90000 });
+  inc("Đề xuất mua sắm", 5);
   { const first = (await props.all()).find((p) => p.demo && p.status === "Chờ duyệt" && p.items.some((i) => i.subjectId === "vat-li"));
     if (first) { await props.update(first.id, { headReviews: [{ group: "Tổ Khoa học tự nhiên", by: "Tổ trưởng KHTN (thử nghiệm)", userId: "pw-totruong", opinion: "Đồng ý", note: "Tổ đang thiếu 4/7 bộ theo danh mục", at: now }] }); inc("Ý kiến tổ trưởng về đề xuất"); } }
 
@@ -253,44 +301,16 @@ export async function seedDemo(opts = {}) {
   await dec.insert({ id: newId(), type: "Hội đồng thanh lý", number: "18/QĐ-THCSLĐ", date: iso(addDays(T, -26)), scope: "[MẪU] Thiết bị hư hỏng không sửa được", from: iso(addDays(T, -26)), to: iso(addDays(T, -24)), duties: "Kiểm tra thực tế thiết bị đề nghị thanh lý; lập biên bản.", members: [{ name: "Hiệu trưởng (thử nghiệm)", position: "Hiệu trưởng", duty: "Chủ tịch" }, { name: "Nhân viên thiết bị (thử nghiệm)", position: "Nhân viên thiết bị", duty: "Thư ký" }, { name: "Phạm Đức Anh", position: "Giáo viên Công nghệ", duty: "Thành viên" }], createdBy: admin.name, createdAt: at(addDays(T, -26)), demo: true });
   inc("Kế hoạch năm học"); inc("Quyết định", 2);
 
-  // 10. Danh mục tối thiểu: khai báo số giáo viên, số lớp, liên kết một phần thiết bị
-  const schoolDoc = { teachers: { "Toán": 6, "Ngữ văn": 6, "Ngoại ngữ": 4, "Khoa học tự nhiên": 5, "Lịch sử và Địa lí": 4, "Giáo dục công dân": 2, "Công nghệ": 2, "Tin học": 2, "Giáo dục thể chất": 3, "Âm nhạc": 1, "Mĩ thuật": 1, "Hoạt động trải nghiệm, hướng nghiệp": 16 }, rooms: { "Khoa học tự nhiên": 1, "Công nghệ": 1, "Tin học": 1, "Mĩ thuật": 1, "Ngoại ngữ": 1 }, classes: { 6: 4, 7: 4, 8: 4, 9: 4 }, hsPerRoom: 42 };
-  // Điền số giáo viên, số lớp, số phòng còn thiếu; số liệu thật đã nhập thì giữ nguyên. Ghi nhớ bản cũ để trả lại khi xóa dữ liệu mẫu
-  const positive = (o) => Object.fromEntries(Object.entries(o || {}).filter(([, v]) => Number(v) > 0));
-  const schoolPrevDoc = await settings().get("school");
-  let schoolPrev = null, schoolSet = null;
-  if (!schoolPrevDoc) await settings().insert({ id: "school", ...schoolDoc });
-  else {
-    schoolPrev = JSON.parse(JSON.stringify(schoolPrevDoc));
-    const merged = { ...schoolPrevDoc, teachers: { ...schoolDoc.teachers, ...positive(schoolPrevDoc.teachers) }, rooms: { ...schoolDoc.rooms, ...positive(schoolPrevDoc.rooms) }, classes: { ...schoolDoc.classes, ...positive(schoolPrevDoc.classes) }, hsPerRoom: schoolPrevDoc.hsPerRoom || schoolDoc.hsPerRoom };
-    await settings().update("school", merged);
-    schoolSet = { teachers: merged.teachers, rooms: merged.rooms, classes: merged.classes, hsPerRoom: merged.hsPerRoom };
+  // Cấu hình trường và danh mục tối thiểu là dữ liệu chính thức. Không sửa khi tạo mẫu.
+  const minlistTouched = {}, schoolPrev = null, schoolSet = null;
+  // Mỗi lớp có một phiếu minh họa với sĩ số mô phỏng.
+  for (const className of CLASSES) {
+    const subjectId = pick(["vat-li", "hoa-hoc", "sinh-hoc", "toan-hoc", "cong-nghe"]);
+    await makeRecord({ subjectId, className, from: addDays(T, -3), status: "Trả",
+      extra: { studentCount: classSize(className), notes: "[MẪU] Sĩ số " + classSize(className) } });
   }
-  const minlistTouched = {};
-  inv = await demoInv();
-  const fold = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").toLowerCase();
-  const ml = db.collection("minlist");
-  const MAP = { "Toán": "toan-hoc", "Ngoại ngữ": "tieng-anh", "Ngữ văn": "ngu-van-gdcd", "Lịch sử và Địa lí": "lich-su-dia-li", "Giáo dục thể chất": "gdtc", "Khoa học tự nhiên": ["vat-li", "hoa-hoc", "sinh-hoc"] };
-  let links = 0;
-  for (const it of await ml.all()) {
-    const subs = [].concat(MAP[it.mon] || []);
-    if (!subs.length || (it.linkedEquipmentIds || []).length) continue; // dòng đã liên kết thật thì không đụng
-    const words = fold(it.name).split(/[^a-z0-9]+/).filter((w) => w.length > 3);
-    const best = inv.filter((e) => subs.includes(e.subjectId)).map((e) => ({ e, s: words.filter((w) => fold(e.name).includes(w)).length })).sort((a, b) => b.s - a.s)[0];
-    if (best && best.s >= 2) { minlistTouched[it.id] = { prevDoc: JSON.parse(JSON.stringify(it)), setLinks: [best.e.id], setState: it.siteState || "" }; await ml.update(it.id, { linkedEquipmentIds: [best.e.id] }); links++; }
-  }
-  inc("Dòng danh mục tối thiểu được liên kết", links);
-  // Rà soát nhanh mẫu: Âm nhạc, Mĩ thuật "trường chưa có"; Hoạt động trải nghiệm "không áp dụng"; Tin học: 10 dòng đầu "chưa có"
-  const MARK = { "Âm nhạc": ["none", 99], "Mĩ thuật": ["none", 99], "Hoạt động trải nghiệm, hướng nghiệp": ["na", 99], "Tin học": ["none", 10] };
-  const taken = {}; let marked = 0;
-  for (const it of await ml.all()) {
-    const mk = MARK[it.mon]; if (!mk || (it.linkedEquipmentIds || []).length || it.siteState) continue;
-    if ((taken[it.mon] = (taken[it.mon] || 0) + 1) > mk[1]) continue;
-    minlistTouched[it.id] = { prevDoc: JSON.parse(JSON.stringify(it)), setLinks: [], setState: mk[0] };
-    await ml.update(it.id, { siteState: mk[0], linkedEquipmentIds: [] }); marked++;
-  }
-  inc("Dòng danh mục đánh dấu 'trường chưa có' / 'không áp dụng'", marked);
 
+  const fold = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").toLowerCase();
   // 11. Thư viện: kệ, nhập sách theo hóa đơn, biên mục
   const shelves = db.collection("shelves");
   const SH = [["K01", "SGK khối 6 – 7"], ["K02", "SGK khối 8 – 9"], ["K03", "Truyện thiếu nhi"], ["K04", "Sách tham khảo"], ["K05", "Nghiệp vụ, báo – tạp chí"]];
@@ -382,7 +402,7 @@ export async function seedDemo(opts = {}) {
     const g = Number(c[0]), n = g <= 7 ? 3 : g === 8 ? 1 + (Number(c[2]) % 2) : 0;
     for (let k = 0; k < n; k++) {
       const d = weekday(addDays(start, 10 + (CLASSES.indexOf(c) * 3 + k * 20) % 60)), slot = SLOTS[slotCycle++ % SLOTS.length];
-      await periods.insert({ id: newId(), date: iso(d), slot, slotName: slotLabel([slot]), className: c, schoolYear: sy, term: "HK1", topic: pick(TOPICS), leader: "Nhân viên thư viện (thử nghiệm)", status: "Đã dạy", attendance: 36 + Math.floor(rnd() * 7), note: "", createdBy: "Nhân viên thư viện (thử nghiệm)", createdAt: at(addDays(d, -7)), demo: true });
+      await periods.insert({ id: newId(), date: iso(d), slot, slotName: slotLabel([slot]), className: c, schoolYear: sy, term: "HK1", topic: pick(TOPICS), leader: "Nhân viên thư viện (thử nghiệm)", status: "Đã dạy", attendance: classSize(c), note: "", createdBy: "Nhân viên thư viện (thử nghiệm)", createdAt: at(addDays(d, -7)), demo: true });
     }
     if (g === 9) { const d = weekday(addDays(T, 3 + Number(c[2]))), slot = SLOTS[Number(c[2])]; await periods.insert({ id: newId(), date: iso(d), slot, slotName: slotLabel([slot]), className: c, schoolYear: sy, term: "HK1", topic: "Sách hướng nghiệp", leader: "Nhân viên thư viện (thử nghiệm)", status: "Kế hoạch", attendance: null, note: "", createdAt: now, demo: true }); }
   }
@@ -408,10 +428,9 @@ export async function seedDemo(opts = {}) {
     await ll.insert({ id: newId(), at: at(addDays(T, -Math.floor(rnd() * 6)), 6 + Math.floor(rnd() * 14)), ip: `113.185.${Math.floor(rnd() * 255)}.${Math.floor(rnd() * 255)}`, ua: rnd() < 0.5 ? "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5)" : "Mozilla/5.0 (Windows NT 10.0)", method: "Mật khẩu", username: u, userId: `pw-${u}`, name, result: ok ? "Thành công" : "Sai mật khẩu", demo: true });
   }
   await refreshCache();
-  // 16. Bản kê: mọi bản ghi mới thêm từ đầu hàm đến đây chính là dữ liệu mẫu
-  const after = await snapshotIds(), ids = {};
-  for (const [t, set] of Object.entries(after)) { const add = [...set].filter((x) => !before[t].has(x)); if (add.length) ids[t] = add; }
-  await settings().insert({ id: "demoManifest", at: new Date().toISOString(), summary: count, ids, schoolCreated: !schoolBefore, schoolPrev, schoolSet, minlistTouched });
+  // Bản kê chỉ gồm các ID được tạo trong ngữ cảnh này.
+  const ids = Object.fromEntries(Object.entries(demoWrites.getStore()).map(([table, values]) => [table, [...values]]));
+  await settings().insert({ id: "demoManifest", at: new Date().toISOString(), summary: count, ids, schoolCreated: false, schoolPrev, schoolSet, minlistTouched });
   return { value: count, passwords: common ? null : passwords, commonPassword: common ? "Test@2026" : null };
 }
 

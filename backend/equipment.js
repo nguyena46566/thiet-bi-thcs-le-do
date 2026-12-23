@@ -382,10 +382,14 @@ export function analyzeShortages({ category, classCount, proposals = [] } = {}) 
   const list = listEquipment().filter((e) => !category || categoryOf(e) === category);
   const items = [];
   for (const e of list) {
-    const good = Number(e.qtyGood ?? e.stock ?? 0);
+    const consumable = ["Hóa chất", "Vật tư tiêu hao"].includes(e.kind);
+    const good = consumable && e.expired ? 0 : Number(e.qtyGood ?? e.stock ?? 0);
     const broken = Number(e.qtyBroken || 0);
     const lost = Number(e.qtyLost || 0);
-    const computedTarget = seating && e.id === "dc-ban-ghe-hs" ? seating.desks : e.perClass && classCount ? e.perClass * classCount : (e.targetStock || 0);
+    // Mức tối thiểu do trường khai báo. Khi chưa khai báo, chỉ cảnh báo hết hàng.
+    const tracked = Number(e.minStock) > 0 || Number(e.qtyConsumed) > 0 || (e.expired && Number(e.qtyGood) > 0);
+    const reorderTarget = consumable && tracked ? Math.max(1, Number(e.minStock) || 0) : 0;
+    const computedTarget = Math.max(reorderTarget, seating && e.id === "dc-ban-ghe-hs" ? seating.desks : e.perClass && classCount ? e.perClass * classCount : (e.targetStock || 0));
     const deficit = computedTarget > good ? computedTarget - good : 0;
     const qtyRepair = Number(e.qtyRepair || 0);
     const orderedQty = orders.get(e.id) || 0;
@@ -393,6 +397,8 @@ export function analyzeShortages({ category, classCount, proposals = [] } = {}) 
     const needed = Math.max(deficit, replaceNeed);
     if (needed <= 0) continue;
     const reasons = [];
+    if (consumable && e.expired) reasons.push("Đã hết hạn, không tính vào tồn sử dụng");
+    if (consumable && good < reorderTarget) reasons.push("Hóa chất/vật tư dưới mức tồn tối thiểu");
     if (seating && e.id === "dc-ban-ghe-hs") reasons.push("Ước tính theo sĩ số mẫu, cần kiểm kê trước khi mua");
     if (deficit > 0) reasons.push(`Cần ${computedTarget}, hiện còn tốt ${good} (thiếu ${deficit})`);
     if (broken > 0) reasons.push(`${broken} hỏng`);
