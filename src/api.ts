@@ -706,6 +706,7 @@ export async function restoreBackup(file: File, dry: boolean) {
 
 export const fetchDemoStatus = () => call<{ active: boolean; at: string | null; summary: Record<string, number> | null }>("GET", "/api/admin/demo-data");
 export const createDemoData = (randomPasswords = false) => call<{ summary: Record<string, number>; passwords: Record<string, string> | null; commonPassword: string | null }>("POST", "/api/admin/demo-data", { randomPasswords });
+export const removeDemoLibraryData = () => call<{ removed: Record<string, number> }>("DELETE", "/api/admin/demo-data/library");
 export const removeDemoData = () => call<{ removed: Record<string, number> }>("DELETE", "/api/admin/demo-data");
 export const resetDemoPasswords = () => call<{ passwords: Record<string, string> }>("POST", "/api/admin/demo-data/passwords", {});
 export const fetchDemoActive = () => call<{ active: boolean }>("GET", "/api/demo-status");

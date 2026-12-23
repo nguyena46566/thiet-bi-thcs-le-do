@@ -34,13 +34,37 @@ try {
   const sizes = records.filter(r => r.studentCount).map(r => r.studentCount);
   assert.equal(sizes.length, 20);
   assert.equal(sizes.reduce((a,b) => a+b, 0), 722);
+  const { removeDemoLibrary } = await load("demo");
+  const library = {
+    booktitles: { id: "sample-title", demo: true },
+    bookcopies: { id: "sample-copy", titleId: "sample-title", demo: true },
+    readers: { id: "sample-reader", demo: true },
+    bookloans: { id: "sample-loan", copyCode: "sample-copy", readerId: "sample-reader", demo: true },
+    shelves: { id: "sample-shelf", demo: true },
+    bookreceipts: { id: "sample-receipt", demo: true },
+    libaudits: { id: "sample-audit", demo: true },
+    readingperiods: { id: "sample-period", demo: true },
+  };
+  for (const [table, row] of Object.entries(library)) {
+    await db.collection(table).insert(row);
+    manifest.ids[table] = [row.id];
+  }
+  await db.collection("settings").update("demoManifest", { ids: manifest.ids });
+  await db.collection("bookloans").insert({ id: "real-loan", copyCode: "sample-copy" });
+  assert.equal((await removeDemoLibrary()).status, 409);
+  await db.collection("bookloans").remove("real-loan");
+  const libraryResult = await removeDemoLibrary();
+  assert.ok(!libraryResult.error, libraryResult.error);
+  for (const [table, row] of Object.entries(library)) assert.equal(await db.collection(table).get(row.id), null);
+  assert.ok(await db.collection("equipment").get("concurrent-real"));
+  assert.ok(await db.collection("settings").get("demoManifest"));
   const removed = await removeDemo();
   assert.ok(!removed.error);
   assert.ok(await db.collection("equipment").get("concurrent-real"));
   assert.deepEqual(await db.collection("settings").get("school"), school);
   assert.deepEqual(await db.collection("minlist").all(), minlist);
   assert.equal(await db.collection("settings").get("demoManifest"), null);
-  console.log("PASS demo-isolation: 20 classes, 722 students, concurrent real insert preserved, school and minlist unchanged");
+  console.log("PASS demo-isolation: 20 classes, 722 students, selective library cleanup, real references protected, school and minlist unchanged");
 } finally {
   if (server) await new Promise(resolve => server.close(resolve));
   fs.rmSync(temp, { recursive: true, force: true });

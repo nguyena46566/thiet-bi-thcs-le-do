@@ -297,7 +297,7 @@ async function seedTrackedDemo(opts) {
     sections: { canCu: "Công văn hướng dẫn nhiệm vụ năm học của Sở GD&ĐT; Thông tư 14/2020/TT-BGDĐT; Thông tư 38/2021/TT-BGDĐT (sửa đổi bởi Thông tư 26/2023/TT-BGDĐT); kế hoạch giáo dục nhà trường.", thuanLoi: "Nhà trường có phòng KHTN, phòng Tin học, phòng Ngoại ngữ; thiết bị được quản lý trên website, giáo viên đăng ký mượn theo tiết.", khoKhan: "Một số thiết bị lớp 8, 9 còn thiếu so với danh mục tối thiểu; phòng KHTN dùng ghép cho 3 phân môn.", mucTieu: "Sử dụng có hiệu quả thiết bị hiện có, bổ sung thiết bị còn thiếu.", yeuCau: "Giáo viên đăng ký trước 24 giờ, trả đúng hạn, ghi đầy đủ sổ nhật ký phòng bộ môn.", chiTieu: "100% tiết thực hành có thiết bị; trả đúng hạn ≥ 95%; mức đáp ứng danh mục tối thiểu tăng 10%.", chiDao: "Phó hiệu trưởng phụ trách cơ sở vật chất kiểm tra định kỳ hằng tháng.", canBoThietBi: "Cập nhật kịp thời sổ sách trên website; báo cáo hằng tháng.", kinhPhi: "Ngân sách 45.000.000 đ; xã hội hóa 10.000.000 đ." },
     createdBy: admin.name, createdAt: at(addDays(start, -14)), submittedAt: at(addDays(start, -3)), decidedBy: bgh.name, decidedAt: at(addDays(start, -2)), decisionNote: "Đồng ý", demo: true });
   const dec = db.collection("decisions");
-  await dec.insert({ id: newId(), type: "Tổ kiểm kê", number: "12/QĐ-THCSLĐ", date: iso(addDays(start, -25)), scope: "[MẪU] Toàn bộ thiết bị dạy học, thư viện", from: `${y0}-08-17`, to: `${y0}-08-28`, duties: "Kiểm kê toàn bộ thiết bị dạy học, hóa chất, vật tư; đánh giá chất lượng; lập biên bản.", members: [{ name: "Hiệu trưởng (thử nghiệm)", position: "Hiệu trưởng", duty: "Tổ trưởng" }, { name: "Nhân viên thiết bị (thử nghiệm)", position: "Nhân viên thiết bị", duty: "Thư ký" }, { name: "Hoàng Thị Lan", position: "Tổ trưởng Toán – Tin", duty: "Thành viên" }, { name: "Nguyễn Thị Hồng", position: "Giáo viên Hóa học", duty: "Thành viên" }], createdBy: admin.name, createdAt: at(addDays(start, -25)), demo: true });
+  await dec.insert({ id: newId(), type: "Tổ kiểm kê", number: "12/QĐ-THCSLĐ", date: iso(addDays(start, -25)), scope: "[MẪU] Toàn bộ thiết bị dạy học", from: `${y0}-08-17`, to: `${y0}-08-28`, duties: "Kiểm kê toàn bộ thiết bị dạy học, hóa chất, vật tư; đánh giá chất lượng; lập biên bản.", members: [{ name: "Hiệu trưởng (thử nghiệm)", position: "Hiệu trưởng", duty: "Tổ trưởng" }, { name: "Nhân viên thiết bị (thử nghiệm)", position: "Nhân viên thiết bị", duty: "Thư ký" }, { name: "Hoàng Thị Lan", position: "Tổ trưởng Toán – Tin", duty: "Thành viên" }, { name: "Nguyễn Thị Hồng", position: "Giáo viên Hóa học", duty: "Thành viên" }], createdBy: admin.name, createdAt: at(addDays(start, -25)), demo: true });
   await dec.insert({ id: newId(), type: "Hội đồng thanh lý", number: "18/QĐ-THCSLĐ", date: iso(addDays(T, -26)), scope: "[MẪU] Thiết bị hư hỏng không sửa được", from: iso(addDays(T, -26)), to: iso(addDays(T, -24)), duties: "Kiểm tra thực tế thiết bị đề nghị thanh lý; lập biên bản.", members: [{ name: "Hiệu trưởng (thử nghiệm)", position: "Hiệu trưởng", duty: "Chủ tịch" }, { name: "Nhân viên thiết bị (thử nghiệm)", position: "Nhân viên thiết bị", duty: "Thư ký" }, { name: "Phạm Đức Anh", position: "Giáo viên Công nghệ", duty: "Thành viên" }], createdBy: admin.name, createdAt: at(addDays(T, -26)), demo: true });
   inc("Kế hoạch năm học"); inc("Quyết định", 2);
 
@@ -310,115 +310,14 @@ async function seedTrackedDemo(opts) {
       extra: { studentCount: classSize(className), notes: "[MẪU] Sĩ số " + classSize(className) } });
   }
 
-  const fold = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").toLowerCase();
-  // 11. Thư viện: kệ, nhập sách theo hóa đơn, biên mục
-  const shelves = db.collection("shelves");
-  const SH = [["K01", "SGK khối 6 – 7"], ["K02", "SGK khối 8 – 9"], ["K03", "Truyện thiếu nhi"], ["K04", "Sách tham khảo"], ["K05", "Nghiệp vụ, báo – tạp chí"]];
-  for (const [code, name] of SH) await shelves.insert({ id: newId(), code: `M-${code}`, name, room: "Thư viện", kinds: [], createdAt: now, demo: true });
-  const BOOKS = [
-    ["SGK", "Toán 6 – tập 1", "Nhiều tác giả", "NXB Giáo dục Việt Nam", "2025", "6", 18000, 30, "K01", "510", "Sách giáo khoa Toán lớp 6"], ["SGK", "Ngữ văn 6 – tập 1", "Nhiều tác giả", "NXB Giáo dục Việt Nam", "2025", "6", 20000, 30, "K01", "807", ""],
-    ["SGK", "Khoa học tự nhiên 7", "Nhiều tác giả", "NXB Giáo dục Việt Nam", "2025", "7", 24000, 25, "K01", "500", ""], ["SGK", "Tiếng Anh 7 – Global Success", "Nhiều tác giả", "NXB Giáo dục Việt Nam", "2025", "7", 32000, 25, "K01", "428", ""],
-    ["SGK", "Lịch sử và Địa lí 8", "Nhiều tác giả", "NXB Giáo dục Việt Nam", "2025", "8", 26000, 20, "K02", "900", ""], ["SGK", "Toán 9 – tập 1", "Nhiều tác giả", "NXB Giáo dục Việt Nam", "2025", "9", 19000, 20, "K02", "510", ""],
-    ["STN", "Dế Mèn phiêu lưu ký", "Tô Hoài", "NXB Kim Đồng", "2024", "", 45000, 6, "K03", "895.9223", "Truyện đồng thoại kể về chuyến phiêu lưu của chú Dế Mèn"], ["STN", "Kính vạn hoa – tập 1", "Nguyễn Nhật Ánh", "NXB Trẻ", "2023", "", 60000, 4, "K03", "895.9223", "Truyện về nhóm bạn học trò"],
-    ["STN", "Đất rừng phương Nam", "Đoàn Giỏi", "NXB Kim Đồng", "2022", "", 85000, 3, "K03", "895.9223", "Tiểu thuyết về miền Tây Nam Bộ"], ["STN", "Hoàng tử bé", "Antoine de Saint-Exupéry", "NXB Hội Nhà văn", "2023", "", 55000, 4, "K03", "843", "Truyện triết lý cho thiếu nhi"],
-    ["STN", "Truyện cổ tích Việt Nam", "Nguyễn Đổng Chi", "NXB Kim Đồng", "2023", "", 65000, 5, "K03", "398.2", "Tuyển tập truyện cổ tích"], ["STN", "Không gia đình", "Hector Malot", "NXB Văn học", "2022", "", 98000, 2, "K03", "843", ""],
-    ["STK", "Bồi dưỡng học sinh giỏi Toán 8", "Vũ Hữu Bình", "NXB Giáo dục Việt Nam", "2024", "8", 75000, 4, "K04", "510.76", ""], ["STK", "Từ điển Anh – Việt", "Viện Ngôn ngữ học", "NXB Đà Nẵng", "2022", "", 150000, 3, "K04", "423", ""],
-    ["STK", "Atlat Địa lí Việt Nam", "Nhiều tác giả", "NXB Giáo dục Việt Nam", "2025", "", 42000, 10, "K04", "912.597", ""], ["STK", "Hỏi đáp Khoa học tự nhiên 6", "Nhiều tác giả", "NXB Giáo dục Việt Nam", "2024", "6", 55000, 3, "K04", "500", ""],
-    ["SNV", "Hướng dẫn dạy học KHTN 8", "Nhiều tác giả", "NXB Đại học Sư phạm", "2024", "8", 52000, 4, "K05", "507.1", ""], ["SNV", "Tài liệu bồi dưỡng thư viện trường học", "Bộ GD&ĐT", "NXB Giáo dục Việt Nam", "2023", "", 48000, 2, "K05", "027.8", ""],
-    ["BTC", "Tạp chí Thiết bị giáo dục số 343", "", "Hiệp hội Thiết bị giáo dục", "2025", "", 30000, 2, "K05", "", ""],
-  ];
-  const titles = db.collection("booktitles"), copies = db.collection("bookcopies"), receipts = db.collection("bookreceipts");
-  const seqK = {};
-  const lines1 = [], lines2 = [], allCopies = [];
-  for (const [i, [kind, title, author, publisher, year, grade, price, qty, shelf, cls, summary]] of BOOKS.entries()) {
-    const tid = newId();
-    await titles.insert({ id: tid, title, author, publisher, year, kind, grade, isbn: "", price, classification: cls, callNumber: cls ? `${cls} ${fold(author || title).replace(/[^a-z ]/g, "").trim().split(/\s+/).pop().slice(0, 3).toUpperCase()}` : "", keywords: "", summary, createdAt: at(addDays(start, -10)), demo: true });
-    const rid = i < 6 ? "R1" : "R2";
-    const codes = [];
-    for (let k = 0; k < qty; k++) { seqK[kind] = (seqK[kind] || 0) + 1; const code = `${kind}-M${String(seqK[kind]).padStart(4, "0")}`; codes.push(code); allCopies.push({ code, titleId: tid, price, shelf: `M-${shelf}`, kind, grade }); }
-    (rid === "R1" ? lines1 : lines2).push({ id: newId(), title, author, publisher, year, kind, grade, isbn: "", invoiceQty: qty, price, receivedQty: qty, note: "", titleId: tid, codeFrom: codes[0], codeTo: codes[codes.length - 1], diff: 0 });
-  }
-  const R1 = newId(), R2 = newId();
-  const sum = (ls) => ls.reduce((a, l) => a + l.receivedQty * l.price, 0);
-  await receipts.insert({ id: R1, status: "Đã nhận đủ", invoiceNo: "CP-2026/015", invoiceDate: iso(addDays(start, -20)), supplier: "Phòng GD&ĐT (cấp phát SGK dùng chung)", source: "Cấp phát", note: "", defaultShelf: "", lines: lines1, invoiceTotal: sum(lines1), receivedTotal: sum(lines1), receivedCopies: lines1.reduce((a, l) => a + l.receivedQty, 0), createdBy: "Nhân viên thư viện (thử nghiệm)", createdAt: at(addDays(start, -20)), receivedBy: "Nhân viên thư viện (thử nghiệm)", receivedAt: at(addDays(start, -19)), demo: true });
-  lines2[2].invoiceQty = 4; lines2[2].diff = -1;
-  await receipts.insert({ id: R2, status: "Nhận có chênh lệch", invoiceNo: "HĐ 0004521", invoiceDate: iso(addDays(start, 30)), supplier: "Nhà sách Thanh Hóa", source: "Mua sắm", note: "", defaultShelf: "", lines: lines2, invoiceTotal: sum(lines2) + lines2[2].price, receivedTotal: sum(lines2), receivedCopies: lines2.reduce((a, l) => a + l.receivedQty, 0), countNote: "Thiếu 1 cuốn Đất rừng phương Nam, nhà sách hẹn giao bù", createdBy: "Nhân viên thư viện (thử nghiệm)", createdAt: at(addDays(start, 30)), receivedBy: "Nhân viên thư viện (thử nghiệm)", receivedAt: at(addDays(start, 31)), demo: true });
-  await receipts.insert({ id: newId(), status: "Chờ kiểm đếm", invoiceNo: "HĐ 0004789", invoiceDate: iso(addDays(T, -1)), supplier: "Nhà sách Thanh Hóa", source: "Mua sắm", note: "", defaultShelf: "M-K03", lines: [
-    { id: newId(), title: "Tôi thấy hoa vàng trên cỏ xanh", author: "Nguyễn Nhật Ánh", publisher: "NXB Trẻ", year: "2024", kind: "STN", grade: "", isbn: "", invoiceQty: 3, price: 110000, receivedQty: null, note: "" },
-    { id: newId(), title: "Toán 6 – tập 2", author: "Nhiều tác giả", publisher: "NXB Giáo dục Việt Nam", year: "2025", kind: "SGK", grade: "6", isbn: "", invoiceQty: 10, price: 18000, receivedQty: null, note: "" }],
-    invoiceTotal: 3 * 110000 + 10 * 18000, createdBy: "Nhân viên thư viện (thử nghiệm)", createdAt: at(addDays(T, -1), 15), demo: true });
-  for (const c of allCopies) await copies.insert({ id: c.code, code: c.code, titleId: c.titleId, receiptId: c.code.startsWith("SGK") ? R1 : R2, price: c.price, shelf: c.shelf, status: "Trên giá", createdAt: at(addDays(start, -19)), demo: true });
-  inc("Đầu sách", BOOKS.length); inc("Bản sách", allCopies.length);
-
-  // 12. Bạn đọc: 6 học sinh mỗi lớp (16 lớp) + giáo viên
-  const readers = db.collection("readers");
-  let rn = 0;
-  const studentReaders = [];
-  for (const c of CLASSES) for (let i = 0; i < 6; i++) {
-    const id = `BD-M${String(++rn).padStart(4, "0")}`;
-    const r = { id, name: `${pick(HO)} ${pick(DEM)} ${pick(TEN)}`, type: "Học sinh", className: c, grade: Number(c[0]), userId: null, guardianConsent: true, status: "active", note: "", createdAt: at(addDays(start, 3)), createdBy: "Nhân viên thư viện (thử nghiệm)", demo: true };
-    await readers.insert(r); studentReaders.push(r);
-  }
-  const staffReaders = [];
-  for (const [u, name] of TEACHERS) { const r = { id: `BD-M${String(++rn).padStart(4, "0")}`, name, type: "Giáo viên", className: "", grade: null, userId: `pw-${u}`, status: "active", createdAt: at(addDays(start, 3)), createdBy: "Nhân viên thư viện (thử nghiệm)", demo: true }; await readers.insert(r); staffReaders.push(r); }
-  for (const [uid, name] of [["pw-giaovien", "Giáo viên (thử nghiệm)"], ["pw-totruong", "Tổ trưởng KHTN (thử nghiệm)"]]) { const r = { id: `BD-M${String(++rn).padStart(4, "0")}`, name, type: "Giáo viên", className: "", grade: null, userId: uid, status: "active", createdAt: at(addDays(start, 3)), demo: true }; await readers.insert(r); staffReaders.push(r); }
-  inc("Bạn đọc", rn);
-
-  // 13. Lượt mượn sách: đã trả, đang mượn, quá hạn, đọc tại chỗ
-  const loans = db.collection("bookloans");
-  // Theo quy định mặc định: truyện, tham khảo mượn về; sách giáo khoa theo năm học; nghiệp vụ cho giáo viên; báo – tạp chí đọc tại chỗ
-  const borrowable = allCopies.filter((c) => c.kind === "STN" || c.kind === "STK");
-  const staffBooks = allCopies.filter((c) => c.kind === "SNV" || c.kind === "STK");
-  const busy = new Set();
-  const lend = async (reader, copy, loanDay, dueDay, returned, mode = "Mượn về nhà", condition = "Bình thường") => {
-    if (busy.has(copy.code)) return;
-    const l = { id: newId(), copyCode: copy.code, titleId: copy.titleId, kind: copy.kind, readerId: reader.id, readerName: reader.name, readerType: reader.type, className: reader.className || "", mode,
-      loanAt: at(loanDay, 10), loanDate: iso(loanDay), dueDate: iso(dueDay), returnedAt: null, staff: "Nhân viên thư viện (thử nghiệm)", renewals: 0, shelf: copy.shelf, demo: true };
-    if (returned) Object.assign(l, { returnedAt: at(returned, 15), returnDate: iso(returned), condition, lateDays: Math.max(0, Math.round((returned - dueDay) / 864e5)), returnedTo: "Nhân viên thư viện (thử nghiệm)" });
-    else { busy.add(copy.code); await copies.update(copy.code, { status: "Đang mượn" }); }
-    if (returned && condition === "Hỏng") { await copies.update(copy.code, { status: "Hỏng" }); l.compensation = { amount: Math.round(copy.price * 0.3), status: "Chưa xử lý", basis: "Bồi thường 30% giá sách" }; }
-    await loans.insert(l); inc("Lượt mượn sách");
-  };
-  for (let d = weekday(addDays(start, 7)); d < addDays(T, -14); d = weekday(addDays(d, 1))) {
-    for (let k = 0; k < 2; k++) { const r = pick(studentReaders), c = pick(borrowable); const due = addDays(d, 7); await lend(r, c, d, due, addDays(d, 5 + Math.floor(rnd() * 12)), "Mượn về nhà", rnd() < 0.04 ? "Hỏng" : "Bình thường"); }
-    if (rnd() < 0.3) await lend(pick(staffReaders), pick(staffBooks), d, addDays(d, 30), addDays(d, 20));
-    if (rnd() < 0.25) await lend(pick(studentReaders), pick(borrowable), d, d, d, "Đọc tại chỗ");
-  }
-  for (let k = 0; k < 14; k++) { const d = weekday(addDays(T, -1 - Math.floor(rnd() * 6))); await lend(pick(studentReaders), pick(borrowable.filter((c) => !busy.has(c.code))), d, addDays(d, 7), null); }
-  for (let k = 0; k < 4; k++) { const d = weekday(addDays(T, -12 - k)); await lend(studentReaders[k * 17], pick(borrowable.filter((c) => !busy.has(c.code))), d, addDays(d, 7), null); }
-  // Sách giáo khoa mượn theo năm học (tủ sách dùng chung): mỗi học sinh lớp 6A1, 7A1 mượn sách của khối mình
-  const yearEnd = new Date(y1, 4, 31);
-  for (const r of studentReaders.filter((x) => x.className === "6A1" || x.className === "7A1")) {
-    const g = r.className[0];
-    for (const c of allCopies.filter((c) => c.kind === "SGK" && c.grade === g && !busy.has(c.code)).slice(0, 2)) await lend(r, c, addDays(start, 1), yearEnd, null, "Theo năm học");
-  }
-  await lend(staffReaders.find((r) => r.userId === "pw-giaovien"), allCopies.find((c) => c.kind === "SGK" && !busy.has(c.code)), addDays(start, 1), yearEnd, null, "Theo năm học");
-
-  // 14. Tiết đọc thư viện (HK I): lớp khối 6, 7 đủ 3 tiết; khối 8 có 1–2 tiết; khối 9 có kế hoạch
-  const periods = db.collection("readingperiods");
-  const TOPICS = ["Giới thiệu sách về Bác Hồ", "Đọc truyện cổ tích và kể lại", "Hướng dẫn tra cứu sách", "Sách về biển đảo quê hương", "Đọc sách khoa học vui"];
-  let slotCycle = 0;
-  for (const c of CLASSES) {
-    const g = Number(c[0]), n = g <= 7 ? 3 : g === 8 ? 1 + (Number(c[2]) % 2) : 0;
-    for (let k = 0; k < n; k++) {
-      const d = weekday(addDays(start, 10 + (CLASSES.indexOf(c) * 3 + k * 20) % 60)), slot = SLOTS[slotCycle++ % SLOTS.length];
-      await periods.insert({ id: newId(), date: iso(d), slot, slotName: slotLabel([slot]), className: c, schoolYear: sy, term: "HK1", topic: pick(TOPICS), leader: "Nhân viên thư viện (thử nghiệm)", status: "Đã dạy", attendance: classSize(c), note: "", createdBy: "Nhân viên thư viện (thử nghiệm)", createdAt: at(addDays(d, -7)), demo: true });
-    }
-    if (g === 9) { const d = weekday(addDays(T, 3 + Number(c[2]))), slot = SLOTS[Number(c[2])]; await periods.insert({ id: newId(), date: iso(d), slot, slotName: slotLabel([slot]), className: c, schoolYear: sy, term: "HK1", topic: "Sách hướng nghiệp", leader: "Nhân viên thư viện (thử nghiệm)", status: "Kế hoạch", attendance: null, note: "", createdAt: now, demo: true }); }
-  }
-  inc("Tiết đọc thư viện", (await periods.all()).filter((p) => p.demo).length);
-  // Kiểm kê kho sách kệ M-K05
-  const k5 = allCopies.filter((c) => c.shelf === "M-K05" && !busy.has(c.code)).map((c) => c.code);
-  await db.collection("libaudits").insert({ id: newId(), title: "[MẪU] Kiểm kê kệ nghiệp vụ", shelf: "M-K05", expected: k5, found: k5, extra: [], missing: [], status: "Hoàn tất", markedMissing: false, createdBy: "Nhân viên thư viện (thử nghiệm)", createdAt: at(addDays(T, -7)), finishedAt: at(addDays(T, -7), 16), demo: true });
-
   // 15. Khách vãng lai, yêu cầu dữ liệu, nhật ký đăng nhập
   const guests = db.collection("guests");
-  const GK = [["Phụ huynh học sinh", "Làm việc với nhà trường", "Văn phòng"], ["Đoàn kiểm tra, công tác", "Làm việc với nhà trường", "Phòng thiết bị"], ["Học sinh trường khác", "Đọc sách tại thư viện", "Thư viện"], ["Giáo viên, cán bộ trường khác", "Tham quan phòng học bộ môn", "Phòng KHTN 1"], ["Khách khác", "Bàn giao, sửa chữa thiết bị", "Phòng thiết bị"]];
+  const GK = [["Phụ huynh học sinh", "Làm việc với nhà trường", "Văn phòng"], ["Đoàn kiểm tra, công tác", "Làm việc với nhà trường", "Phòng thiết bị"], ["Giáo viên, cán bộ trường khác", "Tham quan phòng học bộ môn", "Phòng KHTN 1"], ["Khách khác", "Bàn giao, sửa chữa thiết bị", "Phòng thiết bị"]];
   for (let k = 0; k < 12; k++) {
     const d = addDays(T, -Math.floor(k / 2)), [kind, purpose, place] = pick(GK), inT = new Date(d); inT.setHours(7 + Math.floor(rnd() * 8), Math.floor(rnd() * 60));
     const ds = `${String(d.getFullYear()).slice(2)}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
     await guests.insert({ id: newId(), code: `KM${ds}-${String(100 + k).slice(1)}`, name: `${pick(HO)} ${pick(DEM)} ${pick(TEN)}`, kind, org: kind === "Phụ huynh học sinh" ? `PH em ${pick(TEN)} lớp ${pick(CLASSES)}` : kind === "Đoàn kiểm tra, công tác" ? "Phòng GD&ĐT" : "", phone: rnd() < 0.5 ? `09${Math.floor(10000000 + rnd() * 89999999)}` : "", purpose, place, note: "",
-      checkInAt: inT.toISOString(), checkOutAt: k < 2 ? null : new Date(inT.getTime() + (30 + rnd() * 90) * 60e3).toISOString(), consentAt: inT.toISOString(), consentVersion: PRIVACY_VERSION, createdBy: rnd() < 0.5 ? "Khách tự đăng ký" : "Nhân viên thư viện (thử nghiệm)", demo: true });
+      checkInAt: inT.toISOString(), checkOutAt: k < 2 ? null : new Date(inT.getTime() + (30 + rnd() * 90) * 60e3).toISOString(), consentAt: inT.toISOString(), consentVersion: PRIVACY_VERSION, createdBy: rnd() < 0.5 ? "Khách tự đăng ký" : "Nhân viên thiết bị (thử nghiệm)", demo: true });
   }
   inc("Lượt khách", 12);
   await db.collection("datarequests").insert({ id: newId(), userId: "pw-gv.tuan", userName: "Vũ Minh Tuấn", email: "", type: "Sửa thông tin", content: "Sửa chức vụ thành Giáo viên Toán – Tin", status: "Chờ xử lý", createdAt: at(addDays(T, -1), 20), demo: true });
@@ -432,6 +331,51 @@ async function seedTrackedDemo(opts) {
   const ids = Object.fromEntries(Object.entries(demoWrites.getStore()).map(([table, values]) => [table, [...values]]));
   await settings().insert({ id: "demoManifest", at: new Date().toISOString(), summary: count, ids, schoolCreated: false, schoolPrev, schoolSet, minlistTouched });
   return { value: count, passwords: common ? null : passwords, commonPassword: common ? "Test@2026" : null };
+}
+
+// Chỉ gỡ phần thư viện trong bản kê mẫu; dữ liệu thư viện thật không nằm trong phạm vi.
+export async function removeDemoLibrary() {
+  const manifest = await settings().get("demoManifest");
+  if (!manifest) return { error: "Không có dữ liệu mẫu", status: 404 };
+  const tables = ["bookloans", "libaudits", "readingperiods", "bookcopies", "bookreceipts", "booktitles", "readers", "shelves"];
+  const ids = { ...manifest.ids }, selected = new Set();
+  const targets = {};
+  for (const table of tables) {
+    const known = new Set(ids[table] || []);
+    const rows = await db.collection(table).all();
+    const matches = rows.filter(row => known.has(row.id) && row.demo === true);
+    targets[table] = matches;
+    for (const row of matches) { selected.add(row.id); if (row.code) selected.add(row.code); }
+  }
+  const guests = await db.collection("guests").all();
+  targets.guests = guests.filter(row => (ids.guests || []).includes(row.id) && row.demo === true &&
+    (row.place === "Thư viện" || row.purpose === "Đọc sách tại thư viện"));
+  const refers = (value) => {
+    if (typeof value === "string") return selected.has(value);
+    if (Array.isArray(value)) return value.some(refers);
+    return value && typeof value === "object" ? Object.values(value).some(refers) : false;
+  };
+  // Không xóa khi có bản ghi ngoài mẫu đang tham chiếu sách hoặc bạn đọc mẫu.
+  for (const table of tables) {
+    const own = new Set(targets[table].map(row => row.id));
+    for (const row of await db.collection(table).all()) {
+      if (!own.has(row.id) && refers(row))
+        return { error: "Có dữ liệu ngoài bản kê tham chiếu thư viện mẫu. Cần xử lý liên kết trước khi xóa.", status: 409 };
+    }
+  }
+  const removed = {};
+  for (const [table, rows] of Object.entries(targets)) {
+    const gone = new Set(rows.map(row => row.id));
+    for (const row of rows) await db.collection(table).remove(row.id);
+    ids[table] = (ids[table] || []).filter(id => !gone.has(id));
+    if (!ids[table].length) delete ids[table];
+    if (rows.length) removed[table] = rows.length;
+  }
+  const summary = { ...manifest.summary };
+  for (const key of ["Đầu sách", "Bản sách", "Bạn đọc", "Lượt mượn sách", "Tiết đọc thư viện", "Kiểm kê thư viện"]) delete summary[key];
+  if (summary["Lượt khách"] != null) summary["Lượt khách"] = Math.max(0, summary["Lượt khách"] - targets.guests.length);
+  await settings().update("demoManifest", { ids, summary });
+  return { value: { removed } };
 }
 
 /** Xóa dữ liệu mẫu: chỉ xóa các bản ghi nằm trong bản kê và những gì phát sinh từ thiết bị, sách, tài khoản mẫu; dữ liệu thật giữ nguyên */
@@ -496,6 +440,11 @@ export function registerDemoRoutes(app, { requireAuth, wrap }) {
     }
     await reloadUsers();
     res.json({ passwords });
+  }));
+  app.delete("/api/admin/demo-data/library", requireAuth, guard, wrap(async (req, res) => {
+    const r = await removeDemoLibrary();
+    if (r.error) return res.status(r.status).json({ error: r.error });
+    res.json(r.value);
   }));
   app.delete("/api/admin/demo-data", requireAuth, guard, wrap(async (req, res) => {
     const r = await removeDemo();

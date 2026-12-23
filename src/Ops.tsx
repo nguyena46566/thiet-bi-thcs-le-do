@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { ConfirmDialog, type ConfirmDialogState } from "./ConfirmDialog"
 import {
   fetchSystemStatus, fetchBackups, downloadBackup, restoreBackup, fetchLoginLog, fetchRooms, fetchInventory, fetchMinlist, fetchLibStats,
-  fetchAudits, fetchMaintenance, fetchDecisions, fetchStocktakes, fetchReadingPeriods, fetchDemoStatus, createDemoData, removeDemoData, resetDemoPasswords, fetchEvidenceCodes, saveEvidenceCodes, fetchCapabilities,
+  fetchAudits, fetchMaintenance, fetchDecisions, fetchStocktakes, fetchReadingPeriods, fetchDemoStatus, createDemoData, removeDemoData, removeDemoLibraryData, resetDemoPasswords, fetchEvidenceCodes, saveEvidenceCodes, fetchCapabilities,
   type SystemStatus, type BackupEntry, type LoginEntry,
 } from "@/api"
 import { exportExcel } from "./Operations"
@@ -223,7 +223,7 @@ function DemoPanel({ onChange }: { onChange: () => void }) {
   return (
     <div className="bg-amber-50 border border-amber-200 rounded-lg p-5">
       <h3 className="font-bold text-gray-900 mb-1">Dữ liệu mẫu (để trình chiếu, tập huấn)</h3>
-      <p className="text-sm text-gray-700 mb-3">Tạo dữ liệu đầy đủ cho mọi chức năng và <strong>tài khoản có sẵn từng vai trò</strong> (nhân viên thiết bị <code>tb.mau</code>, thủ thư <code>tv.mau</code>, Ban giám hiệu <code>bgh.mau</code>, tổ trưởng <code>tt.mau</code>, cùng 12 giáo viên mẫu), phiếu mượn đủ trạng thái, hóa chất sắp hết hạn, kiểm kê, bảo trì, thanh lý chờ Ban giám hiệu duyệt, đề xuất mua sắm, kế hoạch, thư viện (19 đầu sách, 96 học sinh, lượt mượn, quá hạn, tiết đọc), khách vãng lai… <strong>Dữ liệu thật không bị đụng tới</strong>: thiết bị, sách, phòng mẫu có chữ “(mẫu)” hoặc mã riêng (VD SGK-M0001, BD-M0001); bấm “Xóa dữ liệu mẫu” chỉ xóa đúng phần mẫu, dữ liệu thật nhập thêm trong lúc bật vẫn giữ nguyên. Trong lúc bật, các báo cáo và số liệu <strong>có lẫn dữ liệu mẫu</strong> nên chỉ dùng để trình chiếu.</p>
+      <p className="text-sm text-gray-700 mb-3">Tạo dữ liệu đầy đủ cho mọi chức năng và <strong>tài khoản có sẵn từng vai trò</strong> (nhân viên thiết bị <code>tb.mau</code>, Ban giám hiệu <code>bgh.mau</code>, tổ trưởng <code>tt.mau</code>, cùng 12 giáo viên mẫu), phiếu mượn đủ trạng thái, hóa chất sắp hết hạn, kiểm kê, bảo trì, thanh lý chờ Ban giám hiệu duyệt, đề xuất mua sắm, kế hoạch, khách vãng lai… <strong>Dữ liệu thật không bị đụng tới</strong>: thiết bị, sách, phòng mẫu có chữ “(mẫu)” hoặc mã riêng (VD SGK-M0001, BD-M0001); bấm “Xóa dữ liệu mẫu” chỉ xóa đúng phần mẫu, dữ liệu thật nhập thêm trong lúc bật vẫn giữ nguyên. Trong lúc bật, các báo cáo và số liệu <strong>có lẫn dữ liệu mẫu</strong> nên chỉ dùng để trình chiếu.</p>
       {error && <div role="alert" className="bg-red-50 border border-red-200 text-red-700 rounded-lg px-4 py-3 text-sm mb-3">{error}</div>}
       {ok && <div className="bg-green-50 border border-green-200 text-green-700 rounded-lg px-4 py-3 text-sm mb-3">{ok}</div>}
       {pw && <div className="bg-white border border-amber-300 rounded-md p-3 mb-3">
@@ -236,6 +236,13 @@ function DemoPanel({ onChange }: { onChange: () => void }) {
         {st.summary && <ul className="grid sm:grid-cols-2 md:grid-cols-3 gap-x-4 text-xs text-gray-700 mb-3">{Object.entries(st.summary).map(([k, v]) => <li key={k}>{k}: <strong>{v}</strong></li>)}</ul>}
         <div className="flex flex-wrap gap-2">
           <button disabled={busy} onClick={() => act(async () => { const r = await resetDemoPasswords(); setPw(r.passwords); setCommon(null); return "Đã đặt lại mật khẩu các tài khoản giáo viên mẫu" })} className={btnGhost}>Đặt lại mật khẩu tài khoản mẫu</button>
+          <button disabled={busy} onClick={() => setDlg({
+            title: "Xóa thư viện mẫu",
+            message: "Chỉ xóa sách, bạn đọc và nghiệp vụ thư viện thuộc bản kê mẫu. Giữ dữ liệu thiết bị và dữ liệu thật.",
+            danger: true,
+            confirmText: "Xóa thư viện mẫu",
+            onConfirm: async () => { await act(async () => { const r = await removeDemoLibraryData(); return `Đã xóa ${Object.values(r.removed).reduce((a, b) => a + b, 0)} bản ghi thư viện mẫu.` }) },
+          })} className={btnGhost}>Xóa thư viện mẫu</button>
           <button disabled={busy} onClick={() => setDlg({
             title: "Xóa dữ liệu mẫu",
             message: "Xóa toàn bộ dữ liệu mẫu? Dữ liệu thật giữ nguyên.",
