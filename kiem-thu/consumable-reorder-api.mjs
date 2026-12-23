@@ -10,7 +10,7 @@ process.env = { TEMP: os.tmpdir(), TMP: os.tmpdir(), SystemRoot: process.env.Sys
 const originalFetch = globalThis.fetch;
 globalThis.fetch = (url, options) => {
   if (String(url).startsWith("https://serpapi.com/")) {
-    const shopping_results = Array.from({length: 6}, (_, i) => ({ title: "Sản phẩm " + i, source: "Cửa hàng " + i, product_link: "https://shop" + i + ".example.com/item", extracted_price: 10000 + i }));
+    const shopping_results = Array.from({length: 6}, (_, i) => ({ title: "Vật tư thử " + i, source: "Cửa hàng " + i, product_link: "https://shop" + i + ".example.com/item", extracted_price: 10000 + i }));
     return Promise.resolve(new Response(JSON.stringify({ shopping_results }), { status: 200 }));
   }
   return originalFetch(url, options);

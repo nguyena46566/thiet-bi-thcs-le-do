@@ -29,11 +29,16 @@ try {
     lastQuery = new URL(url).searchParams.get("q");
     if (mode === "timeout") throw Object.assign(new Error("timeout"), { name: "TimeoutError" });
     if (mode === "network") throw new TypeError("network");
+    if (mode === "relevance") return Response.json({ shopping_results: [
+      { title: "Giấy lọc trà", source: "A", link: "https://a.example/a", extracted_price: 10 },
+      { title: "Tô giấy thí nghiệm", source: "B", link: "https://b.example/b", extracted_price: 20 },
+      { title: "Giay loc dinh tinh thi nghiem", source: "C", link: "https://c.example/c", extracted_price: 30 }
+    ] });
     return Response.json({ shopping_results: [
-      { title: "A", source: "Shopee", link: "https://shopee.vn/a", extracted_price: 100 },
-      { title: "B", source: "shopee.vn", link: "https://shopee.vn/b", extracted_price: 120 },
-      { title: "C", source: "Other", link: "https://other.vn/a", extracted_price: 150 },
-      { title: "D", source: "Alias", link: "https://other.vn/b", extracted_price: 180 }
+      { title: "Copper sulfate phòng thí nghiệm", source: "Shopee", link: "https://shopee.vn/a", extracted_price: 100 },
+      { title: "Copper sulfate", source: "shopee.vn", link: "https://shopee.vn/b", extracted_price: 120 },
+      { title: "Copper sulfate", source: "Other", link: "https://other.vn/a", extracted_price: 150 },
+      { title: "Copper sulfate", source: "Alias", link: "https://other.vn/b", extracted_price: 180 }
     ] });
   };
   async function api(cookie, route, method = "GET", body, expected = 200) {
@@ -102,6 +107,9 @@ try {
   const search = status => api(staff, "proposals/seller-search?query=" + encodeURIComponent("[MẪU] Copper sulfate (mẫu)") + "&subjectId=hoa-hoc", "GET", undefined, status);
   const offers = await search(200);
   assert.equal(lastQuery, "Copper sulfate"); assert.equal(offers.offers.length, 2); assert(offers.notice);
+  mode = "relevance";
+  const relevant = await api(staff, "proposals/seller-search?query=" + encodeURIComponent("Giấy lọc thí nghiệm") + "&subjectId=hoa-hoc");
+  assert.deepEqual(relevant.offers.map(x => x.seller), ["C"]);
   mode = "timeout"; await search(504);
   mode = "network"; await search(502);
   await api(principal, "proposals/not-found/purchased", "POST", {}, 403);

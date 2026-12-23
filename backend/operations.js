@@ -327,7 +327,7 @@ async function insertProposal(eq, qty, body, user) {
     createdBy: user.name, createdById: user.id, createdAt: new Date().toISOString(),
   };
   await disposalCol().insert(doc);
-  await notifications.createNotification({ type: "system", title: "Đề nghị thanh lý chờ duyệt", message: `${user.name} đề nghị ghi giảm ${qty} ${eq.name} (${doc.reason})`, userId: user.id, userName: user.name }).catch(() => {});
+  await notifications.createNotification({ type: "system", title: "Đề nghị ghi giảm chờ duyệt", message: `${user.name} đề nghị ghi giảm ${qty} ${eq.name} (${doc.reason})`, userId: user.id, userName: user.name }).catch(() => {});
   return doc;
 }
 
@@ -805,6 +805,11 @@ export function registerOperationRoutes(app, { requireAuth, requireAdmin, wrap }
     }
     const payload = await response.json().catch(() => ({}));
     if (!response.ok || payload.error) return res.status(502).json({ error: "Dịch vụ tìm giá đang gặp sự cố. Thử lại sau." });
+    // Giữ các kết quả có đủ từ khóa tên thiết bị. Khi tên quá cụ thể, người dùng có thể rút gọn để tìm lại.
+    const words = value => value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d")
+      .replace(/(\d)\s+(ml|kg|mg|g|l|m)\b/g, "$1$2").match(/[a-z0-9]+/g) || [];
+    const ignored = new Set(["bo", "hop", "cai", "va"]);
+    const required = [...new Set(words(query).filter(w => !ignored.has(w)))];
     const seen = new Set(), hosts = new Set();
     const sellerKeyOf = value => value.toLowerCase().replace(/^www\./, "").replace(/\.(?:com\.vn|co\.uk|com|vn|net|org)$/i, "").replace(/[^\p{L}\p{N}]/gu, "");
     const offers = (Array.isArray(payload.shopping_results) ? payload.shopping_results : []).flatMap((row) => {
@@ -813,6 +818,8 @@ export function registerOperationRoutes(app, { requireAuth, requireAdmin, wrap }
       const url = typeof row.product_link === "string" ? row.product_link : typeof row.link === "string" ? row.link : "";
       let host = "";
       try { const parsed = new URL(url); if ((parsed.protocol !== "https:" && parsed.protocol !== "http:") || parsed.username || parsed.password) return []; host = parsed.hostname.toLowerCase().replace(/^www\./, ""); } catch { return []; }
+      const titleWords = new Set(words(typeof row.title === "string" ? row.title : ""));
+      if (!required.length || !required.every(w => titleWords.has(w))) return [];
       const seller = str(row.source || host, 100).trim();
       const price = Number(row.extracted_price);
       const sellerKey = sellerKeyOf(seller);
@@ -822,7 +829,7 @@ export function registerOperationRoutes(app, { requireAuth, requireAdmin, wrap }
       if (sellerHost) hosts.add(sellerHost);
       return [{ title: str(row.title, 200), seller, url, price: Math.round(price), rating: row.rating != null && Number.isFinite(Number(row.rating)) ? Number(row.rating) : null, reviews: row.reviews != null && Number.isFinite(Number(row.reviews)) ? Number(row.reviews) : null }];
     }).slice(0, 5);
-    res.json({ query, fetchedAt: new Date().toISOString(), offers, notice: "Tìm thấy " + offers.length + " nơi bán có giá hiển thị. Giá tham khảo, cần kiểm tra quy cách trường học và xác nhận với nơi bán." });
+    res.json({ query, fetchedAt: new Date().toISOString(), offers, notice: offers.length ? "Tìm thấy " + offers.length + " nơi bán phù hợp từ khóa. Giá tham khảo, cần kiểm tra quy cách trường học và xác nhận với nơi bán." : "Chưa có kết quả phù hợp từ khóa. Có thể rút gọn tên thiết bị hoặc nhập giá báo giá thủ công." });
   }));
   // Báo giá do người lập chọn. Chỉ lưu liên kết tham khảo, không truy cập URL này.
   function proposalSellerReference(ref, price) {
