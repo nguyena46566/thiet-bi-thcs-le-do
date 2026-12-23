@@ -93,7 +93,9 @@ try {
       periods: [legacy ? "S2" : "S1"], borrowDate: date, returnDate: date, items: [{ equipmentId, quantity: 2 }]
     }, 201)
     const path = "records/" + loan.id + "/status"
-    await api(staff, path, "PATCH", { status: "Mượn" })
+    await api(staff, path, "PATCH", { status: "Đã duyệt" })
+  await api(staff, path, "PATCH", { status: "Sẵn sàng" })
+  await api(staff, path, "PATCH", { status: "Mượn" })
     const returned = await api(staff, path, "PATCH", {
       status: "Trả", returnReport: { items: [{ equipmentId, lost: 2 }] }
     })

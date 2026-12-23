@@ -77,6 +77,7 @@ export function ChangePassword() {
 
 // TRANG BAN GIÁM HIỆU
 export function PrincipalPage({ go }: { go: (p: string) => void }) {
+  const { user } = useAuth()
   const [d, setD] = useState<{ losses: LossReport[]; proposals: Proposal[]; plans: Plan[]; special: BorrowRecord[]; disposals: import("@/api").Disposal[]; directEdits: { id: string; name: string; by: string; createdAt: string; diff: Record<string, number>; note: string }[]; stats: { monthRecords: number; borrowing: number; overdue: number; pending: number } } | null>(null)
   const [error, setError] = useState("")
   const [pDlg, setPDlg] = useState<{ kind: "proposal"; id: string; approve: boolean } | { kind: "special"; id: string; approve: boolean } | null>(null)
@@ -145,7 +146,11 @@ export function PrincipalPage({ go }: { go: (p: string) => void }) {
                   {d.special.slice(0, 5).map((r) => (
                     <li key={r.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2">
                       <div className="min-w-0"><div className="font-medium text-gray-900 text-sm">{r.teacherName} · lớp {r.className}</div><div className="text-xs text-gray-500">{r.equipment} · {r.borrowDate} → {r.returnDate}</div></div>
-                      <div className="flex gap-2"><button onClick={() => { setPNote(""); setPErr(""); setPDlg({ kind: "special", id: r.id, approve: false }) }} className={btnGhost}>Từ chối</button><button onClick={() => { setPNote("Ban giám hiệu đồng ý"); setPErr(""); setPDlg({ kind: "special", id: r.id, approve: true }) }} className={btnPrimary}>Duyệt</button></div>
+                      {r.userId === user?.id ? (
+                        <span className="text-xs text-gray-500 px-2 py-1">Phiếu của bạn</span>
+                      ) : (
+                        <div className="flex gap-2"><button onClick={() => { setPNote(""); setPErr(""); setPDlg({ kind: "special", id: r.id, approve: false }) }} className={btnGhost}>Từ chối</button><button onClick={() => { setPNote("Ban giám hiệu đồng ý"); setPErr(""); setPDlg({ kind: "special", id: r.id, approve: true }) }} className={btnPrimary}>Duyệt</button></div>
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -220,7 +225,7 @@ export function PrincipalPage({ go }: { go: (p: string) => void }) {
                   setPBusy(true); setPErr("")
                   try {
                     if (pDlg.kind === "proposal") await decideProposal(pDlg.id, pDlg.approve, pNote)
-                    else if (pDlg.approve) await updateRecordStatus(pDlg.id, "Mượn", undefined, pNote.trim() || "Ban giám hiệu đồng ý")
+                    else if (pDlg.approve) await updateRecordStatus(pDlg.id, "Đã duyệt", undefined, pNote.trim() || "Ban giám hiệu đồng ý")
                     else await updateRecordStatus(pDlg.id, "Từ chối", pNote)
                     setPDlg(null); load()
                   } catch (e) { setPErr(e instanceof Error ? e.message : "Lỗi") }

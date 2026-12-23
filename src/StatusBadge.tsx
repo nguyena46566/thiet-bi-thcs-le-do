@@ -11,6 +11,8 @@ const TONE_MAP: Record<string, string> = {
   "Đang mượn": "bg-blue-50 text-blue-800 border-blue-200",
   "Chưa khai báo số GV": "bg-blue-50 text-blue-800 border-blue-200",
   "Đã duyệt": "bg-emerald-50 text-emerald-800 border-emerald-200",
+  "Sẵn sàng": "bg-teal-50 text-teal-800 border-teal-200",
+  "Sẵn sàng nhận": "bg-teal-50 text-teal-800 border-teal-200",
   "Đã mua": "bg-emerald-50 text-emerald-800 border-emerald-200",
   "Đã nhận đủ": "bg-emerald-50 text-emerald-800 border-emerald-200",
   "Hoàn tất": "bg-emerald-50 text-emerald-800 border-emerald-200",

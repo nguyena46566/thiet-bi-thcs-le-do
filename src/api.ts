@@ -23,7 +23,7 @@ export interface User {
   test?: boolean;
 }
 
-export type RecordStatus = "Mượn" | "Trả" | "Chờ duyệt" | "Từ chối";
+export type RecordStatus = "Mượn" | "Trả" | "Chờ duyệt" | "Đã duyệt" | "Sẵn sàng" | "Từ chối";
 
 export interface BorrowItem {
   equipmentId: string;
@@ -66,6 +66,10 @@ export interface BorrowRecord {
   approvedBy?: string;
   approvedById?: string;
   approvedAt?: string;
+  readyAt?: string;
+  readyById?: string;
+  handedOverAt?: string;
+  handedOverById?: string;
   specialApproval?: { note: string; by: string; at: string };
   /** Biên bản trả: hỏng / mất / trễ hạn */
   returnReport?: {
@@ -733,7 +737,7 @@ export const fetchMyIssues = () => call<EquipmentIssue[]>("GET", "/api/issues/mi
 export const resolveIssue = (id: string, accept: boolean, note = "") => call<EquipmentIssue>("POST", `/api/issues/${encodeURIComponent(id)}/resolve`, { accept, note });
 
 // ============ TRANG RIÊNG THEO VAI TRÒ ============
-export interface StaffRecord { id: string; code: string; teacherName: string; className: string; subjectName: string; equipment: string; borrowDate: string; returnDate: string; period?: string; periods?: string[]; status: string; needsSpecialApproval: boolean }
+export interface StaffRecord { id: string; code: string; userId?: string; teacherName: string; className: string; subjectName: string; equipment: string; borrowDate: string; returnDate: string; period?: string; periods?: string[]; status: string; needsSpecialApproval: boolean }
 export interface StaffOverview {
   today: string; pendingTotal?: number; pendingStale?: number; pending: StaffRecord[]; dueToday: StaffRecord[]; overdue: StaffRecord[]; issues: EquipmentIssue[]; lossesWaiting: LossReport[]; disposalsWaiting: Disposal[]; toBuy: Proposal[];
   alerts: { expired: number; expiringSoon: number; lowStock: number }; auditsRunning: number; maintenanceRunning: number;

@@ -61,7 +61,7 @@ try {
   })
   const book = data => api(teacher, "records", "POST", data, 201)
   const approve = (id, who = staff, extra = {}, status = 200) =>
-    api(who, "records/" + id + "/status", "PATCH", { status: "Mượn", ...extra }, status)
+    api(who, "records/" + id + "/status", "PATCH", { status: "Đã duyệt", ...extra }, status)
   await clone({}, 401, "")
   await clone({ toWeekStart: "31/02/2026" }, 400)
   await clone({ dryRun: "false" }, 400)

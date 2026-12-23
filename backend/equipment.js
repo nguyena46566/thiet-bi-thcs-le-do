@@ -181,7 +181,7 @@ export const getEquipment = (id) => {
   return equipmentById.get(id) || null;
 };
 
-const ACTIVE_STATUS = new Set(["Chờ duyệt", "Mượn"]);
+const ACTIVE_STATUS = new Set(["Chờ duyệt", "Đã duyệt", "Sẵn sàng", "Mượn"]);
 
 /** Số lượng thiết bị một phiếu giữ (theo mã nếu có, không thì đoán theo tên) */
 export function qtyInRecord(eq, r, nameNorm) {

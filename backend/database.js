@@ -155,9 +155,9 @@ async function createPgDriver(databaseUrl) {
       );
       return rows[0];
     },
-    /** Phiếu còn giữ thiết bị (Chờ duyệt / Mượn) - dùng để tính tồn kho */
+    /** Phiếu còn giữ thiết bị (Chờ duyệt / Đã duyệt / Sẵn sàng / Mượn) - dùng để tính tồn kho */
     async findActive() {
-      const { rows } = await q("SELECT data FROM records WHERE status IN ('Chờ duyệt','Mượn')");
+      const { rows } = await q("SELECT data FROM records WHERE status IN ('Chờ duyệt','Đã duyệt','Sẵn sàng','Mượn')");
       return rows.map((r) => r.data);
     },
     /** Phiếu do một tài khoản tạo (trang "Phiếu của tôi") */
@@ -316,7 +316,7 @@ function createFileDriver() {
       return countStats(subjectId ? list.filter((r) => r.subjectId === subjectId) : list);
     },
     async findActive() {
-      return load("records").filter((r) => r.status === "Chờ duyệt" || r.status === "Mượn");
+      return load("records").filter((r) => ["Chờ duyệt", "Đã duyệt", "Sẵn sàng", "Mượn"].includes(r.status));
     },
     async findByUser(userId) {
       return load("records").filter((r) => r.userId === userId).sort(byNewest);

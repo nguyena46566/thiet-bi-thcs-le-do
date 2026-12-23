@@ -38,6 +38,7 @@ import {
   fetchAvailable,
   fold,
   fetchDemoActive,
+  fetchCapabilities,
 } from "@/api"
 
 type Page = "home" | "admin" | "noiquy" | "mine" | string
@@ -59,8 +60,8 @@ const isOverdue = (r: BorrowRecord) => r.status === "Mượn" && (parseVN(r.retu
 /** Phiếu chưa được duyệt mà đã qua ngày mượn */
 const isStalePending = (r: BorrowRecord) => r.status === "Chờ duyệt" && (parseVN(r.borrowDate)?.getTime() ?? Infinity) < todayStart().getTime()
 
-const STATUS_LABEL: Record<string, string> = { "Chờ duyệt": "Chờ duyệt", "Mượn": "Đang mượn", "Trả": "Đã trả", "Từ chối": "Từ chối" }
-const STATUS_CLS: Record<string, string> = { "Chờ duyệt": "bg-amber-50 text-amber-800 border-amber-200", "Mượn": "bg-blue-50 text-blue-800 border-blue-200", "Trả": "bg-emerald-50 text-emerald-800 border-emerald-200", "Từ chối": "bg-rose-50 text-rose-700 border-rose-200" }
+const STATUS_LABEL: Record<string, string> = { "Chờ duyệt": "Chờ duyệt", "Đã duyệt": "Đã duyệt", "Sẵn sàng": "Sẵn sàng nhận", "Mượn": "Đang mượn", "Trả": "Đã trả", "Từ chối": "Từ chối" }
+const STATUS_CLS: Record<string, string> = { "Chờ duyệt": "bg-amber-50 text-amber-800 border-amber-200", "Đã duyệt": "bg-indigo-50 text-indigo-800 border-indigo-200", "Sẵn sàng": "bg-teal-50 text-teal-800 border-teal-200", "Mượn": "bg-blue-50 text-blue-800 border-blue-200", "Trả": "bg-emerald-50 text-emerald-800 border-emerald-200", "Từ chối": "bg-rose-50 text-rose-700 border-rose-200" }
 
 function StatusBadge({ r }: { r: BorrowRecord; small?: boolean }) {
   const overdue = isOverdue(r)
@@ -615,9 +616,16 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
   const [recNote, setRecNote] = useState("")
   const [recBusy, setRecBusy] = useState(false)
   const [recErr, setRecErr] = useState("")
+  const [principalConfigured, setPrincipalConfigured] = useState(true)
 
   const isAdmin = !!user?.isAdmin
   const latestRequest = useRef<AbortController | null>(null)
+  useEffect(() => {
+    if (!isAdmin) return
+    let on = true
+    fetchCapabilities().then((c) => { if (on) setPrincipalConfigured(c.principalConfigured) }).catch(() => {})
+    return () => { on = false }
+  }, [isAdmin, user?.id])
 
   // Chờ người dùng ngừng gõ 300ms rồi mới tìm, tránh gọi API sau mỗi phím
   useEffect(() => {
@@ -668,7 +676,7 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
 
   const handleStatusChange = async (id: string, newStatus: RecordStatus) => {
     const rec = records.find((r) => r.id === id)
-    if (newStatus === "Mượn" && rec?.status === "Chờ duyệt" && rec.items?.length) {
+    if (newStatus === "Mượn" && rec?.status === "Sẵn sàng" && rec.items?.length) {
       let inv: Equipment[]
       try { inv = await fetchInventory() }
       catch (err) {
@@ -679,9 +687,9 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
       const hasAssets = rec.items.some((it) => (inv.find((e) => e.id === it.equipmentId)?.assets?.length || 0) > 0)
       if (hasAssets) { setHandover({ record: rec, inventory: inv }); return }
     }
-    if (newStatus === "Mượn" && rec?.status === "Chờ duyệt" && rec.needsSpecialApproval) {
-      setRecNote(""); setRecErr("")
-      setRecDlg({ kind: "approve_special", id, title: "Xác nhận duyệt đặc biệt", label: `${rec.specialReason}. Ghi xác nhận đã được Ban giám hiệu đồng ý (bắt buộc):`, requireNote: true })
+    if (newStatus === "Đã duyệt" && rec?.status === "Chờ duyệt" && rec.needsSpecialApproval) {
+      setRecNote(user?.isPrincipal ? "Ban giám hiệu đồng ý" : ""); setRecErr("")
+      setRecDlg({ kind: "approve_special", id, title: "Xác nhận duyệt đặc biệt", label: `${rec.specialReason}. Ghi xác nhận duyệt mượn đặc biệt (bắt buộc):`, requireNote: true })
       return
     }
     if (newStatus === "Từ chối") {
@@ -755,6 +763,8 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
               <select aria-label="Lọc theo trạng thái" className={selectCls} value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)}>
                 <option value="">Tất cả</option>
                 <option value="Chờ duyệt">Chờ duyệt</option>
+                <option value="Đã duyệt">Đã duyệt</option>
+                <option value="Sẵn sàng">Sẵn sàng nhận</option>
                 <option value="Mượn">Đang mượn</option>
                 <option value="Trả">Đã trả</option>
                 <option value="Từ chối">Từ chối</option>
@@ -769,14 +779,22 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
               </div>
             ) : (() => {
               const btn = "px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap"
+              const canDecide = (r: (typeof records)[number]) => {
+                if (r.status !== "Chờ duyệt" || !user || r.userId === user.id) return false
+                return r.needsSpecialApproval && principalConfigured ? !!user.isPrincipal : !!user.isEquipment
+              }
               const renderActions = (r: (typeof records)[number]) => (
                 <>
                   <button type="button" onClick={() => setDetails(r)} className={`${btn} bg-blue-50 text-[#14264b] hover:bg-blue-100`}>Xem chi tiết</button>
-                  {r.status === "Chờ duyệt" && <button onClick={() => handleStatusChange(r.id, "Mượn")} className={`${btn} bg-green-700 hover:bg-green-800 text-white`}>Duyệt</button>}
-                  {r.status === "Chờ duyệt" && <button onClick={() => handleStatusChange(r.id, "Từ chối")} className={`${btn} bg-red-50 hover:bg-red-100 text-red-700`}>Từ chối</button>}
-                  {r.status === "Mượn" && <button onClick={() => setReturning(r)} className={`${btn} bg-[#14264b] hover:bg-[#1d3566] text-white`}>Đã trả</button>}
-                  {r.status === "Trả" && <button onClick={() => handleStatusChange(r.id, "Mượn")} className={`${btn} bg-gray-100 hover:bg-gray-200 text-gray-700`}>Hoàn tác</button>}
-                  <button onClick={() => handleDelete(r.id)} className={`${btn} text-gray-500 hover:text-red-600 hover:bg-red-50`} aria-label="Xóa phiếu" title="Xóa phiếu">Xóa</button>
+                  {r.status === "Chờ duyệt" && canDecide(r) && <button onClick={() => handleStatusChange(r.id, "Đã duyệt")} className={`${btn} bg-green-700 hover:bg-green-800 text-white`}>Duyệt</button>}
+                  {r.status === "Chờ duyệt" && canDecide(r) && <button onClick={() => handleStatusChange(r.id, "Từ chối")} className={`${btn} bg-red-50 hover:bg-red-100 text-red-700`}>Từ chối</button>}
+                  {r.status === "Chờ duyệt" && r.userId === user?.id && <span className="px-2 py-1 text-xs text-gray-500 whitespace-nowrap">Phiếu của bạn</span>}
+                  {r.status === "Chờ duyệt" && r.needsSpecialApproval && principalConfigured && !user?.isPrincipal && user?.isEquipment && r.userId !== user?.id && <span className="px-2 py-1 text-xs text-violet-700 font-medium whitespace-nowrap">Chờ BGH duyệt</span>}
+                  {r.status === "Đã duyệt" && user?.isEquipment && <button onClick={() => handleStatusChange(r.id, "Sẵn sàng")} className={`${btn} bg-teal-700 hover:bg-teal-800 text-white`}>Chuẩn bị xong</button>}
+                  {r.status === "Sẵn sàng" && user?.isEquipment && <button onClick={() => handleStatusChange(r.id, "Mượn")} className={`${btn} bg-blue-700 hover:bg-blue-800 text-white`}>Bàn giao</button>}
+                  {r.status === "Mượn" && user?.isEquipment && <button onClick={() => setReturning(r)} className={`${btn} bg-[#14264b] hover:bg-[#1d3566] text-white`}>Đã trả</button>}
+                  {r.status === "Trả" && user?.isEquipment && <button onClick={() => handleStatusChange(r.id, "Mượn")} className={`${btn} bg-gray-100 hover:bg-gray-200 text-gray-700`}>Hoàn tác</button>}
+                  {user?.isAdmin && <button onClick={() => handleDelete(r.id)} className={`${btn} text-gray-500 hover:text-red-600 hover:bg-red-50`} aria-label="Xóa phiếu" title="Xóa phiếu">Xóa</button>}
                 </>
               )
               const stalePendingCount = records.filter((r) => isOverduePending(r)).length
@@ -787,6 +805,7 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
                 ...records.filter((r) => r.status !== "Chờ duyệt"),
               ] : records
               const shownRecords = orderedRecords.slice(0, recordLimit)
+              const staleDecidableIds = shownRecords.filter((x) => isOverduePending(x) && canDecide(x)).map((x) => x.id)
               const firstStaleIdx = groupStale ? shownRecords.findIndex((r) => isOverduePending(r)) : -1
               return (
                 <>
@@ -805,9 +824,9 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
                                   <td colSpan={7} className="px-4 py-3 text-xs font-bold text-amber-900">
                                     <div className="flex flex-wrap items-center gap-2">
                                       <span>Quá ngày, chưa duyệt ({stalePendingCount})</span>
-                                      {(user?.isEquipment || user?.isPrincipal) && (
-                                        <button type="button" onClick={() => { setRejectStaleErr(""); setRejectStaleIds(shownRecords.filter((x) => isOverduePending(x)).map((x) => x.id)) }} className="px-2.5 py-1 rounded-lg bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700">
-                                          Từ chối tất cả ({stalePendingCount})
+                                      {staleDecidableIds.length > 0 && (
+                                        <button type="button" onClick={() => { setRejectStaleErr(""); setRejectStaleIds(staleDecidableIds) }} className="px-2.5 py-1 rounded-lg bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700">
+                                          Từ chối tất cả ({staleDecidableIds.length})
                                         </button>
                                       )}
                                     </div>
@@ -852,9 +871,9 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
                         {idx === firstStaleIdx && (
                           <div className="rounded-lg bg-amber-50/70 px-3 py-1.5 text-xs font-bold text-amber-900 flex flex-wrap items-center gap-2">
                             <span>Quá ngày, chưa duyệt ({stalePendingCount})</span>
-                            {(user?.isEquipment || user?.isPrincipal) && (
-                              <button type="button" onClick={() => { setRejectStaleErr(""); setRejectStaleIds(shownRecords.filter((x) => isOverduePending(x)).map((x) => x.id)) }} className="px-2 py-0.5 rounded bg-rose-600 text-white text-xs font-semibold">
-                                Từ chối tất cả ({stalePendingCount})
+                            {staleDecidableIds.length > 0 && (
+                              <button type="button" onClick={() => { setRejectStaleErr(""); setRejectStaleIds(staleDecidableIds) }} className="px-2 py-0.5 rounded bg-rose-600 text-white text-xs font-semibold">
+                                Từ chối tất cả ({staleDecidableIds.length})
                               </button>
                             )}
                           </div>
@@ -953,7 +972,7 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
                     try {
                       if (recDlg.kind === "delete") { await deleteRecord(recDlg.id); showToast("Đã xóa phiếu mượn") }
                       else if (recDlg.kind === "reject") { await updateRecordStatus(recDlg.id, "Từ chối", recNote.trim()); showToast("Đã từ chối phiếu mượn") }
-                      else { await updateRecordStatus(recDlg.id, "Mượn", undefined, recNote.trim()); showToast("Đã duyệt phiếu mượn") }
+                      else { await updateRecordStatus(recDlg.id, "Đã duyệt", undefined, recNote.trim()); showToast("Đã duyệt phiếu mượn") }
                       setRecDlg(null); loadData(); loadNotifs()
                     } catch (e) { setRecErr(e instanceof Error ? e.message : "Lỗi") }
                     finally { setRecBusy(false) }
@@ -1012,10 +1031,11 @@ function AdminSummary({ onPick, active, refreshKey }: { onPick: (status: string)
   const [all, setAll] = useState<BorrowRecord[]>([])
   useEffect(() => { fetchRecords().then(setAll).catch(() => {}) }, [refreshKey])
   const stalePending = all.filter((r) => isOverduePending(r)).length
+  const readyCount = all.filter((r) => r.status === "Sẵn sàng").length
   const items: { key: string; label: string; value: number; cls: string; sub?: string }[] = [
     { key: "Chờ duyệt", label: "Chờ duyệt", value: all.filter((r) => r.status === "Chờ duyệt" && !isOverduePending(r)).length, cls: "border-amber-200 bg-amber-50 text-amber-800", sub: stalePending > 0 ? `+${stalePending} quá ngày` : undefined },
     { key: "overdue", label: "Quá hạn trả", value: all.filter(isOverdue).length, cls: "border-rose-200 bg-rose-50 text-rose-800" },
-    { key: "Mượn", label: "Đang mượn", value: all.filter((r) => r.status === "Mượn").length, cls: "border-blue-200 bg-blue-50 text-blue-800" },
+    { key: "Mượn", label: "Đang mượn", value: all.filter((r) => r.status === "Mượn").length, cls: "border-blue-200 bg-blue-50 text-blue-800", sub: readyCount > 0 ? `+${readyCount} sẵn sàng nhận` : undefined },
     { key: "", label: "Tất cả phiếu", value: all.length, cls: "border-[#e5e2da] bg-white text-gray-700" },
   ]
   return (

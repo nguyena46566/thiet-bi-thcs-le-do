@@ -179,7 +179,14 @@ app.post("/api/auth/logout", (req, res) => {
 
 // ============ RECORD ROUTES ============
 
-const STATUSES = ["Chờ duyệt", "Mượn", "Trả", "Từ chối"];
+const STATUSES = ["Chờ duyệt", "Đã duyệt", "Sẵn sàng", "Mượn", "Trả", "Từ chối"];
+const LOAN_TRANSITIONS = new Map([
+  ["Chờ duyệt", ["Đã duyệt", "Từ chối"]],
+  ["Đã duyệt", ["Sẵn sàng"]],
+  ["Sẵn sàng", ["Mượn"]],
+  ["Mượn", ["Trả"]],
+  ["Trả", ["Mượn"]],
+]);
 const str = (v, max) => String(v ?? "").trim().slice(0, max);
 
 /** Ẩn thông tin tài khoản khi người xem không phải admin */
@@ -403,32 +410,46 @@ app.post("/api/records/clone-week", requireAuth, wrap((req, res) => serial(async
 
 app.patch("/api/records/:id/status", requireAdmin, wrap((req, res) => serial(async () => {
   const { status } = req.body || {};
-  if (!STATUSES.includes(status)) return res.status(400).json({ error: "Sai trạng thái" });
+  if (!["Đã duyệt", "Sẵn sàng", "Mượn", "Trả", "Từ chối"].includes(status)) return res.status(400).json({ error: "Sai trạng thái" });
   const reason = str(req.body?.reason, 300);
   const existing = await db.records.findById(req.params.id);
   if (!existing) return res.status(404).json({ error: "Không tìm thấy" });
 
   const me = req.session.user;
-  // Ban giám hiệu chỉ duyệt hoặc từ chối phiếu; nhận trả, hoàn tác trả là việc của nhân viên thiết bị
-  if (me.isPrincipal && !me.isEquipment && (status === "Trả" || existing.status === "Trả")) return res.status(403).json({ error: "Nhận trả và hoàn tác trả do nhân viên thiết bị thực hiện" });
-  // Người đăng ký không tự duyệt phiếu của chính mình (nhân viên thiết bị kiêm giáo viên nhờ người khác duyệt)
-  if (existing.status === "Chờ duyệt" && status === "Mượn" && existing.userId && existing.userId === me.id) return res.status(403).json({ error: "Không tự duyệt phiếu mượn của chính mình, hãy nhờ người khác duyệt" });
+  if (!LOAN_TRANSITIONS.get(existing.status)?.includes(status)) {
+    return res.status(409).json({ error: "Phiếu không ở bước phù hợp để thực hiện thao tác này" });
+  }
+
+  const deciding = existing.status === "Chờ duyệt";
+  const principalDecision = deciding && existing.needsSpecialApproval && principalConfigured();
+  if (principalDecision ? !me.isPrincipal : !me.isEquipment) {
+    return res.status(403).json({ error: principalDecision
+      ? "Phiếu mượn đặc biệt do Ban giám hiệu quyết định"
+      : "Thao tác này do nhân viên thiết bị thực hiện" });
+  }
+  if (deciding && existing.userId === me.id) {
+    return res.status(403).json({ error: "Không tự xử lý đề nghị mượn của mình" });
+  }
+
   const changes = { status, updatedAt: new Date().toISOString() };
-  if (status === "Mượn" || status === "Chờ duyệt") {
-    const handover = existing.status === "Chờ duyệt" && status === "Mượn";
-    const assigned = await assignAssets(existing, handover ? req.body.items : existing.returnReport?.items, !handover);
-    if (assigned.error) return res.status(assigned.status || 400).json({ error: assigned.error });
-    if (assigned.value.length) changes.items = assigned.value;
+  if (status === "Đã duyệt") {
+    if (existing.needsSpecialApproval) {
+      const note = str(req.body?.specialApprovalNote, 300);
+      if (!note) return res.status(409).json({ error: "Cần ghi lý do duyệt mượn đặc biệt.", needsSpecialApproval: true });
+      changes.specialApproval = { note, by: me.name, at: changes.updatedAt };
+    }
+    Object.assign(changes, { approvedAt: changes.updatedAt, approvedBy: me.name, approvedById: me.id });
   }
   if (status === "Từ chối") changes.adminNote = reason;
-  if (status === "Mượn" && existing.status === "Chờ duyệt") {
-    if (existing.needsSpecialApproval) {
-      if (principalConfigured() && !req.session.user.isPrincipal) return res.status(403).json({ error: "Phiếu mượn nhiều ngày thiết bị giá trị cao: chỉ Ban giám hiệu được duyệt" });
-      const note = str(req.body?.specialApprovalNote, 300);
-      if (!note) return res.status(409).json({ error: existing.specialReason + ". Cần ghi xác nhận đã được Ban giám hiệu đồng ý.", needsSpecialApproval: true });
-      changes.specialApproval = { note, by: req.session.user.name, at: changes.updatedAt };
-    }
-    changes.approvedAt = changes.updatedAt; changes.approvedBy = me.name; changes.approvedById = me.id;
+  if (status === "Sẵn sàng") {
+    Object.assign(changes, { readyAt: changes.updatedAt, readyById: me.id });
+  }
+  if (status === "Mượn") {
+    const handover = existing.status === "Sẵn sàng";
+    const assigned = await assignAssets(existing, handover ? req.body?.items : existing.returnReport?.items, !handover);
+    if (assigned.error) return res.status(assigned.status || 400).json({ error: assigned.error });
+    if (assigned.value.length) changes.items = assigned.value;
+    if (handover) Object.assign(changes, { handedOverAt: changes.updatedAt, handedOverById: me.id });
   }
   if (status === "Trả" && existing.status !== "Trả") {
     changes.returnedAt = changes.updatedAt;
@@ -446,10 +467,10 @@ app.patch("/api/records/:id/status", requireAdmin, wrap((req, res) => serial(asy
   }
   const updated = await db.records.update(req.params.id, changes);
   // Báo kết quả cho giáo viên khi phiếu được duyệt/từ chối lần đầu (không chờ gửi xong)
-  if (existing.status === "Chờ duyệt" && (status === "Mượn" || status === "Từ chối")) {
-    sendStatusEmail(updated, status, reason);
+  if (deciding) {
+    sendStatusEmail(updated, status === "Đã duyệt" ? "Mượn" : status, reason);
   }
-  const actionText = { "Mượn": "Đã duyệt cho mượn", "Trả": "Đã trả", "Từ chối": "Đã từ chối", "Chờ duyệt": "Chờ duyệt" }[status];
+  const actionText = { "Đã duyệt": "Đã duyệt cho mượn", "Sẵn sàng": "Sẵn sàng bàn giao", "Mượn": existing.status === "Trả" ? "Đã hoàn tác nhận trả" : "Đã bàn giao", "Trả": "Đã trả", "Từ chối": "Đã từ chối" }[status];
   await notifications.createNotification({
     type: status === "Trả" ? "return" : "system",
     title: actionText,
@@ -459,7 +480,7 @@ app.patch("/api/records/:id/status", requireAdmin, wrap((req, res) => serial(asy
   res.json(updated);
 })));
 
-app.post("/api/records/reject-stale", requireAuth, wrap(async (req, res) => {
+app.post("/api/records/reject-stale", requireAuth, wrap((req, res) => serial(async () => {
   const me = req.session.user;
   if (!me.isEquipment && !me.isPrincipal) {
     return res.status(403).json({ error: "Chỉ nhân viên thiết bị hoặc Ban giám hiệu được từ chối hàng loạt" });
@@ -487,7 +508,7 @@ app.post("/api/records/reject-stale", requireAuth, wrap(async (req, res) => {
   let rejected = 0, skipped = 0;
   for (const id of idSet) {
     const r = byId.get(id);
-    if (r && r.status === "Chờ duyệt" && r.borrowDate && toIso(r.borrowDate) < todayIso) {
+    if (r && r.userId !== me.id && (r.needsSpecialApproval && principalConfigured() ? me.isPrincipal : me.isEquipment) && r.status === "Chờ duyệt" && r.borrowDate && toIso(r.borrowDate) < todayIso) {
       await db.records.update(r.id, { status: "Từ chối", adminNote: reason, updatedAt: now });
       rejected++;
     } else {
@@ -504,7 +525,7 @@ app.post("/api/records/reject-stale", requireAuth, wrap(async (req, res) => {
     });
   }
   res.json({ rejected, skipped });
-}));
+})));
 
 // Admin xóa bất kỳ phiếu nào; giáo viên chỉ hủy được phiếu "Chờ duyệt" của chính mình
 app.delete("/api/records/:id", requireAuth, wrap(async (req, res) => {

@@ -63,10 +63,12 @@ export function BorrowDetails({ record, onClose }: { record: BorrowRecord; onClo
     return details.length ? [`${item.name}: ${details.join(" · ")}`] : []
   }) || []
   const handoverTags = [...new Set(record.items?.flatMap(item => item.assetIds || []) || [])]
+  const statusLabel = record.status === "Trả" ? "Đã trả" : record.status === "Mượn" ? "Đang mượn" : record.status === "Sẵn sàng" ? "Sẵn sàng nhận" : record.status
+  const isLegacyHandover = !record.handedOverAt && (record.status === "Mượn" || record.status === "Trả")
   return (
     <Modal title={`Chi tiết phiếu ${record.code || "mượn thiết bị"}`} onClose={onClose} wide>
       <div className="space-y-4 text-sm break-words">
-        <p className="font-semibold">{record.status === "Trả" ? "Đã trả" : record.status === "Mượn" ? "Đang mượn" : record.status}</p>
+        <p className="font-semibold">{statusLabel}</p>
         <p>{record.teacherName} · Lớp {record.className} · {record.subjectName}</p>
         <p>{record.equipment}</p>
         <p>Mượn {record.borrowDate} · Hẹn trả {record.returnDate}{slots || record.period ? ` · ${slots || record.period}` : ""}</p>
@@ -76,12 +78,25 @@ export function BorrowDetails({ record, onClose }: { record: BorrowRecord; onClo
           <p>{time(record.createdAt)}</p>
         </section>
         <section className="rounded-lg border border-gray-200 p-3">
-          <h3 className="font-bold">Duyệt và giao thiết bị</h3>
+          <h3 className="font-bold">Duyệt phiếu</h3>
           <p>{time(record.approvedAt)}{record.approvedBy ? ` · ${record.approvedBy}` : ""}</p>
-          <p className="text-gray-600">Hệ thống lưu một mốc chung khi phiếu chuyển sang Đang mượn.</p>
-          {handoverTags.length > 0 && <p>Tem giao · {handoverTags.join(", ")}</p>}
-          {record.specialApproval?.note && <p>Xác nhận đặc biệt · {record.specialApproval.note}</p>}
+          {record.specialApproval?.note && <p>Xác nhận đặc biệt · {record.specialApproval.note}{record.specialApproval.by ? ` · ${record.specialApproval.by}` : ""}</p>}
           {record.status === "Từ chối" && record.adminNote && <p>Lý do từ chối · {record.adminNote}</p>}
+        </section>
+        <section className="rounded-lg border border-gray-200 p-3">
+          <h3 className="font-bold">Chuẩn bị sẵn sàng</h3>
+          <p>{record.readyAt ? time(record.readyAt) : "Chưa ghi nhận"}</p>
+        </section>
+        <section className="rounded-lg border border-gray-200 p-3">
+          <h3 className="font-bold">Bàn giao thiết bị</h3>
+          {record.handedOverAt ? (
+            <p>{time(record.handedOverAt)}</p>
+          ) : isLegacyHandover ? (
+            <p className="text-gray-600">Phiếu lịch sử trước khi tách bước bàn giao</p>
+          ) : (
+            <p>Chưa ghi nhận</p>
+          )}
+          {handoverTags.length > 0 && <p>Tem giao · {handoverTags.join(", ")}</p>}
         </section>
         <section className="rounded-lg border border-gray-200 p-3">
           <h3 className="font-bold">Biên bản nhận trả</h3>
@@ -107,7 +122,7 @@ function useRules() {
   return rules
 }
 
-// DUYỆT GIAO THIẾT BỊ: chọn tem từng chiếc (tùy chọn)
+// BÀN GIAO THIẾT BỊ: chọn tem từng chiếc (tùy chọn) khi chuyển Sẵn sàng → Đang mượn
 export function HandoverDialog({
   record, inventory, subjects, onClose, onDone,
 }: {
@@ -117,7 +132,6 @@ export function HandoverDialog({
   const [picked, setPicked] = useState<Record<string, string[]>>(() =>
     Object.fromEntries((record.items || []).map((it) => [it.equipmentId, it.assetIds || []])),
   )
-  const [note, setNote] = useState("")
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
 
@@ -136,13 +150,13 @@ export function HandoverDialog({
       const items = (record.items || [])
         .filter((it) => (byId.get(it.equipmentId)?.assets?.length || 0) > 0 || (it.assetIds?.length || 0) > 0)
         .map((it) => ({ equipmentId: it.equipmentId, assetIds: picked[it.equipmentId] || [] }))
-      await updateRecordStatus(record.id, "Mượn", undefined, record.needsSpecialApproval ? note.trim() : undefined, items)
+      await updateRecordStatus(record.id, "Mượn", undefined, undefined, items)
       onDone()
     } catch (e) { setError(e instanceof Error ? e.message : "Lỗi") } finally { setBusy(false) }
   }
 
   return (
-    <Modal title="Duyệt và giao thiết bị" onClose={onClose} wide>
+    <Modal title="Bàn giao thiết bị" onClose={onClose} wide>
       <ErrorBox msg={error} />
       <div className="text-sm text-gray-700 mb-4 space-y-1">
         <div><strong>{record.teacherName}</strong> · lớp {record.className} · {subjects.find((s) => s.id === record.subjectId)?.name}</div>
@@ -181,15 +195,9 @@ export function HandoverDialog({
           )
         })}
       </div>
-      {record.needsSpecialApproval && (
-        <div className="mb-4">
-          <label className={label} htmlFor="ho-special-note">{record.specialReason}. Ghi xác nhận đã được Ban giám hiệu đồng ý (bắt buộc):</label>
-          <input id="ho-special-note" className={field} value={note} onChange={(e) => setNote(e.target.value)} />
-        </div>
-      )}
       <div className="flex justify-end gap-2">
         <button type="button" onClick={onClose} className={btnGhost}>Hủy</button>
-        <button type="button" onClick={save} disabled={busy || (record.needsSpecialApproval && !note.trim())} className={btnPrimary}>{busy ? "Đang lưu…" : "Xác nhận giao"}</button>
+        <button type="button" onClick={save} disabled={busy} className={btnPrimary}>{busy ? "Đang lưu…" : "Xác nhận bàn giao"}</button>
       </div>
     </Modal>
   )

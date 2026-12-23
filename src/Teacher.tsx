@@ -45,7 +45,7 @@ const firstBookable = () => { let d = addDays(atStart(new Date()), 2); if (d.get
 function statusOf(r: BorrowRecord) {
   const due = fromVn(r.returnDate)
   if (r.status === "Mượn" && due && due < atStart(new Date())) return ["Quá hạn trả", "bg-red-50 text-red-700 ring-red-200"]
-  return ({ "Chờ duyệt": ["Chờ duyệt", "bg-amber-50 text-amber-800 ring-amber-200"], "Mượn": ["Đã mượn", "bg-blue-50 text-blue-700 ring-blue-200"], "Trả": ["Đã trả", "bg-emerald-50 text-emerald-700 ring-emerald-200"], "Từ chối": ["Bị từ chối", "bg-gray-100 text-gray-600 ring-gray-200"] } as Record<string, string[]>)[r.status] || [r.status, "bg-gray-100 text-gray-600 ring-gray-200"]
+  return ({ "Chờ duyệt": ["Chờ duyệt", "bg-amber-50 text-amber-800 ring-amber-200"], "Đã duyệt": ["Đã duyệt", "bg-indigo-50 text-indigo-800 ring-indigo-200"], "Sẵn sàng": ["Sẵn sàng nhận", "bg-teal-50 text-teal-800 ring-teal-200"], "Mượn": ["Đã mượn", "bg-blue-50 text-blue-700 ring-blue-200"], "Trả": ["Đã trả", "bg-emerald-50 text-emerald-700 ring-emerald-200"], "Từ chối": ["Bị từ chối", "bg-gray-100 text-gray-600 ring-gray-200"] } as Record<string, string[]>)[r.status] || [r.status, "bg-gray-100 text-gray-600 ring-gray-200"]
 }
 const covers = (r: BorrowRecord, d: Date) => { const a = fromVn(r.borrowDate), b = fromVn(r.returnDate) || a; return !!a && !!b && a <= d && d <= b }
 

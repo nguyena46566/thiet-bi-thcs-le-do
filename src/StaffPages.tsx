@@ -2,8 +2,9 @@
 // (Ban giám hiệu và tổ trưởng có trang riêng ở Roles.tsx). Mỗi trang là "việc cần làm hôm nay" kèm lối tắt.
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react"
 import { ConfirmDialog, type ConfirmDialogState } from "./ConfirmDialog"
-import { fetchStaffOverview, fetchLibraryOverview, fetchAdminOverview, fetchLoginLog, fetchUsers, fetchBackups, downloadBackup, fetchRecords, resolveIssue, updateRecordStatus, type StaffOverview, type LibraryOverview, type AdminOverview, type StaffRecord, type LoginEntry, type AppUser, type BackupEntry, type BorrowRecord } from "@/api"
+import { fetchStaffOverview, fetchLibraryOverview, fetchAdminOverview, fetchLoginLog, fetchUsers, fetchBackups, downloadBackup, fetchRecords, fetchCapabilities, resolveIssue, updateRecordStatus, type StaffOverview, type LibraryOverview, type AdminOverview, type StaffRecord, type LoginEntry, type AppUser, type BackupEntry, type BorrowRecord } from "@/api"
 import { DashboardGrid, StatCard, Panel, PendingSummary, MiniBars } from "@/Dashboard"
+import { useAuth } from "./AuthContext"
 
 const btnPrimary = "px-4 py-2.5 rounded-md bg-[#14264b] hover:bg-[#1d3566] text-white text-sm font-medium"
 const btnGhost = "px-4 py-2.5 rounded-md border border-[#d6d2c8] bg-white hover:bg-[#faf9f5] text-[#181a1f] text-sm font-medium"
@@ -27,13 +28,15 @@ const slotOf = (r: StaffRecord) => (r.periods?.length ? r.periods.join(", ") : r
 
 // NHÂN VIÊN THIẾT BỊ
 export function EquipmentStaffPage({ go }: { go: (p: string) => void }) {
+  const { user } = useAuth()
   const [d, setD] = useState<StaffOverview | null>(null)
   const [recs, setRecs] = useState<BorrowRecord[]>([])
   const [dlg, setDlg] = useState<ConfirmDialogState | null>(null)
   const [error, setError] = useState("")
+  const [principalConfigured, setPrincipalConfigured] = useState(true)
   const load = useCallback(() => {
-    Promise.all([fetchStaffOverview(), fetchRecords().catch(() => [] as BorrowRecord[])])
-      .then(([ov, r]) => { setD(ov); setRecs(r) })
+    Promise.all([fetchStaffOverview(), fetchRecords().catch(() => [] as BorrowRecord[]), fetchCapabilities().catch(() => null)])
+      .then(([ov, r, caps]) => { setD(ov); setRecs(r); if (caps) setPrincipalConfigured(caps.principalConfigured) })
       .catch((e) => setError(e.message))
   }, [])
   useEffect(() => { load() }, [load])
@@ -82,12 +85,29 @@ export function EquipmentStaffPage({ go }: { go: (p: string) => void }) {
             <Panel title="Phiếu mượn chờ duyệt" count={pendingValid} onMore={() => go("admin/muon-tra")} emptyText="Không có phiếu chờ duyệt" className="md:col-span-2 xl:col-span-8">
               {d.pending.length > 0 && (
                 <ul className="divide-y divide-gray-50 -my-2">
-                  {d.pending.slice(0, 5).map((r) => (
-                    <Row key={r.id} main={`${r.teacherName} · lớp ${r.className} · ${r.subjectName}`} sub={`${r.equipment} · ${r.borrowDate}${r.returnDate !== r.borrowDate ? ` → ${r.returnDate}` : ""} · ${slotOf(r)}${r.needsSpecialApproval ? " · cần Ban giám hiệu duyệt" : ""}`}>
-                      <button onClick={() => setDlg({ title: "Từ chối phiếu mượn", inputLabel: "Lý do từ chối", required: true, onConfirm: async (n) => { await updateRecordStatus(r.id, "Từ chối", n); load() } })} className={btnGhost}>Từ chối</button>
-                      {!r.needsSpecialApproval && <button onClick={() => act(() => updateRecordStatus(r.id, "Mượn"))} className={btnPrimary}>Duyệt</button>}
-                    </Row>
-                  ))}
+                  {d.pending.slice(0, 5).map((r) => {
+                    const fullRec = recs.find((x) => x.id === r.id)
+                    const ownerId = r.userId || fullRec?.userId
+                    const isSelf = !!user && ownerId === user.id
+                    const waitPrincipal = r.needsSpecialApproval && principalConfigured && !user?.isPrincipal
+                    return (
+                      <Row key={r.id} main={`${r.teacherName} · lớp ${r.className} · ${r.subjectName}`} sub={`${r.equipment} · ${r.borrowDate}${r.returnDate !== r.borrowDate ? ` → ${r.returnDate}` : ""} · ${slotOf(r)}${r.needsSpecialApproval ? (principalConfigured ? " · cần Ban giám hiệu duyệt" : " · cần ghi lý do duyệt đặc biệt") : ""}`}>
+                        {isSelf ? (
+                          <span className="text-xs text-gray-500 px-2 py-1">Phiếu của bạn</span>
+                        ) : waitPrincipal ? (
+                          <span className="text-xs text-violet-700 font-medium px-2 py-1">Chờ BGH duyệt</span>
+                        ) : (
+                          <>
+                            <button onClick={() => setDlg({ title: "Từ chối phiếu mượn", inputLabel: "Lý do từ chối", required: true, onConfirm: async (n) => { await updateRecordStatus(r.id, "Từ chối", n); load() } })} className={btnGhost}>Từ chối</button>
+                            <button onClick={() => r.needsSpecialApproval
+                              ? setDlg({ title: "Xác nhận duyệt đặc biệt", inputLabel: "Lý do duyệt mượn đặc biệt (bắt buộc)", required: true, onConfirm: async (n) => { await updateRecordStatus(r.id, "Đã duyệt", undefined, n.trim()); load() } })
+                              : act(() => updateRecordStatus(r.id, "Đã duyệt"))
+                            } className={btnPrimary}>Duyệt</button>
+                          </>
+                        )}
+                      </Row>
+                    )
+                  })}
                 </ul>
               )}
             </Panel>

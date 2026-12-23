@@ -67,6 +67,8 @@ try {
     periods: ["S1"], borrowDate: date, returnDate: date, items: [{ equipmentId: kit.id, quantity: 2 }]
   }, 201)
   const status = "records/" + loan.id + "/status"
+  await api(staff, status, "PATCH", { status: "Đã duyệt" })
+  await api(staff, status, "PATCH", { status: "Sẵn sàng" })
   await api(staff, status, "PATCH", { status: "Mượn" })
   const receive = (missingAccessories, expected) => api(staff, status, "PATCH", {
     status: "Trả", returnReport: { items: [{ equipmentId: kit.id, missingAccessories }] }
