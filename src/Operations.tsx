@@ -616,9 +616,13 @@ export function YearEndReportTab() {
   const [sy, setSy] = useState("")
   const [d, setD] = useState<YearEndReport | null>(null)
   const [error, setError] = useState("")
+  const [busy, setBusy] = useState(false)
   const load = useCallback(() => {
-    setError("")
-    fetchYearEndReport(sy || undefined).then(setD).catch((e) => setError(e.message))
+    setBusy(true); setError("")
+    fetchYearEndReport(sy || undefined)
+      .then(setD)
+      .catch((e) => setError(e instanceof Error ? e.message : "Không thể tải báo cáo cuối năm"))
+      .finally(() => setBusy(false))
   }, [sy])
   useEffect(() => { load() }, [load])
 
@@ -642,19 +646,21 @@ export function YearEndReportTab() {
         ],
       })
     }
-    sheets.push({
-      name: "Sách thư viện",
-      rows: [
-        ...d.books.byKind.map((x) => ({
-          "Loại": `${x.kind} – ${x.name}`, "Đầu sách": x.titles, "Trên giá": x.onShelf, "Chưa xếp giá": x.unshelved,
-          "Đang mượn": x.onLoan, "Hỏng": x.damaged, "Mất": x.lost, "Thanh lý": x.weeded, "Còn lưu hành": x.live,
-        })),
-        {
-          "Loại": "Tổng cộng", "Đầu sách": d.books.totals.titles, "Trên giá": d.books.totals.onShelf, "Chưa xếp giá": d.books.totals.unshelved,
-          "Đang mượn": d.books.totals.onLoan, "Hỏng": d.books.totals.damaged, "Mất": d.books.totals.lost, "Thanh lý": d.books.totals.weeded, "Còn lưu hành": d.books.totals.live,
-        },
-      ],
-    })
+    if (d.books) {
+      sheets.push({
+        name: "Sách thư viện",
+        rows: [
+          ...d.books.byKind.map((x) => ({
+            "Loại": `${x.kind} – ${x.name}`, "Đầu sách": x.titles, "Trên giá": x.onShelf, "Chưa xếp giá": x.unshelved,
+            "Đang mượn": x.onLoan, "Hỏng": x.damaged, "Mất": x.lost, "Thanh lý": x.weeded, "Còn lưu hành": x.live,
+          })),
+          {
+            "Loại": "Tổng cộng", "Đầu sách": d.books.totals.titles, "Trên giá": d.books.totals.onShelf, "Chưa xếp giá": d.books.totals.unshelved,
+            "Đang mượn": d.books.totals.onLoan, "Hỏng": d.books.totals.damaged, "Mất": d.books.totals.lost, "Thanh lý": d.books.totals.weeded, "Còn lưu hành": d.books.totals.live,
+          },
+        ],
+      })
+    }
     if (!d.librarianOnly) {
       sheets.push({
         name: "Kiểm kê",
@@ -674,19 +680,24 @@ export function YearEndReportTab() {
     if (!d) return
     const todayStr = new Date().toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })
     const eqHtml = d.equipment ? `<h3>1. Thiết bị dạy học theo môn</h3><table><thead><tr><th>Môn</th><th>Loại</th><th>Tốt</th><th>Hỏng</th><th>Sửa</th><th>Cho mượn</th><th>Mất</th><th>Chờ XN</th><th>Thanh lý</th><th>Giá trị còn lại</th></tr></thead><tbody>${d.equipment.bySubject.map((x) => `<tr><td>${esc(x.name)}</td><td class="r">${x.types}</td><td class="r">${x.good}</td><td class="r">${x.broken}</td><td class="r">${x.repair}</td><td class="r">${x.lent}</td><td class="r">${x.lostConfirmed}</td><td class="r">${x.lostPending}</td><td class="r">${x.disposed}</td><td class="r">${esc(money(x.remainingValue))}</td></tr>`).join("")}<tr class="tot"><td>Tổng cộng</td><td class="r">${d.equipment.totals.types}</td><td class="r">${d.equipment.totals.good}</td><td class="r">${d.equipment.totals.broken}</td><td class="r">${d.equipment.totals.repair}</td><td class="r">${d.equipment.totals.lent}</td><td class="r">${d.equipment.totals.lostConfirmed}</td><td class="r">${d.equipment.totals.lostPending}</td><td class="r">${d.equipment.totals.disposed}</td><td class="r">${esc(money(d.equipment.totals.remainingValue))}</td></tr></tbody></table>` : ""
-    const bkHtml = `<h3>${d.equipment ? "2. " : "1. "}Thư viện theo loại sách</h3><table><thead><tr><th>Loại</th><th>Đầu sách</th><th>Trên giá</th><th>Chưa xếp</th><th>Đang mượn</th><th>Hỏng</th><th>Mất</th><th>Thanh lý</th><th>Còn lưu hành</th></tr></thead><tbody>${d.books.byKind.map((x) => `<tr><td>${esc(x.kind)} – ${esc(x.name)}</td><td class="r">${x.titles}</td><td class="r">${x.onShelf}</td><td class="r">${x.unshelved}</td><td class="r">${x.onLoan}</td><td class="r">${x.damaged}</td><td class="r">${x.lost}</td><td class="r">${x.weeded}</td><td class="r">${x.live}</td></tr>`).join("")}<tr class="tot"><td>Tổng cộng</td><td class="r">${d.books.totals.titles}</td><td class="r">${d.books.totals.onShelf}</td><td class="r">${d.books.totals.unshelved}</td><td class="r">${d.books.totals.onLoan}</td><td class="r">${d.books.totals.damaged}</td><td class="r">${d.books.totals.lost}</td><td class="r">${d.books.totals.weeded}</td><td class="r">${d.books.totals.live}</td></tr></tbody></table><p>Bạn đọc: <strong>${d.books.readers.students}</strong> học sinh, <strong>${d.books.readers.teachers}</strong> giáo viên · Lượt mượn trong năm: <strong>${d.books.loansInYear}</strong></p>`
-    const audHtml = d.librarianOnly ? "" : `<h3>3. Kiểm kê cuối năm</h3>${d.latestAudit ? `<p>${esc(d.latestAudit.title)} · Ngày ${esc(d.latestAudit.finishedAt.slice(0, 10))} · Phạm vi: ${esc(d.latestAudit.scope)} · Thiếu: <strong>${d.latestAudit.missing}</strong> · Thừa: <strong>${d.latestAudit.surplus}</strong></p>` : `<p>Chưa kiểm kê trong năm học này</p>`}`
-    const mlHtml = !d.librarianOnly && d.minlist ? `<h3>4. Danh mục tối thiểu TT38</h3><p>Đủ: <strong>${d.minlist.enough}</strong> · Thiếu: <strong>${d.minlist.shortage}</strong> · Chưa có: <strong>${d.minlist.none}</strong> · Khác: <strong>${d.minlist.other}</strong></p>` : ""
+    const bkHtml = d.books ? `<h3>${d.equipment ? "2. " : "1. "}Thư viện theo loại sách</h3><table><thead><tr><th>Loại</th><th>Đầu sách</th><th>Trên giá</th><th>Chưa xếp</th><th>Đang mượn</th><th>Hỏng</th><th>Mất</th><th>Thanh lý</th><th>Còn lưu hành</th></tr></thead><tbody>${d.books.byKind.map((x) => `<tr><td>${esc(x.kind)} – ${esc(x.name)}</td><td class="r">${x.titles}</td><td class="r">${x.onShelf}</td><td class="r">${x.unshelved}</td><td class="r">${x.onLoan}</td><td class="r">${x.damaged}</td><td class="r">${x.lost}</td><td class="r">${x.weeded}</td><td class="r">${x.live}</td></tr>`).join("")}<tr class="tot"><td>Tổng cộng</td><td class="r">${d.books.totals.titles}</td><td class="r">${d.books.totals.onShelf}</td><td class="r">${d.books.totals.unshelved}</td><td class="r">${d.books.totals.onLoan}</td><td class="r">${d.books.totals.damaged}</td><td class="r">${d.books.totals.lost}</td><td class="r">${d.books.totals.weeded}</td><td class="r">${d.books.totals.live}</td></tr></tbody></table><p>Bạn đọc: <strong>${d.books.readers.students}</strong> học sinh, <strong>${d.books.readers.teachers}</strong> giáo viên · Lượt mượn trong năm: <strong>${d.books.loansInYear}</strong></p>` : ""
+    const audHtml = d.librarianOnly ? "" : `<h3>${d.books ? "3" : "2"}. Kiểm kê cuối năm</h3>${d.latestAudit ? `<p>${esc(d.latestAudit.title)} · Ngày ${esc(d.latestAudit.finishedAt.slice(0, 10))} · Phạm vi: ${esc(d.latestAudit.scope)} · Thiếu: <strong>${d.latestAudit.missing}</strong> · Thừa: <strong>${d.latestAudit.surplus}</strong></p>` : `<p>Chưa kiểm kê trong năm học này</p>`}`
+    const mlHtml = !d.librarianOnly && d.minlist ? `<h3>${d.books ? "4" : "3"}. Danh mục tối thiểu TT38</h3><p>Đủ: <strong>${d.minlist.enough}</strong> · Thiếu: <strong>${d.minlist.shortage}</strong> · Chưa có: <strong>${d.minlist.none}</strong> · Khác: <strong>${d.minlist.other}</strong></p>` : ""
     const w = window.open("", "_blank")
     if (!w) return
-    w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Báo cáo cuối năm ${esc(d.schoolYear)}</title><style>@page{size:A4 portrait;margin:14mm}body{font-family:'Times New Roman',serif;font-size:12px;color:#111}h2{text-align:center;margin:4px 0}h3{margin:14px 0 6px}table{width:100%;border-collapse:collapse;margin-bottom:8px}thead{display:table-header-group}tr{break-inside:avoid;page-break-inside:avoid}th,td{border:1px solid #888;padding:4px 6px;text-align:left}th{background:#f3f4f6}.r{text-align:right;font-variant-numeric:tabular-nums}.tot td{font-weight:bold;background:#f9fafb}.sig{display:flex;justify-content:space-between;margin-top:28px;text-align:center;break-inside:avoid;page-break-inside:avoid}.sig div{width:42%}</style></head><body><div><strong>TRƯỜNG THCS LÊ ĐỘ</strong></div><h2>BÁO CÁO TỔNG KẾT THIẾT BỊ &amp; THƯ VIỆN NĂM HỌC ${esc(d.schoolYear)}</h2><p style="text-align:center;margin:0 0 12px">Ngày lập: ${esc(todayStr)}</p>${eqHtml}${bkHtml}${audHtml}${mlHtml}<div class="sig"><div><strong>Người lập biểu</strong><br><br><br><br>(Ký, ghi rõ họ tên)</div><div><strong>Hiệu trưởng</strong><br><br><br><br>(Ký, đóng dấu)</div></div></body></html>`)
+    w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Báo cáo cuối năm ${esc(d.schoolYear)}</title><style>@page{size:A4 portrait;margin:14mm}body{font-family:'Times New Roman',serif;font-size:12px;color:#111}h2{text-align:center;margin:4px 0}h3{margin:14px 0 6px}table{width:100%;border-collapse:collapse;margin-bottom:8px}thead{display:table-header-group}tr{break-inside:avoid;page-break-inside:avoid}th,td{border:1px solid #888;padding:4px 6px;text-align:left}th{background:#f3f4f6}.r{text-align:right;font-variant-numeric:tabular-nums}.tot td{font-weight:bold;background:#f9fafb}.sig{display:flex;justify-content:space-between;margin-top:28px;text-align:center;break-inside:avoid;page-break-inside:avoid}.sig div{width:42%}</style></head><body><div><strong>TRƯỜNG THCS LÊ ĐỘ</strong></div><h2>BÁO CÁO TỔNG KẾT THIẾT BỊ${d.books ? " &amp; THƯ VIỆN" : ""} NĂM HỌC ${esc(d.schoolYear)}</h2><p style="text-align:center;margin:0 0 12px">Ngày lập: ${esc(todayStr)}</p>${eqHtml}${bkHtml}${audHtml}${mlHtml}<div class="sig"><div><strong>Người lập biểu</strong><br><br><br><br>(Ký, ghi rõ họ tên)</div><div><strong>Hiệu trưởng</strong><br><br><br><br>(Ký, đóng dấu)</div></div></body></html>`)
     w.document.close()
     w.print()
   }
 
   return (
     <div className="space-y-6">
-      <Err msg={error} />
+      {error && (
+        <div role="alert" className="bg-red-50 border border-red-200 text-red-700 rounded-lg px-4 py-3 text-sm flex flex-wrap items-center justify-between gap-2">
+          <span>Không tải được báo cáo cuối năm: {error}</span>
+          <button type="button" disabled={busy} onClick={load} className="px-3 py-1.5 rounded-md bg-white border border-red-300 text-red-700 font-semibold hover:bg-red-50 disabled:opacity-50">{busy ? "Đang tải…" : "Thử lại"}</button>
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-2">
         <select aria-label="Năm học" className={fieldBase} value={sy} onChange={(e) => setSy(e.target.value)}>
           <option value="">Năm học hiện tại{d ? ` (${d.schoolYear})` : ""}</option>
@@ -699,7 +710,7 @@ export function YearEndReportTab() {
           </div>
         )}
       </div>
-      {!d ? <p className="text-sm text-gray-500">Đang tải…</p> : (
+      {!d ? (error ? null : <p className="text-sm text-gray-500">Đang tải…</p>) : (
         <div className="space-y-6">
           {d.equipment && (
             <section className={`${card} overflow-hidden`}>
@@ -715,21 +726,23 @@ export function YearEndReportTab() {
               </table></div>
             </section>
           )}
-          <section className={`${card} overflow-hidden`}>
-            <div className="px-5 py-3.5 border-b border-gray-100 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-bold text-gray-900">{d.equipment ? "2. " : "1. "}Thư viện theo loại sách</h2>
-              <span className="text-xs text-gray-600">Bạn đọc: <strong>{d.books.readers.students}</strong> HS · <strong>{d.books.readers.teachers}</strong> GV · Lượt mượn: <strong>{d.books.loansInYear}</strong></span>
-            </div>
-            <div className="relative overflow-x-auto"><table className="w-full text-sm">
-              <thead><tr className="bg-gray-50"><th className={th}>Loại sách</th>{["Đầu sách", "Trên giá", "Chưa xếp giá", "Đang mượn", "Hỏng", "Mất", "Thanh lý", "Còn lưu hành"].map((h) => <th key={h} className={`${th} text-right`}>{h}</th>)}</tr></thead>
-              <tbody className="divide-y divide-gray-50">
-                {d.books.byKind.map((x) => (
-                  <tr key={x.kind}><td className="px-4 py-3 font-medium">{x.kind} – {x.name}</td><td className="px-4 py-3 text-right tabular-nums">{x.titles}</td><td className="px-4 py-3 text-right tabular-nums">{x.onShelf}</td><td className="px-4 py-3 text-right tabular-nums">{x.unshelved}</td><td className="px-4 py-3 text-right tabular-nums">{x.onLoan}</td><td className="px-4 py-3 text-right tabular-nums">{x.damaged}</td><td className="px-4 py-3 text-right tabular-nums">{x.lost}</td><td className="px-4 py-3 text-right tabular-nums">{x.weeded}</td><td className="px-4 py-3 text-right tabular-nums font-semibold text-[#14264b]">{x.live}</td></tr>
-                ))}
-                <tr className="bg-gray-50 font-bold"><td className="px-3 py-2">Tổng cộng</td><td className="px-4 py-3 text-right tabular-nums">{d.books.totals.titles}</td><td className="px-4 py-3 text-right tabular-nums">{d.books.totals.onShelf}</td><td className="px-4 py-3 text-right tabular-nums">{d.books.totals.unshelved}</td><td className="px-4 py-3 text-right tabular-nums">{d.books.totals.onLoan}</td><td className="px-4 py-3 text-right tabular-nums">{d.books.totals.damaged}</td><td className="px-4 py-3 text-right tabular-nums">{d.books.totals.lost}</td><td className="px-4 py-3 text-right tabular-nums">{d.books.totals.weeded}</td><td className="px-4 py-3 text-right tabular-nums text-[#14264b]">{d.books.totals.live}</td></tr>
-              </tbody>
-            </table></div>
-          </section>
+          {d.books && (
+            <section className={`${card} overflow-hidden`}>
+              <div className="px-5 py-3.5 border-b border-gray-100 flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-bold text-gray-900">{d.equipment ? "2. " : "1. "}Thư viện theo loại sách</h2>
+                <span className="text-xs text-gray-600">Bạn đọc: <strong>{d.books.readers.students}</strong> HS · <strong>{d.books.readers.teachers}</strong> GV · Lượt mượn: <strong>{d.books.loansInYear}</strong></span>
+              </div>
+              <div className="relative overflow-x-auto"><table className="w-full text-sm">
+                <thead><tr className="bg-gray-50"><th className={th}>Loại sách</th>{["Đầu sách", "Trên giá", "Chưa xếp giá", "Đang mượn", "Hỏng", "Mất", "Thanh lý", "Còn lưu hành"].map((h) => <th key={h} className={`${th} text-right`}>{h}</th>)}</tr></thead>
+                <tbody className="divide-y divide-gray-50">
+                  {d.books.byKind.map((x) => (
+                    <tr key={x.kind}><td className="px-4 py-3 font-medium">{x.kind} – {x.name}</td><td className="px-4 py-3 text-right tabular-nums">{x.titles}</td><td className="px-4 py-3 text-right tabular-nums">{x.onShelf}</td><td className="px-4 py-3 text-right tabular-nums">{x.unshelved}</td><td className="px-4 py-3 text-right tabular-nums">{x.onLoan}</td><td className="px-4 py-3 text-right tabular-nums">{x.damaged}</td><td className="px-4 py-3 text-right tabular-nums">{x.lost}</td><td className="px-4 py-3 text-right tabular-nums">{x.weeded}</td><td className="px-4 py-3 text-right tabular-nums font-semibold text-[#14264b]">{x.live}</td></tr>
+                  ))}
+                  <tr className="bg-gray-50 font-bold"><td className="px-3 py-2">Tổng cộng</td><td className="px-4 py-3 text-right tabular-nums">{d.books.totals.titles}</td><td className="px-4 py-3 text-right tabular-nums">{d.books.totals.onShelf}</td><td className="px-4 py-3 text-right tabular-nums">{d.books.totals.unshelved}</td><td className="px-4 py-3 text-right tabular-nums">{d.books.totals.onLoan}</td><td className="px-4 py-3 text-right tabular-nums">{d.books.totals.damaged}</td><td className="px-4 py-3 text-right tabular-nums">{d.books.totals.lost}</td><td className="px-4 py-3 text-right tabular-nums">{d.books.totals.weeded}</td><td className="px-4 py-3 text-right tabular-nums text-[#14264b]">{d.books.totals.live}</td></tr>
+                </tbody>
+              </table></div>
+            </section>
+          )}
           {!d.librarianOnly && (
             <div className="grid md:grid-cols-2 gap-4">
               <section className={`${card} p-5`}>
@@ -1010,14 +1023,14 @@ export function DisposalTab({ subjects }: { subjects: Subject[] }) {
   const max = eq ? (f.source === "good" ? eq.qtyGood : f.source === "lost" ? eq.qtyLost : eq.qtyBroken) : 0
   const save = async () => {
     setBusy(true); setError(""); setOk("")
-    try { const d = await createDisposal({ ...f, date: isoToVn(f.date) }); setOk(d.status === "Chờ duyệt" ? `Đã gửi đề nghị thanh lý ${d.quantity} “${d.name}”. Kho chưa bị trừ cho đến khi Ban giám hiệu duyệt.` : `Đã ghi giảm ${d.quantity} “${d.name}” (${d.reason}).`); setF({ ...f, equipmentId: "", quantity: 1, decisionNo: "", note: "" }); load() }
+    try { const d = await createDisposal({ ...f, date: isoToVn(f.date) }); setOk(d.status === "Chờ duyệt" ? `Đã gửi đề nghị ghi giảm (${d.reason || f.reason}) ${d.quantity} “${d.name}”. Kho chưa bị trừ cho đến khi Ban giám hiệu duyệt.` : `Đã ghi giảm ${d.quantity} “${d.name}” (${d.reason}).`); setF({ ...f, equipmentId: "", quantity: 1, decisionNo: "", note: "" }); load() }
     catch (e) { setError(e instanceof Error ? e.message : "Lỗi") } finally { setBusy(false) }
   }
   const total = (list || []).reduce((s, d) => s + d.value, 0)
   return (
     <div className="grid lg:grid-cols-5 gap-5 items-start">
       <div className={`min-w-0 lg:col-span-2 ${card} p-5`}>
-        <h2 className="font-bold text-gray-900 mb-1">{proposeOnly ? "Lập đề nghị thanh lý" : "Lập chứng từ ghi giảm"}</h2>
+        <h2 className="font-bold text-gray-900 mb-1">{proposeOnly ? "Lập đề nghị ghi giảm" : "Lập chứng từ ghi giảm"}</h2>
         <p className="text-xs text-gray-500 mb-4">{proposeOnly ? "Đề nghị được gửi Ban giám hiệu. Ban giám hiệu duyệt và ghi số quyết định thì thiết bị mới rời khỏi số liệu kho." : "Dùng khi thanh lý, xác nhận mất, điều chuyển sang đơn vị khác. Thiết bị ghi giảm rời khỏi số liệu kho."}</p>
         <Err msg={error} />
         {ok && <div className="bg-green-50 border border-green-200 text-green-700 rounded-lg px-4 py-3 text-sm mb-3">{ok}</div>}

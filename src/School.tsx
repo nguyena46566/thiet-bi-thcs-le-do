@@ -212,6 +212,7 @@ export function MyProposals({ subjects }: { subjects: Subject[] }) {
 
 /** Trang quản trị: danh sách đề xuất, Ban giám hiệu duyệt, nhân viên thiết bị đánh dấu đã mua */
 export function ProposalsTab({ subjects = [] }: { subjects?: Subject[] }) {
+  const { user } = useAuth()
   const [d, setD] = useState<{ proposals: Proposal[]; canDecide: boolean } | null>(null)
   const [filter, setFilter] = useState("Chờ duyệt")
   const [createOpen, setCreateOpen] = useState(false)
@@ -494,7 +495,9 @@ export function ProposalsTab({ subjects = [] }: { subjects?: Subject[] }) {
                 <span className="text-xs text-gray-500">{p.decidedBy ? `BGH: ${p.decidedBy}${p.decisionNote ? ` – ${p.decisionNote}` : ""}` : ""}{p.purchaseNote ? ` · Mua: ${p.purchaseNote}` : ""}</span>
                 <div className="flex gap-2">
                   {p.status === "Chờ duyệt" && d.canDecide && <><button onClick={() => decide(p, false)} className={btnGhost}>Không duyệt</button><button onClick={() => decide(p, true)} className={btnPrimary}>Duyệt</button></>}
-                  {p.status === "Đã duyệt" && <button onClick={() => bought(p)} className={btnPrimary}>Đánh dấu đã mua</button>}
+                  {p.status === "Đã duyệt" && (user?.isEquipment
+                    ? <button onClick={() => bought(p)} className={btnPrimary}>Đánh dấu đã mua</button>
+                    : <span className="text-xs text-gray-500 self-center">Chờ nhân viên thiết bị đánh dấu đã mua</span>)}
                 </div>
               </div>
             </li>

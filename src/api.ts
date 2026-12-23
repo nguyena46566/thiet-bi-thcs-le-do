@@ -425,7 +425,7 @@ export interface Equipment {
   updatedAt?: string;
 }
 
-export interface PurchaseItem { equipmentId: string; name?: string; quantity: number; unitPrice: number; amount?: number }
+export interface PurchaseItem { equipmentId: string; name?: string; quantity: number; unitPrice: number; amount?: number; expiry?: string; lotCode?: string }
 export interface Purchase { id: string; date: string; supplier: string; note: string; items: PurchaseItem[]; total: number; createdBy: string; createdAt: string }
 
 export interface PenaltyEntry {
@@ -520,12 +520,12 @@ export const searchProposalSellers = (query: string, subjectId = "") =>
   call<SellerSearchResult>("GET", `/api/proposals/seller-search?query=${encodeURIComponent(query)}&subjectId=${encodeURIComponent(subjectId)}`);
 export interface YearEndReport {
   schoolYear: string;
-  librarianOnly: boolean;
+  librarianOnly?: boolean;
   equipment?: {
     bySubject: { subjectId: string; name: string; types: number; good: number; broken: number; repair: number; lent: number; lostConfirmed: number; lostPending: number; disposed: number; remainingValue: number }[];
     totals: { types: number; good: number; broken: number; repair: number; lent: number; lostConfirmed: number; lostPending: number; disposed: number; remainingValue: number };
   };
-  books: {
+  books?: {
     byKind: { kind: string; name: string; titles: number; onShelf: number; unshelved: number; onLoan: number; damaged: number; lost: number; weeded: number; live: number }[];
     totals: { titles: number; onShelf: number; unshelved: number; onLoan: number; damaged: number; lost: number; weeded: number; live: number };
     readers: { students: number; teachers: number };

@@ -9,7 +9,7 @@
 import db, { newId } from "./database.js";
 import { SUBJECTS } from "./chatTools.js";
 import { analyzeShortages, parseDate, formatDate, todayVN, getEquipment, committedStock, availabilityOf, normalizeSlots, slotLabel, requestCells, recordCovers, recordSlots, isExpired as isExpiredEq } from "./equipment.js";
-import { checkAssets, listInventory, serial, applyDelta, refreshCache, withDerived, equipmentCol, purchaseCol, penaltyCol, int, str, schoolYearOf, createLossReport, listLossReports, confirmLoss, rejectLoss, logChange, listChanges, lossCol } from "./inventory.js";
+import { checkAssets, listInventory, serial, applyDelta, refreshCache, withDerived, equipmentCol, purchaseCol, penaltyCol, int, str, schoolYearOf, createLossReport, listLossReports, confirmLoss, rejectLoss, logChange, listChanges, lossCol, planLotConsumption, applyLotConsumption } from "./inventory.js";
 import { principalConfigured, canDecide } from "./auth.js";
 import notifications from "./notifications.js";
 import { sendReminderEmail } from "./mailer.js";
@@ -570,10 +570,15 @@ export function registerOperationRoutes(app, { requireAuth, requireAdmin, wrap }
       const qty = int(b.quantity, 1, 100000);
       if (qty === null) return { error: "Số lượng không hợp lệ" };
       if ((eq.qtyGood || 0) < qty) return { error: `Chỉ còn ${eq.qtyGood || 0} ${eq.unit || ""}` };
-      if (isExpiredEq(eq)) return { error: "Hóa chất đã hết hạn sử dụng, không xuất dùng được (cần tiêu hủy)" };
+      const allocation = await planLotConsumption(eq, qty);
+      if (allocation?.error) return { error: allocation.error };
+      if (!allocation && isExpiredEq(eq)) return { error: "Hóa chất đã hết hạn sử dụng, không xuất dùng được (cần tiêu hủy)" };
       const date = parseDate(b.date) || todayVN();
-      const doc = { id: newId(), equipmentId: eq.id, name: eq.name, unit: eq.unit || "", quantity: qty, receiver: str(b.receiver, 80), purpose: str(b.purpose, 200), date: formatDate(date), createdBy: req.session.user.name, createdAt: new Date().toISOString() };
-      await applyDelta(eq.id, { qtyGood: -qty, qtyConsumed: qty }, { kind: "Xuất dùng", refId: doc.id, by: req.session.user.name, note: `${doc.receiver}${doc.purpose ? ` – ${doc.purpose}` : ""}` });
+      const lots = allocation?.value;
+      const doc = { id: newId(), equipmentId: eq.id, name: eq.name, unit: eq.unit || "", quantity: qty, receiver: str(b.receiver, 80), purpose: str(b.purpose, 200), date: formatDate(date), createdBy: req.session.user.name, createdAt: new Date().toISOString(), ...(lots && { lots }) };
+      const lotNote = lots?.map(l => `${l.lotCode} × ${l.quantity}`).join(", ");
+      await applyDelta(eq.id, { qtyGood: -qty, qtyConsumed: qty }, { kind: "Xuất dùng", refId: doc.id, by: req.session.user.name, byId: req.session.user.id, ...(lots && { lots }), note: [doc.receiver, doc.purpose, lotNote].filter(Boolean).join(" – ") });
+      if (lots) await applyLotConsumption(lots, req.session.user);
       await consumeCol().insert(doc);
       await refreshCache();
       return { value: doc };
@@ -779,7 +784,7 @@ export function registerOperationRoutes(app, { requireAuth, requireAdmin, wrap }
   // Tra giá tham khảo từ Google Shopping qua SerpApi. Kết quả không được AI suy đoán
   // và chỉ lưu nguồn khi người lập chọn mức giá trước khi gửi.
   app.get("/api/proposals/seller-search", requireAuth, wrap(async (req, res) => {
-    const query = str(req.query.query, 150).trim();
+    const query = str(req.query.query, 150).replace(/\[\s*mẫu\s*\]|\(\s*mẫu\s*\)/giu, "").replace(/\s+/g, " ").trim();
     const subjectId = str(req.query.subjectId, 40).trim();
     const user = req.session.user;
     const scoped = !user.isAdmin && Array.isArray(user.subjects) && user.subjects.length > 0;
@@ -791,24 +796,33 @@ export function registerOperationRoutes(app, { requireAuth, requireAdmin, wrap }
     if (!key) return res.status(503).json({ error: "Chưa cấu hình dịch vụ tìm giá. Quản trị viên cần thêm SERPAPI_KEY để tra nơi bán và giá trực tuyến." });
 
     const params = new URLSearchParams({ engine: "google_shopping", q: query, api_key: key, gl: "vn", hl: "vi", location: "Da Nang, Vietnam", num: "20" });
-    const response = await fetch(`https://serpapi.com/search.json?${params}`, { signal: AbortSignal.timeout(15000) });
+    let response;
+    try {
+      response = await fetch(`https://serpapi.com/search.json?${params}`, { signal: AbortSignal.timeout(15000) });
+    } catch (err) {
+      const timeout = err?.name === "TimeoutError" || err?.name === "AbortError";
+      return res.status(timeout ? 504 : 502).json({ error: timeout ? "Dịch vụ tìm giá hết thời gian chờ. Vui lòng thử lại." : "Không kết nối được dịch vụ tìm giá. Vui lòng thử lại." });
+    }
     const payload = await response.json().catch(() => ({}));
     if (!response.ok || payload.error) return res.status(502).json({ error: "Dịch vụ tìm giá đang gặp sự cố. Thử lại sau." });
-    const seen = new Set();
+    const seen = new Set(), hosts = new Set();
+    const sellerKeyOf = value => value.toLowerCase().replace(/^www\./, "").replace(/\.(?:com\.vn|co\.uk|com|vn|net|org)$/i, "").replace(/[^\p{L}\p{N}]/gu, "");
     const offers = (Array.isArray(payload.shopping_results) ? payload.shopping_results : []).flatMap((row) => {
       // Google Shopping exposes product_link for product listings; inline results
       // may instead expose link. The former opens Google's seller comparison page.
       const url = typeof row.product_link === "string" ? row.product_link : typeof row.link === "string" ? row.link : "";
       let host = "";
-      try { const parsed = new URL(url); if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return []; host = parsed.hostname.toLowerCase().replace(/^www\./, ""); } catch { return []; }
+      try { const parsed = new URL(url); if ((parsed.protocol !== "https:" && parsed.protocol !== "http:") || parsed.username || parsed.password) return []; host = parsed.hostname.toLowerCase().replace(/^www\./, ""); } catch { return []; }
       const seller = str(row.source || host, 100).trim();
       const price = Number(row.extracted_price);
-      const sellerKey = seller.toLocaleLowerCase("vi");
-      if (!host || seen.has(sellerKey) || !seller || !Number.isFinite(price) || price <= 0 || !row.title) return [];
+      const sellerKey = sellerKeyOf(seller);
+      const sellerHost = /(^|\.)google\.[a-z.]+$|(^|\.)googleusercontent\.com$/i.test(host) ? "" : host;
+      if (!host || seen.has(sellerKey) || (sellerHost && hosts.has(sellerHost)) || !seller || !Number.isFinite(price) || price <= 0 || !row.title) return [];
       seen.add(sellerKey);
+      if (sellerHost) hosts.add(sellerHost);
       return [{ title: str(row.title, 200), seller, url, price: Math.round(price), rating: row.rating != null && Number.isFinite(Number(row.rating)) ? Number(row.rating) : null, reviews: row.reviews != null && Number.isFinite(Number(row.reviews)) ? Number(row.reviews) : null }];
     }).slice(0, 5);
-    res.json({ query, fetchedAt: new Date().toISOString(), offers, notice: offers.length < 5 ? `Tìm thấy ${offers.length} nơi bán có giá hiển thị; không tự điền giá cho kết quả thiếu giá.` : undefined });
+    res.json({ query, fetchedAt: new Date().toISOString(), offers, notice: "Tìm thấy " + offers.length + " nơi bán có giá hiển thị. Giá tham khảo, cần kiểm tra quy cách trường học và xác nhận với nơi bán." });
   }));
   // Báo giá do người lập chọn. Chỉ lưu liên kết tham khảo, không truy cập URL này.
   function proposalSellerReference(ref, price) {
@@ -1038,6 +1052,7 @@ export function registerOperationRoutes(app, { requireAuth, requireAdmin, wrap }
     res.json(await propCol().update(p.id, { headReviews: reviews }));
   }));
   app.post("/api/proposals/:id/purchased", requireAdmin, wrap(async (req, res) => {
+    if (!req.session.user.isEquipment) return res.status(403).json({ error: "Chỉ nhân viên thiết bị được đánh dấu đã mua" });
     const p = await propCol().get(req.params.id);
     if (!p) return res.status(404).json({ error: "Không tìm thấy đề xuất" });
     if (p.status !== "Đã duyệt") return res.status(409).json({ error: "Chỉ đề xuất đã duyệt mới đánh dấu đã mua" });

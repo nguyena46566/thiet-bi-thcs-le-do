@@ -550,16 +550,23 @@ export function InventoryTab({ subjects }: { subjects: Subject[] }) {
         ) : view === "tree" ? (
           <TreeView items={shown} subjects={subjects} onHistory={setHistoryId} onEdit={setEditing} />
         ) : (
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="w-full text-sm">
               <thead><tr className="bg-gray-50 border-b border-gray-100">
-                {["Mã", "Thiết bị", "Môn", "ĐVT", "Tốt", "Hỏng", "Đang sửa", "Mất", "Đơn giá", "Vị trí", ""].map((h) => <th key={h} className={`px-3 py-2.5 text-[13px] font-semibold text-gray-600 bg-[#faf9f5] whitespace-nowrap ${["Tốt", "Hỏng", "Đang sửa", "Mất", "Đơn giá"].includes(h) ? "text-right tabular-nums" : "text-left"}`}>{h}</th>)}
+                {["Mã", "Thiết bị", "Môn", "ĐVT", "Tốt", "Hỏng", "Đang sửa", "Mất", "Đơn giá", "Vị trí", ""].map((h, idx) => (
+                  <th
+                    key={idx}
+                    className={`px-3 py-2.5 text-[13px] font-semibold text-gray-600 bg-[#faf9f5] whitespace-nowrap ${["Tốt", "Hỏng", "Đang sửa", "Mất", "Đơn giá"].includes(h) ? "text-right tabular-nums" : "text-left"} ${h === "" ? "sticky right-0 z-10 shadow-[-6px_0_10px_-6px_rgba(0,0,0,0.12)]" : ""}`}
+                  >
+                    {h || <span className="sr-only">Thao tác</span>}
+                  </th>
+                ))}
               </tr></thead>
               <tbody className="divide-y divide-gray-50">
                 {pageItems.map((e) => {
                   const s = subjects.find((x) => x.id === e.subjectId)
                   return (
-                    <tr key={e.id} className="hover:bg-gray-50/60">
+                    <tr key={e.id} className="group hover:bg-gray-50/60">
                       <td className="px-3 py-2.5 text-xs text-gray-500 font-mono whitespace-nowrap">{e.id}</td>
                       <td className="px-3 py-2.5 font-medium text-gray-900 min-w-[17rem]">
                         <div className="flex items-center gap-2.5">
@@ -577,7 +584,7 @@ export function InventoryTab({ subjects }: { subjects: Subject[] }) {
                       <td className={`px-3 py-2.5 text-right tabular-nums ${e.qtyLost ? "text-rose-700 font-semibold" : "text-gray-500"}`}>{e.qtyLost}{e.qtyLostPending ? <span className="block text-xs text-amber-700 font-semibold whitespace-nowrap">+{e.qtyLostPending} chờ xác nhận</span> : null}</td>
                       <td className="px-3 py-2.5 text-right tabular-nums whitespace-nowrap text-gray-600">{e.unitPrice ? money(e.unitPrice) : <span className="text-gray-500 italic">chưa có</span>}</td>
                       <td className="px-3 py-2.5 text-xs text-gray-500 min-w-[140px]">{e.location}</td>
-                      <td className="px-3 py-2.5 whitespace-nowrap">
+                      <td className="px-3 py-2.5 whitespace-nowrap sticky right-0 bg-white group-hover:bg-gray-50 shadow-[-6px_0_10px_-6px_rgba(0,0,0,0.12)]">
                         <button onClick={() => setHistoryId(e.id)} className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-gray-100 hover:bg-gray-200 text-gray-700 mr-1">Lịch sử</button>
                         <button onClick={() => setEditing(e)} className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-gray-100 hover:bg-gray-200 text-gray-700">Sửa</button>
                         <button onClick={() => remove(e)} className="ml-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-gray-500 hover:text-red-600 hover:bg-red-50">Xóa</button>
@@ -614,7 +621,7 @@ export function PurchasesTab({ subjects }: { subjects: Subject[] }) {
   const [date, setDate] = useState(todayIso())
   const [supplier, setSupplier] = useState("")
   const [note, setNote] = useState("")
-  const [rows, setRows] = useState<{ equipmentId: string; quantity: number; unitPrice: number }[]>([{ equipmentId: "", quantity: 1, unitPrice: 0 }])
+  const [rows, setRows] = useState<{ equipmentId: string; quantity: number; unitPrice: number; lotCode: string; expiry: string }[]>([{ equipmentId: "", quantity: 1, unitPrice: 0, lotCode: "", expiry: "" }])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
   const [ok, setOk] = useState("")
@@ -625,15 +632,25 @@ export function PurchasesTab({ subjects }: { subjects: Subject[] }) {
   }, [])
   useEffect(() => { load() }, [load])
 
+  const isLotKind = (equipmentId: string) => {
+    const kind = inventory.find((x) => x.id === equipmentId)?.kind
+    return kind === "Hóa chất" || kind === "Vật tư tiêu hao"
+  }
   const total = rows.reduce((s, r) => s + r.quantity * r.unitPrice, 0)
   const setRow = (i: number, patch: Partial<(typeof rows)[number]>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)))
   const save = async () => {
     setBusy(true); setError(""); setOk("")
     try {
-      const items = rows.filter((r) => r.equipmentId)
+      const items = rows.filter((r) => r.equipmentId).map((r) => {
+        const base = { equipmentId: r.equipmentId, quantity: r.quantity, unitPrice: r.unitPrice }
+        if (!isLotKind(r.equipmentId)) return base
+        const lotCode = r.lotCode.trim()
+        const expiry = isoToVn(r.expiry)
+        return { ...base, ...(lotCode ? { lotCode } : {}), ...(expiry ? { expiry } : {}) }
+      })
       const p = await createPurchase({ date: isoToVn(date), supplier, note, items })
       setOk(`Đã nhập kho ${p.items.length} thiết bị, tổng ${money(p.total)}.`)
-      setRows([{ equipmentId: "", quantity: 1, unitPrice: 0 }]); setSupplier(""); setNote("")
+      setRows([{ equipmentId: "", quantity: 1, unitPrice: 0, lotCode: "", expiry: "" }]); setSupplier(""); setNote("")
       load()
     } catch (e) { setError(e instanceof Error ? e.message : "Lỗi") } finally { setBusy(false) }
   }
@@ -644,7 +661,7 @@ export function PurchasesTab({ subjects }: { subjects: Subject[] }) {
     number: p.note || undefined,
     body: `<p>Hôm nay, ngày ${esc(p.date)}, tại Trường THCS Lê Độ, Ban giám hiệu, nhân viên thiết bị và đại diện đơn vị cung cấp tiến hành nghiệm thu thiết bị nhập kho.</p>
       <p><b>Đơn vị cung cấp:</b> ${esc(p.supplier || "Không ghi")}${p.note ? ` · <b>Chứng từ:</b> ${esc(p.note)}` : ""}</p>
-      ${table(["STT", "Tên thiết bị", "Số lượng", "Đơn giá (đ)", "Thành tiền (đ)"], p.items.map((it, i) => [i + 1, it.name || "", it.quantity || 0, (it.unitPrice || 0).toLocaleString("vi-VN"), (it.amount || 0).toLocaleString("vi-VN")]))}
+      ${table(["STT", "Tên thiết bị", "Số lượng", "Đơn giá (đ)", "Thành tiền (đ)"], p.items.map((it, i) => [i + 1, [it.name || "", it.lotCode ? `Lô: ${it.lotCode}` : "", it.expiry ? `Hạn: ${it.expiry}` : ""].filter(Boolean).join(" · "), it.quantity || 0, (it.unitPrice || 0).toLocaleString("vi-VN"), (it.amount || 0).toLocaleString("vi-VN")]))}
       <p><b>Tổng giá trị nghiệm thu:</b> ${esc(money(p.total))}. Các thiết bị đúng chủng loại, số lượng và đạt yêu cầu đưa vào sử dụng.</p>`,
     signs: [["Đại diện nhà cung cấp", "(Ký, ghi rõ họ tên)"], ["Nhân viên thiết bị", "(Ký, ghi rõ họ tên)"], ["Ban giám hiệu", "(Ký, đóng dấu)"]],
   })
@@ -661,23 +678,43 @@ export function PurchasesTab({ subjects }: { subjects: Subject[] }) {
           <div><label className={label} htmlFor="p-sup">Nhà cung cấp</label><input id="p-sup" list="sup-list" className={field} value={supplier} onChange={(e) => setSupplier(e.target.value)} placeholder="Chọn hoặc nhập tên nhà cung cấp" /><datalist id="sup-list">{suppliers.map((s) => <option key={s} value={s} />)}</datalist></div>
         </div>
         <div className="space-y-2 mb-2">
-          {rows.map((r, i) => (
-            <div key={i} className="border border-gray-100 rounded-md p-3">
-              <select aria-label="Thiết bị" className={`${field} mb-2`} value={r.equipmentId} onChange={(e) => setRow(i, { equipmentId: e.target.value, unitPrice: inventory.find((x) => x.id === e.target.value)?.unitPrice || 0 })}>
-                <option value="">Chọn thiết bị…</option>
-                {subjects.map((s) => (
-                  <optgroup key={s.id} label={s.name}>{inventory.filter((e) => e.subjectId === s.id).map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</optgroup>
-                ))}
-              </select>
-              <div className="flex gap-2 items-end">
-                <div className="w-24"><label className={label}>Số lượng</label><input type="number" min={1} className={field} value={r.quantity} onChange={(e) => setRow(i, { quantity: Math.max(1, Math.floor(Number(e.target.value) || 1)) })} /></div>
-                <div className="flex-1"><label className={label}>Đơn giá (đ)</label><input type="number" min={0} className={field} value={r.unitPrice} onChange={(e) => setRow(i, { unitPrice: Math.max(0, Math.floor(Number(e.target.value) || 0)) })} /></div>
-                {rows.length > 1 && <button onClick={() => setRows(rows.filter((_, j) => j !== i))} className="px-2 py-2 text-gray-500 hover:text-red-600" aria-label="Xóa dòng">✕</button>}
+          {rows.map((r, i) => {
+            const selectedEq = inventory.find((x) => x.id === r.equipmentId)
+            const showLot = selectedEq?.kind === "Hóa chất" || selectedEq?.kind === "Vật tư tiêu hao"
+            return (
+              <div key={i} className="border border-gray-100 rounded-md p-3">
+                <select aria-label="Thiết bị" className={`${field} mb-2`} value={r.equipmentId} onChange={(e) => {
+                  const nextEq = inventory.find((x) => x.id === e.target.value)
+                  const nextIsLot = nextEq?.kind === "Hóa chất" || nextEq?.kind === "Vật tư tiêu hao"
+                  setRow(i, { equipmentId: e.target.value, unitPrice: nextEq?.unitPrice || 0, ...(e.target.value === r.equipmentId && nextIsLot ? {} : { lotCode: "", expiry: "" }) })
+                }}>
+                  <option value="">Chọn thiết bị…</option>
+                  {subjects.map((s) => (
+                    <optgroup key={s.id} label={s.name}>{inventory.filter((e) => e.subjectId === s.id).map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</optgroup>
+                  ))}
+                </select>
+                <div className="flex gap-2 items-end">
+                  <div className="w-24"><label className={label}>Số lượng</label><input type="number" min={1} className={field} value={r.quantity} onChange={(e) => setRow(i, { quantity: Math.max(1, Math.floor(Number(e.target.value) || 1)) })} /></div>
+                  <div className="flex-1"><label className={label}>Đơn giá (đ)</label><input type="number" min={0} className={field} value={r.unitPrice} onChange={(e) => setRow(i, { unitPrice: Math.max(0, Math.floor(Number(e.target.value) || 0)) })} /></div>
+                  {rows.length > 1 && <button onClick={() => setRows(rows.filter((_, j) => j !== i))} className="px-2 py-2 text-gray-500 hover:text-red-600" aria-label="Xóa dòng">✕</button>}
+                </div>
+                {showLot && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2 bg-amber-50/60 rounded-md p-2.5 border border-amber-100">
+                    <div>
+                      <label className={label} htmlFor={`p-lot-${i}`}>Mã lô (tùy chọn)</label>
+                      <input id={`p-lot-${i}`} className={field} value={r.lotCode} onChange={(e) => setRow(i, { lotCode: e.target.value })} placeholder="LO-… (để trống tự sinh nếu có hạn)" />
+                    </div>
+                    <div>
+                      <label className={label} htmlFor={`p-exp-${i}`}>Hạn sử dụng (tùy chọn)</label>
+                      <input id={`p-exp-${i}`} type="date" className={field} value={r.expiry} onChange={(e) => setRow(i, { expiry: e.target.value })} />
+                    </div>
+                  </div>
+                )}
               </div>
-            </div>
-          ))}
+            )
+          })}
         </div>
-        <button onClick={() => setRows([...rows, { equipmentId: "", quantity: 1, unitPrice: 0 }])} className="text-sm font-semibold text-[#14264b] hover:underline mb-3">+ Thêm dòng</button>
+        <button onClick={() => setRows([...rows, { equipmentId: "", quantity: 1, unitPrice: 0, lotCode: "", expiry: "" }])} className="text-sm font-semibold text-[#14264b] hover:underline mb-3">+ Thêm dòng</button>
         <div><label className={label} htmlFor="p-note">Ghi chú / số chứng từ</label><input id="p-note" className={`${field} mb-4`} value={note} onChange={(e) => setNote(e.target.value)} /></div>
         <div className="flex items-center justify-between">
           <div className="text-sm">Tổng tiền: <strong className="text-[#14264b]">{money(total)}</strong></div>
@@ -700,7 +737,20 @@ export function PurchasesTab({ subjects }: { subjects: Subject[] }) {
                 </button>
                 {open === p.id && (
                   <table className="w-full text-sm mt-2 bg-gray-50 rounded-lg">
-                    <tbody>{p.items.map((it, i) => <tr key={i}><td className="px-3 py-1.5">{it.name}</td><td className="px-3 py-1.5 text-right">{it.quantity} × {money(it.unitPrice)}</td><td className="px-3 py-1.5 text-right font-semibold">{money(it.amount || 0)}</td></tr>)}</tbody>
+                    <tbody>{p.items.map((it, i) => (
+                      <tr key={i}>
+                        <td className="px-3 py-1.5">
+                          <div>{it.name}</div>
+                          {(it.lotCode || it.expiry) && (
+                            <div className="text-xs text-gray-500">
+                              {[it.lotCode ? `Lô: ${it.lotCode}` : "", it.expiry ? `Hạn: ${it.expiry}` : ""].filter(Boolean).join(" · ")}
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-3 py-1.5 text-right">{it.quantity} × {money(it.unitPrice)}</td>
+                        <td className="px-3 py-1.5 text-right font-semibold">{money(it.amount || 0)}</td>
+                      </tr>
+                    ))}</tbody>
                   </table>
                 )}
                 {open === p.id && p.note && <p className="text-xs text-gray-500 mt-1">Ghi chú: {p.note}</p>}

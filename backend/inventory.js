@@ -366,6 +366,7 @@ export async function logChange(before, after, meta = {}) {
     id: newId(), createdAt: new Date().toISOString(), equipmentId: eq.id, name: eq.name,
     kind: meta.kind || "khác", refId: meta.refId || null, by: meta.by || "", byId: meta.byId || null, note: str(meta.note, 300), diff,
     ...(meta.missingAccessories && { missingAccessories: meta.missingAccessories }),
+    ...(meta.lots && { lots: meta.lots }),
     before: Object.fromEntries(QTY_KEYS.map(k => [k, before?.[k] || 0])),
     after: Object.fromEntries(QTY_KEYS.map(k => [k, after?.[k] || 0])),
   });
@@ -391,6 +392,44 @@ export async function listChanges(equipmentId) {
   return (await changeCol().all()).filter((c) => !equipmentId || c.equipmentId === equipmentId);
 }
 
+// Gọi trong serial() để việc chọn và trừ lô không xen với một lần xuất khác.
+export async function planLotConsumption(eq, quantity) {
+  const lots = (await db.collection("lots").all()).filter(l => l.equipmentId === eq.id);
+  if (!lots.length) return null;
+  const today = todayVN();
+  const eligible = lots.flatMap(l => {
+    if (!Number.isSafeInteger(l.qtyRemaining) || l.qtyRemaining <= 0 ||
+        !Number.isSafeInteger(l.qtyConsumed) || l.qtyConsumed < 0) return [];
+    const expiry = l.expiry ? parseDate(l.expiry) : null;
+    // Hóa chất chưa xác nhận hạn không được tính là còn hạn.
+    if ((l.expiry && !expiry) || (expiry && expiry < today) || (!expiry && eq.kind === "Hóa chất")) return [];
+    return [{ lot: l, date: expiry ? expiry.getTime() : Infinity }];
+  }).sort((a, b) => a.date - b.date || a.lot.id.localeCompare(b.lot.id));
+  const available = eligible.reduce((sum, x) => sum + x.lot.qtyRemaining, 0);
+  if (quantity > available) return { error: `Chỉ còn ${available} ${eq.unit || ""} trong các lô còn hạn.` };
+  let remaining = quantity;
+  const value = [];
+  for (const { lot } of eligible) {
+    if (!remaining) break;
+    const taken = Math.min(remaining, lot.qtyRemaining);
+    value.push({ lotCode: lot.id, quantity: taken, expiry: lot.expiry || "" });
+    remaining -= taken;
+  }
+  return { value };
+}
+
+export async function applyLotConsumption(allocations, user) {
+  const lots = db.collection("lots");
+  for (const allocation of allocations) {
+    const lot = await lots.get(allocation.lotCode);
+    await lots.update(lot.id, {
+      qtyRemaining: lot.qtyRemaining - allocation.quantity,
+      qtyConsumed: lot.qtyConsumed + allocation.quantity,
+      updatedAt: new Date().toISOString(), updatedBy: user.name,
+    });
+  }
+}
+
 // ---------- Phiếu nhập kho (mua mới) ----------
 
 export async function listPurchases() {
@@ -402,22 +441,45 @@ export function createPurchase(body, user) {
     const date = parseDate(body.date);
     if (!date) return { error: "Ngày nhập không hợp lệ (DD/MM/YYYY)" };
     if (!Array.isArray(body.items) || !body.items.length) return { error: "Cần ít nhất một thiết bị" };
-    const items = [];
+    const items = [], codes = new Set(), lots = db.collection("lots");
     for (const it of body.items.slice(0, 50)) {
       const eq = await equipmentCol().get(it?.equipmentId);
-      const qty = int(it?.quantity, 1, 10000);
-      const price = int(it?.unitPrice ?? 0, 0, 1_000_000_000);
+      const qty = int(it?.quantity, 1, 10000), price = int(it?.unitPrice ?? 0, 0, 1_000_000_000);
       if (!eq || qty === null || price === null) return { error: "Danh sách thiết bị nhập không hợp lệ" };
-      items.push({ equipmentId: eq.id, name: eq.name, subjectId: eq.subjectId, quantity: qty, unitPrice: price, amount: qty * price });
+      const rawExpiry = it.expiry ?? "", rawCode = it.lotCode ?? "";
+      if (typeof rawExpiry !== "string" || typeof rawCode !== "string") return { error: "Hạn dùng hoặc mã lô không hợp lệ." };
+      const expiry = rawExpiry.trim();
+      let code = rawCode.trim().toUpperCase();
+      if ((expiry || code) && !["Hóa chất", "Vật tư tiêu hao"].includes(eq.kind)) return { error: "Chỉ nhập lô cho hóa chất hoặc vật tư tiêu hao." };
+      if (expiry && (!/^(?:\d{1,2}\/\d{1,2}\/\d{4}|\d{4}-\d{2}-\d{2})$/.test(expiry) || !parseDate(expiry))) return { error: "Hạn dùng không hợp lệ (DD/MM/YYYY)." };
+      if (expiry && !code) code = "LO-" + todayVN().toISOString().slice(0, 7).replace("-", "") + "-" + newId().replaceAll("-", "").slice(0, 12).toUpperCase();
+      if (code) {
+        if (code.length > 60 || !/^LO-[A-Z0-9]+(?:-[A-Z0-9]+)*$/.test(code)) return { error: "Mã lô phải bắt đầu bằng LO-." };
+        if (codes.has(code) || await lots.get(code)) return { error: "Mã lô đã tồn tại.", status: 409 };
+        codes.add(code);
+      }
+      items.push({ equipmentId: eq.id, name: eq.name, subjectId: eq.subjectId, quantity: qty, unitPrice: price, amount: qty * price,
+        ...(code && { lotCode: code, expiry: expiry ? formatDate(parseDate(expiry)) : "" }) });
     }
+    const now = new Date().toISOString();
     for (const it of items) {
-      await applyDelta(it.equipmentId, { qtyGood: it.quantity }, { kind: "Ghi tăng", by: user.name, note: `${it.quantity} × ${it.unitPrice.toLocaleString("vi-VN")} đ${body.supplier ? ` – ${str(body.supplier, 80)}` : ""}` });
-      if (it.unitPrice > 0) await equipmentCol().update(it.equipmentId, { unitPrice: it.unitPrice });
+      await applyDelta(it.equipmentId, { qtyGood: it.quantity }, { kind: "Ghi tăng", by: user.name, byId: user.id,
+        note: it.quantity + " × " + it.unitPrice.toLocaleString("vi-VN") + " đ" + (body.supplier ? " – " + str(body.supplier, 80) : "") });
+      const patch = {};
+      if (it.unitPrice > 0) patch.unitPrice = it.unitPrice;
+      if (it.expiry) {
+        const eq = await equipmentCol().get(it.equipmentId), old = parseDate(eq.expiry), next = parseDate(it.expiry);
+        if (!old || isExpired(eq) || next > old) patch.expiry = it.expiry;
+      }
+      if (Object.keys(patch).length) await equipmentCol().update(it.equipmentId, patch);
+      if (it.lotCode) await lots.insert({
+        id: it.lotCode, code: it.lotCode, equipmentId: it.equipmentId, qtyInitial: it.quantity, qtyConsumed: 0, qtyRemaining: it.quantity,
+        expiry: it.expiry, supplier: str(body.supplier, 150), note: str(body.note, 300),
+        createdAt: now, createdBy: user.name, updatedAt: now, updatedBy: user.name
+      });
     }
-    const doc = {
-      id: newId(), date: formatDate(date), supplier: str(body.supplier, 150), note: str(body.note, 300),
-      items, total: items.reduce((s, it) => s + it.amount, 0), createdBy: user.name, createdAt: new Date().toISOString(),
-    };
+    const doc = { id: newId(), date: formatDate(date), supplier: str(body.supplier, 150), note: str(body.note, 300),
+      items, total: items.reduce((s, it) => s + it.amount, 0), createdBy: user.name, createdAt: now };
     await purchaseCol().insert(doc);
     await refreshCache();
     return { value: doc };
