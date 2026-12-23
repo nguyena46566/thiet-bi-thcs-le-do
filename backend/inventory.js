@@ -59,29 +59,44 @@ async function refreshCache() {
   return list;
 }
 
-/** Khởi tạo & đồng bộ danh mục thiết bị dùng chung (bàn ghế, CSVC) từ catalog/equipment.json vào CSDL */
+/** Khởi tạo & đồng bộ danh mục thiết bị, hóa chất từ catalog/equipment.json & tt38-supplement.json vào CSDL */
 export async function initInventory() {
   const seed = loadSeedEquipment();
   const now = new Date().toISOString();
+  const settingsCol = () => db.collection("settings");
   const existing = await equipmentCol().all();
   const byId = new Map(existing.map((x) => [x.id, x]));
-  const toInsert = existing.length === 0 ? seed : seed.filter((e) => e.category === "shared" && !byId.has(e.id));
+  const importedDoc = await settingsCol().get("seedCatalogImported");
+  const imported = new Set([...(importedDoc?.ids || []), ...existing.map((x) => x.id)]);
+  const toInsert = existing.length === 0 && !importedDoc ? seed : seed.filter((e) => !imported.has(e.id));
 
   for (const e of toInsert) {
+    const kind = ["Thiết bị", "Hóa chất", "Vật tư tiêu hao"].includes(e.kind) ? e.kind : "Thiết bị";
     await equipmentCol().insert({
       id: e.id, name: e.name, subjectId: e.subjectId,
       category: e.category || (e.subjectId === "dung-chung" ? "shared" : "teaching"),
+      kind,
       targetStock: e.targetStock || null, perClass: e.perClass || null,
       grades: e.grades || [], keywords: e.keywords || [],
-      location: e.location || "", unitPrice: 0, unit: "Bộ", origin: "", fundSource: "Ngân sách", yearInUse: null,
+      location: e.location || "", topic: e.topic || "", sourceRef: e.sourceRef || "",
+      unitPrice: 0, unit: e.unit || "Bộ", origin: "", fundSource: "Ngân sách", yearInUse: null,
+      expiry: e.expiry || "", hazard: e.hazard || "", concentration: e.concentration || "",
+      minStock: Number(e.minStock) || 0,
       shared: e.category === "shared" || e.subjectId === "dung-chung",
-      qtyGood: /hỏng|đang sửa|thanh lý/i.test(e.condition || "") ? 0 : Number(e.stock) || 0,
-      qtyBroken: 0, qtyLost: 0, qtyRepair: 0, note: "", createdAt: now, updatedAt: now,
+      qtyGood: /hỏng|đang sửa|thanh lý|chưa xác nhận/i.test(e.condition || "") ? 0 : Number(e.stock) || 0,
+      qtyBroken: 0, qtyLost: 0, qtyRepair: 0,
+      note: e.sourceRef ? `Danh mục tham chiếu ${e.sourceRef}. Số lượng thực tế chưa được xác nhận.` : "", createdAt: now, updatedAt: now,
     });
   }
-  if (toInsert.length) console.log(`[Kho] Đã bổ sung ${toInsert.length} thiết bị từ catalog/equipment.json`);
+  const nextIds = [...new Set([...imported, ...toInsert.map((e) => e.id)])];
+  if (!importedDoc) {
+    await settingsCol().insert({ id: "seedCatalogImported", ids: nextIds, updatedAt: now });
+  } else if (nextIds.length !== (importedDoc.ids || []).length) {
+    await settingsCol().update("seedCatalogImported", { ids: nextIds, updatedAt: now });
+  }
+  if (toInsert.length) console.log(`[Kho] Đã bổ sung ${toInsert.length} thiết bị từ danh mục gốc`);
 
-  // Đồng bộ các trường định mức (category, targetStock, perClass) cho thiết bị dùng chung đã có nhưng thiếu metadata
+  // Đồng bộ metadata còn thiếu (không ghi đè số lượng hoặc giá trị 0/tùy chỉnh người dùng đã đặt)
   for (const e of seed) {
     const cur = byId.get(e.id);
     if (!cur) continue;
@@ -89,6 +104,14 @@ export async function initInventory() {
     if (!cur.category && e.category) patch.category = e.category;
     if (cur.targetStock == null && e.targetStock != null) patch.targetStock = e.targetStock;
     if (cur.perClass == null && e.perClass != null) patch.perClass = e.perClass;
+    if (!cur.kind && e.kind) patch.kind = e.kind;
+    if (!cur.unit && e.unit) patch.unit = e.unit;
+    if (!cur.topic && e.topic) patch.topic = e.topic;
+    if (!cur.sourceRef && e.sourceRef) patch.sourceRef = e.sourceRef;
+    if (!cur.hazard && e.hazard) patch.hazard = e.hazard;
+    if (!cur.concentration && e.concentration) patch.concentration = e.concentration;
+    if (cur.minStock == null && e.minStock != null) patch.minStock = Number(e.minStock);
+    if (!cur.expiry && e.expiry) patch.expiry = e.expiry;
     if (Object.keys(patch).length) await equipmentCol().update(cur.id, patch);
   }
   await refreshCache();

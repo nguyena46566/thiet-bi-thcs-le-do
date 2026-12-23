@@ -5,9 +5,10 @@ import { ConfirmDialog, type ConfirmDialogState } from "./ConfirmDialog"
 import { GenericStatusBadge } from "./StatusBadge"
 import {
   fetchAlerts, fetchConsumptions, consume, fetchInventory, fetchPlans, createPlan, updatePlan, submitPlan, decidePlan, deletePlan,
-  fetchDecisions, saveDecision, deleteDecision, fetchMinlist, fetchReport,
+  fetchDecisions, saveDecision, deleteDecision, fetchMinlist, fetchReport, fold,
   type Equipment, type Consumption, type Plan, type PlanTask, type Decision, type Report,
 } from "@/api"
+import { SUBJECTS } from "./subjects"
 import { printHtml, esc, para, table, dots } from "./printing"
 
 const card = "bg-white rounded-lg shadow-sm border border-gray-100"
@@ -28,13 +29,31 @@ export function ChemicalsTab() {
   const [f, setF] = useState({ equipmentId: "", quantity: 1, receiver: "", purpose: "", date: todayIso() })
   const [error, setError] = useState("")
   const [ok, setOk] = useState("")
+  const [chemQ, setChemQ] = useState("")
+  const [chemSubj, setChemSubj] = useState("")
+  const [chemGrade, setChemGrade] = useState("")
+  const [chemKind, setChemKind] = useState("")
+  const [invErr, setInvErr] = useState("")
+  const [invBusy, setInvBusy] = useState(false)
   const load = useCallback(() => {
+    setInvBusy(true); setInvErr("")
     fetchAlerts().then(setAl).catch((e) => setError(e.message))
-    fetchInventory().then(setInv).catch(() => {})
+    fetchInventory()
+      .then((r) => { setInv(r); setInvBusy(false) })
+      .catch((e) => { setInvErr(e instanceof Error ? e.message : "Không tải được danh mục hóa chất"); setInvBusy(false) })
     fetchConsumptions().then(setList).catch(() => {})
   }, [])
   useEffect(() => { load() }, [load])
   const consumables = inv.filter((e) => e.kind === "Hóa chất" || e.kind === "Vật tư tiêu hao")
+  const filteredConsumables = consumables.filter((e) => {
+    if (chemSubj && e.subjectId !== chemSubj) return false
+    if (chemGrade && !(e.grades || []).includes(Number(chemGrade))) return false
+    if (chemKind && e.kind !== chemKind) return false
+    const q = fold(chemQ.trim())
+    if (!q) return true
+    return fold(`${e.name} ${e.location || ""} ${e.topic || ""} ${e.hazard || ""} ${(e.keywords || []).join(" ")}`).includes(q)
+  })
+  const subjName = (id: string) => SUBJECTS.find((s) => s.id === id)?.name || id
   const sel = consumables.find((e) => e.id === f.equipmentId)
   const box = (title: string, items: Equipment[], cls: string, extra: (e: Equipment) => string) => (
     <div className={`border rounded-md p-4 ${cls}`}>
@@ -52,6 +71,105 @@ export function ChemicalsTab() {
           {box("Hóa chất chưa ghi hạn dùng", al.noExpiry, "bg-gray-50 border-[#e5e2da] text-gray-700", (e) => e.location || "")}
         </div>
       )}
+      <div className={`${card} overflow-hidden`}>
+        <div className="px-5 py-4 border-b border-gray-100 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-bold text-gray-900">Danh mục hóa chất – vật tư tiêu hao ({filteredConsumables.length}/{consumables.length})</h2>
+            <p className="text-xs text-gray-500 mt-0.5">Nguồn tham chiếu danh mục hóa chất THCS (Sinh học 7, Hóa học 8 &amp; 9). Mục mới khởi tạo tồn 0 và chưa ghi hạn dùng — cần kiểm kê/xác nhận nhãn lô và ghi tăng trước khi xuất dùng.</p>
+          </div>
+          <div className="flex flex-wrap gap-2 items-center w-full lg:w-auto">
+            <input
+              type="search"
+              aria-label="Tìm hóa chất, công thức, vị trí"
+              placeholder="Tìm tên, công thức (HCl, NaOH…), vị trí…"
+              value={chemQ}
+              onChange={(e) => setChemQ(e.target.value)}
+              className="flex-1 min-w-[200px] lg:w-64 border border-[#e5e2da] rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#14264b]/50"
+            />
+            <select aria-label="Lọc theo môn" value={chemSubj} onChange={(e) => setChemSubj(e.target.value)} className="border border-[#e5e2da] rounded-lg px-3 py-2 text-sm bg-white">
+              <option value="">Tất cả môn</option>
+              <option value="hoa-hoc">Hóa học</option>
+              <option value="sinh-hoc">Sinh học</option>
+            </select>
+            <select aria-label="Lọc theo khối" value={chemGrade} onChange={(e) => setChemGrade(e.target.value)} className="border border-[#e5e2da] rounded-lg px-3 py-2 text-sm bg-white">
+              <option value="">Tất cả khối</option>
+              <option value="7">Lớp 7</option>
+              <option value="8">Lớp 8</option>
+              <option value="9">Lớp 9</option>
+            </select>
+            <select aria-label="Lọc theo loại" value={chemKind} onChange={(e) => setChemKind(e.target.value)} className="border border-[#e5e2da] rounded-lg px-3 py-2 text-sm bg-white">
+              <option value="">Mọi loại</option>
+              <option value="Hóa chất">Hóa chất</option>
+              <option value="Vật tư tiêu hao">Vật tư tiêu hao</option>
+            </select>
+          </div>
+        </div>
+        {invErr ? (
+          <div role="alert" className="m-4 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 flex flex-wrap items-center justify-between gap-3">
+            <span>Không tải được danh mục hóa chất: {invErr}</span>
+            <button type="button" disabled={invBusy} onClick={load} className="px-3 py-1.5 rounded-md bg-white border border-rose-300 text-rose-800 font-semibold hover:bg-rose-50 disabled:opacity-50">
+              {invBusy ? "Đang tải…" : "Thử lại"}
+            </button>
+          </div>
+        ) : invBusy && consumables.length === 0 ? (
+          <p className="p-8 text-center text-sm text-gray-500">Đang tải danh mục hóa chất…</p>
+        ) : filteredConsumables.length === 0 ? (
+          <p className="p-8 text-center text-sm text-gray-500">Không có hóa chất hoặc vật tư phù hợp bộ lọc.</p>
+        ) : (
+          <div className="relative overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="bg-gray-50 border-b border-gray-100">
+                  {["Hóa chất / Vật tư", "Môn & Khối", "Loại", "Tồn kho", "Hạn dùng", "Lưu ý an toàn", ""].map((h, i) => (
+                    <th key={i} className={`${th} ${h === "Tồn kho" ? "text-right tabular-nums" : ""}`}>{h || <span className="sr-only">Thao tác</span>}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-50">
+                {filteredConsumables.map((e) => {
+                  const low = (e.minStock || 0) > 0 && e.qtyGood < (e.minStock || 0)
+                  return (
+                    <tr key={e.id} className={e.expired ? "bg-red-50/40" : low ? "bg-amber-50/40" : ""}>
+                      <td className="px-4 py-3 min-w-[220px]">
+                        <div className="font-medium text-gray-900">{e.name}</div>
+                        <div className="text-xs text-gray-500">{[e.concentration, e.location].filter(Boolean).join(" · ") || e.topic || "—"}</div>
+                      </td>
+                      <td className="px-4 py-3 text-xs whitespace-nowrap">
+                        <div className="font-medium text-gray-800">{subjName(e.subjectId)}</div>
+                        <div className="text-gray-500">{(e.grades || []).length ? `Lớp ${(e.grades || []).join(", ")}` : "—"}</div>
+                      </td>
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        <span className={`inline-block text-xs font-semibold px-2 py-0.5 rounded-full ${e.kind === "Hóa chất" ? "bg-emerald-50 text-emerald-800" : "bg-blue-50 text-blue-800"}`}>{e.kind}</span>
+                      </td>
+                      <td className={`px-4 py-3 text-right tabular-nums whitespace-nowrap font-semibold ${low ? "text-amber-700" : "text-gray-900"}`}>
+                        {e.qtyGood} {e.unit || ""}
+                      </td>
+                      <td className={`px-4 py-3 text-xs whitespace-nowrap ${e.expired ? "text-red-700 font-semibold" : "text-gray-600"}`}>
+                        {e.expiry || (e.kind === "Hóa chất" ? "Chưa ghi" : "—")}
+                      </td>
+                      <td className="px-4 py-3 text-xs text-red-700 min-w-[180px]">{e.hazard || <span className="text-gray-400">—</span>}</td>
+                      <td className="px-4 py-3 text-right whitespace-nowrap">
+                        <button
+                          type="button"
+                          disabled={!!e.expired || e.qtyGood <= 0}
+                          onClick={() => {
+                            setF((cur) => ({ ...cur, equipmentId: e.id }))
+                            const el = document.getElementById("c-eq")
+                            if (el) { el.scrollIntoView({ behavior: "smooth", block: "center" }); el.focus({ preventScroll: true }) }
+                          }}
+                          className="px-3 py-1.5 rounded-lg border border-[#cbd3e2] bg-[#f7f9fc] hover:bg-[#edf2fa] text-[#14264b] text-xs font-semibold disabled:opacity-40"
+                        >
+                          Chọn xuất
+                        </button>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
       <div className="grid lg:grid-cols-5 gap-5 items-start">
         <div className={`min-w-0 lg:col-span-2 ${card} p-5`}>
           <h2 className="font-bold text-gray-900 mb-1">Phiếu xuất dùng</h2>

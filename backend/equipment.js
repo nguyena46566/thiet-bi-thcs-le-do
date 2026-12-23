@@ -170,7 +170,11 @@ export function setEquipmentCatalog(list) {
 }
 /** Đọc file danh mục gốc (chỉ dùng để khởi tạo kho lần đầu) */
 export function loadSeedEquipment() {
-  try { return JSON.parse(fs.readFileSync(path.join(catalogDir, "equipment.json"), "utf-8")); } catch { return []; }
+  const read = (name) => JSON.parse(fs.readFileSync(path.join(catalogDir, name), "utf-8"));
+  const base = read("equipment.json");
+  const extra = read("tt38-supplement.json");
+  const ids = new Set(base.map((item) => item.id));
+  return [...base, ...extra.filter((item) => !ids.has(item.id))];
 }
 export const getEquipment = (id) => {
   if (!equipmentById) equipmentById = new Map(listEquipment().map((e) => [e.id, e]));

@@ -1,70 +1,3180 @@
 [
-  { "id": "th-thuoc-thang-1m", "name": "Thước thẳng 1 mét (dùng trên bảng lớp)", "subjectId": "toan-hoc", "grades": [6,7,8,9], "stock": 8, "condition": "Tốt", "location": "Phòng thiết bị - Tủ Toán 1", "keywords": ["thước dài", "vẽ bảng", "đường thẳng", "đo độ dài"] },
-  { "id": "th-compa-lon", "name": "Compa khổng lồ (vẽ trên bảng)", "subjectId": "toan-hoc", "grades": [6,7,8,9], "stock": 6, "condition": "Tốt", "location": "Phòng thiết bị - Tủ Toán 1", "keywords": ["compa bảng", "vẽ đường tròn", "hình tròn"] },
-  { "id": "th-eke-lon", "name": "Ê-ke lớn (dùng trên bảng)", "subjectId": "toan-hoc", "grades": [6,7,8,9], "stock": 6, "condition": "Tốt", "location": "Phòng thiết bị - Tủ Toán 1", "keywords": ["ê ke", "góc vuông", "vẽ hình", "tam giác vuông"] },
-  { "id": "th-thuoc-do-do-lon", "name": "Thước đo độ lớn (bán nguyệt, dùng trên bảng)", "subjectId": "toan-hoc", "grades": [6,7,8,9], "stock": 5, "condition": "Tốt", "location": "Phòng thiết bị - Tủ Toán 1", "keywords": ["đo góc", "thước đo góc", "độ"] },
-  { "id": "th-bo-ve-bang", "name": "Bộ dụng cụ vẽ bảng (thước, compa, ê ke đầy đủ)", "subjectId": "toan-hoc", "grades": [6,7,8,9], "stock": 10, "condition": "Tốt", "location": "Phòng thiết bị - Tủ Toán 1", "keywords": ["thước", "compa", "vẽ hình", "hình học"] },
-  { "id": "th-mo-hinh-hinh-khoi", "name": "Bộ mô hình hình khối không gian (lập phương, hộp chữ nhật, chóp, nón, trụ, cầu)", "subjectId": "toan-hoc", "grades": [8,9], "stock": 4, "condition": "Tốt", "location": "Phòng thiết bị - Tủ Toán 1", "keywords": ["hình lăng trụ", "hình chóp", "hình trụ", "hình nón", "hình cầu", "thể tích", "diện tích", "khối lập phương", "hộp chữ nhật"] },
-  { "id": "th-bo-xac-suat", "name": "Bộ dụng cụ xác suất (xúc xắc, thẻ màu, vòng quay)", "subjectId": "toan-hoc", "grades": [7,8,9], "stock": 5, "condition": "Tốt", "location": "Phòng thiết bị - Tủ Toán 2", "keywords": ["xác suất", "thống kê", "xúc xắc", "ngẫu nhiên", "tần số", "biến cố"] },
-  { "id": "th-may-tinh-casio", "name": "Máy tính cầm tay Casio (fx-580VN X / fx-880BTG)", "subjectId": "toan-hoc", "grades": [6,7,8,9], "stock": 15, "condition": "Tốt", "location": "Phòng thiết bị - Tủ Toán 2", "keywords": ["máy tính", "casio", "fx", "tính toán", "lượng giác"] },
-  { "id": "vl-luc-ke", "name": "Lực kế lò xo 5N", "subjectId": "vat-li", "grades": [6,7,8], "stock": 10, "condition": "Tốt", "location": "Phòng thiết bị - Tủ Lí 1", "keywords": ["đo lực", "lò xo", "trọng lượng", "trọng lực"] },
-  { "id": "vl-can-lo-xo", "name": "Cân lò xo", "subjectId": "vat-li", "grades": [6,7,8], "stock": 6, "condition": "Tốt", "location": "Phòng thiết bị - Tủ Lí 1", "keywords": ["cân", "khối lượng", "lò xo"] },
-  { "id": "vl-nhiet-ke", "name": "Nhiệt kế điện tử", "subjectId": "vat-li", "grades": [6,7,8], "stock": 8, "condition": "Tốt", "location": "Phòng thiết bị - Tủ Lí 1", "keywords": ["nhiệt độ", "đo nhiệt", "độ C"] },
-  { "id": "vl-binh-thong-nhau", "name": "Bình thông nhau", "subjectId": "vat-li", "grades": [8], "stock": 3, "condition": "Tốt", "location": "Phòng thiết bị - Tủ Lí 2", "keywords": ["áp suất chất lỏng", "mực chất lỏng", "bình chứa"] },
-  { "id": "vl-bo-ap-suat", "name": "Bộ thí nghiệm áp suất chất lỏng (ống trụ có màng cao su)", "subjectId": "vat-li", "grades": [8], "stock": 4, "condition": "Tốt", "location": "Phòng thiết bị - Tủ Lí 2", "keywords": ["áp suất", "chất lỏng", "màng cao su"] },
-  { "id": "vl-luc-day-ac-si-met", "name": "Bộ thí nghiệm lực đẩy Ác-si-mét", "subjectId": "vat-li", "grades": [8], "stock": 5, "condition": "Tốt", "location": "Phòng thiết bị - Tủ Lí 1", "keywords": ["lực đẩy", "vật nổi", "vật chìm", "Archimedes"] },
-  { "id": "vl-mach-dien", "name": "Bộ thí nghiệm mạch điện (pin, bóng đèn, dây dẫn, công tắc, ampe kế, vôn kế)", "subjectId": "vat-li", "grades": [7,9], "stock": 6, "condition": "Tốt", "location": "Phòng thiết bị - Tủ Lí 3", "keywords": ["dòng điện", "pin", "bóng đèn", "công tắc", "dây dẫn", "ampe kế", "vôn kế", "mạch điện"] },
-  { "id": "vl-nam-cham", "name": "Nam châm thẳng và nam châm chữ U + mạt sắt", "subjectId": "vat-li", "grades": [7,9], "stock": 8, "condition": "Tốt", "location": "Phòng thiết bị - Tủ Lí 3", "keywords": ["từ trường", "nam châm", "lực từ", "cực từ", "mạt sắt"] },
-  { "id": "vl-quang-hoc", "name": "Bộ quang học (lăng kính, thấu kính hội tụ, thấu kính phân kỳ, nguồn sáng)", "subjectId": "vat-li", "grades": [9], "stock": 4, "condition": "Tốt", "location": "Phòng thiết bị - Tủ Lí 3", "keywords": ["quang học", "ánh sáng", "thấu kính", "lăng kính", "khúc xạ", "phản xạ"] },
-  { "id": "hh-ong-nghiem", "name": "Bộ ống nghiệm và giá đỡ", "subjectId": "hoa-hoc", "grades": [8,9], "stock": 12, "condition": "Tốt", "location": "Phòng thiết bị - Tủ Hóa 1", "keywords": ["thí nghiệm", "phản ứng", "hóa chất", "ống nghiệm"] },
-  { "id": "hh-den-con", "name": "Đèn cồn", "subjectId": "hoa-hoc", "grades": [8,9], "stock": 8, "condition": "Tốt", "location": "Phòng thiết bị - Tủ Hóa 1", "keywords": ["đốt nóng", "gia nhiệt", "đun", "cồn"] },
-  { "id": "hh-coc-thuy-tinh", "name": "Cốc thủy tinh, đũa thủy tinh, kẹp gỗ", "subjectId": "hoa-hoc", "grades": [8,9], "stock": 10, "condition": "Tốt", "location": "Phòng thiết bị - Tủ Hóa 1", "keywords": ["cốc", "đũa thủy tinh", "kẹp", "dụng cụ hóa"] },
-  { "id": "hh-bo-ph", "name": "Bộ giấy quỳ tím và thang pH", "subjectId": "hoa-hoc", "grades": [8,9], "stock": 6, "condition": "Tốt", "location": "Phòng thiết bị - Tủ Hóa 2", "keywords": ["axit", "bazơ", "chỉ thị", "độ pH", "quỳ tím"] },
-  { "id": "hh-mo-hinh-phan-tu", "name": "Mô hình mạng tinh thể và lắp ráp phân tử (C, O, H₂O)", "subjectId": "hoa-hoc", "grades": [8,9], "stock": 5, "condition": "Tốt", "location": "Phòng thiết bị - Tủ Hóa 2", "keywords": ["phân tử", "nguyên tử", "mạng tinh thể", "liên kết hóa học", "carbon", "oxy", "nước"] },
-  { "id": "hh-bang-tuan-hoan", "name": "Bảng tuần hoàn các nguyên tố hóa học (treo tường)", "subjectId": "hoa-hoc", "grades": [8,9], "stock": 4, "condition": "Tốt", "location": "Phòng thiết bị - Tủ Hóa 2", "keywords": ["bảng tuần hoàn", "nguyên tố", "Mendeleev", "ký hiệu hóa học", "nguyên tử khối"] },
-  { "id": "sh-kinh-hien-vi", "name": "Kính hiển vi quang học", "subjectId": "sinh-hoc", "grades": [6,7,8,9], "stock": 6, "condition": "Tốt", "location": "Phòng thiết bị - Tủ Sinh 1", "keywords": ["tế bào", "quan sát", "tiêu bản", "phóng đại", "kính hiển vi"] },
-  { "id": "sh-tieu-ban-te-bao", "name": "Bộ tiêu bản mẫu (tế bào biểu bì hành, tế bào máu, động vật nguyên sinh)", "subjectId": "sinh-hoc", "grades": [6,7,8], "stock": 8, "condition": "Tốt", "location": "Phòng thiết bị - Tủ Sinh 1", "keywords": ["tế bào thực vật", "tế bào máu", "biểu bì", "tiêu bản", "động vật nguyên sinh"] },
-  { "id": "sh-mo-hinh-co-the-nguoi", "name": "Mô hình cấu tạo cơ thể người", "subjectId": "sinh-hoc", "grades": [8], "stock": 2, "condition": "Tốt", "location": "Phòng thiết bị - Tủ Sinh 2", "keywords": ["cơ thể người", "hệ cơ quan", "giải phẫu"] },
-  { "id": "sh-mo-hinh-tim", "name": "Mô hình cấu tạo tim người", "subjectId": "sinh-hoc", "grades": [8], "stock": 2, "condition": "Tốt", "location": "Phòng thiết bị - Tủ Sinh 2", "keywords": ["tuần hoàn", "tim", "mạch máu", "tâm nhĩ", "tâm thất"] },
-  { "id": "sh-mo-hinh-mat-tai", "name": "Mô hình cấu tạo mắt và tai người", "subjectId": "sinh-hoc", "grades": [8], "stock": 2, "condition": "Tốt", "location": "Phòng thiết bị - Tủ Sinh 2", "keywords": ["mắt", "tai", "giác quan", "thị giác", "thính giác"] },
-  { "id": "sh-mo-hinh-cay", "name": "Mô hình cấu tạo trong của cây và lá", "subjectId": "sinh-hoc", "grades": [6,7], "stock": 3, "condition": "Tốt", "location": "Phòng thiết bị - Tủ Sinh 2", "keywords": ["rễ", "thân", "lá", "cấu tạo cây", "quang hợp"] },
-  { "id": "sh-tranh-he-co-quan", "name": "Tranh phóng to các hệ cơ quan cơ thể người", "subjectId": "sinh-hoc", "grades": [8], "stock": 5, "condition": "Tốt", "location": "Phòng thiết bị - Tủ Sinh 3", "keywords": ["hệ tiêu hóa", "hệ hô hấp", "hệ tuần hoàn", "hệ thần kinh", "tranh giải phẫu"] },
-  { "id": "ls-qua-dia-cau", "name": "Quả địa cầu", "subjectId": "lich-su-dia-li", "grades": [6,7,8,9], "stock": 4, "condition": "Tốt", "location": "Phòng thiết bị - Kệ Địa 1", "keywords": ["kinh tuyến", "vĩ tuyến", "Trái Đất", "tọa độ", "châu lục", "đại dương"] },
-  { "id": "ls-ban-do-vn", "name": "Bản đồ hành chính Việt Nam (treo tường)", "subjectId": "lich-su-dia-li", "grades": [6,7,8,9], "stock": 5, "condition": "Tốt", "location": "Phòng thiết bị - Kệ Địa 2", "keywords": ["bản đồ", "tỉnh thành", "lãnh thổ", "hành chính"] },
-  { "id": "ls-ban-do-tu-nhien-vn", "name": "Bản đồ tự nhiên Việt Nam (treo tường)", "subjectId": "lich-su-dia-li", "grades": [6,7,8,9], "stock": 4, "condition": "Tốt", "location": "Phòng thiết bị - Kệ Địa 2", "keywords": ["địa hình", "sông ngòi", "núi", "đồng bằng", "bản đồ tự nhiên"] },
-  { "id": "ls-ban-do-the-gioi", "name": "Bản đồ thế giới (treo tường)", "subjectId": "lich-su-dia-li", "grades": [6,7,8,9], "stock": 3, "condition": "Tốt", "location": "Phòng thiết bị - Kệ Địa 2", "keywords": ["thế giới", "các châu lục", "quốc gia", "đại dương"] },
-  { "id": "ls-atlas-dia-ly", "name": "Cuốn Atlas địa lý Việt Nam", "subjectId": "lich-su-dia-li", "grades": [6,7,8,9], "stock": 10, "condition": "Tốt", "location": "Phòng thiết bị - Kệ Địa 1", "keywords": ["atlas", "bản đồ tham khảo", "ôn thi", "địa lý"] },
-  { "id": "ls-mo-hinh-trai-dat", "name": "Mô hình lát cắt cấu tạo Trái Đất", "subjectId": "lich-su-dia-li", "grades": [6], "stock": 2, "condition": "Tốt", "location": "Phòng thiết bị - Kệ Địa 1", "keywords": ["cấu tạo Trái Đất", "vỏ Trái Đất", "lớp manti", "nhân Trái Đất"] },
-  { "id": "ls-ban-do-lich-su", "name": "Lược đồ lịch sử Việt Nam (bản đồ tiến trình, trận đánh lớn)", "subjectId": "lich-su-dia-li", "grades": [6,7,8,9], "stock": 5, "condition": "Tốt", "location": "Phòng thiết bị - Kệ Địa 3", "keywords": ["lịch sử", "bạch đằng", "điện biên phủ", "lược đồ trận đánh", "tiến trình lịch sử"] },
-  { "id": "ls-tranh-lich-su", "name": "Tranh ảnh tư liệu lịch sử (nhân vật lịch sử, hiện vật cổ)", "subjectId": "lich-su-dia-li", "grades": [6,7,8,9], "stock": 8, "condition": "Tốt", "location": "Phòng thiết bị - Kệ Địa 3", "keywords": ["tranh lịch sử", "nhân vật lịch sử", "di tích", "hiện vật"] },
-  { "id": "ta-flashcard", "name": "Thẻ từ vựng tiếng Anh (flashcards) theo chủ đề", "subjectId": "tieng-anh", "grades": [6,7,8,9], "stock": 10, "condition": "Tốt", "location": "Phòng thiết bị - Kệ Anh 1", "keywords": ["từ vựng", "thẻ hình", "trò chơi", "học từ", "chủ đề"] },
-  { "id": "ta-tai-nghe", "name": "Tai nghe (headphones) luyện nghe", "subjectId": "tieng-anh", "grades": [6,7,8,9], "stock": 20, "condition": "Tốt", "location": "Phòng thiết bị - Kệ Anh 1", "keywords": ["listening", "nghe", "tai nghe", "kiểm tra nghe"] },
-  { "id": "ta-tu-dien", "name": "Từ điển Anh - Việt / Việt - Anh / Anh - Anh", "subjectId": "tieng-anh", "grades": [6,7,8,9], "stock": 15, "condition": "Tốt", "location": "Phòng thiết bị - Kệ Anh 2", "keywords": ["từ điển", "tra từ", "tiếng anh"] },
-  { "id": "ta-truyen-song-ngu", "name": "Truyện song ngữ / Sách đọc tiếng Anh (reading)", "subjectId": "tieng-anh", "grades": [6,7,8,9], "stock": 12, "condition": "Tốt", "location": "Phòng thiết bị - Kệ Anh 2", "keywords": ["reading", "đọc hiểu", "truyện tiếng anh", "song ngữ"] },
-  { "id": "cn-dung-cu-co-khi", "name": "Bộ dụng cụ cơ khí cầm tay (kìm, tua vít, cưa)", "subjectId": "cong-nghe", "grades": [8,9], "stock": 5, "condition": "Tốt", "location": "Phòng thiết bị - Tủ Công nghệ 1", "keywords": ["kìm", "tua vít", "cưa", "gia công", "cơ khí"] },
-  { "id": "cn-cam-bien", "name": "Mô hình module cảm biến (ánh sáng, độ ẩm, nhiệt độ)", "subjectId": "cong-nghe", "grades": [8,9], "stock": 3, "condition": "Tốt", "location": "Phòng thiết bị - Tủ Công nghệ 1", "keywords": ["cảm biến", "IoT", "tự động hóa", "arduino"] },
-  { "id": "cn-chi-tiet-may", "name": "Mô hình chi tiết máy và sơ đồ hệ thống điện gia đình", "subjectId": "cong-nghe", "grades": [8,9], "stock": 3, "condition": "Tốt", "location": "Phòng thiết bị - Tủ Công nghệ 2", "keywords": ["chi tiết máy", "sơ đồ điện", "hệ thống điện", "mạch điện gia đình"] },
-  { "id": "cn-tranh-cay-trong", "name": "Tranh ảnh quy trình trồng trọt và chăn nuôi", "subjectId": "cong-nghe", "grades": [6,7], "stock": 5, "condition": "Tốt", "location": "Phòng thiết bị - Tủ Công nghệ 2", "keywords": ["trồng trọt", "chăn nuôi", "nông nghiệp", "cây trồng", "vật nuôi"] },
-  { "id": "nv-sach-van-hoc", "name": "Sách văn học, tiểu thuyết, truyện ngắn (liên quan SGK)", "subjectId": "ngu-van-gdcd", "grades": [6,7,8,9], "stock": 20, "condition": "Tốt", "location": "Phòng thiết bị - Kệ Văn học", "keywords": ["truyện ngắn", "tiểu thuyết", "tác phẩm", "ngữ văn", "đọc sách"] },
-  { "id": "nv-tu-dien", "name": "Từ điển tiếng Việt và từ điển Hán-Việt", "subjectId": "ngu-van-gdcd", "grades": [6,7,8,9], "stock": 10, "condition": "Tốt", "location": "Phòng thiết bị - Kệ Từ điển", "keywords": ["từ điển", "tiếng việt", "hán việt", "tra từ", "nghĩa từ"] },
-  { "id": "nv-phan-tich-tac-pham", "name": "Sách phân tích tác phẩm nâng cao", "subjectId": "ngu-van-gdcd", "grades": [6,7,8,9], "stock": 8, "condition": "Tốt", "location": "Phòng thiết bị - Kệ Văn học", "keywords": ["phân tích", "bình giảng", "tác phẩm", "nâng cao", "ôn thi"] },
-  { "id": "tc-bong-chuyen", "name": "Bóng chuyền", "subjectId": "gdtc", "grades": [6,7,8,9], "stock": 12, "condition": "Tốt", "location": "Kho thể dục", "keywords": ["bóng chuyền", "chuyền bóng", "đệm bóng"] },
-  { "id": "tc-bong-da", "name": "Bóng đá", "subjectId": "gdtc", "grades": [6,7,8,9], "stock": 8, "condition": "Tốt", "location": "Kho thể dục", "keywords": ["bóng đá", "sút bóng", "cầu môn"] },
-  { "id": "tc-bong-ro", "name": "Bóng rổ", "subjectId": "gdtc", "grades": [6,7,8,9], "stock": 6, "condition": "Tốt", "location": "Kho thể dục", "keywords": ["bóng rổ", "ném rổ", "dẫn bóng"] },
-  { "id": "tc-cau-long", "name": "Vợt và cầu lông", "subjectId": "gdtc", "grades": [6,7,8,9], "stock": 10, "condition": "Tốt", "location": "Kho thể dục", "keywords": ["cầu lông", "vợt", "đánh cầu"] },
-  { "id": "tc-luoi", "name": "Lưới thể thao (bóng chuyền, cầu lông)", "subjectId": "gdtc", "grades": [6,7,8,9], "stock": 4, "condition": "Tốt", "location": "Kho thể dục", "keywords": ["lưới", "bóng chuyền", "cầu lông", "net"] },
-  { "id": "tc-co-vua", "name": "Bàn cờ vua", "subjectId": "gdtc", "grades": [6,7,8,9], "stock": 6, "condition": "Tốt", "location": "Kho thể dục", "keywords": ["cờ vua", "cờ", "trò chơi trí tuệ"] },
-  { "id": "tc-co-tuong", "name": "Bàn cờ tướng", "subjectId": "gdtc", "grades": [6,7,8,9], "stock": 5, "condition": "Tốt", "location": "Kho thể dục", "keywords": ["cờ tướng", "cờ", "trò chơi"] },
-  { "id": "tc-loa-cam-tay", "name": "Loa cầm tay (dùng cho hoạt động ngoài trời, teambuilding)", "subjectId": "gdtc", "grades": [6,7,8,9], "stock": 3, "condition": "Tốt", "location": "Kho thể dục", "keywords": ["loa", "âm thanh", "hoạt động ngoài trời", "teambuilding", "trải nghiệm"] },
-  { "id": "dc-ban-ghe-hs", "name": "Bộ bàn ghế học sinh 2 chỗ ngồi", "subjectId": "dung-chung", "category": "shared", "grades": [6,7,8,9], "stock": 360, "targetStock": 400, "perClass": 20, "condition": "Tốt", "location": "Các phòng học (20 lớp)", "keywords": ["bàn ghế", "bàn học sinh", "ghế học sinh", "thiếu bàn ghế", "cơ sở vật chất"] },
-  { "id": "dc-ban-ghe-gv", "name": "Bộ bàn ghế giáo viên trên lớp", "subjectId": "dung-chung", "category": "shared", "grades": [6,7,8,9], "stock": 19, "targetStock": 20, "perClass": 1, "condition": "Tốt", "location": "Các phòng học (20 lớp)", "keywords": ["bàn giáo viên", "ghế giáo viên", "bàn ghế", "phòng học"] },
-  { "id": "dc-bang-chong-loa", "name": "Bảng từ xanh chống lóa", "subjectId": "dung-chung", "category": "shared", "grades": [6,7,8,9], "stock": 20, "targetStock": 20, "perClass": 1, "condition": "Tốt", "location": "Các phòng học", "keywords": ["bảng xanh", "bảng chống lóa", "bảng lớp"] },
-  { "id": "dc-quat-lop-hoc", "name": "Quạt trần / quạt treo tường lớp học", "subjectId": "dung-chung", "category": "shared", "grades": [6,7,8,9], "stock": 74, "targetStock": 80, "perClass": 4, "condition": "Tốt", "location": "Các phòng học", "keywords": ["quạt", "quạt trần", "quạt treo tường", "phòng học"] },
-  { "id": "dc-den-lop-hoc", "name": "Bộ đèn LED chiếu sáng lớp học", "subjectId": "dung-chung", "category": "shared", "grades": [6,7,8,9], "stock": 112, "targetStock": 120, "perClass": 6, "condition": "Tốt", "location": "Các phòng học", "keywords": ["đèn", "bóng đèn", "chiếu sáng", "phòng học"] },
-  { "id": "dc-may-chieu", "name": "Máy chiếu đa năng + màn chiếu di động", "subjectId": "dung-chung", "category": "shared", "grades": [6,7,8,9], "stock": 8, "targetStock": 12, "condition": "Tốt", "location": "Phòng thiết bị chung", "keywords": ["máy chiếu", "màn chiếu", "trình chiếu", "projector"] },
-  { "id": "dc-tivi-tuong-tac", "name": "Tivi / Màn hình tương tác thông minh 65 inch", "subjectId": "dung-chung", "category": "shared", "grades": [6,7,8,9], "stock": 4, "targetStock": 6, "condition": "Tốt", "location": "Phòng thiết bị chung & Hội trường", "keywords": ["tivi", "màn hình tương tác", "smart tv", "trình chiếu"] },
-  { "id": "dc-loa-micro", "name": "Bộ loa kéo di động & 2 micro không dây", "subjectId": "dung-chung", "category": "shared", "grades": [6,7,8,9], "stock": 3, "targetStock": 4, "condition": "Tốt", "location": "Phòng thiết bị chung", "keywords": ["loa kéo", "loa di động", "micro không dây", "âm thanh", "hội trường"] },
-  { "id": "dc-laptop-gv", "name": "Laptop dùng chung hỗ trợ giảng dạy", "subjectId": "dung-chung", "category": "shared", "grades": [6,7,8,9], "stock": 5, "targetStock": 6, "condition": "Tốt", "location": "Phòng thiết bị chung", "keywords": ["laptop", "máy tính xách tay", "giảng dạy", "trình chiếu"] },
-  { "id": "dc-may-in", "name": "Máy in laser & máy photocopy dùng chung", "subjectId": "dung-chung", "category": "shared", "grades": [6,7,8,9], "stock": 2, "targetStock": 3, "condition": "Tốt", "location": "Văn phòng & Phòng giáo viên", "keywords": ["máy in", "máy photo", "in đề", "tài liệu"] }
+  {
+    "id": "th-thuoc-thang-1m",
+    "name": "Thước thẳng 1 mét (dùng trên bảng lớp)",
+    "subjectId": "toan-hoc",
+    "grades": [
+      6,
+      7,
+      8,
+      9
+    ],
+    "stock": 8,
+    "condition": "Tốt",
+    "location": "Phòng thiết bị - Tủ Toán 1",
+    "keywords": [
+      "thước dài",
+      "vẽ bảng",
+      "đường thẳng",
+      "đo độ dài"
+    ]
+  },
+  {
+    "id": "th-compa-lon",
+    "name": "Compa khổng lồ (vẽ trên bảng)",
+    "subjectId": "toan-hoc",
+    "grades": [
+      6,
+      7,
+      8,
+      9
+    ],
+    "stock": 6,
+    "condition": "Tốt",
+    "location": "Phòng thiết bị - Tủ Toán 1",
+    "keywords": [
+      "compa bảng",
+      "vẽ đường tròn",
+      "hình tròn"
+    ]
+  },
+  {
+    "id": "th-eke-lon",
+    "name": "Ê-ke lớn (dùng trên bảng)",
+    "subjectId": "toan-hoc",
+    "grades": [
+      6,
+      7,
+      8,
+      9
+    ],
+    "stock": 6,
+    "condition": "Tốt",
+    "location": "Phòng thiết bị - Tủ Toán 1",
+    "keywords": [
+      "ê ke",
+      "góc vuông",
+      "vẽ hình",
+      "tam giác vuông"
+    ]
+  },
+  {
+    "id": "th-thuoc-do-do-lon",
+    "name": "Thước đo độ lớn (bán nguyệt, dùng trên bảng)",
+    "subjectId": "toan-hoc",
+    "grades": [
+      6,
+      7,
+      8,
+      9
+    ],
+    "stock": 5,
+    "condition": "Tốt",
+    "location": "Phòng thiết bị - Tủ Toán 1",
+    "keywords": [
+      "đo góc",
+      "thước đo góc",
+      "độ"
+    ]
+  },
+  {
+    "id": "th-bo-ve-bang",
+    "name": "Bộ dụng cụ vẽ bảng (thước, compa, ê ke đầy đủ)",
+    "subjectId": "toan-hoc",
+    "grades": [
+      6,
+      7,
+      8,
+      9
+    ],
+    "stock": 10,
+    "condition": "Tốt",
+    "location": "Phòng thiết bị - Tủ Toán 1",
+    "keywords": [
+      "thước",
+      "compa",
+      "vẽ hình",
+      "hình học"
+    ]
+  },
+  {
+    "id": "th-mo-hinh-hinh-khoi",
+    "name": "Bộ mô hình hình khối không gian (lập phương, hộp chữ nhật, chóp, nón, trụ, cầu)",
+    "subjectId": "toan-hoc",
+    "grades": [
+      8,
+      9
+    ],
+    "stock": 4,
+    "condition": "Tốt",
+    "location": "Phòng thiết bị - Tủ Toán 1",
+    "keywords": [
+      "hình lăng trụ",
+      "hình chóp",
+      "hình trụ",
+      "hình nón",
+      "hình cầu",
+      "thể tích",
+      "diện tích",
+      "khối lập phương",
+      "hộp chữ nhật"
+    ]
+  },
+  {
+    "id": "th-bo-xac-suat",
+    "name": "Bộ dụng cụ xác suất (xúc xắc, thẻ màu, vòng quay)",
+    "subjectId": "toan-hoc",
+    "grades": [
+      7,
+      8,
+      9
+    ],
+    "stock": 5,
+    "condition": "Tốt",
+    "location": "Phòng thiết bị - Tủ Toán 2",
+    "keywords": [
+      "xác suất",
+      "thống kê",
+      "xúc xắc",
+      "ngẫu nhiên",
+      "tần số",
+      "biến cố"
+    ]
+  },
+  {
+    "id": "th-may-tinh-casio",
+    "name": "Máy tính cầm tay Casio (fx-580VN X / fx-880BTG)",
+    "subjectId": "toan-hoc",
+    "grades": [
+      6,
+      7,
+      8,
+      9
+    ],
+    "stock": 15,
+    "condition": "Tốt",
+    "location": "Phòng thiết bị - Tủ Toán 2",
+    "keywords": [
+      "máy tính",
+      "casio",
+      "fx",
+      "tính toán",
+      "lượng giác"
+    ]
+  },
+  {
+    "id": "vl-luc-ke",
+    "name": "Lực kế lò xo 5N",
+    "subjectId": "vat-li",
+    "grades": [
+      6,
+      7,
+      8
+    ],
+    "stock": 10,
+    "condition": "Tốt",
+    "location": "Phòng thiết bị - Tủ Lí 1",
+    "keywords": [
+      "đo lực",
+      "lò xo",
+      "trọng lượng",
+      "trọng lực"
+    ]
+  },
+  {
+    "id": "vl-can-lo-xo",
+    "name": "Cân lò xo",
+    "subjectId": "vat-li",
+    "grades": [
+      6,
+      7,
+      8
+    ],
+    "stock": 6,
+    "condition": "Tốt",
+    "location": "Phòng thiết bị - Tủ Lí 1",
+    "keywords": [
+      "cân",
+      "khối lượng",
+      "lò xo"
+    ]
+  },
+  {
+    "id": "vl-nhiet-ke",
+    "name": "Nhiệt kế điện tử",
+    "subjectId": "vat-li",
+    "grades": [
+      6,
+      7,
+      8
+    ],
+    "stock": 8,
+    "condition": "Tốt",
+    "location": "Phòng thiết bị - Tủ Lí 1",
+    "keywords": [
+      "nhiệt độ",
+      "đo nhiệt",
+      "độ C"
+    ]
+  },
+  {
+    "id": "vl-binh-thong-nhau",
+    "name": "Bình thông nhau",
+    "subjectId": "vat-li",
+    "grades": [
+      8
+    ],
+    "stock": 3,
+    "condition": "Tốt",
+    "location": "Phòng thiết bị - Tủ Lí 2",
+    "keywords": [
+      "áp suất chất lỏng",
+      "mực chất lỏng",
+      "bình chứa"
+    ]
+  },
+  {
+    "id": "vl-bo-ap-suat",
+    "name": "Bộ thí nghiệm áp suất chất lỏng (ống trụ có màng cao su)",
+    "subjectId": "vat-li",
+    "grades": [
+      8
+    ],
+    "stock": 4,
+    "condition": "Tốt",
+    "location": "Phòng thiết bị - Tủ Lí 2",
+    "keywords": [
+      "áp suất",
+      "chất lỏng",
+      "màng cao su"
+    ]
+  },
+  {
+    "id": "vl-luc-day-ac-si-met",
+    "name": "Bộ thí nghiệm lực đẩy Ác-si-mét",
+    "subjectId": "vat-li",
+    "grades": [
+      8
+    ],
+    "stock": 5,
+    "condition": "Tốt",
+    "location": "Phòng thiết bị - Tủ Lí 1",
+    "keywords": [
+      "lực đẩy",
+      "vật nổi",
+      "vật chìm",
+      "Archimedes"
+    ]
+  },
+  {
+    "id": "vl-mach-dien",
+    "name": "Bộ thí nghiệm mạch điện (pin, bóng đèn, dây dẫn, công tắc, ampe kế, vôn kế)",
+    "subjectId": "vat-li",
+    "grades": [
+      7,
+      9
+    ],
+    "stock": 6,
+    "condition": "Tốt",
+    "location": "Phòng thiết bị - Tủ Lí 3",
+    "keywords": [
+      "dòng điện",
+      "pin",
+      "bóng đèn",
+      "công tắc",
+      "dây dẫn",
+      "ampe kế",
+      "vôn kế",
+      "mạch điện"
+    ]
+  },
+  {
+    "id": "vl-nam-cham",
+    "name": "Nam châm thẳng và nam châm chữ U + mạt sắt",
+    "subjectId": "vat-li",
+    "grades": [
+      7,
+      9
+    ],
+    "stock": 8,
+    "condition": "Tốt",
+    "location": "Phòng thiết bị - Tủ Lí 3",
+    "keywords": [
+      "từ trường",
+      "nam châm",
+      "lực từ",
+      "cực từ",
+      "mạt sắt"
+    ]
+  },
+  {
+    "id": "vl-quang-hoc",
+    "name": "Bộ quang học (lăng kính, thấu kính hội tụ, thấu kính phân kỳ, nguồn sáng)",
+    "subjectId": "vat-li",
+    "grades": [
+      9
+    ],
+    "stock": 4,
+    "condition": "Tốt",
+    "location": "Phòng thiết bị - Tủ Lí 3",
+    "keywords": [
+      "quang học",
+      "ánh sáng",
+      "thấu kính",
+      "lăng kính",
+      "khúc xạ",
+      "phản xạ"
+    ]
+  },
+  {
+    "id": "hh-ong-nghiem",
+    "name": "Bộ ống nghiệm và giá đỡ",
+    "subjectId": "hoa-hoc",
+    "grades": [
+      8,
+      9
+    ],
+    "stock": 12,
+    "condition": "Tốt",
+    "location": "Phòng thiết bị - Tủ Hóa 1",
+    "keywords": [
+      "thí nghiệm",
+      "phản ứng",
+      "hóa chất",
+      "ống nghiệm"
+    ]
+  },
+  {
+    "id": "hh-den-con",
+    "name": "Đèn cồn",
+    "subjectId": "hoa-hoc",
+    "grades": [
+      8,
+      9
+    ],
+    "stock": 8,
+    "condition": "Tốt",
+    "location": "Phòng thiết bị - Tủ Hóa 1",
+    "keywords": [
+      "đốt nóng",
+      "gia nhiệt",
+      "đun",
+      "cồn"
+    ]
+  },
+  {
+    "id": "hh-coc-thuy-tinh",
+    "name": "Cốc thủy tinh, đũa thủy tinh, kẹp gỗ",
+    "subjectId": "hoa-hoc",
+    "grades": [
+      8,
+      9
+    ],
+    "stock": 10,
+    "condition": "Tốt",
+    "location": "Phòng thiết bị - Tủ Hóa 1",
+    "keywords": [
+      "cốc",
+      "đũa thủy tinh",
+      "kẹp",
+      "dụng cụ hóa"
+    ]
+  },
+  {
+    "id": "hh-bo-ph",
+    "name": "Bộ giấy quỳ tím và thang pH",
+    "subjectId": "hoa-hoc",
+    "grades": [
+      8,
+      9
+    ],
+    "stock": 6,
+    "condition": "Tốt",
+    "location": "Phòng thiết bị - Tủ Hóa 2",
+    "keywords": [
+      "axit",
+      "bazơ",
+      "chỉ thị",
+      "độ pH",
+      "quỳ tím"
+    ]
+  },
+  {
+    "id": "hh-mo-hinh-phan-tu",
+    "name": "Mô hình mạng tinh thể và lắp ráp phân tử (C, O, H₂O)",
+    "subjectId": "hoa-hoc",
+    "grades": [
+      8,
+      9
+    ],
+    "stock": 5,
+    "condition": "Tốt",
+    "location": "Phòng thiết bị - Tủ Hóa 2",
+    "keywords": [
+      "phân tử",
+      "nguyên tử",
+      "mạng tinh thể",
+      "liên kết hóa học",
+      "carbon",
+      "oxy",
+      "nước"
+    ]
+  },
+  {
+    "id": "hh-bang-tuan-hoan",
+    "name": "Bảng tuần hoàn các nguyên tố hóa học (treo tường)",
+    "subjectId": "hoa-hoc",
+    "grades": [
+      8,
+      9
+    ],
+    "stock": 4,
+    "condition": "Tốt",
+    "location": "Phòng thiết bị - Tủ Hóa 2",
+    "keywords": [
+      "bảng tuần hoàn",
+      "nguyên tố",
+      "Mendeleev",
+      "ký hiệu hóa học",
+      "nguyên tử khối"
+    ]
+  },
+  {
+    "id": "sh-kinh-hien-vi",
+    "name": "Kính hiển vi quang học",
+    "subjectId": "sinh-hoc",
+    "grades": [
+      6,
+      7,
+      8,
+      9
+    ],
+    "stock": 6,
+    "condition": "Tốt",
+    "location": "Phòng thiết bị - Tủ Sinh 1",
+    "keywords": [
+      "tế bào",
+      "quan sát",
+      "tiêu bản",
+      "phóng đại",
+      "kính hiển vi"
+    ]
+  },
+  {
+    "id": "sh-tieu-ban-te-bao",
+    "name": "Bộ tiêu bản mẫu (tế bào biểu bì hành, tế bào máu, động vật nguyên sinh)",
+    "subjectId": "sinh-hoc",
+    "grades": [
+      6,
+      7,
+      8
+    ],
+    "stock": 8,
+    "condition": "Tốt",
+    "location": "Phòng thiết bị - Tủ Sinh 1",
+    "keywords": [
+      "tế bào thực vật",
+      "tế bào máu",
+      "biểu bì",
+      "tiêu bản",
+      "động vật nguyên sinh"
+    ]
+  },
+  {
+    "id": "sh-mo-hinh-co-the-nguoi",
+    "name": "Mô hình cấu tạo cơ thể người",
+    "subjectId": "sinh-hoc",
+    "grades": [
+      8
+    ],
+    "stock": 2,
+    "condition": "Tốt",
+    "location": "Phòng thiết bị - Tủ Sinh 2",
+    "keywords": [
+      "cơ thể người",
+      "hệ cơ quan",
+      "giải phẫu"
+    ]
+  },
+  {
+    "id": "sh-mo-hinh-tim",
+    "name": "Mô hình cấu tạo tim người",
+    "subjectId": "sinh-hoc",
+    "grades": [
+      8
+    ],
+    "stock": 2,
+    "condition": "Tốt",
+    "location": "Phòng thiết bị - Tủ Sinh 2",
+    "keywords": [
+      "tuần hoàn",
+      "tim",
+      "mạch máu",
+      "tâm nhĩ",
+      "tâm thất"
+    ]
+  },
+  {
+    "id": "sh-mo-hinh-mat-tai",
+    "name": "Mô hình cấu tạo mắt và tai người",
+    "subjectId": "sinh-hoc",
+    "grades": [
+      8
+    ],
+    "stock": 2,
+    "condition": "Tốt",
+    "location": "Phòng thiết bị - Tủ Sinh 2",
+    "keywords": [
+      "mắt",
+      "tai",
+      "giác quan",
+      "thị giác",
+      "thính giác"
+    ]
+  },
+  {
+    "id": "sh-mo-hinh-cay",
+    "name": "Mô hình cấu tạo trong của cây và lá",
+    "subjectId": "sinh-hoc",
+    "grades": [
+      6,
+      7
+    ],
+    "stock": 3,
+    "condition": "Tốt",
+    "location": "Phòng thiết bị - Tủ Sinh 2",
+    "keywords": [
+      "rễ",
+      "thân",
+      "lá",
+      "cấu tạo cây",
+      "quang hợp"
+    ]
+  },
+  {
+    "id": "sh-tranh-he-co-quan",
+    "name": "Tranh phóng to các hệ cơ quan cơ thể người",
+    "subjectId": "sinh-hoc",
+    "grades": [
+      8
+    ],
+    "stock": 5,
+    "condition": "Tốt",
+    "location": "Phòng thiết bị - Tủ Sinh 3",
+    "keywords": [
+      "hệ tiêu hóa",
+      "hệ hô hấp",
+      "hệ tuần hoàn",
+      "hệ thần kinh",
+      "tranh giải phẫu"
+    ]
+  },
+  {
+    "id": "ls-qua-dia-cau",
+    "name": "Quả địa cầu",
+    "subjectId": "lich-su-dia-li",
+    "grades": [
+      6,
+      7,
+      8,
+      9
+    ],
+    "stock": 4,
+    "condition": "Tốt",
+    "location": "Phòng thiết bị - Kệ Địa 1",
+    "keywords": [
+      "kinh tuyến",
+      "vĩ tuyến",
+      "Trái Đất",
+      "tọa độ",
+      "châu lục",
+      "đại dương"
+    ]
+  },
+  {
+    "id": "ls-ban-do-vn",
+    "name": "Bản đồ hành chính Việt Nam (treo tường)",
+    "subjectId": "lich-su-dia-li",
+    "grades": [
+      6,
+      7,
+      8,
+      9
+    ],
+    "stock": 5,
+    "condition": "Tốt",
+    "location": "Phòng thiết bị - Kệ Địa 2",
+    "keywords": [
+      "bản đồ",
+      "tỉnh thành",
+      "lãnh thổ",
+      "hành chính"
+    ]
+  },
+  {
+    "id": "ls-ban-do-tu-nhien-vn",
+    "name": "Bản đồ tự nhiên Việt Nam (treo tường)",
+    "subjectId": "lich-su-dia-li",
+    "grades": [
+      6,
+      7,
+      8,
+      9
+    ],
+    "stock": 4,
+    "condition": "Tốt",
+    "location": "Phòng thiết bị - Kệ Địa 2",
+    "keywords": [
+      "địa hình",
+      "sông ngòi",
+      "núi",
+      "đồng bằng",
+      "bản đồ tự nhiên"
+    ]
+  },
+  {
+    "id": "ls-ban-do-the-gioi",
+    "name": "Bản đồ thế giới (treo tường)",
+    "subjectId": "lich-su-dia-li",
+    "grades": [
+      6,
+      7,
+      8,
+      9
+    ],
+    "stock": 3,
+    "condition": "Tốt",
+    "location": "Phòng thiết bị - Kệ Địa 2",
+    "keywords": [
+      "thế giới",
+      "các châu lục",
+      "quốc gia",
+      "đại dương"
+    ]
+  },
+  {
+    "id": "ls-atlas-dia-ly",
+    "name": "Cuốn Atlas địa lý Việt Nam",
+    "subjectId": "lich-su-dia-li",
+    "grades": [
+      6,
+      7,
+      8,
+      9
+    ],
+    "stock": 10,
+    "condition": "Tốt",
+    "location": "Phòng thiết bị - Kệ Địa 1",
+    "keywords": [
+      "atlas",
+      "bản đồ tham khảo",
+      "ôn thi",
+      "địa lý"
+    ]
+  },
+  {
+    "id": "ls-mo-hinh-trai-dat",
+    "name": "Mô hình lát cắt cấu tạo Trái Đất",
+    "subjectId": "lich-su-dia-li",
+    "grades": [
+      6
+    ],
+    "stock": 2,
+    "condition": "Tốt",
+    "location": "Phòng thiết bị - Kệ Địa 1",
+    "keywords": [
+      "cấu tạo Trái Đất",
+      "vỏ Trái Đất",
+      "lớp manti",
+      "nhân Trái Đất"
+    ]
+  },
+  {
+    "id": "ls-ban-do-lich-su",
+    "name": "Lược đồ lịch sử Việt Nam (bản đồ tiến trình, trận đánh lớn)",
+    "subjectId": "lich-su-dia-li",
+    "grades": [
+      6,
+      7,
+      8,
+      9
+    ],
+    "stock": 5,
+    "condition": "Tốt",
+    "location": "Phòng thiết bị - Kệ Địa 3",
+    "keywords": [
+      "lịch sử",
+      "bạch đằng",
+      "điện biên phủ",
+      "lược đồ trận đánh",
+      "tiến trình lịch sử"
+    ]
+  },
+  {
+    "id": "ls-tranh-lich-su",
+    "name": "Tranh ảnh tư liệu lịch sử (nhân vật lịch sử, hiện vật cổ)",
+    "subjectId": "lich-su-dia-li",
+    "grades": [
+      6,
+      7,
+      8,
+      9
+    ],
+    "stock": 8,
+    "condition": "Tốt",
+    "location": "Phòng thiết bị - Kệ Địa 3",
+    "keywords": [
+      "tranh lịch sử",
+      "nhân vật lịch sử",
+      "di tích",
+      "hiện vật"
+    ]
+  },
+  {
+    "id": "ta-flashcard",
+    "name": "Thẻ từ vựng tiếng Anh (flashcards) theo chủ đề",
+    "subjectId": "tieng-anh",
+    "grades": [
+      6,
+      7,
+      8,
+      9
+    ],
+    "stock": 10,
+    "condition": "Tốt",
+    "location": "Phòng thiết bị - Kệ Anh 1",
+    "keywords": [
+      "từ vựng",
+      "thẻ hình",
+      "trò chơi",
+      "học từ",
+      "chủ đề"
+    ]
+  },
+  {
+    "id": "ta-tai-nghe",
+    "name": "Tai nghe (headphones) luyện nghe",
+    "subjectId": "tieng-anh",
+    "grades": [
+      6,
+      7,
+      8,
+      9
+    ],
+    "stock": 20,
+    "condition": "Tốt",
+    "location": "Phòng thiết bị - Kệ Anh 1",
+    "keywords": [
+      "listening",
+      "nghe",
+      "tai nghe",
+      "kiểm tra nghe"
+    ]
+  },
+  {
+    "id": "ta-tu-dien",
+    "name": "Từ điển Anh - Việt / Việt - Anh / Anh - Anh",
+    "subjectId": "tieng-anh",
+    "grades": [
+      6,
+      7,
+      8,
+      9
+    ],
+    "stock": 15,
+    "condition": "Tốt",
+    "location": "Phòng thiết bị - Kệ Anh 2",
+    "keywords": [
+      "từ điển",
+      "tra từ",
+      "tiếng anh"
+    ]
+  },
+  {
+    "id": "ta-truyen-song-ngu",
+    "name": "Truyện song ngữ / Sách đọc tiếng Anh (reading)",
+    "subjectId": "tieng-anh",
+    "grades": [
+      6,
+      7,
+      8,
+      9
+    ],
+    "stock": 12,
+    "condition": "Tốt",
+    "location": "Phòng thiết bị - Kệ Anh 2",
+    "keywords": [
+      "reading",
+      "đọc hiểu",
+      "truyện tiếng anh",
+      "song ngữ"
+    ]
+  },
+  {
+    "id": "cn-dung-cu-co-khi",
+    "name": "Bộ dụng cụ cơ khí cầm tay (kìm, tua vít, cưa)",
+    "subjectId": "cong-nghe",
+    "grades": [
+      8,
+      9
+    ],
+    "stock": 5,
+    "condition": "Tốt",
+    "location": "Phòng thiết bị - Tủ Công nghệ 1",
+    "keywords": [
+      "kìm",
+      "tua vít",
+      "cưa",
+      "gia công",
+      "cơ khí"
+    ]
+  },
+  {
+    "id": "cn-cam-bien",
+    "name": "Mô hình module cảm biến (ánh sáng, độ ẩm, nhiệt độ)",
+    "subjectId": "cong-nghe",
+    "grades": [
+      8,
+      9
+    ],
+    "stock": 3,
+    "condition": "Tốt",
+    "location": "Phòng thiết bị - Tủ Công nghệ 1",
+    "keywords": [
+      "cảm biến",
+      "IoT",
+      "tự động hóa",
+      "arduino"
+    ]
+  },
+  {
+    "id": "cn-chi-tiet-may",
+    "name": "Mô hình chi tiết máy và sơ đồ hệ thống điện gia đình",
+    "subjectId": "cong-nghe",
+    "grades": [
+      8,
+      9
+    ],
+    "stock": 3,
+    "condition": "Tốt",
+    "location": "Phòng thiết bị - Tủ Công nghệ 2",
+    "keywords": [
+      "chi tiết máy",
+      "sơ đồ điện",
+      "hệ thống điện",
+      "mạch điện gia đình"
+    ]
+  },
+  {
+    "id": "cn-tranh-cay-trong",
+    "name": "Tranh ảnh quy trình trồng trọt và chăn nuôi",
+    "subjectId": "cong-nghe",
+    "grades": [
+      6,
+      7
+    ],
+    "stock": 5,
+    "condition": "Tốt",
+    "location": "Phòng thiết bị - Tủ Công nghệ 2",
+    "keywords": [
+      "trồng trọt",
+      "chăn nuôi",
+      "nông nghiệp",
+      "cây trồng",
+      "vật nuôi"
+    ]
+  },
+  {
+    "id": "nv-sach-van-hoc",
+    "name": "Sách văn học, tiểu thuyết, truyện ngắn (liên quan SGK)",
+    "subjectId": "ngu-van-gdcd",
+    "grades": [
+      6,
+      7,
+      8,
+      9
+    ],
+    "stock": 20,
+    "condition": "Tốt",
+    "location": "Phòng thiết bị - Kệ Văn học",
+    "keywords": [
+      "truyện ngắn",
+      "tiểu thuyết",
+      "tác phẩm",
+      "ngữ văn",
+      "đọc sách"
+    ]
+  },
+  {
+    "id": "nv-tu-dien",
+    "name": "Từ điển tiếng Việt và từ điển Hán-Việt",
+    "subjectId": "ngu-van-gdcd",
+    "grades": [
+      6,
+      7,
+      8,
+      9
+    ],
+    "stock": 10,
+    "condition": "Tốt",
+    "location": "Phòng thiết bị - Kệ Từ điển",
+    "keywords": [
+      "từ điển",
+      "tiếng việt",
+      "hán việt",
+      "tra từ",
+      "nghĩa từ"
+    ]
+  },
+  {
+    "id": "nv-phan-tich-tac-pham",
+    "name": "Sách phân tích tác phẩm nâng cao",
+    "subjectId": "ngu-van-gdcd",
+    "grades": [
+      6,
+      7,
+      8,
+      9
+    ],
+    "stock": 8,
+    "condition": "Tốt",
+    "location": "Phòng thiết bị - Kệ Văn học",
+    "keywords": [
+      "phân tích",
+      "bình giảng",
+      "tác phẩm",
+      "nâng cao",
+      "ôn thi"
+    ]
+  },
+  {
+    "id": "tc-bong-chuyen",
+    "name": "Bóng chuyền",
+    "subjectId": "gdtc",
+    "grades": [
+      6,
+      7,
+      8,
+      9
+    ],
+    "stock": 12,
+    "condition": "Tốt",
+    "location": "Kho thể dục",
+    "keywords": [
+      "bóng chuyền",
+      "chuyền bóng",
+      "đệm bóng"
+    ]
+  },
+  {
+    "id": "tc-bong-da",
+    "name": "Bóng đá",
+    "subjectId": "gdtc",
+    "grades": [
+      6,
+      7,
+      8,
+      9
+    ],
+    "stock": 8,
+    "condition": "Tốt",
+    "location": "Kho thể dục",
+    "keywords": [
+      "bóng đá",
+      "sút bóng",
+      "cầu môn"
+    ]
+  },
+  {
+    "id": "tc-bong-ro",
+    "name": "Bóng rổ",
+    "subjectId": "gdtc",
+    "grades": [
+      6,
+      7,
+      8,
+      9
+    ],
+    "stock": 6,
+    "condition": "Tốt",
+    "location": "Kho thể dục",
+    "keywords": [
+      "bóng rổ",
+      "ném rổ",
+      "dẫn bóng"
+    ]
+  },
+  {
+    "id": "tc-cau-long",
+    "name": "Vợt và cầu lông",
+    "subjectId": "gdtc",
+    "grades": [
+      6,
+      7,
+      8,
+      9
+    ],
+    "stock": 10,
+    "condition": "Tốt",
+    "location": "Kho thể dục",
+    "keywords": [
+      "cầu lông",
+      "vợt",
+      "đánh cầu"
+    ]
+  },
+  {
+    "id": "tc-luoi",
+    "name": "Lưới thể thao (bóng chuyền, cầu lông)",
+    "subjectId": "gdtc",
+    "grades": [
+      6,
+      7,
+      8,
+      9
+    ],
+    "stock": 4,
+    "condition": "Tốt",
+    "location": "Kho thể dục",
+    "keywords": [
+      "lưới",
+      "bóng chuyền",
+      "cầu lông",
+      "net"
+    ]
+  },
+  {
+    "id": "tc-co-vua",
+    "name": "Bàn cờ vua",
+    "subjectId": "gdtc",
+    "grades": [
+      6,
+      7,
+      8,
+      9
+    ],
+    "stock": 6,
+    "condition": "Tốt",
+    "location": "Kho thể dục",
+    "keywords": [
+      "cờ vua",
+      "cờ",
+      "trò chơi trí tuệ"
+    ]
+  },
+  {
+    "id": "tc-co-tuong",
+    "name": "Bàn cờ tướng",
+    "subjectId": "gdtc",
+    "grades": [
+      6,
+      7,
+      8,
+      9
+    ],
+    "stock": 5,
+    "condition": "Tốt",
+    "location": "Kho thể dục",
+    "keywords": [
+      "cờ tướng",
+      "cờ",
+      "trò chơi"
+    ]
+  },
+  {
+    "id": "tc-loa-cam-tay",
+    "name": "Loa cầm tay (dùng cho hoạt động ngoài trời, teambuilding)",
+    "subjectId": "gdtc",
+    "grades": [
+      6,
+      7,
+      8,
+      9
+    ],
+    "stock": 3,
+    "condition": "Tốt",
+    "location": "Kho thể dục",
+    "keywords": [
+      "loa",
+      "âm thanh",
+      "hoạt động ngoài trời",
+      "teambuilding",
+      "trải nghiệm"
+    ]
+  },
+  {
+    "id": "dc-ban-ghe-hs",
+    "name": "Bộ bàn ghế học sinh 2 chỗ ngồi",
+    "subjectId": "dung-chung",
+    "category": "shared",
+    "grades": [
+      6,
+      7,
+      8,
+      9
+    ],
+    "stock": 360,
+    "targetStock": 400,
+    "perClass": 20,
+    "condition": "Tốt",
+    "location": "Các phòng học (20 lớp)",
+    "keywords": [
+      "bàn ghế",
+      "bàn học sinh",
+      "ghế học sinh",
+      "thiếu bàn ghế",
+      "cơ sở vật chất"
+    ]
+  },
+  {
+    "id": "dc-ban-ghe-gv",
+    "name": "Bộ bàn ghế giáo viên trên lớp",
+    "subjectId": "dung-chung",
+    "category": "shared",
+    "grades": [
+      6,
+      7,
+      8,
+      9
+    ],
+    "stock": 19,
+    "targetStock": 20,
+    "perClass": 1,
+    "condition": "Tốt",
+    "location": "Các phòng học (20 lớp)",
+    "keywords": [
+      "bàn giáo viên",
+      "ghế giáo viên",
+      "bàn ghế",
+      "phòng học"
+    ]
+  },
+  {
+    "id": "dc-bang-chong-loa",
+    "name": "Bảng từ xanh chống lóa",
+    "subjectId": "dung-chung",
+    "category": "shared",
+    "grades": [
+      6,
+      7,
+      8,
+      9
+    ],
+    "stock": 20,
+    "targetStock": 20,
+    "perClass": 1,
+    "condition": "Tốt",
+    "location": "Các phòng học",
+    "keywords": [
+      "bảng xanh",
+      "bảng chống lóa",
+      "bảng lớp"
+    ]
+  },
+  {
+    "id": "dc-quat-lop-hoc",
+    "name": "Quạt trần / quạt treo tường lớp học",
+    "subjectId": "dung-chung",
+    "category": "shared",
+    "grades": [
+      6,
+      7,
+      8,
+      9
+    ],
+    "stock": 74,
+    "targetStock": 80,
+    "perClass": 4,
+    "condition": "Tốt",
+    "location": "Các phòng học",
+    "keywords": [
+      "quạt",
+      "quạt trần",
+      "quạt treo tường",
+      "phòng học"
+    ]
+  },
+  {
+    "id": "dc-den-lop-hoc",
+    "name": "Bộ đèn LED chiếu sáng lớp học",
+    "subjectId": "dung-chung",
+    "category": "shared",
+    "grades": [
+      6,
+      7,
+      8,
+      9
+    ],
+    "stock": 112,
+    "targetStock": 120,
+    "perClass": 6,
+    "condition": "Tốt",
+    "location": "Các phòng học",
+    "keywords": [
+      "đèn",
+      "bóng đèn",
+      "chiếu sáng",
+      "phòng học"
+    ]
+  },
+  {
+    "id": "dc-may-chieu",
+    "name": "Máy chiếu đa năng + màn chiếu di động",
+    "subjectId": "dung-chung",
+    "category": "shared",
+    "grades": [
+      6,
+      7,
+      8,
+      9
+    ],
+    "stock": 8,
+    "targetStock": 12,
+    "condition": "Tốt",
+    "location": "Phòng thiết bị chung",
+    "keywords": [
+      "máy chiếu",
+      "màn chiếu",
+      "trình chiếu",
+      "projector"
+    ]
+  },
+  {
+    "id": "dc-tivi-tuong-tac",
+    "name": "Tivi / Màn hình tương tác thông minh 65 inch",
+    "subjectId": "dung-chung",
+    "category": "shared",
+    "grades": [
+      6,
+      7,
+      8,
+      9
+    ],
+    "stock": 4,
+    "targetStock": 6,
+    "condition": "Tốt",
+    "location": "Phòng thiết bị chung & Hội trường",
+    "keywords": [
+      "tivi",
+      "màn hình tương tác",
+      "smart tv",
+      "trình chiếu"
+    ]
+  },
+  {
+    "id": "dc-loa-micro",
+    "name": "Bộ loa kéo di động & 2 micro không dây",
+    "subjectId": "dung-chung",
+    "category": "shared",
+    "grades": [
+      6,
+      7,
+      8,
+      9
+    ],
+    "stock": 3,
+    "targetStock": 4,
+    "condition": "Tốt",
+    "location": "Phòng thiết bị chung",
+    "keywords": [
+      "loa kéo",
+      "loa di động",
+      "micro không dây",
+      "âm thanh",
+      "hội trường"
+    ]
+  },
+  {
+    "id": "dc-laptop-gv",
+    "name": "Laptop dùng chung hỗ trợ giảng dạy",
+    "subjectId": "dung-chung",
+    "category": "shared",
+    "grades": [
+      6,
+      7,
+      8,
+      9
+    ],
+    "stock": 5,
+    "targetStock": 6,
+    "condition": "Tốt",
+    "location": "Phòng thiết bị chung",
+    "keywords": [
+      "laptop",
+      "máy tính xách tay",
+      "giảng dạy",
+      "trình chiếu"
+    ]
+  },
+  {
+    "id": "dc-may-in",
+    "name": "Máy in laser & máy photocopy dùng chung",
+    "subjectId": "dung-chung",
+    "category": "shared",
+    "grades": [
+      6,
+      7,
+      8,
+      9
+    ],
+    "stock": 2,
+    "targetStock": 3,
+    "condition": "Tốt",
+    "location": "Văn phòng & Phòng giáo viên",
+    "keywords": [
+      "máy in",
+      "máy photo",
+      "in đề",
+      "tài liệu"
+    ]
+  },
+  {
+    "id": "sh-hc-carmin-05ml",
+    "name": "Carmin (0,5ml)",
+    "subjectId": "sinh-hoc",
+    "category": "teaching",
+    "kind": "Hóa chất",
+    "unit": "Ống",
+    "grades": [
+      7
+    ],
+    "stock": 0,
+    "minStock": 0,
+    "condition": "Chưa xác nhận",
+    "expiry": "",
+    "concentration": "Thuốc nhuộm",
+    "hazard": "Tránh dính vào da và quần áo",
+    "location": "Phòng thí nghiệm Sinh - Tủ hóa chất",
+    "topic": "Hóa chất thực hành Sinh học lớp 7",
+    "keywords": [
+      "carmin",
+      "thuốc nhuộm",
+      "sinh học 7",
+      "hóa chất",
+      "tiêu bản"
+    ]
+  },
+  {
+    "id": "sh-hc-ether-500ml",
+    "name": "Ether (500ml)",
+    "subjectId": "sinh-hoc",
+    "category": "teaching",
+    "kind": "Hóa chất",
+    "unit": "Chai",
+    "grades": [
+      7
+    ],
+    "stock": 0,
+    "minStock": 0,
+    "condition": "Chưa xác nhận",
+    "expiry": "",
+    "concentration": "Tinh khiết",
+    "hazard": "Dễ bay hơi, rất dễ cháy",
+    "location": "Phòng thí nghiệm Sinh - Tủ hóa chất",
+    "topic": "Hóa chất thực hành Sinh học lớp 7",
+    "keywords": [
+      "ether",
+      "ete",
+      "dung môi",
+      "sinh học 7",
+      "hóa chất"
+    ]
+  },
+  {
+    "id": "sh-hc-formol-500ml",
+    "name": "Formol (Andehit formic) - 500ml",
+    "subjectId": "sinh-hoc",
+    "category": "teaching",
+    "kind": "Hóa chất",
+    "unit": "Chai",
+    "grades": [
+      7
+    ],
+    "stock": 0,
+    "minStock": 0,
+    "condition": "Chưa xác nhận",
+    "expiry": "",
+    "concentration": "37%",
+    "hazard": "Độc, kích ứng hô hấp, đậy kín",
+    "location": "Phòng thí nghiệm Sinh - Tủ hóa chất",
+    "topic": "Hóa chất bảo quản mẫu Sinh học lớp 7",
+    "keywords": [
+      "formol",
+      "andehit formic",
+      "formaldehyde",
+      "bảo quản mẫu",
+      "sinh học 7",
+      "hóa chất"
+    ]
+  },
+  {
+    "id": "sh-hc-iod-ong-5ml",
+    "name": "Iod ống 5ml",
+    "subjectId": "sinh-hoc",
+    "category": "teaching",
+    "kind": "Hóa chất",
+    "unit": "Ống",
+    "grades": [
+      7,
+      9
+    ],
+    "stock": 0,
+    "minStock": 0,
+    "condition": "Chưa xác nhận",
+    "expiry": "",
+    "concentration": "Dung dịch",
+    "hazard": "Gây kích ứng nhẹ, nhuộm màu da",
+    "location": "Phòng thí nghiệm Sinh - Tủ hóa chất",
+    "topic": "Hóa chất thực hành Sinh học 7 & Hóa học 9",
+    "keywords": [
+      "iod",
+      "iode",
+      "nhận biết tinh bột",
+      "sinh học 7",
+      "hóa học 9",
+      "hóa chất"
+    ]
+  },
+  {
+    "id": "sh-hc-parafin-long-500ml",
+    "name": "Parafin lỏng - 500ml",
+    "subjectId": "sinh-hoc",
+    "category": "teaching",
+    "kind": "Hóa chất",
+    "unit": "Chai",
+    "grades": [
+      7
+    ],
+    "stock": 0,
+    "minStock": 0,
+    "condition": "Chưa xác nhận",
+    "expiry": "",
+    "concentration": "Tinh khiết",
+    "hazard": "Tránh nguồn nhiệt cao",
+    "location": "Phòng thí nghiệm Sinh - Tủ hóa chất",
+    "topic": "Hóa chất thực hành Sinh học lớp 7",
+    "keywords": [
+      "parafin lỏng",
+      "paraffin",
+      "dầu parafin",
+      "sinh học 7",
+      "hóa chất"
+    ]
+  },
+  {
+    "id": "sh-hc-xanh-methylen-25g",
+    "name": "Xanh Methylen (25g)",
+    "subjectId": "sinh-hoc",
+    "category": "teaching",
+    "kind": "Hóa chất",
+    "unit": "Chai",
+    "grades": [
+      7
+    ],
+    "stock": 0,
+    "minStock": 0,
+    "condition": "Chưa xác nhận",
+    "expiry": "",
+    "concentration": "Bột tinh thể",
+    "hazard": "Tránh hít bụi và dính vào mắt",
+    "location": "Phòng thí nghiệm Sinh - Tủ hóa chất",
+    "topic": "Hóa chất nhuộm tiêu bản Sinh học lớp 7",
+    "keywords": [
+      "xanh methylen",
+      "methylene blue",
+      "thuốc nhuộm",
+      "sinh học 7",
+      "hóa chất"
+    ]
+  },
+  {
+    "id": "sh-hc-xanh-methylen-25ml",
+    "name": "Xanh Methylen (25ml)",
+    "subjectId": "sinh-hoc",
+    "category": "teaching",
+    "kind": "Hóa chất",
+    "unit": "Lọ",
+    "grades": [
+      7
+    ],
+    "stock": 0,
+    "minStock": 0,
+    "condition": "Chưa xác nhận",
+    "expiry": "",
+    "concentration": "Dung dịch",
+    "hazard": "Tránh dính vào da và mắt",
+    "location": "Phòng thí nghiệm Sinh - Tủ hóa chất",
+    "topic": "Hóa chất nhuộm tiêu bản Sinh học lớp 7",
+    "keywords": [
+      "xanh methylen",
+      "methylene blue",
+      "lọ 25ml",
+      "sinh học 7",
+      "hóa chất"
+    ]
+  },
+  {
+    "id": "hc-hcl-500ml",
+    "name": "Axit clohydric (HCl) - 500ml",
+    "subjectId": "hoa-hoc",
+    "category": "teaching",
+    "kind": "Hóa chất",
+    "unit": "Chai",
+    "grades": [
+      8,
+      9
+    ],
+    "stock": 0,
+    "minStock": 0,
+    "condition": "Chưa xác nhận",
+    "expiry": "",
+    "concentration": "Đậm đặc / pha loãng",
+    "hazard": "Ăn mòn mạnh, bốc khói, đeo găng và kính bảo hộ",
+    "location": "Phòng thí nghiệm Hóa - Tủ hóa chất",
+    "topic": "Axit – thực hành Hóa học 8 & 9",
+    "keywords": [
+      "HCl",
+      "axit clohydric",
+      "acid",
+      "hóa chất",
+      "lớp 8",
+      "lớp 9"
+    ]
+  },
+  {
+    "id": "hc-h2so4-500ml",
+    "name": "Axit sunfuric (H2SO4) - 500ml",
+    "subjectId": "hoa-hoc",
+    "category": "teaching",
+    "kind": "Hóa chất",
+    "unit": "Chai",
+    "grades": [
+      8,
+      9
+    ],
+    "stock": 0,
+    "minStock": 0,
+    "condition": "Chưa xác nhận",
+    "expiry": "",
+    "concentration": "98%",
+    "hazard": "Ăn mòn rất mạnh, pha loãng bằng cách rót axit vào nước",
+    "location": "Phòng thí nghiệm Hóa - Tủ hóa chất",
+    "topic": "Axit – thực hành Hóa học 8 & 9",
+    "keywords": [
+      "H2SO4",
+      "axit sunfuric",
+      "acid",
+      "hóa chất",
+      "lớp 8",
+      "lớp 9"
+    ]
+  },
+  {
+    "id": "hc-ch3cooh-500ml",
+    "name": "Axit axetic (CH3COOH) - 500ml",
+    "subjectId": "hoa-hoc",
+    "category": "teaching",
+    "kind": "Hóa chất",
+    "unit": "Chai",
+    "grades": [
+      9
+    ],
+    "stock": 0,
+    "minStock": 0,
+    "condition": "Chưa xác nhận",
+    "expiry": "",
+    "concentration": "Dung dịch",
+    "hazard": "Ăn mòn nhẹ, mùi hắc",
+    "location": "Phòng thí nghiệm Hóa - Tủ hóa chất",
+    "topic": "Hóa hữu cơ – thực hành Hóa học 9",
+    "keywords": [
+      "CH3COOH",
+      "axit axetic",
+      "giấm",
+      "hóa chất",
+      "lớp 9"
+    ]
+  },
+  {
+    "id": "hc-nh4oh-500ml",
+    "name": "Dung dịch NH3 đặc (NH4OH) - 500ml",
+    "subjectId": "hoa-hoc",
+    "category": "teaching",
+    "kind": "Hóa chất",
+    "unit": "Chai",
+    "grades": [
+      8,
+      9
+    ],
+    "stock": 0,
+    "minStock": 0,
+    "condition": "Chưa xác nhận",
+    "expiry": "",
+    "concentration": "25%",
+    "hazard": "Mùi khai gắt, kích ứng mắt và hô hấp",
+    "location": "Phòng thí nghiệm Hóa - Tủ hóa chất",
+    "topic": "Bazơ – thực hành Hóa học 8 & 9",
+    "keywords": [
+      "NH3",
+      "NH4OH",
+      "amoniac",
+      "bazơ",
+      "hóa chất",
+      "lớp 8",
+      "lớp 9"
+    ]
+  },
+  {
+    "id": "hc-naoh-500g",
+    "name": "Natri hydroxit (NaOH) - 500g",
+    "subjectId": "hoa-hoc",
+    "category": "teaching",
+    "kind": "Hóa chất",
+    "unit": "Chai",
+    "grades": [
+      8,
+      9
+    ],
+    "stock": 0,
+    "minStock": 0,
+    "condition": "Chưa xác nhận",
+    "expiry": "",
+    "concentration": "Rắn tinh khiết",
+    "hazard": "Kiềm ăn mòn mạnh, hút ẩm",
+    "location": "Phòng thí nghiệm Hóa - Tủ hóa chất",
+    "topic": "Bazơ – thực hành Hóa học 8 & 9",
+    "keywords": [
+      "NaOH",
+      "natri hydroxit",
+      "xút",
+      "kiềm",
+      "hóa chất",
+      "lớp 8",
+      "lớp 9"
+    ]
+  },
+  {
+    "id": "hc-cao-500g",
+    "name": "Canxi oxit (CaO) - 500g",
+    "subjectId": "hoa-hoc",
+    "category": "teaching",
+    "kind": "Hóa chất",
+    "unit": "Chai",
+    "grades": [
+      9
+    ],
+    "stock": 0,
+    "minStock": 0,
+    "condition": "Chưa xác nhận",
+    "expiry": "",
+    "concentration": "Rắn",
+    "hazard": "Tỏa nhiệt mạnh khi gặp nước, ăn mòn",
+    "location": "Phòng thí nghiệm Hóa - Tủ hóa chất",
+    "topic": "Oxit – thực hành Hóa học 9",
+    "keywords": [
+      "CaO",
+      "canxi oxit",
+      "vôi sống",
+      "hóa chất",
+      "lớp 9"
+    ]
+  },
+  {
+    "id": "hc-br2-500ml",
+    "name": "Dung dịch Brom (Br2) 3% - 500ml",
+    "subjectId": "hoa-hoc",
+    "category": "teaching",
+    "kind": "Hóa chất",
+    "unit": "Chai",
+    "grades": [
+      9
+    ],
+    "stock": 0,
+    "minStock": 0,
+    "condition": "Chưa xác nhận",
+    "expiry": "",
+    "concentration": "3%",
+    "hazard": "Độc, ăn mòn da, bay hơi độc",
+    "location": "Phòng thí nghiệm Hóa - Tủ hóa chất",
+    "topic": "Hóa hữu cơ – thực hành Hóa học 9",
+    "keywords": [
+      "Br2",
+      "brom",
+      "nhận biết anken",
+      "hóa chất",
+      "lớp 9"
+    ]
+  },
+  {
+    "id": "hc-br2-ong-1ml",
+    "name": "Dung dịch Brom (Br2) 3% - ống 1ml",
+    "subjectId": "hoa-hoc",
+    "category": "teaching",
+    "kind": "Hóa chất",
+    "unit": "Ống",
+    "grades": [
+      9
+    ],
+    "stock": 0,
+    "minStock": 0,
+    "condition": "Chưa xác nhận",
+    "expiry": "",
+    "concentration": "3%",
+    "hazard": "Độc, dễ vỡ ống thủy tinh",
+    "location": "Phòng thí nghiệm Hóa - Tủ hóa chất",
+    "topic": "Hóa hữu cơ – thực hành Hóa học 9",
+    "keywords": [
+      "Br2",
+      "brom ống",
+      "ống 1ml",
+      "hóa chất",
+      "lớp 9"
+    ]
+  },
+  {
+    "id": "hc-con-dot-90",
+    "name": "Cồn đốt 90° (1 lít)",
+    "subjectId": "hoa-hoc",
+    "category": "teaching",
+    "kind": "Hóa chất",
+    "unit": "Lít",
+    "grades": [
+      7,
+      8,
+      9
+    ],
+    "stock": 0,
+    "minStock": 0,
+    "condition": "Chưa xác nhận",
+    "expiry": "",
+    "concentration": "90°",
+    "hazard": "Dễ cháy, tránh nguồn lửa",
+    "location": "Phòng thí nghiệm Hóa - Tủ hóa chất",
+    "topic": "Nhiên liệu đèn cồn – Sinh học 7, Hóa học 8 & 9",
+    "keywords": [
+      "cồn đốt",
+      "cồn 90",
+      "đèn cồn",
+      "sinh học 7",
+      "hóa học 8",
+      "hóa học 9",
+      "hóa chất"
+    ]
+  },
+  {
+    "id": "hc-ethanol-95-500ml",
+    "name": "Ethanol 95% (C2H5OH) - 500ml",
+    "subjectId": "hoa-hoc",
+    "category": "teaching",
+    "kind": "Hóa chất",
+    "unit": "Chai",
+    "grades": [
+      8,
+      9
+    ],
+    "stock": 0,
+    "minStock": 0,
+    "condition": "Chưa xác nhận",
+    "expiry": "",
+    "concentration": "95%",
+    "hazard": "Dễ cháy, tránh lửa trần",
+    "location": "Phòng thí nghiệm Hóa - Tủ hóa chất",
+    "topic": "Dung môi & thực hành Hóa học 8 & 9",
+    "keywords": [
+      "ethanol",
+      "C2H5OH",
+      "rượu etylic",
+      "hóa chất",
+      "lớp 8",
+      "lớp 9"
+    ]
+  },
+  {
+    "id": "hc-na-kim-loai-250g",
+    "name": "Natri kim loại (Na) - 250g",
+    "subjectId": "hoa-hoc",
+    "category": "teaching",
+    "kind": "Hóa chất",
+    "unit": "Chai",
+    "grades": [
+      8,
+      9
+    ],
+    "stock": 0,
+    "minStock": 0,
+    "condition": "Chưa xác nhận",
+    "expiry": "",
+    "concentration": "Kim loại",
+    "hazard": "Phản ứng mãnh liệt với nước, bảo quản ngập trong dầu hỏa",
+    "location": "Phòng thí nghiệm Hóa - Tủ hóa chất",
+    "topic": "Kim loại – thực hành Hóa học 8 & 9",
+    "keywords": [
+      "Na",
+      "natri kim loại",
+      "kim loại kiềm",
+      "hóa chất",
+      "lớp 8",
+      "lớp 9"
+    ]
+  },
+  {
+    "id": "hc-kclo3-500g",
+    "name": "Kali clorat (KClO3) - 500g",
+    "subjectId": "hoa-hoc",
+    "category": "teaching",
+    "kind": "Hóa chất",
+    "unit": "Chai",
+    "grades": [
+      8,
+      9
+    ],
+    "stock": 0,
+    "minStock": 0,
+    "condition": "Chưa xác nhận",
+    "expiry": "",
+    "concentration": "Tinh thể",
+    "hazard": "Chất oxi hóa mạnh, tránh ma sát và chất dễ cháy",
+    "location": "Phòng thí nghiệm Hóa - Tủ hóa chất",
+    "topic": "Điều chế oxi – Hóa học 8 & 9",
+    "keywords": [
+      "KClO3",
+      "kali clorat",
+      "oxi hóa",
+      "hóa chất",
+      "lớp 8",
+      "lớp 9"
+    ]
+  },
+  {
+    "id": "hc-kmno4-500g",
+    "name": "Kali permanganat (KMnO4) - 500g",
+    "subjectId": "hoa-hoc",
+    "category": "teaching",
+    "kind": "Hóa chất",
+    "unit": "Chai",
+    "grades": [
+      8,
+      9
+    ],
+    "stock": 0,
+    "minStock": 0,
+    "condition": "Chưa xác nhận",
+    "expiry": "",
+    "concentration": "Tinh thể",
+    "hazard": "Chất oxi hóa mạnh, dễ nhuộm màu da",
+    "location": "Phòng thí nghiệm Hóa - Tủ hóa chất",
+    "topic": "Điều chế oxi – Hóa học 8 & 9",
+    "keywords": [
+      "KMnO4",
+      "kali permanganat",
+      "thuốc tím",
+      "hóa chất",
+      "lớp 8",
+      "lớp 9"
+    ]
+  },
+  {
+    "id": "hc-kno3-500g",
+    "name": "Kali nitrat (KNO3) - 500g",
+    "subjectId": "hoa-hoc",
+    "category": "teaching",
+    "kind": "Hóa chất",
+    "unit": "Chai",
+    "grades": [
+      9
+    ],
+    "stock": 0,
+    "minStock": 0,
+    "condition": "Chưa xác nhận",
+    "expiry": "",
+    "concentration": "Tinh thể",
+    "hazard": "Chất oxi hóa, tránh nguồn nhiệt",
+    "location": "Phòng thí nghiệm Hóa - Tủ hóa chất",
+    "topic": "Muối – thực hành Hóa học 9",
+    "keywords": [
+      "KNO3",
+      "kali nitrat",
+      "muối",
+      "hóa chất",
+      "lớp 9"
+    ]
+  },
+  {
+    "id": "hc-photpho-do-50g",
+    "name": "Photpho đỏ (P) - 50g",
+    "subjectId": "hoa-hoc",
+    "category": "teaching",
+    "kind": "Hóa chất",
+    "unit": "Lọ",
+    "grades": [
+      9
+    ],
+    "stock": 0,
+    "minStock": 0,
+    "condition": "Chưa xác nhận",
+    "expiry": "",
+    "concentration": "Bột đỏ",
+    "hazard": "Dễ cháy khi đun nóng",
+    "location": "Phòng thí nghiệm Hóa - Tủ hóa chất",
+    "topic": "Phi kim – thực hành Hóa học 9",
+    "keywords": [
+      "P",
+      "photpho đỏ",
+      "phospho",
+      "phi kim",
+      "hóa chất",
+      "lớp 9"
+    ]
+  },
+  {
+    "id": "hc-luu-huynh-500g",
+    "name": "Lưu huỳnh bột (S) - 500g",
+    "subjectId": "hoa-hoc",
+    "category": "teaching",
+    "kind": "Hóa chất",
+    "unit": "Chai",
+    "grades": [
+      8,
+      9
+    ],
+    "stock": 0,
+    "minStock": 0,
+    "condition": "Chưa xác nhận",
+    "expiry": "",
+    "concentration": "Bột",
+    "hazard": "Dễ cháy, sinh khí SO2 độc",
+    "location": "Phòng thí nghiệm Hóa - Tủ hóa chất",
+    "topic": "Phi kim – thực hành Hóa học 8 & 9",
+    "keywords": [
+      "S",
+      "lưu huỳnh",
+      "sulfur",
+      "hóa chất",
+      "lớp 8",
+      "lớp 9"
+    ]
+  },
+  {
+    "id": "hc-cac2-500g",
+    "name": "Canxi cacbua (CaC2) - 500g",
+    "subjectId": "hoa-hoc",
+    "category": "teaching",
+    "kind": "Hóa chất",
+    "unit": "Chai",
+    "grades": [
+      9
+    ],
+    "stock": 0,
+    "minStock": 0,
+    "condition": "Chưa xác nhận",
+    "expiry": "",
+    "concentration": "Rắn",
+    "hazard": "Sinh khí axetilen dễ cháy nổ khi gặp ẩm, đậy kín",
+    "location": "Phòng thí nghiệm Hóa - Tủ hóa chất",
+    "topic": "Điều chế axetilen – Hóa học 9",
+    "keywords": [
+      "CaC2",
+      "canxi cacbua",
+      "đất đèn",
+      "axetilen",
+      "hóa chất",
+      "lớp 9"
+    ]
+  },
+  {
+    "id": "hc-iodine-50g",
+    "name": "Iodine (I2) - 50g",
+    "subjectId": "hoa-hoc",
+    "category": "teaching",
+    "kind": "Hóa chất",
+    "unit": "Chai",
+    "grades": [
+      7,
+      9
+    ],
+    "stock": 0,
+    "minStock": 0,
+    "condition": "Chưa xác nhận",
+    "expiry": "",
+    "concentration": "Tinh thể",
+    "hazard": "Gây kích ứng, bay hơi tím",
+    "location": "Phòng thí nghiệm Hóa - Tủ hóa chất",
+    "topic": "Phi kim – Sinh học 7 & Hóa học 9",
+    "keywords": [
+      "I2",
+      "iodine",
+      "iot",
+      "sinh học 7",
+      "hóa học 9",
+      "hóa chất"
+    ]
+  },
+  {
+    "id": "hc-mg-day-25g",
+    "name": "Magie dây (Mg) - 25g",
+    "subjectId": "hoa-hoc",
+    "category": "teaching",
+    "kind": "Hóa chất",
+    "unit": "Cuộn",
+    "grades": [
+      9
+    ],
+    "stock": 0,
+    "minStock": 0,
+    "condition": "Chưa xác nhận",
+    "expiry": "",
+    "concentration": "Kim loại",
+    "hazard": "Cháy sáng chói, không nhìn trực tiếp",
+    "location": "Phòng thí nghiệm Hóa - Tủ hóa chất",
+    "topic": "Kim loại – thực hành Hóa học 9",
+    "keywords": [
+      "Mg",
+      "magie dây",
+      "kim loại",
+      "hóa chất",
+      "lớp 9"
+    ]
+  },
+  {
+    "id": "hc-al-bot-500g",
+    "name": "Nhôm bột (Al) - 500g",
+    "subjectId": "hoa-hoc",
+    "category": "teaching",
+    "kind": "Hóa chất",
+    "unit": "Chai",
+    "grades": [
+      8,
+      9
+    ],
+    "stock": 0,
+    "minStock": 0,
+    "condition": "Chưa xác nhận",
+    "expiry": "",
+    "concentration": "Bột kim loại",
+    "hazard": "Bột kim loại dễ cháy khi phân tán",
+    "location": "Phòng thí nghiệm Hóa - Tủ hóa chất",
+    "topic": "Kim loại – thực hành Hóa học 8 & 9",
+    "keywords": [
+      "Al",
+      "nhôm bột",
+      "kim loại",
+      "hóa chất",
+      "lớp 8",
+      "lớp 9"
+    ]
+  },
+  {
+    "id": "hc-al-la-250g",
+    "name": "Nhôm lá (Al) - 250g",
+    "subjectId": "hoa-hoc",
+    "category": "teaching",
+    "kind": "Hóa chất",
+    "unit": "Chai",
+    "grades": [
+      9
+    ],
+    "stock": 0,
+    "minStock": 0,
+    "condition": "Chưa xác nhận",
+    "expiry": "",
+    "concentration": "Lá kim loại",
+    "hazard": "",
+    "location": "Phòng thí nghiệm Hóa - Tủ hóa chất",
+    "topic": "Kim loại – thực hành Hóa học 9",
+    "keywords": [
+      "Al",
+      "nhôm lá",
+      "kim loại",
+      "hóa chất",
+      "lớp 9"
+    ]
+  },
+  {
+    "id": "hc-zn-vien-500g",
+    "name": "Kẽm viên (Zn) - 500g",
+    "subjectId": "hoa-hoc",
+    "category": "teaching",
+    "kind": "Hóa chất",
+    "unit": "Chai",
+    "grades": [
+      8,
+      9
+    ],
+    "stock": 0,
+    "minStock": 0,
+    "condition": "Chưa xác nhận",
+    "expiry": "",
+    "concentration": "Viên kim loại",
+    "hazard": "",
+    "location": "Phòng thí nghiệm Hóa - Tủ hóa chất",
+    "topic": "Điều chế hiđro & Kim loại – Hóa học 8 & 9",
+    "keywords": [
+      "Zn",
+      "kẽm viên",
+      "hiđro",
+      "hóa chất",
+      "lớp 8",
+      "lớp 9"
+    ]
+  },
+  {
+    "id": "hc-fe-bot-500g",
+    "name": "Sắt bột (Fe) - 500g",
+    "subjectId": "hoa-hoc",
+    "category": "teaching",
+    "kind": "Hóa chất",
+    "unit": "Chai",
+    "grades": [
+      8,
+      9
+    ],
+    "stock": 0,
+    "minStock": 0,
+    "condition": "Chưa xác nhận",
+    "expiry": "",
+    "concentration": "Bột kim loại",
+    "hazard": "",
+    "location": "Phòng thí nghiệm Hóa - Tủ hóa chất",
+    "topic": "Kim loại – thực hành Hóa học 8 & 9",
+    "keywords": [
+      "Fe",
+      "sắt bột",
+      "kim loại",
+      "hóa chất",
+      "lớp 8",
+      "lớp 9"
+    ]
+  },
+  {
+    "id": "hc-cu-bot-500g",
+    "name": "Đồng bột (Cu) - 500g",
+    "subjectId": "hoa-hoc",
+    "category": "teaching",
+    "kind": "Hóa chất",
+    "unit": "Chai",
+    "grades": [
+      9
+    ],
+    "stock": 0,
+    "minStock": 0,
+    "condition": "Chưa xác nhận",
+    "expiry": "",
+    "concentration": "Bột kim loại",
+    "hazard": "",
+    "location": "Phòng thí nghiệm Hóa - Tủ hóa chất",
+    "topic": "Kim loại – thực hành Hóa học 9",
+    "keywords": [
+      "Cu",
+      "đồng bột",
+      "kim loại",
+      "hóa chất",
+      "lớp 9"
+    ]
+  },
+  {
+    "id": "hc-cu-phoi-100g",
+    "name": "Đồng dây (phoi bào) - hộp 100g",
+    "subjectId": "hoa-hoc",
+    "category": "teaching",
+    "kind": "Hóa chất",
+    "unit": "Hộp",
+    "grades": [
+      8,
+      9
+    ],
+    "stock": 0,
+    "minStock": 0,
+    "condition": "Chưa xác nhận",
+    "expiry": "",
+    "concentration": "Kim loại",
+    "hazard": "",
+    "location": "Phòng thí nghiệm Hóa - Tủ hóa chất",
+    "topic": "Kim loại – thực hành Hóa học 8 & 9",
+    "keywords": [
+      "Cu",
+      "đồng dây",
+      "phoi bào đồng",
+      "hóa chất",
+      "lớp 8",
+      "lớp 9"
+    ]
+  },
+  {
+    "id": "hc-agno3-10g",
+    "name": "Bạc nitrat (AgNO3) - 10g",
+    "subjectId": "hoa-hoc",
+    "category": "teaching",
+    "kind": "Hóa chất",
+    "unit": "Chai",
+    "grades": [
+      9
+    ],
+    "stock": 0,
+    "minStock": 0,
+    "condition": "Chưa xác nhận",
+    "expiry": "",
+    "concentration": "Tinh thể",
+    "hazard": "Độc, ăn mòn, tránh ánh sáng trực tiếp",
+    "location": "Phòng thí nghiệm Hóa - Tủ hóa chất",
+    "topic": "Nhận biết ion clorua – Hóa học 9",
+    "keywords": [
+      "AgNO3",
+      "bạc nitrat",
+      "muối",
+      "hóa chất",
+      "lớp 9"
+    ]
+  },
+  {
+    "id": "hc-bacl2-500g",
+    "name": "Bari clorua (BaCl2) - 500g",
+    "subjectId": "hoa-hoc",
+    "category": "teaching",
+    "kind": "Hóa chất",
+    "unit": "Chai",
+    "grades": [
+      9
+    ],
+    "stock": 0,
+    "minStock": 0,
+    "condition": "Chưa xác nhận",
+    "expiry": "",
+    "concentration": "Tinh thể",
+    "hazard": "Độc nếu nuốt phải",
+    "location": "Phòng thí nghiệm Hóa - Tủ hóa chất",
+    "topic": "Nhận biết sunfat – Hóa học 9",
+    "keywords": [
+      "BaCl2",
+      "bari clorua",
+      "muối",
+      "hóa chất",
+      "lớp 9"
+    ]
+  },
+  {
+    "id": "hc-caco3-500g",
+    "name": "Canxi cacbonat (CaCO3) - 500g",
+    "subjectId": "hoa-hoc",
+    "category": "teaching",
+    "kind": "Hóa chất",
+    "unit": "Chai",
+    "grades": [
+      8,
+      9
+    ],
+    "stock": 0,
+    "minStock": 0,
+    "condition": "Chưa xác nhận",
+    "expiry": "",
+    "concentration": "Bột / đá vôi",
+    "hazard": "",
+    "location": "Phòng thí nghiệm Hóa - Tủ hóa chất",
+    "topic": "Muối – thực hành Hóa học 8 & 9",
+    "keywords": [
+      "CaCO3",
+      "canxi cacbonat",
+      "đá vôi",
+      "hóa chất",
+      "lớp 8",
+      "lớp 9"
+    ]
+  },
+  {
+    "id": "hc-cacl2-500g",
+    "name": "Canxi clorua (CaCl2) - 500g",
+    "subjectId": "hoa-hoc",
+    "category": "teaching",
+    "kind": "Hóa chất",
+    "unit": "Chai",
+    "grades": [
+      9
+    ],
+    "stock": 0,
+    "minStock": 0,
+    "condition": "Chưa xác nhận",
+    "expiry": "",
+    "concentration": "Tinh thể hút ẩm",
+    "hazard": "Kích ứng nhẹ mắt",
+    "location": "Phòng thí nghiệm Hóa - Tủ hóa chất",
+    "topic": "Muối – thực hành Hóa học 9",
+    "keywords": [
+      "CaCl2",
+      "canxi clorua",
+      "muối",
+      "hóa chất",
+      "lớp 9"
+    ]
+  },
+  {
+    "id": "hc-cucl2-500g",
+    "name": "Đồng (II) clorua (CuCl2) - 500g",
+    "subjectId": "hoa-hoc",
+    "category": "teaching",
+    "kind": "Hóa chất",
+    "unit": "Chai",
+    "grades": [
+      8,
+      9
+    ],
+    "stock": 0,
+    "minStock": 0,
+    "condition": "Chưa xác nhận",
+    "expiry": "",
+    "concentration": "Tinh thể",
+    "hazard": "Kích ứng, độc với môi trường nước",
+    "location": "Phòng thí nghiệm Hóa - Tủ hóa chất",
+    "topic": "Muối – thực hành Hóa học 8 & 9",
+    "keywords": [
+      "CuCl2",
+      "đồng clorua",
+      "muối",
+      "hóa chất",
+      "lớp 8",
+      "lớp 9"
+    ]
+  },
+  {
+    "id": "hc-cuo-500g",
+    "name": "Đồng (II) oxit (CuO) - 500g",
+    "subjectId": "hoa-hoc",
+    "category": "teaching",
+    "kind": "Hóa chất",
+    "unit": "Chai",
+    "grades": [
+      9
+    ],
+    "stock": 0,
+    "minStock": 0,
+    "condition": "Chưa xác nhận",
+    "expiry": "",
+    "concentration": "Bột đen",
+    "hazard": "",
+    "location": "Phòng thí nghiệm Hóa - Tủ hóa chất",
+    "topic": "Oxit – thực hành Hóa học 9",
+    "keywords": [
+      "CuO",
+      "đồng oxit",
+      "oxit",
+      "hóa chất",
+      "lớp 9"
+    ]
+  },
+  {
+    "id": "hc-cuso4-500g",
+    "name": "Đồng (II) sunfat (CuSO4) - 500g",
+    "subjectId": "hoa-hoc",
+    "category": "teaching",
+    "kind": "Hóa chất",
+    "unit": "Chai",
+    "grades": [
+      8,
+      9
+    ],
+    "stock": 0,
+    "minStock": 0,
+    "condition": "Chưa xác nhận",
+    "expiry": "",
+    "concentration": "Tinh thể xanh",
+    "hazard": "Gây kích ứng mắt và da",
+    "location": "Phòng thí nghiệm Hóa - Tủ hóa chất",
+    "topic": "Muối – thực hành Hóa học 8 & 9",
+    "keywords": [
+      "CuSO4",
+      "đồng sunfat",
+      "phèn xanh",
+      "hóa chất",
+      "lớp 8",
+      "lớp 9"
+    ]
+  },
+  {
+    "id": "hc-glucozo-500g",
+    "name": "Glucozơ (C6H12O6) - 500g",
+    "subjectId": "hoa-hoc",
+    "category": "teaching",
+    "kind": "Hóa chất",
+    "unit": "Chai",
+    "grades": [
+      9
+    ],
+    "stock": 0,
+    "minStock": 0,
+    "condition": "Chưa xác nhận",
+    "expiry": "",
+    "concentration": "Bột tinh thể",
+    "hazard": "",
+    "location": "Phòng thí nghiệm Hóa - Tủ hóa chất",
+    "topic": "Hóa hữu cơ – thực hành Hóa học 9",
+    "keywords": [
+      "C6H12O6",
+      "glucozo",
+      "đường",
+      "hóa hữu cơ",
+      "hóa chất",
+      "lớp 9"
+    ]
+  },
+  {
+    "id": "hc-k2co3-500g",
+    "name": "Kali cacbonat (K2CO3) - 500g",
+    "subjectId": "hoa-hoc",
+    "category": "teaching",
+    "kind": "Hóa chất",
+    "unit": "Chai",
+    "grades": [
+      9
+    ],
+    "stock": 0,
+    "minStock": 0,
+    "condition": "Chưa xác nhận",
+    "expiry": "",
+    "concentration": "Bột",
+    "hazard": "Kích ứng da nhẹ",
+    "location": "Phòng thí nghiệm Hóa - Tủ hóa chất",
+    "topic": "Muối – thực hành Hóa học 9",
+    "keywords": [
+      "K2CO3",
+      "kali cacbonat",
+      "muối",
+      "hóa chất",
+      "lớp 9"
+    ]
+  },
+  {
+    "id": "hc-mno2-500g",
+    "name": "Mangan đioxit (MnO2) - 500g",
+    "subjectId": "hoa-hoc",
+    "category": "teaching",
+    "kind": "Hóa chất",
+    "unit": "Chai",
+    "grades": [
+      8,
+      9
+    ],
+    "stock": 0,
+    "minStock": 0,
+    "condition": "Chưa xác nhận",
+    "expiry": "",
+    "concentration": "Bột đen",
+    "hazard": "Tránh hít bụi",
+    "location": "Phòng thí nghiệm Hóa - Tủ hóa chất",
+    "topic": "Chất xúc tác – Hóa học 8 & 9",
+    "keywords": [
+      "MnO2",
+      "mangan dioxit",
+      "xúc tác",
+      "hóa chất",
+      "lớp 8",
+      "lớp 9"
+    ]
+  },
+  {
+    "id": "hc-ch3coona-500g",
+    "name": "Natri axetat (CH3COONa) - 500g",
+    "subjectId": "hoa-hoc",
+    "category": "teaching",
+    "kind": "Hóa chất",
+    "unit": "Chai",
+    "grades": [
+      9
+    ],
+    "stock": 0,
+    "minStock": 0,
+    "condition": "Chưa xác nhận",
+    "expiry": "",
+    "concentration": "Tinh thể",
+    "hazard": "",
+    "location": "Phòng thí nghiệm Hóa - Tủ hóa chất",
+    "topic": "Muối hữu cơ – Hóa học 9",
+    "keywords": [
+      "CH3COONa",
+      "natri axetat",
+      "muối",
+      "hóa chất",
+      "lớp 9"
+    ]
+  },
+  {
+    "id": "hc-na2co3-500g",
+    "name": "Natri cacbonat (Na2CO3) - 500g",
+    "subjectId": "hoa-hoc",
+    "category": "teaching",
+    "kind": "Hóa chất",
+    "unit": "Chai",
+    "grades": [
+      8,
+      9
+    ],
+    "stock": 0,
+    "minStock": 0,
+    "condition": "Chưa xác nhận",
+    "expiry": "",
+    "concentration": "Bột",
+    "hazard": "Kích ứng nhẹ mắt",
+    "location": "Phòng thí nghiệm Hóa - Tủ hóa chất",
+    "topic": "Muối – thực hành Hóa học 8 & 9",
+    "keywords": [
+      "Na2CO3",
+      "natri cacbonat",
+      "soda",
+      "hóa chất",
+      "lớp 8",
+      "lớp 9"
+    ]
+  },
+  {
+    "id": "hc-nacl-500g",
+    "name": "Natri clorua (NaCl) - 500g",
+    "subjectId": "hoa-hoc",
+    "category": "teaching",
+    "kind": "Hóa chất",
+    "unit": "Chai",
+    "grades": [
+      8,
+      9
+    ],
+    "stock": 0,
+    "minStock": 0,
+    "condition": "Chưa xác nhận",
+    "expiry": "",
+    "concentration": "Tinh thể",
+    "hazard": "",
+    "location": "Phòng thí nghiệm Hóa - Tủ hóa chất",
+    "topic": "Muối – thực hành Hóa học 8 & 9",
+    "keywords": [
+      "NaCl",
+      "natri clorua",
+      "muối ăn",
+      "hóa chất",
+      "lớp 8",
+      "lớp 9"
+    ]
+  },
+  {
+    "id": "hc-nahco3-500g",
+    "name": "Natri hiđrocacbonat (NaHCO3) - 500g",
+    "subjectId": "hoa-hoc",
+    "category": "teaching",
+    "kind": "Hóa chất",
+    "unit": "Chai",
+    "grades": [
+      9
+    ],
+    "stock": 0,
+    "minStock": 0,
+    "condition": "Chưa xác nhận",
+    "expiry": "",
+    "concentration": "Bột",
+    "hazard": "",
+    "location": "Phòng thí nghiệm Hóa - Tủ hóa chất",
+    "topic": "Muối – thực hành Hóa học 9",
+    "keywords": [
+      "NaHCO3",
+      "natri hidrocacbonat",
+      "baking soda",
+      "hóa chất",
+      "lớp 9"
+    ]
+  },
+  {
+    "id": "hc-na2so4-500g",
+    "name": "Natri sunfat (Na2SO4) - 500g",
+    "subjectId": "hoa-hoc",
+    "category": "teaching",
+    "kind": "Hóa chất",
+    "unit": "Chai",
+    "grades": [
+      9
+    ],
+    "stock": 0,
+    "minStock": 0,
+    "condition": "Chưa xác nhận",
+    "expiry": "",
+    "concentration": "Tinh thể",
+    "hazard": "",
+    "location": "Phòng thí nghiệm Hóa - Tủ hóa chất",
+    "topic": "Muối – thực hành Hóa học 9",
+    "keywords": [
+      "Na2SO4",
+      "natri sunfat",
+      "muối",
+      "hóa chất",
+      "lớp 9"
+    ]
+  },
+  {
+    "id": "hc-parafin-ran-500g",
+    "name": "Parafin rắn - 500g",
+    "subjectId": "hoa-hoc",
+    "category": "teaching",
+    "kind": "Hóa chất",
+    "unit": "Chai",
+    "grades": [
+      8
+    ],
+    "stock": 0,
+    "minStock": 0,
+    "condition": "Chưa xác nhận",
+    "expiry": "",
+    "concentration": "Rắn",
+    "hazard": "Tránh lửa trần",
+    "location": "Phòng thí nghiệm Hóa - Tủ hóa chất",
+    "topic": "Thực hành Hóa học lớp 8",
+    "keywords": [
+      "parafin rắn",
+      "sáp nến",
+      "hóa học 8",
+      "hóa chất"
+    ]
+  },
+  {
+    "id": "hc-fecl3-100g",
+    "name": "Sắt (III) clorua (FeCl3) - 100g",
+    "subjectId": "hoa-hoc",
+    "category": "teaching",
+    "kind": "Hóa chất",
+    "unit": "Chai",
+    "grades": [
+      9
+    ],
+    "stock": 0,
+    "minStock": 0,
+    "condition": "Chưa xác nhận",
+    "expiry": "",
+    "concentration": "Tinh thể",
+    "hazard": "Ăn mòn nhẹ, gây ố màu",
+    "location": "Phòng thí nghiệm Hóa - Tủ hóa chất",
+    "topic": "Muối sắt – thực hành Hóa học 9",
+    "keywords": [
+      "FeCl3",
+      "sắt III clorua",
+      "100g",
+      "hóa chất",
+      "lớp 9"
+    ]
+  },
+  {
+    "id": "hc-fecl3-500g",
+    "name": "Sắt (III) clorua (FeCl3) - 500g",
+    "subjectId": "hoa-hoc",
+    "category": "teaching",
+    "kind": "Hóa chất",
+    "unit": "Chai",
+    "grades": [
+      9
+    ],
+    "stock": 0,
+    "minStock": 0,
+    "condition": "Chưa xác nhận",
+    "expiry": "",
+    "concentration": "Tinh thể",
+    "hazard": "Ăn mòn nhẹ, gây ố màu",
+    "location": "Phòng thí nghiệm Hóa - Tủ hóa chất",
+    "topic": "Muối sắt – thực hành Hóa học 9",
+    "keywords": [
+      "FeCl3",
+      "sắt III clorua",
+      "500g",
+      "hóa chất",
+      "lớp 9"
+    ]
+  },
+  {
+    "id": "hc-giay-ph",
+    "name": "Giấy đo pH",
+    "subjectId": "hoa-hoc",
+    "category": "teaching",
+    "kind": "Vật tư tiêu hao",
+    "unit": "Tập",
+    "grades": [
+      8,
+      9
+    ],
+    "stock": 0,
+    "minStock": 0,
+    "condition": "Chưa xác nhận",
+    "expiry": "",
+    "location": "Phòng thí nghiệm Hóa - Tủ hóa chất",
+    "topic": "Chỉ thị màu – Hóa học 8 & 9",
+    "keywords": [
+      "giấy pH",
+      "chỉ thị pH",
+      "vật tư tiêu hao",
+      "lớp 8",
+      "lớp 9"
+    ]
+  },
+  {
+    "id": "hc-giay-phenolphtalein",
+    "name": "Giấy phenolphtalein - hộp 5 tệp",
+    "subjectId": "hoa-hoc",
+    "category": "teaching",
+    "kind": "Vật tư tiêu hao",
+    "unit": "Hộp",
+    "grades": [
+      8,
+      9
+    ],
+    "stock": 0,
+    "minStock": 0,
+    "condition": "Chưa xác nhận",
+    "expiry": "",
+    "location": "Phòng thí nghiệm Hóa - Tủ hóa chất",
+    "topic": "Chỉ thị màu – Hóa học 8 & 9",
+    "keywords": [
+      "giấy phenolphtalein",
+      "chỉ thị màu",
+      "vật tư tiêu hao",
+      "lớp 8",
+      "lớp 9"
+    ]
+  },
+  {
+    "id": "hc-giay-quy-tim",
+    "name": "Giấy quỳ tím - hộp 5 tệp",
+    "subjectId": "hoa-hoc",
+    "category": "teaching",
+    "kind": "Vật tư tiêu hao",
+    "unit": "Hộp",
+    "grades": [
+      8,
+      9
+    ],
+    "stock": 0,
+    "minStock": 0,
+    "condition": "Chưa xác nhận",
+    "expiry": "",
+    "location": "Phòng thí nghiệm Hóa - Tủ hóa chất",
+    "topic": "Chỉ thị màu – Hóa học 8 & 9",
+    "keywords": [
+      "giấy quỳ tím",
+      "quỳ tím",
+      "chỉ thị axit bazơ",
+      "vật tư tiêu hao",
+      "lớp 8",
+      "lớp 9"
+    ]
+  },
+  {
+    "id": "hc-nuoc-cat-1-lan",
+    "name": "Nước cất 1 lần",
+    "subjectId": "hoa-hoc",
+    "category": "teaching",
+    "kind": "Vật tư tiêu hao",
+    "unit": "Lít",
+    "grades": [
+      8,
+      9
+    ],
+    "stock": 0,
+    "minStock": 0,
+    "condition": "Chưa xác nhận",
+    "expiry": "",
+    "location": "Phòng thí nghiệm Hóa - Tủ hóa chất",
+    "topic": "Dung môi pha hóa chất – Hóa học 8 & 9",
+    "keywords": [
+      "nước cất",
+      "pha dung dịch",
+      "vật tư tiêu hao",
+      "lớp 8",
+      "lớp 9"
+    ]
+  },
+  {
+    "id": "th-tin-bo-may-tinh-thuc-hanh",
+    "name": "Bộ máy tính thực hành học sinh",
+    "subjectId": "tin-hoc",
+    "category": "teaching",
+    "kind": "Thiết bị",
+    "unit": "Bộ",
+    "grades": [
+      6,
+      7,
+      8,
+      9
+    ],
+    "stock": 0,
+    "condition": "Chưa xác nhận",
+    "location": "Phòng Tin học 1",
+    "keywords": [
+      "máy tính",
+      "thực hành tin học",
+      "màn hình",
+      "chuột",
+      "bàn phím"
+    ],
+    "expiry": "",
+    "minStock": 0
+  },
+  {
+    "id": "th-tin-bo-switch-mang",
+    "name": "Bộ thiết bị mạng LAN & Switch 24 cổng",
+    "subjectId": "tin-hoc",
+    "category": "teaching",
+    "kind": "Thiết bị",
+    "unit": "Bộ",
+    "grades": [
+      6,
+      7,
+      8,
+      9
+    ],
+    "stock": 0,
+    "condition": "Chưa xác nhận",
+    "location": "Phòng Tin học 1 - Tủ mạng",
+    "keywords": [
+      "switch",
+      "mạng LAN",
+      "router",
+      "cáp mạng",
+      "tin học"
+    ],
+    "expiry": "",
+    "minStock": 0
+  },
+  {
+    "id": "th-tin-bo-lap-rap-pc",
+    "name": "Bộ linh kiện tháo lắp thực hành phần cứng máy tính",
+    "subjectId": "tin-hoc",
+    "category": "teaching",
+    "kind": "Thiết bị",
+    "unit": "Bộ",
+    "grades": [
+      6,
+      7,
+      8
+    ],
+    "stock": 0,
+    "condition": "Chưa xác nhận",
+    "location": "Phòng Tin học 1 - Tủ thiết bị",
+    "keywords": [
+      "phần cứng",
+      "CPU",
+      "RAM",
+      "mainboard",
+      "ổ cứng",
+      "tháo lắp"
+    ],
+    "expiry": "",
+    "minStock": 0
+  },
+  {
+    "id": "th-tin-robot-stem",
+    "name": "Bộ kit lập trình vi điều khiển STEM Micro:bit / Arduino",
+    "subjectId": "tin-hoc",
+    "category": "teaching",
+    "kind": "Thiết bị",
+    "unit": "Bộ",
+    "grades": [
+      7,
+      8,
+      9
+    ],
+    "stock": 0,
+    "condition": "Chưa xác nhận",
+    "location": "Phòng Tin học 1 - Tủ STEM",
+    "keywords": [
+      "STEM",
+      "robot",
+      "microbit",
+      "arduino",
+      "lập trình",
+      "cảm biến"
+    ],
+    "expiry": "",
+    "minStock": 0
+  },
+  {
+    "id": "an-dan-organ",
+    "name": "Đàn Organ điện tử dạy học",
+    "subjectId": "am-nhac",
+    "category": "teaching",
+    "kind": "Thiết bị",
+    "unit": "Chiếc",
+    "grades": [
+      6,
+      7,
+      8,
+      9
+    ],
+    "stock": 0,
+    "condition": "Chưa xác nhận",
+    "location": "Phòng Âm nhạc",
+    "keywords": [
+      "đàn organ",
+      "nhạc cụ",
+      "keyboard",
+      "âm nhạc"
+    ],
+    "expiry": "",
+    "minStock": 0
+  },
+  {
+    "id": "an-nhac-cu-go",
+    "name": "Bộ nhạc cụ gõ học sinh (thanh phách, song loan, tambourine)",
+    "subjectId": "am-nhac",
+    "category": "teaching",
+    "kind": "Thiết bị",
+    "unit": "Bộ",
+    "grades": [
+      6,
+      7,
+      8,
+      9
+    ],
+    "stock": 0,
+    "condition": "Chưa xác nhận",
+    "location": "Phòng Âm nhạc - Tủ nhạc cụ",
+    "keywords": [
+      "nhạc cụ gõ",
+      "thanh phách",
+      "song loan",
+      "tambourine",
+      "âm nhạc"
+    ],
+    "expiry": "",
+    "minStock": 0
+  },
+  {
+    "id": "an-sao-recorder",
+    "name": "Bộ sáo Recorder THCS",
+    "subjectId": "am-nhac",
+    "category": "teaching",
+    "kind": "Thiết bị",
+    "unit": "Bộ",
+    "grades": [
+      6,
+      7,
+      8
+    ],
+    "stock": 0,
+    "condition": "Chưa xác nhận",
+    "location": "Phòng Âm nhạc - Tủ nhạc cụ",
+    "keywords": [
+      "sáo recorder",
+      "nhạc cụ thổi",
+      "âm nhạc"
+    ],
+    "expiry": "",
+    "minStock": 0
+  },
+  {
+    "id": "an-bang-khuong-nhac",
+    "name": "Bảng kẻ khuông nhạc nam châm & bộ nốt nhạc rời",
+    "subjectId": "am-nhac",
+    "category": "teaching",
+    "kind": "Thiết bị",
+    "unit": "Bộ",
+    "grades": [
+      6,
+      7,
+      8,
+      9
+    ],
+    "stock": 0,
+    "condition": "Chưa xác nhận",
+    "location": "Phòng Âm nhạc",
+    "keywords": [
+      "khuông nhạc",
+      "bảng nhạc",
+      "nốt nhạc",
+      "âm nhạc"
+    ],
+    "expiry": "",
+    "minStock": 0
+  },
+  {
+    "id": "mt-gia-ve",
+    "name": "Giá vẽ gỗ học sinh",
+    "subjectId": "mi-thuat",
+    "category": "teaching",
+    "kind": "Thiết bị",
+    "unit": "Chiếc",
+    "grades": [
+      6,
+      7,
+      8,
+      9
+    ],
+    "stock": 0,
+    "condition": "Chưa xác nhận",
+    "location": "Phòng Mĩ thuật",
+    "keywords": [
+      "giá vẽ",
+      "vẽ tranh",
+      "mĩ thuật",
+      "hội họa"
+    ],
+    "expiry": "",
+    "minStock": 0
+  },
+  {
+    "id": "mt-mau-hinh-khoi",
+    "name": "Bộ mẫu vật hình khối thạch cao cơ bản",
+    "subjectId": "mi-thuat",
+    "category": "teaching",
+    "kind": "Thiết bị",
+    "unit": "Bộ",
+    "grades": [
+      6,
+      7,
+      8,
+      9
+    ],
+    "stock": 0,
+    "condition": "Chưa xác nhận",
+    "location": "Phòng Mĩ thuật - Kệ mẫu",
+    "keywords": [
+      "thạch cao",
+      "hình khối",
+      "vẽ theo mẫu",
+      "mĩ thuật"
+    ],
+    "expiry": "",
+    "minStock": 0
+  },
+  {
+    "id": "mt-bo-mau-pha",
+    "name": "Bộ bảng pha màu và cọ vẽ thực hành",
+    "subjectId": "mi-thuat",
+    "category": "teaching",
+    "kind": "Thiết bị",
+    "unit": "Bộ",
+    "grades": [
+      6,
+      7,
+      8,
+      9
+    ],
+    "stock": 0,
+    "condition": "Chưa xác nhận",
+    "location": "Phòng Mĩ thuật - Tủ dụng cụ",
+    "keywords": [
+      "bảng pha màu",
+      "palette",
+      "cọ vẽ",
+      "màu nước",
+      "mĩ thuật"
+    ],
+    "expiry": "",
+    "minStock": 0
+  },
+  {
+    "id": "mt-tranh-mi-thuat",
+    "name": "Bộ tranh mẫu mĩ thuật Việt Nam & thế giới THCS",
+    "subjectId": "mi-thuat",
+    "category": "teaching",
+    "kind": "Thiết bị",
+    "unit": "Bộ",
+    "grades": [
+      6,
+      7,
+      8,
+      9
+    ],
+    "stock": 0,
+    "condition": "Chưa xác nhận",
+    "location": "Phòng Mĩ thuật - Tủ tranh",
+    "keywords": [
+      "tranh mẫu",
+      "lịch sử mĩ thuật",
+      "mĩ thuật"
+    ],
+    "expiry": "",
+    "minStock": 0
+  },
+  {
+    "id": "hh-binh-cau-pheu-chiet",
+    "name": "Bộ bình cầu đáy bằng, bình tam giác và phễu chiết",
+    "subjectId": "hoa-hoc",
+    "category": "teaching",
+    "kind": "Thiết bị",
+    "unit": "Bộ",
+    "grades": [
+      8,
+      9
+    ],
+    "stock": 0,
+    "condition": "Chưa xác nhận",
+    "location": "Phòng thí nghiệm Hóa - Tủ thủy tinh",
+    "keywords": [
+      "bình cầu",
+      "bình tam giác",
+      "phễu chiết",
+      "dụng cụ hóa học"
+    ],
+    "expiry": "",
+    "minStock": 0
+  },
+  {
+    "id": "hh-gia-sat-kep",
+    "name": "Giá sắt thí nghiệm kèm kẹp ống nghiệm và vòng sắt",
+    "subjectId": "hoa-hoc",
+    "category": "teaching",
+    "kind": "Thiết bị",
+    "unit": "Bộ",
+    "grades": [
+      8,
+      9
+    ],
+    "stock": 0,
+    "condition": "Chưa xác nhận",
+    "location": "Phòng thí nghiệm Hóa - Kệ dụng cụ",
+    "keywords": [
+      "giá sắt",
+      "kẹp ống nghiệm",
+      "vòng sắt",
+      "dụng cụ hóa học"
+    ],
+    "expiry": "",
+    "minStock": 0
+  },
+  {
+    "id": "hh-can-dien-tu",
+    "name": "Cân tiểu ly điện tử thí nghiệm 0,01g",
+    "subjectId": "hoa-hoc",
+    "category": "teaching",
+    "kind": "Thiết bị",
+    "unit": "Chiếc",
+    "grades": [
+      8,
+      9
+    ],
+    "stock": 0,
+    "condition": "Chưa xác nhận",
+    "location": "Phòng thí nghiệm Hóa - Tủ dụng cụ chính xác",
+    "keywords": [
+      "cân điện tử",
+      "cân tiểu ly",
+      "đo khối lượng",
+      "hóa học"
+    ],
+    "expiry": "",
+    "minStock": 0
+  },
+  {
+    "id": "sh-kinh-lup-cam-tay",
+    "name": "Bộ kính lúp cầm tay và đĩa petri thực hành",
+    "subjectId": "sinh-hoc",
+    "category": "teaching",
+    "kind": "Thiết bị",
+    "unit": "Bộ",
+    "grades": [
+      6,
+      7,
+      8,
+      9
+    ],
+    "stock": 0,
+    "condition": "Chưa xác nhận",
+    "location": "Phòng thí nghiệm Sinh - Tủ dụng cụ",
+    "keywords": [
+      "kính lúp",
+      "đĩa petri",
+      "quan sát mẫu",
+      "sinh học"
+    ],
+    "expiry": "",
+    "minStock": 0
+  }
 ]
-
