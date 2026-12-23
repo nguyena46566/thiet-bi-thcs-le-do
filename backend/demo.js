@@ -51,7 +51,7 @@ const ROLE_ACCOUNTS = [
   ["bgh.mau", "Phó hiệu trưởng (mẫu)", ["principal"], "", "Ban giám hiệu"],
   ["tt.mau", "Tổ trưởng KHTN (mẫu)", ["head", "teacher"], "Tổ Khoa học tự nhiên", "Tổ trưởng Khoa học tự nhiên"],
 ];
-const DEMO_USERNAMES = ["tb.mau", "tv.mau", "bgh.mau", "tt.mau", "gv.hong", "gv.nam", "gv.mai", "gv.ducanh", "gv.lan", "gv.tuan", "gv.ha", "gv.long", "gv.thu", "gv.hung", "gv.ngoc", "gv.binh", "tranthibich", "gv.nghi"];
+const DEMO_USERNAMES = ["tb.mau", "bgh.mau", "tt.mau", "gv.hong", "gv.nam", "gv.mai", "gv.ducanh", "gv.lan", "gv.tuan", "gv.ha", "gv.long", "gv.thu", "gv.hung", "gv.ngoc", "gv.binh", "tranthibich", "gv.nghi"];
 // Bộ sinh số ngẫu nhiên có hạt giống: mỗi lần tạo ra cùng một bộ dữ liệu
 let seed = 20262027;
 const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
@@ -129,7 +129,7 @@ async function seedTrackedDemo(opts) {
     await users.insert({ id: `pw-${u}`, username: u, name, email: "", phone: `09${Math.floor(10000000 + rnd() * 89999999)}`, position: pos, roles, group: u === "gv.lan" ? "Tổ Toán – Tin" : "", status: "active", authType: "password", test: common, demo: true,
       passwordHash: hashPw(pwOf(u)), consent, createdAt: at(start), approvedBy: "Quản trị hệ thống (thử nghiệm)", lastLoginAt: at(addDays(T, -1), 7), subjectHint: subj });
   }
-  // Tài khoản theo vai trò (nhân viên thiết bị, thủ thư, Ban giám hiệu, tổ trưởng): có sẵn để thử, xóa dữ liệu mẫu là xóa luôn
+  // Tài khoản theo vai trò (nhân viên thiết bị, Ban giám hiệu, tổ trưởng): có sẵn để thử, xóa dữ liệu mẫu là xóa luôn
   for (const [u, name, roles, group, pos] of ROLE_ACCOUNTS) {
     await users.insert({ id: `pw-${u}`, username: u, name, email: "", phone: "", position: pos, roles, group, status: "active", authType: "password", test: common, demo: true,
       passwordHash: hashPw(pwOf(u)), consent, createdAt: at(start), approvedBy: "Quản trị hệ thống (thử nghiệm)", lastLoginAt: null });
@@ -370,6 +370,17 @@ export async function removeDemoLibrary() {
     ids[table] = (ids[table] || []).filter(id => !gone.has(id));
     if (!ids[table].length) delete ids[table];
     if (rows.length) removed[table] = rows.length;
+  }
+  // Dọn nhãn thư viện còn sót trong bản ghi mẫu không thuộc thư viện.
+  for (const id of ids.decisions || []) {
+    const row = await db.collection("decisions").get(id);
+    if (row?.demo && row.scope === "[MẪU] Toàn bộ thiết bị dạy học, thư viện")
+      await db.collection("decisions").update(id, { scope: "[MẪU] Toàn bộ thiết bị dạy học" });
+  }
+  for (const id of ids.guests || []) {
+    const row = await db.collection("guests").get(id);
+    if (row?.demo && row.createdBy === "Nhân viên thư viện (thử nghiệm)")
+      await db.collection("guests").update(id, { createdBy: "Nhân viên thiết bị (thử nghiệm)" });
   }
   const summary = { ...manifest.summary };
   for (const key of ["Đầu sách", "Bản sách", "Bạn đọc", "Lượt mượn sách", "Tiết đọc thư viện", "Kiểm kê thư viện"]) delete summary[key];
