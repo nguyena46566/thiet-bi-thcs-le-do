@@ -5,11 +5,11 @@ import { GenericStatusBadge } from "./StatusBadge"
 import { Avatar } from "@/Avatar"
 import {
   changeMyPassword, fetchUsers, approveUser, rejectUser, updateUser, createUser, resetUserPassword,
-  fetchPrincipalOverview, fetchHeadOverview, confirmLoss, rejectLoss, decideProposal, updateRecordStatus, fold, decideDisposal, reviewProposal,
+  fetchPrincipalOverview, fetchHeadOverview, confirmLoss, rejectLoss, decideProposal, updateRecordStatus, fold, decideDisposal, reviewProposal, reportIssue,
   type AppUser, type RoleLog, type BorrowRecord, type Proposal, type LossReport, type Plan, type ShortageItem, type PrincipalApprovalCounts,
 } from "@/api"
 import { useAuth } from "./AuthContext"
-import { printDoc } from "./Operations"
+import { printDoc, exportExcel } from "./Operations"
 import { DashboardGrid, StatCard, Panel, PendingSummary } from "@/Dashboard"
 
 const card = "bg-white rounded-lg border border-[#e5e2da]"
@@ -78,7 +78,7 @@ export function ChangePassword() {
 // TRANG BAN GIÁM HIỆU
 export function PrincipalPage({ go }: { go: (p: string) => void }) {
   const { user } = useAuth()
-  const [d, setD] = useState<{ losses: LossReport[]; proposals: Proposal[]; plans: Plan[]; special: BorrowRecord[]; disposals: import("@/api").Disposal[]; approvalCounts?: PrincipalApprovalCounts; approvalTotal?: number; directEdits: { id: string; name: string; by: string; createdAt: string; diff: Record<string, number>; note: string }[]; stats: { monthRecords: number; borrowing: number; overdue: number; pending: number } } | null>(null)
+  const [d, setD] = useState<{ losses: LossReport[]; proposals: Proposal[]; plans: Plan[]; special: BorrowRecord[]; disposals: import("@/api").Disposal[]; approvalCounts?: PrincipalApprovalCounts; approvalTotal?: number; byGroup?: { group: string; records: number; teachers: number; practice: number; late: number }[]; directEdits: { id: string; name: string; by: string; createdAt: string; diff: Record<string, number>; note: string }[]; stats: { monthRecords: number; borrowing: number; overdue: number; pending: number } } | null>(null)
   const [error, setError] = useState("")
   const [pDlg, setPDlg] = useState<{ kind: "proposal"; id: string; approve: boolean } | { kind: "special"; id: string; approve: boolean } | null>(null)
   const [cDlg, setCDlg] = useState<ConfirmDialogState | null>(null)
@@ -235,6 +235,29 @@ export function PrincipalPage({ go }: { go: (p: string) => void }) {
             )}
           </DashboardGrid>
 
+          {(d.byGroup?.length || 0) > 0 && (
+            <DashboardGrid>
+              <Panel title="Hiệu quả sử dụng thiết bị theo tổ" count={d.byGroup!.length} className="md:col-span-2 xl:col-span-12">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead><tr className="bg-gray-50">{["Tổ chuyên môn", "Lượt mượn", "Số GV", "Tiết thực hành", "Trả trễ"].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
+                    <tbody className="divide-y divide-gray-50">
+                      {d.byGroup!.map((g) => (
+                        <tr key={g.group}>
+                          <td className="px-3 py-2 font-medium text-gray-900">{g.group}</td>
+                          <td className="px-3 py-2 font-semibold tabular-nums">{g.records}</td>
+                          <td className="px-3 py-2 tabular-nums">{g.teachers}</td>
+                          <td className="px-3 py-2 font-semibold tabular-nums">{g.practice}</td>
+                          <td className={`px-3 py-2 tabular-nums ${g.late ? "text-rose-600 font-semibold" : "text-gray-500"}`}>{g.late}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </Panel>
+            </DashboardGrid>
+          )}
+
           {d.directEdits.length > 0 && (
             <DashboardGrid>
               <Panel title="Giám sát: sửa tay làm giảm số lượng (30 ngày qua)" count={d.directEdits.length} className="md:col-span-2 xl:col-span-12">
@@ -299,6 +322,21 @@ export function HeadPage({ WeekGrid }: { WeekGrid: (p: { records: BorrowRecord[]
   const [subject, setSubject] = useState("")
   const [error, setError] = useState("")
   const [dlg, setDlg] = useState<ConfirmDialogState | null>(null)
+  const [issueDlg, setIssueDlg] = useState<{ item: ShortageItem; qty: number; note: string; err: string; busy: boolean } | null>(null)
+  const [issueOk, setIssueOk] = useState("")
+  const submitIssue = async () => {
+    if (!issueDlg) return
+    const qty = Math.floor(Number(issueDlg.qty) || 0)
+    const note = issueDlg.note.trim()
+    if (qty < 1 || qty > issueDlg.item.qtyGood) { setIssueDlg({ ...issueDlg, err: `Số lượng từ 1 đến ${issueDlg.item.qtyGood}.` }); return }
+    if (!note) { setIssueDlg({ ...issueDlg, err: "Ghi mô tả tình trạng hỏng." }); return }
+    setIssueDlg({ ...issueDlg, busy: true, err: "" })
+    try {
+      await reportIssue(issueDlg.item.id, qty, note)
+      setIssueOk(`Đã báo hỏng ${qty} “${issueDlg.item.name}” cho nhân viên thiết bị.`)
+      setIssueDlg(null)
+    } catch (e) { setIssueDlg((cur) => (cur ? { ...cur, busy: false, err: e instanceof Error ? e.message : "Lỗi báo hỏng" } : null)) }
+  }
   const loadHead = useCallback(() => { fetchHeadOverview().then(setD).catch((e) => setError(e.message)) }, [])
   useEffect(() => { loadHead() }, [loadHead])
   // Tổ trưởng cho ý kiến về đề xuất của tổ; Ban giám hiệu thấy ý kiến này khi duyệt
@@ -325,6 +363,11 @@ export function HeadPage({ WeekGrid }: { WeekGrid: (p: { records: BorrowRecord[]
   const printBook = () => printDoc(`SỔ MƯỢN TRẢ THIẾT BỊ – ${(d?.group || "").toUpperCase()}`, `${subject ? d?.subjects.find((s) => s.id === subject)?.name : "Tất cả môn của tổ"}`,
     ["STT", "Giáo viên", "Môn", "Lớp", "Ngày mượn", "Tiết", "Thiết bị", "Bài dạy", "Loại tiết", "Trạng thái", "Ký"],
     recs.filter((r) => r.status !== "Từ chối").map((r, i) => [i + 1, r.teacherName, r.subjectName || "", r.className, r.borrowDate, r.period || "", r.equipment, r.lessonName || "", r.usageType || "", r.status, ""]), true)
+  const exportHeadExcel = () => d && exportExcel(`Bao-cao-to_${(d.group || "to").replace(/\s+/g, "-")}.xlsx`, [
+    { name: "Tổng hợp tổ", rows: recs.filter((r) => r.status !== "Từ chối").map((r) => ({ "Giáo viên": r.teacherName, "Môn": r.subjectName || "", "Lớp": r.className, "Ngày mượn": r.borrowDate, "Tiết": r.period || "", "Thiết bị": r.equipment, "Bài dạy": r.lessonName || "", "Loại tiết": r.usageType || "", "Trạng thái": r.status })) },
+    { name: "Theo giáo viên", rows: byTeacher.map(([name, x]) => ({ "Giáo viên": name, "Lượt mượn": x.n, "Tiết thực hành": x.practice })) },
+    { name: "Thiết bị thiếu – hỏng", rows: filteredShortages.map((x) => ({ "Thiết bị": x.name, "Môn": subjectName(x.subjectId), "Còn tốt": x.qtyGood, "Hỏng": x.broken, "Mất": x.lost, "Đang sửa": x.qtyRepair ?? 0, "Cần bổ sung": x.netShortage ?? x.needed, "Ghi chú": x.reason })) },
+  ])
   const pending = recs.filter((r) => r.status === "Chờ duyệt")
   const todayIso = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" })
   const pendingOverdue = pending.filter((r) => r.borrowDate && r.borrowDate.split("/").reverse().join("-") < todayIso).length
@@ -332,8 +375,30 @@ export function HeadPage({ WeekGrid }: { WeekGrid: (p: { records: BorrowRecord[]
   const overdueCount = recs.filter((r) => r.status === "Mượn" && r.returnDate && r.returnDate.split("/").reverse().join("-") < todayIso).length
   return (
     <main className="pt-20 lg:pt-10 pb-24 px-4 lg:px-10"><div className="max-w-[1600px] mx-auto">
-      <Head kicker={`Trang tổ trưởng · ${user?.name}`} title={d ? (d.group || "Chưa được gán tổ") : "Đang tải…"} right={d ? <button onClick={printBook} className={btnGhost}>In sổ mượn trả của tổ</button> : undefined} />
+      <Head kicker={`Trang tổ trưởng · ${user?.name}`} title={d ? (d.group || "Chưa được gán tổ") : "Đang tải…"} right={d ? <div className="flex flex-wrap gap-2"><button onClick={exportHeadExcel} className={btnGhost}>Xuất Excel báo cáo tổ</button><button onClick={printBook} className={btnGhost}>In sổ mượn trả của tổ</button></div> : undefined} />
       <Err msg={error} />
+      <Ok msg={issueOk} />
+      {issueDlg && (
+        <div role="dialog" aria-modal="true" aria-labelledby="head-issue-title" className="fixed inset-0 z-[60] bg-black/40 flex items-center justify-center p-4" onKeyDown={(e) => { if (e.key === "Escape" && !issueDlg.busy) setIssueDlg(null) }} onClick={(e) => { if (e.target === e.currentTarget && !issueDlg.busy) setIssueDlg(null) }}>
+          <div className="bg-white rounded-lg shadow-xl max-w-md w-full p-5 space-y-3">
+            <h3 id="head-issue-title" className="text-base font-bold text-gray-900">Báo hỏng thiết bị</h3>
+            <p className="text-sm text-gray-600">{issueDlg.item.name} · đang tốt <strong>{issueDlg.item.qtyGood}</strong></p>
+            <div>
+              <label htmlFor="head-issue-qty" className={label}>Số lượng hỏng</label>
+              <input id="head-issue-qty" type="number" min={1} max={issueDlg.item.qtyGood} className={field} value={issueDlg.qty} onChange={(e) => setIssueDlg({ ...issueDlg, qty: Math.max(1, Math.min(issueDlg.item.qtyGood, Math.floor(Number(e.target.value) || 1))), err: "" })} />
+            </div>
+            <div>
+              <label htmlFor="head-issue-note" className={label}>Mô tả tình trạng hỏng *</label>
+              <textarea id="head-issue-note" rows={3} className={field} value={issueDlg.note} onChange={(e) => setIssueDlg({ ...issueDlg, note: e.target.value, err: "" })} placeholder="VD: Nứt ống, hỏng khóa van…" />
+            </div>
+            {issueDlg.err && <div role="alert" className="text-xs text-rose-600 font-medium">{issueDlg.err}</div>}
+            <div className="flex justify-end gap-2">
+              <button type="button" disabled={issueDlg.busy} onClick={() => setIssueDlg(null)} className={btnGhost}>Hủy</button>
+              <button type="button" disabled={issueDlg.busy} onClick={submitIssue} className={btnPrimary}>{issueDlg.busy ? "Đang gửi…" : "Gửi báo hỏng"}</button>
+            </div>
+          </div>
+        </div>
+      )}
       {!d && !error && (
         <DashboardGrid className="!grid-cols-2 md:!grid-cols-2 xl:!grid-cols-12">
           {[1, 2, 3, 4].map((i) => <div key={i} className="xl:col-span-3 h-24 rounded-lg bg-gray-100 animate-pulse" />)}
@@ -392,12 +457,13 @@ export function HeadPage({ WeekGrid }: { WeekGrid: (p: { records: BorrowRecord[]
                           <span className="text-rose-700">Cần bổ sung: <strong>{x.netShortage ?? x.needed}</strong></span>
                         </div>
                         {x.reason && <div className="text-xs text-gray-500">{x.reason}</div>}
+                        {x.qtyGood > 0 && <button type="button" onClick={() => { setIssueOk(""); setIssueDlg({ item: x, qty: 1, note: "", err: "", busy: false }) }} className="mt-1 text-xs font-semibold text-[#14264b] hover:underline">Báo hỏng</button>}
                       </div>
                     ))}
                   </div>
                   <div className="hidden sm:block overflow-x-auto">
                     <table className="w-full text-sm">
-                      <thead><tr className="bg-gray-50">{["Thiết bị", "Môn", "Còn tốt", "Hỏng / Mất", "Đang sửa", "Cần bổ sung", "Ghi chú"].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
+                      <thead><tr className="bg-gray-50">{["Thiết bị", "Môn", "Còn tốt", "Hỏng / Mất", "Đang sửa", "Cần bổ sung", "Ghi chú", ""].map((h) => <th key={h} className={th}>{h || <span className="sr-only">Thao tác</span>}</th>)}</tr></thead>
                       <tbody className="divide-y divide-gray-50">
                         {filteredShortages.map((x) => (
                           <tr key={x.id}>
@@ -408,6 +474,7 @@ export function HeadPage({ WeekGrid }: { WeekGrid: (p: { records: BorrowRecord[]
                             <td className="px-3 py-2 tabular-nums">{x.qtyRepair ?? 0}</td>
                             <td className="px-3 py-2 tabular-nums font-semibold text-rose-700">{x.netShortage ?? x.needed}</td>
                             <td className="px-3 py-2 text-xs text-gray-600">{x.reason}</td>
+                            <td className="px-3 py-2 text-right whitespace-nowrap">{x.qtyGood > 0 && <button type="button" onClick={() => { setIssueOk(""); setIssueDlg({ item: x, qty: 1, note: "", err: "", busy: false }) }} className="text-xs font-semibold text-[#14264b] hover:underline">Báo hỏng</button>}</td>
                           </tr>
                         ))}
                       </tbody>

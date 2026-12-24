@@ -429,8 +429,8 @@ export interface Equipment {
   updatedAt?: string;
 }
 
-export interface PurchaseItem { equipmentId: string; name?: string; quantity: number; unitPrice: number; amount?: number; expiry?: string; lotCode?: string }
-export interface Purchase { id: string; date: string; supplier: string; note: string; items: PurchaseItem[]; total: number; createdBy: string; createdAt: string }
+export interface PurchaseItem { equipmentId: string; name?: string; quantity: number; unitPrice: number; amount?: number; expiry?: string; lotCode?: string; proposalItemIndex?: number }
+export interface Purchase { id: string; proposalId?: string; date: string; supplier: string; note: string; items: PurchaseItem[]; total: number; createdBy: string; createdAt: string }
 
 export interface PenaltyEntry {
   id: string; createdAt: string; userId: string; teacherName: string; recordId?: string;
@@ -457,7 +457,7 @@ export const createEquipment = (e: Partial<Equipment>) => call<Equipment>("POST"
 export const updateEquipment = (id: string, e: Partial<Equipment>) => call<Equipment>("PATCH", `/api/inventory/equipment/${encodeURIComponent(id)}`, e);
 export const deleteEquipment = (id: string) => call<boolean>("DELETE", `/api/inventory/equipment/${encodeURIComponent(id)}`);
 export const fetchPurchases = () => call<Purchase[]>("GET", "/api/inventory/purchases");
-export const createPurchase = (p: { date: string; supplier: string; note: string; items: PurchaseItem[] }) => call<Purchase>("POST", "/api/inventory/purchases", p);
+export const createPurchase = (p: { date: string; supplier: string; note: string; proposalId?: string; items: PurchaseItem[] }) => call<Purchase>("POST", "/api/inventory/purchases", p);
 export const fetchMyPoints = () => call<{ score: number; locked: boolean; history: PenaltyEntry[]; rules: PointRules; schoolYear: string }>("GET", "/api/points/me");
 export const fetchAllPoints = () => call<{ teachers: TeacherScore[]; rules: PointRules; schoolYear: string }>("GET", "/api/points");
 export const fetchTeacherPoints = (userId: string) => call<{ score: number; locked: boolean; history: PenaltyEntry[] }>("GET", `/api/points/${encodeURIComponent(userId)}`);
@@ -486,15 +486,15 @@ export const sendRemindersNow = () => call<{ due: number; overdue: number; sent:
 export const fetchEquipmentDetail = (id: string, asset?: string, lot?: string) => call<{ lastReturn?: { at: string; code?: string; by?: string }; asset?: Asset; lot?: EquipmentLot; equipment: Equipment; subjectName: string; days: { date: string; available: number }[]; history?: { id: string; teacherName: string; className: string; borrowDate: string; returnDate: string; status: string; quantity: number }[]; maintenance?: Maintenance[] }>("GET", `/api/inventory/equipment/${encodeURIComponent(id)}/detail` + (lot ? "?lot=" + encodeURIComponent(lot) : asset ? "?asset=" + encodeURIComponent(asset) : ""));
 
 // ============ GHI GIẢM ============
-export interface Disposal { effectiveDate?: string; id: string; equipmentId: string; name: string; subjectId: string; quantity: number; source: "good" | "broken" | "lost"; status?: "Chờ duyệt" | "Đã duyệt" | "Từ chối"; decisionNote?: string; decidedBy?: string; reason: string; decisionNo: string; note: string; date: string; unitPrice: number; value: number; createdBy: string; createdAt: string }
+export interface Disposal { effectiveDate?: string; id: string; lossReportId?: string | null; equipmentId: string; name: string; subjectId: string; quantity: number; source: "good" | "broken" | "lost"; status?: "Chờ duyệt" | "Đã duyệt" | "Từ chối"; decisionNote?: string; decidedBy?: string; reason: string; decisionNo: string; note: string; date: string; unitPrice: number; value: number; createdBy: string; createdAt: string }
 export const fetchDisposals = () => call<Disposal[]>("GET", "/api/disposals");
-export const createDisposal = (b: { equipmentId: string; quantity: number; source: string; reason: string; decisionNo: string; note: string; date: string }) => call<Disposal>("POST", "/api/disposals", b);
+export const createDisposal = (b: { equipmentId: string; quantity: number; source: string; reason: string; decisionNo: string; note: string; date: string; lossReportId?: string }) => call<Disposal>("POST", "/api/disposals", b);
 
 // ============ THIẾT BỊ CÒN TRỐNG (form đăng ký), BÁO MẤT ============
 export interface AvailableItem { id: string; name: string; subjectId?: string; kind?: string; topic?: string; grades: number[]; unit: string; location: string; good: number; available: number }
 export const fetchAvailable = (subjectId: string, from: string, to: string, periods: string[] = []) =>
   call<AvailableItem[]>("GET", `/api/inventory/available?subjectId=${encodeURIComponent(subjectId)}&from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&periods=${periods.join(",")}`);
-export interface LossReport { verification?: { searchScope: string; involved: string; findings: string; by: string; at: string }; id: string; status: string; createdAt: string; equipmentId: string; name: string; quantity: number; unitPrice: number; source: "return" | "audit"; recordId?: string; teacherName?: string; auditTitle?: string; note?: string; reportedBy: string; decidedBy?: string; decidedAt?: string; decisionNote?: string; byId?: string; foundGood?: number; foundBroken?: number }
+export interface LossReport { verification?: { searchScope: string; involved: string; findings: string; by: string; at: string }; id: string; status: string; stage?: string; disposalId?: string | null; disposalStatus?: "Chờ duyệt" | "Đã duyệt" | null; createdAt: string; equipmentId: string; name: string; quantity: number; unitPrice: number; source: "return" | "audit"; recordId?: string; teacherName?: string; auditTitle?: string; note?: string; reportedBy: string; decidedBy?: string; decidedAt?: string; decisionNote?: string; byId?: string; foundGood?: number; foundBroken?: number }
 export const fetchLossReports = () => call<{ reports: LossReport[]; canConfirm: boolean; principalConfigured: boolean }>("GET", "/api/loss-reports");
 export const confirmLoss = (id: string, note: string) => call<LossReport>("POST", `/api/loss-reports/${encodeURIComponent(id)}/confirm`, { note });
 export const rejectLoss = (id: string, note: string, split?: { foundGood: number; foundBroken: number }) =>
@@ -513,7 +513,7 @@ export const fetchRoomLog = (id: string, from: string, to: string) => call<{ roo
 
 export interface ProposalSellerReference { seller: string; title: string; url: string; price: number; fetchedAt: string }
 export interface ProposalItem { name: string; subjectId: string; equipmentId?: string | null; quantity: number; estPrice: number; reason: string; sellerReference?: ProposalSellerReference }
-export interface Proposal { id: string; status: "Chờ duyệt" | "Đã duyệt" | "Từ chối" | "Đã mua"; items: ProposalItem[]; total: number; purpose: string; userId: string; userName: string; createdAt: string; decisionNote?: string; decidedBy?: string; purchaseNote?: string; headReviews?: HeadReview[] }
+export interface Proposal { id: string; status: "Chờ duyệt" | "Đã duyệt" | "Từ chối" | "Đã mua"; items: ProposalItem[]; total: number; purpose: string; userId: string; userName: string; createdAt: string; decisionNote?: string; decidedBy?: string; purchaseNote?: string; purchaseId?: string | null; headReviews?: HeadReview[] }
 export interface HeadReview { group: string; by: string; opinion: "Đồng ý" | "Không đồng ý"; note: string; at: string }
 export const fetchProposals = (mine = false) => call<{ proposals: Proposal[]; canDecide: boolean }>("GET", `/api/proposals${mine ? "?mine=1" : ""}`);
 export interface ProposalSuggestion { source: string; sources?: string[]; mon?: string; name: string; subjectId: string; equipmentId: string | null; quantity: number; estPrice: number; reason: string }
@@ -603,7 +603,7 @@ export const updateUser = (id: string, b: Partial<AppUser>) => call<AppUser>("PA
 export const createUser = (b: { name: string; username: string; email: string; password: string; roles: string[]; group: string; position?: string; subjects?: string[]; test?: boolean }) => call<AppUser>("POST", "/api/users", b);
 export const resetUserPassword = (id: string, password: string) => call<{ ok: boolean }>("POST", `/api/users/${encodeURIComponent(id)}/password`, { password });
 export interface PrincipalApprovalCounts { losses: number; proposals: number; plans: number; disposals: number; special: number }
-export const fetchPrincipalOverview = () => call<{ losses: LossReport[]; proposals: Proposal[]; plans: Plan[]; special: BorrowRecord[]; disposals: Disposal[]; approvalCounts?: PrincipalApprovalCounts; approvalTotal?: number; directEdits: { id: string; name: string; by: string; createdAt: string; diff: Record<string, number>; note: string }[]; stats: { monthRecords: number; borrowing: number; overdue: number; pending: number } }>("GET", "/api/principal/overview");
+export const fetchPrincipalOverview = () => call<{ losses: LossReport[]; proposals: Proposal[]; plans: Plan[]; special: BorrowRecord[]; disposals: Disposal[]; approvalCounts?: PrincipalApprovalCounts; approvalTotal?: number; byGroup?: { group: string; records: number; teachers: number; practice: number; late: number }[]; directEdits: { id: string; name: string; by: string; createdAt: string; diff: Record<string, number>; note: string }[]; stats: { monthRecords: number; borrowing: number; overdue: number; pending: number } }>("GET", "/api/principal/overview");
 export const fetchHeadOverview = (group = "") => call<{ group: string; subjects: { id: string; name: string; group: string }[]; records: BorrowRecord[]; proposals: Proposal[]; shortages?: ShortageItem[] }>("GET", `/api/head/overview?group=${encodeURIComponent(group)}`);
 
 // ============ THƯ VIỆN ============
@@ -740,7 +740,7 @@ export const resolveIssue = (id: string, accept: boolean, note = "") => call<Equ
 // ============ TRANG RIÊNG THEO VAI TRÒ ============
 export interface StaffRecord { id: string; code: string; userId?: string; teacherName: string; className: string; subjectName: string; equipment: string; borrowDate: string; returnDate: string; period?: string; periods?: string[]; status: string; needsSpecialApproval: boolean }
 export interface StaffOverview {
-  today: string; pendingTotal?: number; pendingStale?: number; pending: StaffRecord[]; dueToday: StaffRecord[]; overdue: StaffRecord[]; issues: EquipmentIssue[]; lossesWaiting: LossReport[]; disposalsWaiting: Disposal[]; toBuy: Proposal[];
+  today: string; pendingTotal?: number; pendingStale?: number; pending: StaffRecord[]; toPrepare?: StaffRecord[]; readyToHandover?: StaffRecord[]; dueToday: StaffRecord[]; overdue: StaffRecord[]; issues: EquipmentIssue[]; lossesWaiting: LossReport[]; disposalsWaiting: Disposal[]; toBuy: Proposal[];
   alerts: { expired: number; expiringSoon: number; lowStock: number }; auditsRunning: number; maintenanceRunning: number;
   stats: { types: number; good: number; broken: number; repair: number; noPrice: number };
 }

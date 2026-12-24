@@ -2,7 +2,7 @@
 import db from "./database.js";
 import { SUBJECTS } from "./chatTools.js";
 import { listLossReports, listChanges, refreshCache } from "./inventory.js";
-import { analyzeShortages, parseDate, todayVN } from "./equipment.js";
+import { analyzeShortages, parseDate, todayVN, recordSlots } from "./equipment.js";
 
 const clean = ({ emailToken, emailTokenExpires, ...x }) => x;
 
@@ -38,10 +38,22 @@ export function registerRolePageRoutes(app, { requireAuth, wrap }) {
     };
     const approvalCounts = Object.fromEntries(Object.entries(pending).map(([key, rows]) =>
       [key, key === "special" ? rows.filter(x => x.userId !== u.id).length : rows.length]));
+    const groupOf = new Map(SUBJECTS.map((s) => [s.id, s.group]));
+    const byGroup = [...new Set(SUBJECTS.map((s) => s.group).filter(Boolean))].map((group) => {
+      const list = records.filter((r) => r.status !== "Từ chối" && (r.group || groupOf.get(r.subjectId)) === group);
+      const teachers = new Set(list.map((r) => r.teacherName || "(không rõ)")).size;
+      let practice = 0, late = 0;
+      for (const r of list) {
+        if ((r.usageType || "Biểu diễn") === "Thực hành") practice += Math.max(1, recordSlots(r).length);
+        if (r.returnReport?.lateDays > 0) late++;
+      }
+      return { group, records: list.length, teachers, practice, late };
+    }).sort((a, b) => b.records - a.records || a.group.localeCompare(b.group, "vi"));
     res.json({
       ...pending,
       approvalCounts,
       approvalTotal: Object.values(approvalCounts).reduce((sum, count) => sum + count, 0),
+      byGroup,
       // Giám sát: các lần sửa tay làm GIẢM số lượng trong 30 ngày qua (nơi dễ che giấu thất thoát)
       directEdits: changes.filter((c) => c.kind === "Sửa trực tiếp" && Object.values(c.diff || {}).some((v) => v < 0) && c.createdAt >= new Date(Date.now() - 30 * 864e5).toISOString()).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 20),
       stats: {
@@ -71,6 +83,8 @@ export function registerRolePageRoutes(app, { requireAuth, wrap }) {
       pendingTotal: allPending.length,
       pendingStale: allPending.filter((r) => { const bd = parseDate(r.borrowDate); return !!bd && bd < today; }).length,
       pending: allPending.sort((a, b) => (parseDate(a.borrowDate) - parseDate(b.borrowDate))).slice(0, 15).map((r) => light(strip(r))),
+      toPrepare: records.filter((r) => r.status === "Đã duyệt").map((r) => light(strip(r))),
+      readyToHandover: records.filter((r) => r.status === "Sẵn sàng").map((r) => light(strip(r))),
       dueToday: records.filter((r) => r.status === "Mượn" && due(r) && due(r).getTime() === today.getTime()).map((r) => light(strip(r))),
       overdue: records.filter((r) => r.status === "Mượn" && due(r) && due(r) < today).map((r) => light(strip(r))),
       issues: (await db.collection("issues").all()).filter((i) => i.status === "Chờ xử lý"),

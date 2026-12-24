@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react"
 import { ConfirmDialog, type ConfirmDialogState } from "./ConfirmDialog"
 import { EmptyState, LoadingSkeleton } from "./UiHelpers"
 import { showToast } from "./Toast"
+import { useAuth } from "./AuthContext"
 import { EqImg } from "@/EqImage"
 import {
   fetchAudits, startAudit, fetchAudit, saveAudit, finishAudit, cancelAudit,
@@ -299,7 +300,14 @@ export function MaintenanceTab({ subjects }: { subjects: Subject[] }) {
   useEffect(() => { loadIssues() }, [loadIssues])
   const resolve = (i: EquipmentIssue, accept: boolean) => {
     if (accept) {
-      setError(""); resolveIssue(i.id, true, "").then(() => { loadIssues(); load() }).catch((e) => setError(e instanceof Error ? e.message : "Lỗi"))
+      setError("")
+      resolveIssue(i.id, true, "")
+        .then(() => {
+          setF((cur) => ({ ...cur, equipmentId: i.equipmentId, quantity: i.quantity, source: "broken", kind: "Sửa chữa", content: i.note || cur.content, assetIds: [] }))
+          showToast(`Đã xác nhận hỏng ${i.quantity} “${i.name}” — đã điền sẵn biểu mẫu gửi sửa`)
+          loadIssues(); load()
+        })
+        .catch((e) => setError(e instanceof Error ? e.message : "Lỗi"))
       return
     }
     setMDlg({
@@ -500,6 +508,7 @@ export function ReportsTab() {
       { "Chỉ tiêu": "Giá trị tài sản hiện tại (đ)", "Giá trị": r.summary.inventoryValue },
     ] },
     { name: "Theo môn", rows: r.bySubject.map((s: Report) => ({ "Môn": s.name, "Số phiếu": s.count, "Tổng số lượng": s.quantity, "Bị từ chối": s.rejected })) },
+    { name: "Theo tổ chuyên môn", rows: (r.byGroup || []).map((g: Report) => ({ "Tổ chuyên môn": g.group, "Lượt mượn": g.records, "Số giáo viên": g.teachers, "Tiết thực hành": g.practice, "Tiết biểu diễn": g.demo, "Trả trễ": g.late, "Hỏng": g.damaged, "Mất": g.lost })) },
     { name: "Theo thiết bị", rows: r.byEquipment.map((e: Report, i: number) => ({ "Hạng": i + 1, "Thiết bị": e.name, "Số lượt mượn": e.times, "Tổng số lượng": e.quantity })) },
     { name: "Chưa được mượn", rows: r.unusedEquipment.map((e: Report) => ({ "Thiết bị": e.name, "Môn": e.subject })) },
     { name: "Tiết thực hành – biểu diễn", rows: r.usageBySubject.map((u: Report) => ({ "Tổ bộ môn": u.group, "Môn": u.name, "Số tiết thực hành": u.practice, "Số tiết biểu diễn": u.demo, "Tổng": u.practice + u.demo })) },
@@ -554,6 +563,23 @@ export function ReportsTab() {
               )}
               <p className="text-xs text-gray-500 mt-3">{r.unusedEquipment.length} loại thiết bị chưa được mượn lần nào trong kỳ (xem trong file Excel).</p>
             </div>
+          </div>
+          <div className={`${card} overflow-hidden`}>
+            <div className="px-5 py-4 border-b border-gray-100"><h2 className="font-bold text-gray-900">Hiệu quả sử dụng thiết bị theo tổ chuyên môn</h2></div>
+            <div className="relative overflow-x-auto"><table className="w-full text-sm">
+              <thead><tr className="bg-gray-50">{["Tổ chuyên môn", "Lượt mượn", "Số GV", "Thực hành", "Biểu diễn", "Trả trễ", "Hỏng / Mất"].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
+              <tbody className="divide-y divide-gray-50">{(r.byGroup || []).map((g: Report) => (
+                <tr key={g.group}>
+                  <td className="px-3 py-2 font-medium text-gray-900">{g.group}</td>
+                  <td className="px-3 py-2 font-semibold tabular-nums">{g.records}</td>
+                  <td className="px-3 py-2 tabular-nums">{g.teachers}</td>
+                  <td className="px-3 py-2 font-semibold tabular-nums">{g.practice}</td>
+                  <td className="px-3 py-2 tabular-nums">{g.demo}</td>
+                  <td className={`px-3 py-2 tabular-nums ${g.late ? "text-rose-600 font-semibold" : "text-gray-500"}`}>{g.late}</td>
+                  <td className="px-3 py-2 tabular-nums">{g.damaged} / {g.lost}</td>
+                </tr>
+              ))}</tbody>
+            </table></div>
           </div>
           <div className={`${card} overflow-hidden`}>
             <div className="px-5 py-4 border-b border-gray-100"><h2 className="font-bold text-gray-900">Số tiết sử dụng thiết bị: thực hành và biểu diễn</h2></div>
@@ -876,15 +902,28 @@ const moneyShort = (v: number) => {
   if (v >= 1_000_000) return `${String(tr).replace(".", ",")} triệu đ`
   return money(v)
 }
-const parseVnDate = (d: string) => { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(d || ""); return m ? new Date(+m[3], +m[2] - 1, +m[1]) : null }
+const parseVnDate = (d: string) => {
+  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec((d || "").trim())
+  if (!m) return null
+  const dt = new Date(0)
+  dt.setFullYear(+m[3], +m[2] - 1, +m[1])
+  dt.setHours(0, 0, 0, 0)
+  return dt.getDate() === +m[1] ? dt : null
+}
 export const isOverduePending = (r: BorrowRecord, t0?: Date) => {
   if (r.status !== "Chờ duyệt") return false
   const base = t0 || (() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d })()
   const bd = parseVnDate(r.borrowDate)
   return !!bd && bd.getTime() < base.getTime()
 }
+export const isDueToday = (r: BorrowRecord, t0?: Date) => {
+  if (r.status !== "Mượn") return false
+  const base = t0 || (() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d })()
+  const rd = parseVnDate(r.returnDate)
+  return !!rd && rd.getTime() === base.getTime()
+}
 
-export function Dashboard({ go }: { go: (section: string) => void }) {
+export function Dashboard({ go, onOpenRecords }: { go: (section: string) => void; onOpenRecords?: (status: string) => void }) {
   const [rep, setRep] = useState<Report | null>(null)
   const [records, setRecords] = useState<BorrowRecord[]>([])
   const [inv, setInv] = useState<Equipment[]>([])
@@ -912,19 +951,22 @@ export function Dashboard({ go }: { go: (section: string) => void }) {
   const pendingAll = records.filter((r) => r.status === "Chờ duyệt").sort((a, b) => (parseVnDate(a.borrowDate)?.getTime() || 0) - (parseVnDate(b.borrowDate)?.getTime() || 0))
   const pending = pendingAll.filter((r) => !isOverduePending(r, t0))
   const pendingExpired = pendingAll.filter((r) => isOverduePending(r, t0))
+  const approved = records.filter((r) => r.status === "Đã duyệt")
+  const ready = records.filter((r) => r.status === "Sẵn sàng")
   const overdue = records.filter((r) => r.status === "Mượn" && (parseVnDate(r.returnDate)?.getTime() ?? Infinity) < t0.getTime())
+  const dueToday = records.filter((r) => isDueToday(r, t0))
   const todayOut = records.filter((r) => r.status === "Mượn" && parseVnDate(r.borrowDate)?.getTime() === t0.getTime())
   const broken = inv.reduce((s, e) => s + e.qtyBroken, 0)
   const value = inv.reduce((s, e) => s + (e.qtyGood + e.qtyBroken + e.qtyRepair) * (e.unitPrice || 0), 0)
-  const kpis: [string, string | number, string, string, string?, string?][] = [
-    ["Chờ duyệt", pending.length, "bg-amber-50 border-amber-200 text-amber-800", "muon-tra", undefined, pendingExpired.length > 0 ? `+${pendingExpired.length} quá ngày` : undefined],
-    ["Quá hạn trả", overdue.length, "bg-rose-50 border-rose-200 text-rose-800", "muon-tra"],
-    ["Đang cho mượn", records.filter((r) => r.status === "Mượn").length, "bg-blue-50 border-blue-200 text-blue-800", "muon-tra"],
-    ["Thiết bị hỏng chờ xử lý", broken, "bg-orange-50 border-orange-200 text-orange-800", "bao-tri"],
-    ["Đang bảo trì", running, "bg-violet-50 border-violet-200 text-violet-800", "bao-tri"],
-    ["Báo mất chờ xác nhận", lossPending, "bg-red-50 border-red-200 text-red-800", "xac-nhan-mat"],
+  const kpis: [string, string | number, string, string, string?, string?, string?][] = [
+    ["Phiếu quá hạn", overdue.length, "bg-rose-50 border-rose-200 text-rose-800", "muon-tra", undefined, undefined, "overdue"],
+    ["Chờ duyệt", pending.length, "bg-amber-50 border-amber-200 text-amber-800", "muon-tra", undefined, pendingExpired.length > 0 ? `+${pendingExpired.length} quá ngày` : undefined, "Chờ duyệt"],
+    ["Cần chuẩn bị", approved.length, "bg-indigo-50 border-indigo-200 text-indigo-800", "muon-tra", undefined, undefined, "Đã duyệt"],
+    ["Sẵn sàng bàn giao", ready.length, "bg-teal-50 border-teal-200 text-teal-800", "muon-tra", undefined, undefined, "Sẵn sàng"],
+    ["Cần nhận trả hôm nay", dueToday.length, "bg-emerald-50 border-emerald-200 text-emerald-800", "muon-tra", undefined, undefined, "due_today"],
     ["Cảnh báo hóa chất, vật tư", chemAlerts, "bg-yellow-50 border-yellow-200 text-yellow-900", "hoa-chat"],
-    ["Giá trị tài sản", moneyShort(value), "bg-emerald-50 border-emerald-200 text-emerald-800", "danh-muc", money(value)],
+    ["Thiết bị đang sửa", running, "bg-violet-50 border-violet-200 text-violet-800", "bao-tri", broken > 0 ? `${broken} hỏng chờ sửa` : undefined, broken > 0 ? `${broken} hỏng` : undefined],
+    ["Báo mất chờ xác nhận", lossPending, "bg-red-50 border-red-200 text-red-800", "xac-nhan-mat", money(value), moneyShort(value)],
   ]
   const months = rep?.byMonth || []
   const maxM = Math.max(1, ...months.map((m: Report) => m.count))
@@ -943,8 +985,8 @@ export function Dashboard({ go }: { go: (section: string) => void }) {
         </div>
       )}
       <div className="grid grid-cols-2 md:grid-cols-4 2xl:grid-cols-8 gap-3">
-        {kpis.map(([l, v, c, s, tip, sub]) => (
-          <button key={l} onClick={() => go(s)} className={`text-left border rounded-md px-4 py-3 hover:shadow-md transition-shadow ${c}`}>
+        {kpis.map(([l, v, c, s, tip, sub, statusFilter]) => (
+          <button key={l} onClick={() => (statusFilter && onOpenRecords ? onOpenRecords(statusFilter) : go(s))} className={`text-left border rounded-md px-4 py-3 hover:shadow-md transition-shadow ${c}`}>
             {loading ? <div className="h-7 w-14 rounded-lg bg-black/10 animate-pulse my-0.5" aria-label="Đang tải" /> : <div className="text-lg sm:text-2xl font-bold truncate" title={tip || String(v)}>{v}</div>}<div className="text-xs font-medium">{l}</div>{!loading && sub && <div className="text-xs opacity-80">{sub}</div>}
           </button>
         ))}
@@ -954,12 +996,14 @@ export function Dashboard({ go }: { go: (section: string) => void }) {
           <div className="flex items-center justify-between mb-3"><h2 className="font-bold text-gray-900">Việc cần làm</h2><button onClick={() => go("muon-tra")} className="text-xs font-semibold text-[#14264b] hover:underline">Mở Mượn – trả</button></div>
           {loading ? (
             <div className="space-y-2.5 py-2">{[1, 2, 3].map((i) => <div key={i} className="h-5 rounded bg-gray-100 animate-pulse" />)}</div>
-          ) : pending.length + pendingExpired.length + overdue.length + todayOut.length === 0 ? <p className="text-sm text-gray-500 py-6 text-center">Không có việc tồn đọng</p> : (
+          ) : pending.length + pendingExpired.length + approved.length + ready.length + overdue.length + todayOut.length === 0 ? <p className="text-sm text-gray-500 py-6 text-center">Không có việc tồn đọng</p> : (
             <div className="grid md:grid-cols-2 gap-4">
               <div><div className="text-sm font-semibold text-amber-800 mb-1">Chờ duyệt ({pending.length})</div><ul className="divide-y divide-gray-50">{pending.slice(0, 5).map((r) => task(r, `mượn ${r.borrowDate}`))}</ul>
+                {approved.length > 0 && <><div className="text-sm font-semibold text-indigo-800 mt-3 mb-1">Cần chuẩn bị ({approved.length})</div><ul className="divide-y divide-gray-50">{approved.slice(0, 4).map((r) => task(r, `mượn ${r.borrowDate}`))}</ul></>}
                 {pendingExpired.length > 0 && <><div className="text-sm font-semibold text-gray-600 mt-3 mb-1">Quá ngày, chưa duyệt ({pendingExpired.length})</div><ul className="divide-y divide-gray-50">{pendingExpired.slice(0, 5).map((r) => task(r, `quá ngày · mượn ${r.borrowDate}`))}</ul></>}
               </div>
               <div><div className="text-sm font-semibold text-rose-800 mb-1">Quá hạn trả ({overdue.length})</div><ul className="divide-y divide-gray-50">{overdue.slice(0, 5).map((r) => task(r, `hạn ${r.returnDate}`))}</ul>
+                {ready.length > 0 && <><div className="text-sm font-semibold text-teal-800 mt-3 mb-1">Sẵn sàng bàn giao ({ready.length})</div><ul className="divide-y divide-gray-50">{ready.slice(0, 4).map((r) => task(r, r.period || r.borrowDate))}</ul></>}
                 {todayOut.length > 0 && <><div className="text-sm font-semibold text-blue-800 mt-3 mb-1">Giao trong hôm nay ({todayOut.length})</div><ul className="divide-y divide-gray-50">{todayOut.slice(0, 4).map((r) => task(r, r.period || ""))}</ul></>}
               </div>
             </div>
@@ -1005,11 +1049,12 @@ export function Dashboard({ go }: { go: (section: string) => void }) {
 // ===================================================================
 // GHI GIẢM THIẾT BỊ
 // ===================================================================
-export function DisposalTab({ subjects }: { subjects: Subject[] }) {
+export function DisposalTab({ subjects, lossReport, onClearLossReport, focusDisposalId, onClearFocus }: { subjects: Subject[]; lossReport?: LossReport | null; onClearLossReport?: () => void; focusDisposalId?: string | null; onClearFocus?: () => void }) {
   const [dlg, setDlg] = useState<ConfirmDialogState | null>(null)
   const [inventory, setInventory] = useState<Equipment[]>([])
   const [list, setList] = useState<Disposal[] | null>(null)
   const [f, setF] = useState({ equipmentId: "", quantity: 1, source: "broken", reason: "Thanh lý", decisionNo: "", note: "", date: todayIso() })
+  const [highlightId, setHighlightId] = useState<string | null>(null)
   const [error, setError] = useState("")
   const [ok, setOk] = useState("")
   const [busy, setBusy] = useState(false)
@@ -1019,11 +1064,40 @@ export function DisposalTab({ subjects }: { subjects: Subject[] }) {
   const proposeOnly = !!caps?.principalConfigured && !caps.canDecide
   const load = useCallback(() => { fetchInventory().then(setInventory).catch(() => {}); fetchDisposals().then(setList).catch((e) => setError(e.message)) }, [])
   useEffect(() => { load() }, [load])
+  useEffect(() => {
+    if (!lossReport) return
+    setF((cur) => ({
+      ...cur,
+      equipmentId: lossReport.equipmentId,
+      quantity: lossReport.quantity,
+      source: "lost",
+      reason: "Mất",
+      note: lossReport.decisionNote || lossReport.note || `Từ biên bản xác nhận mất ${lossReport.id}`,
+    }))
+    setError(""); setOk("")
+  }, [lossReport])
+  useEffect(() => {
+    if (!focusDisposalId) return
+    setHighlightId(focusDisposalId)
+    onClearFocus?.()
+  }, [focusDisposalId, onClearFocus])
   const eq = inventory.find((e) => e.id === f.equipmentId)
   const max = eq ? (f.source === "good" ? eq.qtyGood : f.source === "lost" ? eq.qtyLost : eq.qtyBroken) : 0
+  const clearLossLink = () => {
+    setF({ equipmentId: "", quantity: 1, source: "broken", reason: "Thanh lý", decisionNo: "", note: "", date: todayIso() })
+    setError(""); setOk("")
+    onClearLossReport?.()
+  }
   const save = async () => {
     setBusy(true); setError(""); setOk("")
-    try { const d = await createDisposal({ ...f, date: isoToVn(f.date) }); setOk(d.status === "Chờ duyệt" ? `Đã gửi đề nghị ghi giảm (${d.reason || f.reason}) ${d.quantity} “${d.name}”. Kho chưa bị trừ cho đến khi Ban giám hiệu duyệt.` : `Đã ghi giảm ${d.quantity} “${d.name}” (${d.reason}).`); setF({ ...f, equipmentId: "", quantity: 1, decisionNo: "", note: "" }); load() }
+    try {
+      const d = await createDisposal({ ...f, date: isoToVn(f.date), ...(lossReport ? { lossReportId: lossReport.id } : {}) })
+      setOk(d.status === "Chờ duyệt" ? `Đã gửi đề nghị ghi giảm (${d.reason || f.reason}) ${d.quantity} “${d.name}”. Kho chưa bị trừ cho đến khi Ban giám hiệu duyệt.` : `Đã ghi giảm ${d.quantity} “${d.name}” (${d.reason}).`)
+      setHighlightId(d.id)
+      setF({ ...f, equipmentId: "", quantity: 1, source: "broken", reason: "Thanh lý", decisionNo: "", note: "" })
+      if (lossReport) onClearLossReport?.()
+      load()
+    }
     catch (e) { setError(e instanceof Error ? e.message : "Lỗi") } finally { setBusy(false) }
   }
   const total = (list || []).reduce((s, d) => s + d.value, 0)
@@ -1032,22 +1106,28 @@ export function DisposalTab({ subjects }: { subjects: Subject[] }) {
       <div className={`min-w-0 lg:col-span-2 ${card} p-5`}>
         <h2 className="font-bold text-gray-900 mb-1">{proposeOnly ? "Lập đề nghị ghi giảm" : "Lập chứng từ ghi giảm"}</h2>
         <p className="text-xs text-gray-500 mb-4">{proposeOnly ? "Đề nghị được gửi Ban giám hiệu. Ban giám hiệu duyệt và ghi số quyết định thì thiết bị mới rời khỏi số liệu kho." : "Dùng khi thanh lý, xác nhận mất, điều chuyển sang đơn vị khác. Thiết bị ghi giảm rời khỏi số liệu kho."}</p>
+        {lossReport && (
+          <div className="bg-amber-50 border border-amber-200 text-amber-900 rounded-lg px-3.5 py-2.5 text-xs mb-3 flex items-start justify-between gap-2">
+            <div><strong>Liên kết báo mất đã xác nhận:</strong> {lossReport.name} × {lossReport.quantity}</div>
+            <button type="button" onClick={clearLossLink} className="shrink-0 font-semibold underline hover:text-amber-700">Hủy liên kết</button>
+          </div>
+        )}
         <Err msg={error} />
         {ok && <div className="bg-green-50 border border-green-200 text-green-700 rounded-lg px-4 py-3 text-sm mb-3">{ok}</div>}
         <div className="space-y-3">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1 2xl:grid-cols-2">
-            <div className="min-w-0"><label className={label} htmlFor="d-reason">Lý do</label><select id="d-reason" className={field} value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value, source: e.target.value === "Mất" ? "lost" : e.target.value === "Điều chuyển" ? "good" : "broken" })}>{["Thanh lý", "Mất", "Điều chuyển", "Hư hỏng không sửa được", "Khác"].map((r) => <option key={r}>{r}</option>)}</select></div>
+            <div className="min-w-0"><label className={label} htmlFor="d-reason">Lý do</label><select id="d-reason" disabled={Boolean(lossReport)} className={field} value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value, source: e.target.value === "Mất" ? "lost" : e.target.value === "Điều chuyển" ? "good" : "broken" })}>{["Thanh lý", "Mất", "Điều chuyển", "Hư hỏng không sửa được", "Khác"].map((r) => <option key={r}>{r}</option>)}</select></div>
             <div className="min-w-0"><label className={label} htmlFor="d-date">Ngày</label><input id="d-date" type="date" className={field} value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></div>
           </div>
           <div><label className={label} htmlFor="d-eq">Thiết bị *</label>
-            <select id="d-eq" className={field} value={f.equipmentId} onChange={(e) => setF({ ...f, equipmentId: e.target.value })}>
+            <select id="d-eq" disabled={Boolean(lossReport)} className={field} value={f.equipmentId} onChange={(e) => setF({ ...f, equipmentId: e.target.value })}>
               <option value="">Chọn thiết bị…</option>
               {subjects.map((s) => <optgroup key={s.id} label={s.name}>{inventory.filter((e) => e.subjectId === s.id).map((e) => <option key={e.id} value={e.id}>{e.name} (tốt {e.qtyGood}, hỏng {e.qtyBroken}, mất {e.qtyLost})</option>)}</optgroup>)}
             </select>
           </div>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1 2xl:grid-cols-2">
-            <div className="min-w-0"><label className={label} htmlFor="d-src">Lấy từ nhóm</label><select id="d-src" className={field} value={f.source} onChange={(e) => setF({ ...f, source: e.target.value })}><option value="broken">Đang hỏng</option><option value="lost">Đã ghi mất</option><option value="good">Đang tốt</option></select></div>
-            <div className="min-w-0"><label className={label} htmlFor="d-qty">Số lượng {eq && `(tối đa ${max})`}</label><input id="d-qty" type="number" min={1} className={field} value={f.quantity} onChange={(e) => setF({ ...f, quantity: Math.max(1, Math.floor(Number(e.target.value) || 1)) })} /></div>
+            <div className="min-w-0"><label className={label} htmlFor="d-src">Lấy từ nhóm</label><select id="d-src" disabled={Boolean(lossReport)} className={field} value={f.source} onChange={(e) => setF({ ...f, source: e.target.value })}><option value="broken">Đang hỏng</option><option value="lost">Đã ghi mất</option><option value="good">Đang tốt</option></select></div>
+            <div className="min-w-0"><label className={label} htmlFor="d-qty">Số lượng {eq && `(tối đa ${max})`}</label><input id="d-qty" disabled={Boolean(lossReport)} type="number" min={1} className={field} value={f.quantity} onChange={(e) => setF({ ...f, quantity: Math.max(1, Math.floor(Number(e.target.value) || 1)) })} /></div>
           </div>
           <div><label className={label} htmlFor="d-no">Số quyết định / biên bản</label><input id="d-no" className={field} value={f.decisionNo} onChange={(e) => setF({ ...f, decisionNo: e.target.value })} placeholder="VD: 12/QĐ-THCSLĐ" /></div>
           <div><label className={label} htmlFor="d-note">Ghi chú</label><input id="d-note" className={field} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></div>
@@ -1062,7 +1142,7 @@ export function DisposalTab({ subjects }: { subjects: Subject[] }) {
         {list === null ? <p className="p-6 text-sm text-gray-500">Đang tải…</p> : list.length === 0 ? <p className="p-8 text-center text-sm text-gray-500">Chưa có chứng từ ghi giảm</p> : (
           <div className="relative overflow-x-auto"><table className="w-full text-sm">
             <thead><tr className="bg-gray-50">{["Ngày", "Thiết bị", "SL", "Lý do · trạng thái", "Số QĐ · giá trị", ""].map((h) => <th key={h} className={`px-2.5 py-2.5 text-sm font-semibold text-gray-600 bg-[#faf9f5] whitespace-nowrap ${["SL", "Số QĐ · giá trị"].includes(h) ? "text-right tabular-nums" : "text-left"}`}>{h || <span className="sr-only">Thao tác</span>}</th>)}</tr></thead>
-            <tbody className="divide-y divide-gray-50">{list.map((d) => <tr key={d.id}><td className="px-2.5 py-2.5 text-xs whitespace-nowrap tabular-nums">{d.date}</td><td className="px-2.5 py-2.5 min-w-[140px]">{d.name}{d.note && <div className="text-xs text-gray-500">{d.note}</div>}</td><td className="px-2.5 py-2.5 text-right tabular-nums font-semibold">{d.quantity}</td><td className="px-2.5 py-2.5 min-w-[130px]"><div>{d.reason}</div><div className="text-xs mt-1">{d.status === "Chờ duyệt" ? (caps?.canDecide ? <span className="flex gap-1.5"><button onClick={() => setDlg({ title: "Duyệt đề nghị ghi giảm", inputLabel: "Số quyết định ghi giảm của Hiệu trưởng", required: true, onConfirm: async (no) => { await decideDisposal(d.id, true, no, ""); load() } })} className="px-2 py-1 rounded-md bg-[#14264b] text-white font-semibold">Duyệt</button><button onClick={() => setDlg({ title: "Không duyệt đề nghị ghi giảm", inputLabel: "Lý do không duyệt", required: true, onConfirm: async (n) => { await decideDisposal(d.id, false, "", n); load() } })} className="px-2 py-1 rounded-md bg-gray-100 font-semibold">Từ chối</button></span> : <span className="text-amber-700 font-semibold">Chờ Ban giám hiệu duyệt</span>) : d.status === "Từ chối" ? <span className="text-red-700 font-semibold" title={d.decisionNote}>Không duyệt</span> : <span className="text-green-700 font-semibold">Đã ghi giảm</span>}</div></td><td className="px-2.5 py-2.5 text-right tabular-nums text-xs whitespace-nowrap"><div>{d.decisionNo || <span className="text-gray-400">—</span>}</div><div className="font-semibold text-gray-800 mt-0.5">{money(d.value)}</div></td><td className="px-2.5 py-2"><button disabled={d.status === "Chờ duyệt" || d.status === "Từ chối"} onClick={() => printDisposalMinutes(d, inventory.find((e) => e.id === d.equipmentId))} className="text-xs font-semibold text-[#14264b] hover:underline whitespace-nowrap">In biên bản</button></td></tr>)}</tbody>
+            <tbody className="divide-y divide-gray-50">{list.map((d) => <tr key={d.id} className={highlightId === d.id ? "bg-amber-50/70" : undefined}><td className="px-2.5 py-2.5 text-xs whitespace-nowrap tabular-nums">{d.date}</td><td className="px-2.5 py-2.5 min-w-[140px]">{d.name}{d.lossReportId && <span className="inline-block ml-1.5 px-1.5 py-0.5 text-[11px] font-medium rounded bg-rose-50 text-rose-700 border border-rose-200">Từ báo mất</span>}{d.note && <div className="text-xs text-gray-500">{d.note}</div>}</td><td className="px-2.5 py-2.5 text-right tabular-nums font-semibold">{d.quantity}</td><td className="px-2.5 py-2.5 min-w-[130px]"><div>{d.reason}</div><div className="text-xs mt-1">{d.status === "Chờ duyệt" ? (caps?.canDecide ? <span className="flex gap-1.5"><button onClick={() => setDlg({ title: "Duyệt đề nghị ghi giảm", inputLabel: "Số quyết định ghi giảm của Hiệu trưởng", required: true, onConfirm: async (no) => { await decideDisposal(d.id, true, no, ""); load() } })} className="px-2 py-1 rounded-md bg-[#14264b] text-white font-semibold">Duyệt</button><button onClick={() => setDlg({ title: "Không duyệt đề nghị ghi giảm", inputLabel: "Lý do không duyệt", required: true, onConfirm: async (n) => { await decideDisposal(d.id, false, "", n); load() } })} className="px-2 py-1 rounded-md bg-gray-100 font-semibold">Từ chối</button></span> : <span className="text-amber-700 font-semibold">Chờ Ban giám hiệu duyệt</span>) : d.status === "Từ chối" ? <span className="text-red-700 font-semibold" title={d.decisionNote}>Không duyệt</span> : <span className="text-green-700 font-semibold">Đã ghi giảm</span>}</div></td><td className="px-2.5 py-2.5 text-right tabular-nums text-xs whitespace-nowrap"><div>{d.decisionNo || <span className="text-gray-400">—</span>}</div><div className="font-semibold text-gray-800 mt-0.5">{money(d.value)}</div></td><td className="px-2.5 py-2"><button disabled={d.status === "Chờ duyệt" || d.status === "Từ chối"} onClick={() => printDisposalMinutes(d, inventory.find((e) => e.id === d.equipmentId))} className="text-xs font-semibold text-[#14264b] hover:underline whitespace-nowrap">In biên bản</button></td></tr>)}</tbody>
           </table></div>
         )}
         <ConfirmDialog state={dlg} onClose={() => setDlg(null)} />
@@ -1235,7 +1315,8 @@ export function BooksTab({ subjects }: { subjects: Subject[] }) {
 // ===================================================================
 // XÁC NHẬN THIẾT BỊ BỊ MẤT (Ban giám hiệu)
 // ===================================================================
-export function LossTab() {
+export function LossTab({ onRequestDisposal, onOpenDisposal }: { onRequestDisposal?: (r: LossReport) => void; onOpenDisposal?: (disposalId: string) => void }) {
+  const { user } = useAuth()
   const [d, setD] = useState<{ reports: LossReport[]; canConfirm: boolean; principalConfigured: boolean } | null>(null)
   const [traceId, setTraceId] = useState<string | null>(null)
   const [verifying, setVerifying] = useState<LossReport | null>(null)
@@ -1283,9 +1364,16 @@ export function LossTab() {
   if (!d) return <p className="text-sm text-gray-500">{error || "Đang tải…"}</p>
   const pending = d.reports.filter((r) => r.status === "Chờ xác nhận")
   const done = d.reports.filter((r) => r.status !== "Chờ xác nhận")
+  const confirmedPendingDisposal = d.reports.filter((r) => r.status === "Đã xác nhận mất" && r.disposalStatus !== "Đã duyệt").length
+  const disposedCount = d.reports.filter((r) => r.status === "Đã xác nhận mất" && r.disposalStatus === "Đã duyệt").length
   const src = (r: LossReport) => (r.source === "audit" ? `Kiểm kê: ${r.auditTitle || ""}` : `Phiếu mượn của ${r.teacherName || ""}`)
   return (
     <div className="space-y-6">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className={`${card} px-4 py-3`}><div className="text-xs text-gray-500">Đang tìm kiếm</div><div className="text-2xl font-bold text-amber-700 tabular-nums mt-0.5">{pending.length}</div></div>
+        <div className={`${card} px-4 py-3`}><div className="text-xs text-gray-500">Đã xác nhận mất (chưa ghi giảm)</div><div className="text-2xl font-bold text-rose-700 tabular-nums mt-0.5">{confirmedPendingDisposal}</div></div>
+        <div className={`${card} px-4 py-3`}><div className="text-xs text-gray-500">Đã ghi giảm</div><div className="text-2xl font-bold text-emerald-700 tabular-nums mt-0.5">{disposedCount}</div></div>
+      </div>
       {d.principalConfigured && !d.canConfirm && <p className="text-sm text-gray-500">Việc xác nhận mất do Ban giám hiệu thực hiện; nhân viên thiết bị ghi xác minh và in biên bản.</p>}
       <Err msg={error} />
       <ConfirmDialog state={lDlg} onClose={() => setLDlg(null)} />
@@ -1333,7 +1421,7 @@ export function LossTab() {
               </div>
               <div className="flex flex-wrap gap-2 w-full sm:w-auto">
                 <button onClick={() => setTraceId(r.equipmentId)} className={btnGhost}>Truy vết</button>
-                <button onClick={() => { setVerifying(r); setVf({ searchScope: r.verification?.searchScope || "", involved: r.verification?.involved || "", findings: r.verification?.findings || "" }) }} className={btnGhost}>{r.verification ? "Sửa xác minh" : "Ghi xác minh"}</button>
+                {user?.isEquipment && <button onClick={() => { setVerifying(r); setVf({ searchScope: r.verification?.searchScope || "", involved: r.verification?.involved || "", findings: r.verification?.findings || "" }) }} className={btnGhost}>{r.verification ? "Sửa xác minh" : "Ghi xác minh"}</button>}
                 <button onClick={() => printLossMinutes(r)} className={btnGhost}>In biên bản</button>
               </div>
               {d.canConfirm ? (
@@ -1353,10 +1441,17 @@ export function LossTab() {
             <thead><tr className="bg-gray-50">{["Thiết bị", "SL", "Nguồn", "Kết quả", "Người xác nhận", "Thời gian"].map((h) => <th key={h} className={th}>{h || <span className="sr-only">Thao tác</span>}</th>)}</tr></thead>
             <tbody className="divide-y divide-gray-50">{done.map((r) => (
               <tr key={r.id}><td className="px-3 py-2">{r.name}{r.decisionNote && <div className="text-xs text-gray-500">{r.decisionNote}</div>}<div className="flex gap-2 mt-1"><button onClick={() => setTraceId(r.equipmentId)} className="text-xs font-semibold text-[#14264b] hover:underline">Truy vết</button><button onClick={() => printLossMinutes(r)} className="text-xs font-semibold text-[#14264b] hover:underline">In biên bản</button></div></td><td className="px-3 py-2">{r.quantity}</td><td className="px-4 py-3 text-xs">{src(r)}</td>
-                <td className={`px-4 py-3 text-xs font-semibold ${r.status === "Đã xác nhận mất" ? "text-red-600" : "text-green-700"}`}>
-                  <div>{r.status}</div>
+                <td className={`px-4 py-3 text-xs font-semibold ${r.status === "Đã xác nhận mất" ? (r.disposalStatus === "Đã duyệt" ? "text-emerald-700" : r.disposalStatus === "Chờ duyệt" ? "text-amber-700" : "text-red-600") : "text-green-700"}`}>
+                  <div>{r.stage || r.status}</div>
                   {r.status === "Không mất (đã tìm thấy)" && (r.foundGood !== undefined || r.foundBroken !== undefined) && (
                     <div className="font-normal text-gray-600 mt-0.5">Tốt: {r.foundGood ?? r.quantity} · Hỏng: {r.foundBroken ?? 0}</div>
+                  )}
+                  {r.status === "Đã xác nhận mất" && (
+                    <div className="mt-1.5">
+                      {r.disposalId
+                        ? (onOpenDisposal && <button type="button" onClick={() => onOpenDisposal(r.disposalId!)} className="text-xs font-semibold text-[#14264b] hover:underline">Xem phiếu ghi giảm</button>)
+                        : (user?.isEquipment && onRequestDisposal && <button type="button" onClick={() => onRequestDisposal(r)} className="px-2.5 py-1 rounded-md bg-[#14264b] text-white text-xs font-semibold hover:bg-[#1d3566]">Lập đề nghị ghi giảm</button>)}
+                    </div>
                   )}
                 </td><td className="px-4 py-3 text-xs">{r.decidedBy}</td><td className="px-4 py-3 text-xs whitespace-nowrap">{fmtTime(r.decidedAt)}</td></tr>
             ))}</tbody>

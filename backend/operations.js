@@ -10,7 +10,7 @@ import { proposalForGroup } from "./rolepages.js";
 import db, { newId } from "./database.js";
 import { SUBJECTS } from "./chatTools.js";
 import { analyzeShortages, parseDate, formatDate, todayVN, getEquipment, committedStock, availabilityOf, normalizeSlots, slotLabel, requestCells, recordCovers, recordSlots, isExpired as isExpiredEq } from "./equipment.js";
-import { checkAssets, listInventory, serial, applyDelta, refreshCache, withDerived, equipmentCol, purchaseCol, penaltyCol, int, str, schoolYearOf, createLossReport, listLossReports, confirmLoss, rejectLoss, logChange, listChanges, lossCol, planLotConsumption, applyLotConsumption } from "./inventory.js";
+import { checkAssets, listInventory, listPurchases, serial, applyDelta, refreshCache, withDerived, equipmentCol, purchaseCol, penaltyCol, int, str, schoolYearOf, createLossReport, listLossReports, confirmLoss, rejectLoss, logChange, listChanges, lossCol, planLotConsumption, applyLotConsumption } from "./inventory.js";
 import { principalConfigured, canDecide } from "./auth.js";
 import notifications from "./notifications.js";
 import { sendReminderEmail } from "./mailer.js";
@@ -273,24 +273,41 @@ const BUCKETS = { good: "qtyGood", broken: "qtyBroken", lost: "qtyLost" };
 
 export const listDisposals = () => disposalCol().all();
 
+async function resolveLossReportLink(body, user) {
+  if (body?.lossReportId === undefined || body?.lossReportId === null || body?.lossReportId === "") return { link: null };
+  if (typeof body.lossReportId !== "string") return { error: "Mã báo mất không hợp lệ.", status: 400 };
+  if (!user?.isEquipment) return { error: "Chỉ nhân viên thiết bị được lập phiếu ghi giảm từ báo mất.", status: 403 };
+  const lr = await lossCol().get(body.lossReportId);
+  if (!lr) return { error: "Không tìm thấy báo mất.", status: 404 };
+  if (lr.status !== "Đã xác nhận mất") return { error: "Chỉ lập phiếu ghi giảm từ báo mất đã xác nhận mất.", status: 409 };
+  if ((await disposalCol().all()).some((d) => d.lossReportId === lr.id && d.status !== "Từ chối")) {
+    return { error: "Báo mất này đã có phiếu ghi giảm.", status: 409 };
+  }
+  return { link: { lossReportId: lr.id, equipmentId: lr.equipmentId, source: "lost", quantity: lr.quantity, reason: "Mất" } };
+}
+
 export function createDisposal(body, user) {
   return serial(async () => {
-    const eq = await equipmentCol().get(body?.equipmentId);
+    const resolved = await resolveLossReportLink(body, user);
+    if (resolved.error) return resolved;
+    const input = resolved.link ? { ...body, ...resolved.link } : body;
+    const eq = await equipmentCol().get(input?.equipmentId);
     if (!eq) return { error: "Chọn thiết bị cần ghi giảm" };
-    const qty = int(body.quantity, 1, 10000);
+    const qty = int(input.quantity, 1, 10000);
     if (qty === null) return { error: "Số lượng không hợp lệ" };
-    const source = body.source in BUCKETS ? body.source : "broken";
+    const source = input.source in BUCKETS ? input.source : "broken";
     const key = BUCKETS[source];
     const pending = await reservedForDisposal(eq.id, source);
     const held = source === "good" ? committedStock(eq, await db.records.findActive()) : 0;
     const avail = Math.max(0, (eq[key] || 0) - pending - held);
     if (avail < qty) return { error: `Chỉ còn ${avail} thiết bị ở nhóm đã chọn${held ? ` (đã trừ ${held} đang mượn/đặt trước)` : ""}` };
-    const reason = DISPOSAL_REASONS.includes(body.reason) ? body.reason : "Thanh lý";
-    const date = parseDate(body.date) || todayVN();
-    await applyDelta(eq.id, { [key]: -qty, qtyDisposed: qty }, { kind: "Ghi giảm", by: user.name, note: `${body.reason || "Thanh lý"}${body.decisionNo ? ` – QĐ ${str(body.decisionNo, 60)}` : ""}` });
+    const reason = DISPOSAL_REASONS.includes(input.reason) ? input.reason : "Thanh lý";
+    const date = parseDate(input.date) || todayVN();
+    const docId = newId();
+    await applyDelta(eq.id, { [key]: -qty, qtyDisposed: qty }, { kind: "Ghi giảm", refId: docId, by: user.name, byId: user.id, note: `${reason}${input.decisionNo ? ` – QĐ ${str(input.decisionNo, 60)}` : ""}` });
     const doc = {
-      id: newId(), equipmentId: eq.id, name: eq.name, subjectId: eq.subjectId, quantity: qty, source: body.source in BUCKETS ? body.source : "broken",
-      reason, decisionNo: str(body.decisionNo, 60), note: str(body.note, 300), date: formatDate(date),
+      id: docId, lossReportId: resolved.link?.lossReportId || null, equipmentId: eq.id, name: eq.name, subjectId: eq.subjectId, quantity: qty, source,
+      reason, decisionNo: str(input.decisionNo, 60), note: str(input.note, 300), date: formatDate(date),
       unitPrice: eq.unitPrice || 0, value: qty * (eq.unitPrice || 0), createdBy: user.name, createdAt: new Date().toISOString(),
     };
     await disposalCol().insert(doc);
@@ -305,25 +322,28 @@ export function createDisposal(body, user) {
  */
 export function requestDisposal(body, user) {
   return serial(async () => {
-    const eq = await equipmentCol().get(body?.equipmentId);
+    const resolved = await resolveLossReportLink(body, user);
+    if (resolved.error) return resolved;
+    const input = resolved.link ? { ...body, ...resolved.link } : body;
+    const eq = await equipmentCol().get(input?.equipmentId);
     if (!eq) return { error: "Chọn thiết bị cần ghi giảm" };
-    const qty = int(body.quantity, 1, 10000);
+    const qty = int(input.quantity, 1, 10000);
     if (qty === null) return { error: "Số lượng không hợp lệ" };
-    if (!DISPOSAL_REASONS.includes(body.reason)) return { error: "Chọn lý do ghi giảm" };
-    const source = body.source in BUCKETS ? body.source : "broken";
+    if (!DISPOSAL_REASONS.includes(input.reason)) return { error: "Chọn lý do ghi giảm" };
+    const source = input.source in BUCKETS ? input.source : "broken";
     const key = BUCKETS[source];
     const pending = (await disposalCol().all()).filter((d) => d.status === "Chờ duyệt" && d.equipmentId === eq.id && (BUCKETS[d.source] || "qtyBroken") === key).reduce((a, d) => a + d.quantity, 0);
     const held = source === "good" ? committedStock(eq, await db.records.findActive()) : 0;
     const avail = Math.max(0, (eq[key] || 0) - pending - held);
     if (avail < qty) return { error: `Chỉ còn ${avail} thiết bị ở nhóm đã chọn${pending ? ` (đã trừ ${pending} đang chờ duyệt thanh lý)` : ""}${held ? ` (đã trừ ${held} đang mượn/đặt trước)` : ""}` };
-    return { value: await insertProposal(eq, qty, { ...body, maintenanceId: null }, user) };
+    return { value: await insertProposal(eq, qty, { ...input, maintenanceId: null }, user) };
   });
 }
 
 async function insertProposal(eq, qty, body, user) {
   const date = parseDate(body.date) || todayVN();
   const doc = {
-    id: newId(), maintenanceId: body.maintenanceId || null, status: "Chờ duyệt", equipmentId: eq.id, name: eq.name, subjectId: eq.subjectId, quantity: qty, source: body.source in BUCKETS ? body.source : "broken",
+    id: newId(), maintenanceId: body.maintenanceId || null, lossReportId: body.lossReportId || null, status: "Chờ duyệt", equipmentId: eq.id, name: eq.name, subjectId: eq.subjectId, quantity: qty, source: body.source in BUCKETS ? body.source : "broken",
     reason: body.reason, decisionNo: "", note: str(body.note, 300), date: formatDate(date), unitPrice: eq.unitPrice || 0, value: qty * (eq.unitPrice || 0),
     createdBy: user.name, createdById: user.id, createdAt: new Date().toISOString(),
   };
@@ -410,6 +430,21 @@ export async function buildReport(q) {
   }
   const byTeacher = [...tMap.values()].sort((a, b) => b.count - a.count);
 
+  const groups = [...new Set(SUBJECTS.map((s) => s.group).filter(Boolean))];
+  const groupOf = new Map(SUBJECTS.map((s) => [s.id, s.group]));
+  const byGroup = groups.map((group) => {
+    const list = records.filter((r) => r.status !== "Từ chối" && (r.group || groupOf.get(r.subjectId)) === group);
+    const teachers = new Set(list.map((r) => r.teacherName || "(không rõ)")).size;
+    let practice = 0, demo = 0, lateG = 0, damaged = 0, lost = 0;
+    for (const r of list) {
+      const slots = Math.max(1, recordSlots(r).length);
+      if ((r.usageType || "Biểu diễn") === "Thực hành") practice += slots; else demo += slots;
+      if (r.returnReport?.lateDays > 0) lateG++;
+      for (const x of r.returnReport?.items || []) { damaged += x.damaged || 0; lost += x.lost || 0; }
+    }
+    return { group, records: list.length, teachers, practice, demo, late: lateG, damaged, lost };
+  }).sort((a, b) => b.records - a.records || a.group.localeCompare(b.group, "vi"));
+
   const months = new Map();
   for (const r of records) { const d = parseDate(r.borrowDate); const k = `${String(d.getUTCMonth() + 1).padStart(2, "0")}/${d.getUTCFullYear()}`; months.set(k, (months.get(k) || 0) + 1); }
   const byMonth = [...months.entries()].map(([month, count]) => ({ month, count })).sort((a, b) => a.month.slice(3).localeCompare(b.month.slice(3)) || a.month.localeCompare(b.month));
@@ -432,7 +467,7 @@ export async function buildReport(q) {
   return { value: {
     from: formatDate(from), to: formatDate(to), generatedAt: new Date().toISOString(), schoolYear: schoolYearOf(),
     summary: {
-      records: records.length, pending: statusCount("Chờ duyệt"), borrowing: statusCount("Mượn"), returned: statusCount("Trả"), rejected: statusCount("Từ chối"),
+      records: records.length, pending: statusCount("Chờ duyệt"), approved: statusCount("Đã duyệt"), ready: statusCount("Sẵn sàng"), borrowing: statusCount("Mượn"), returned: statusCount("Trả"), rejected: statusCount("Từ chối"),
       teachers: tMap.size, lateReturns: late.length, overdueNow, damaged: sumRep("damaged"), lost: sumRep("lost"), compensation,
       purchaseTotal: purchases.reduce((s, p) => s + p.total, 0), purchaseCount: purchases.length,
       maintenanceCount: maintenance.length, maintenanceCost: maintenance.reduce((s, m) => s + (m.cost || 0), 0),
@@ -440,7 +475,7 @@ export async function buildReport(q) {
       inventoryValue: invBySubject.reduce((s, x) => s + x.value, 0),
       disposedCount: disposals.reduce((s, d) => s + d.quantity, 0), disposedValue: disposals.reduce((s, d) => s + d.value, 0),
     },
-    bySubject, byEquipment, unusedEquipment, manualRecords: manual, byTeacher, byMonth, invBySubject,
+    bySubject, byGroup, byEquipment, unusedEquipment, manualRecords: manual, byTeacher, byMonth, invBySubject,
     usageBySubject: SUBJECTS.map((s) => {
       const list = records.filter((r) => r.subjectId === s.id && r.status !== "Từ chối");
       const n = (t) => list.filter((r) => (r.usageType || "Biểu diễn") === t).reduce((a, r) => a + Math.max(1, recordSlots(r).length), 0);
@@ -632,6 +667,7 @@ export function registerOperationRoutes(app, { requireAuth, requireAdmin, wrap }
 
   // ---------- Ghi kết quả xác minh báo mất (UC32) ----------
   app.patch("/api/loss-reports/:id/verify", requireAdmin, wrap(async (req, res) => {
+    if (!req.session.user?.isEquipment) return res.status(403).json({ error: "Chỉ nhân viên thiết bị được ghi xác minh báo mất" });
     const lr = await lossCol().get(req.params.id);
     if (!lr) return res.status(404).json({ error: "Không tìm thấy báo mất" });
     const b = req.body || {};
@@ -667,6 +703,7 @@ export function registerOperationRoutes(app, { requireAuth, requireAdmin, wrap }
   app.get("/api/issues/mine", requireAuth, wrap(async (req, res) => res.json((await issueCol().all()).filter((i) => i.reporterId === req.session.user.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt)))));
   app.post("/api/issues/:id/resolve", requireAdmin, wrap(async (req, res) => {
     const u = req.session.user;
+    if (!u?.isEquipment) return res.status(403).json({ error: "Chỉ nhân viên thiết bị được xử lý báo hỏng" });
     const out = await serial(async () => {
       const i = await issueCol().get(req.params.id);
       if (!i) return { error: "Không tìm thấy báo hỏng", status: 404 };
@@ -691,12 +728,40 @@ export function registerOperationRoutes(app, { requireAuth, requireAdmin, wrap }
     res.json(await maintenanceLimits(eq));
   }));
   app.get("/api/maintenance", requireAdmin, wrap(async (req, res) => res.json(await listMaintenance())));
-  app.post("/api/maintenance", requireAdmin, wrap(async (req, res) => send(res, await createMaintenance(req.body || {}, req.session.user), 201)));
-  app.post("/api/maintenance/:id/complete", requireAdmin, wrap(async (req, res) => send(res, await completeMaintenance(req.params.id, req.body || {}, req.session.user))));
+  app.post("/api/maintenance", requireAdmin, wrap(async (req, res) => {
+    if (!req.session.user?.isEquipment) return res.status(403).json({ error: "Chỉ nhân viên thiết bị được lập phiếu bảo trì" });
+    send(res, await createMaintenance(req.body || {}, req.session.user), 201);
+  }));
+  app.post("/api/maintenance/:id/complete", requireAdmin, wrap(async (req, res) => {
+    if (!req.session.user?.isEquipment) return res.status(403).json({ error: "Chỉ nhân viên thiết bị được hoàn thành bảo trì" });
+    send(res, await completeMaintenance(req.params.id, req.body || {}, req.session.user));
+  }));
 
   // Báo mất thiết bị: chỉ Ban giám hiệu (PRINCIPAL_EMAILS) xác nhận; chưa cấu hình thì quản trị viên xác nhận
   const canConfirm = (u) => (principalConfigured() ? !!u?.isPrincipal : !!u?.isAdmin);
-  app.get("/api/loss-reports", requireAdmin, wrap(async (req, res) => res.json({ reports: (await listLossReports()).map(({ emailToken, emailTokenExpires, ...r }) => r), canConfirm: canConfirm(req.session.user), principalConfigured: principalConfigured() })));
+  app.get("/api/loss-reports", requireAdmin, wrap(async (req, res) => {
+    const disposals = (await listDisposals()).filter((d) => d.lossReportId && d.status !== "Từ chối");
+    const byLoss = new Map();
+    for (const d of disposals) {
+      const prev = byLoss.get(d.lossReportId);
+      const st = d.status === "Đã duyệt" || !d.status ? "Đã duyệt" : "Chờ duyệt";
+      if (!prev || st === "Đã duyệt") byLoss.set(d.lossReportId, { id: d.id, status: st });
+    }
+    const reports = (await listLossReports()).map(({ emailToken, emailTokenExpires, ...r }) => {
+      const disp = byLoss.get(r.id) || null;
+      const stage = r.status === "Chờ xác nhận"
+        ? "Đang tìm kiếm"
+        : r.status === "Không mất (đã tìm thấy)"
+          ? "Đã tìm thấy"
+          : disp?.status === "Đã duyệt"
+            ? "Đã ghi giảm"
+            : disp?.status === "Chờ duyệt"
+              ? "Chờ duyệt ghi giảm"
+              : "Đã xác nhận mất";
+      return { ...r, disposalId: disp?.id || null, disposalStatus: disp?.status || null, stage };
+    });
+    res.json({ reports, canConfirm: canConfirm(req.session.user), principalConfigured: principalConfigured() });
+  }));
   for (const [path, fn] of [["confirm", confirmLoss], ["reject", rejectLoss]]) {
     app.post(`/api/loss-reports/:id/${path}`, requireAdmin, wrap(async (req, res) => {
       if (!canConfirm(req.session.user)) return res.status(403).json({ error: "Chỉ Ban giám hiệu được xác nhận thiết bị bị mất" });
@@ -779,7 +844,8 @@ export function registerOperationRoutes(app, { requireAuth, requireAdmin, wrap }
     const u = req.session.user;
     const all = await propCol().all();
     // Không trả mã xác nhận qua email (chỉ Ban giám hiệu có trong hộp thư)
-    const safe = (all.filter((p) => (u.isAdmin && req.query.mine !== "1") || p.userId === u.id)).map(({ emailToken, emailTokenExpires, ...p }) => p);
+    const receipts = new Map((await listPurchases()).filter(p => p.proposalId).map(p => [p.proposalId, p.id]));
+    const safe = (all.filter((p) => (u.isAdmin && req.query.mine !== "1") || p.userId === u.id)).map(({ emailToken, emailTokenExpires, ...p }) => ({ ...p, purchaseId: receipts.get(p.id) || null }));
     res.json({ proposals: safe, canDecide: canConfirm(u) });
   }));
   // Tra giá tham khảo từ Google Shopping qua SerpApi. Kết quả không được AI suy đoán

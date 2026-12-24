@@ -5,7 +5,7 @@ import { ConfirmDialog, type ConfirmDialogState } from "./ConfirmDialog"
 import { ToastHost, showToast } from "./Toast"
 import { EmptyState } from "./UiHelpers"
 import { InventoryTab, PurchasesTab, PointsTab, BorrowDetails, ReturnDialog, HandoverDialog, MyPointsCard } from "./Inventory"
-import { AuditTab, MaintenanceTab, ReportsTab, YearEndReportTab, EquipmentPage, Dashboard, DisposalTab, BooksTab, LossTab, isOverduePending } from "./Operations"
+import { AuditTab, MaintenanceTab, ReportsTab, YearEndReportTab, EquipmentPage, Dashboard, DisposalTab, BooksTab, LossTab, isOverduePending, isDueToday } from "./Operations"
 import { ChemicalsTab, PlansTab, DecisionsTab } from "./Planning"
 import { PendingPage } from "./Login"
 import { PrincipalPage, HeadPage, UsersTab, ChangePassword } from "./Roles"
@@ -34,6 +34,8 @@ import {
   type BorrowDraft,
   type RecordStatus,
   type Notification,
+  type Proposal,
+  type LossReport,
   sendRemindersNow,
   fetchAvailable,
   fold,
@@ -599,6 +601,10 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
   const loadNotifsRef = useRef<(() => void) | null>(null)
   const [details, setDetails] = useState<BorrowRecord | null>(null)
   const [returning, setReturning] = useState<BorrowRecord | null>(null)
+  const [draftPurchaseProposal, setDraftPurchaseProposal] = useState<Proposal | null>(null)
+  const [focusPurchaseId, setFocusPurchaseId] = useState<string | null>(null)
+  const [draftDisposalLoss, setDraftDisposalLoss] = useState<LossReport | null>(null)
+  const [focusDisposalId, setFocusDisposalId] = useState<string | null>(null)
   const [records, setRecords] = useState<BorrowRecord[]>([])
   const [filterSubject, setFilterSubject] = useState("")
   const [filterStatus, setFilterStatus] = useState("")
@@ -639,9 +645,14 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
     const ctrl = new AbortController()
     latestRequest.current = ctrl
     setLoading(true)
-    const status = filterStatus === "overdue" ? "Mượn" : filterStatus === "stale_pending" ? "Chờ duyệt" : filterStatus
+    const status = (filterStatus === "overdue" || filterStatus === "due_today") ? "Mượn" : filterStatus === "stale_pending" ? "Chờ duyệt" : filterStatus
     fetchRecords({ subjectId: filterSubject || undefined, status: status || undefined, search: debouncedSearch || undefined }, ctrl.signal)
-      .then((list) => setRecords(filterStatus === "overdue" ? list.filter(isOverdue) : filterStatus === "stale_pending" ? list.filter((r) => isOverduePending(r)) : list))
+      .then((list) => setRecords(
+        filterStatus === "overdue" ? list.filter(isOverdue)
+        : filterStatus === "due_today" ? list.filter((r) => isDueToday(r))
+        : filterStatus === "stale_pending" ? list.filter((r) => isOverduePending(r))
+        : list
+      ))
       .catch((err) => { if (err?.name !== "AbortError") console.error(err) })
       .finally(() => { if (latestRequest.current === ctrl) setLoading(false) })
   }, [isAdmin, filterSubject, filterStatus, debouncedSearch])
@@ -727,10 +738,10 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
           </select>
         </div>
 
-        {tab === "dashboard" && <Dashboard go={go} />}
-        {tab === "disposals" && <DisposalTab subjects={SUBJECTS} />}
+        {tab === "dashboard" && <Dashboard go={go} onOpenRecords={(st) => { setFilterStatus(st); setFilterSubject(""); setSearch(""); go("muon-tra") }} />}
+        {tab === "disposals" && <DisposalTab subjects={SUBJECTS} lossReport={draftDisposalLoss} onClearLossReport={() => setDraftDisposalLoss(null)} focusDisposalId={focusDisposalId} onClearFocus={() => setFocusDisposalId(null)} />}
         {tab === "books" && <BooksTab subjects={SUBJECTS} />}
-        {tab === "loss" && <LossTab />}
+        {tab === "loss" && <LossTab onRequestDisposal={(r) => { setFocusDisposalId(null); setDraftDisposalLoss(r); go("ghi-giam") }} onOpenDisposal={(id) => { setDraftDisposalLoss(null); setFocusDisposalId(id); go("ghi-giam") }} />}
         {tab === "rooms" && <RoomsTab subjects={SUBJECTS} />}
         {tab === "minlist" && <MinlistTab subjects={SUBJECTS} />}
         {tab === "chemicals" && <ChemicalsTab />}
@@ -741,7 +752,7 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
         {tab === "system" && (user?.isSysadmin ? <SystemTab /> : <p className="text-sm text-gray-500">Chỉ quản trị hệ thống.</p>)}
         {tab === "datareq" && (user?.isSysadmin ? <DataRequestsTab /> : <p className="text-sm text-gray-500">Chỉ quản trị hệ thống.</p>)}
         {tab === "users" && ((user?.isSysadmin || user?.isPrincipal) ? <UsersTab /> : <p className="text-sm text-gray-500">Chỉ quản trị hệ thống hoặc Ban giám hiệu quản lý phân công người dùng.</p>)}
-        {tab === "proposals" && <ProposalsTab subjects={SUBJECTS} />}
+        {tab === "proposals" && <ProposalsTab subjects={SUBJECTS} onCreatePurchase={(p) => { setFocusPurchaseId(null); setDraftPurchaseProposal(p); go("ghi-tang") }} onOpenPurchase={(id) => { setDraftPurchaseProposal(null); setFocusPurchaseId(id); go("ghi-tang") }} />}
         {tab === "records" && <AdminSummary onPick={(st) => { setFilterStatus(st); setFilterSubject(""); setSearch("") }} active={filterStatus} refreshKey={records} />}
         {tab === "records" && (
           <div className="flex justify-end -mt-2 mb-3">
@@ -768,6 +779,7 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
                 <option value="Mượn">Đang mượn</option>
                 <option value="Trả">Đã trả</option>
                 <option value="Từ chối">Từ chối</option>
+                <option value="due_today">Đến hạn trả hôm nay</option>
                 <option value="overdue">Quá hạn trả</option><option value="stale_pending">Quá ngày, chưa duyệt</option>
               </select>
               <span className="text-sm text-gray-500 ml-auto">{loading ? "..." : `${records.length} kết quả`}</span>
@@ -905,7 +917,7 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
         )}
 
         {tab === "inventory" && <InventoryTab subjects={SUBJECTS} />}
-        {tab === "purchases" && <PurchasesTab subjects={SUBJECTS} />}
+        {tab === "purchases" && <PurchasesTab subjects={SUBJECTS} proposal={draftPurchaseProposal} onClearProposal={() => setDraftPurchaseProposal(null)} focusPurchaseId={focusPurchaseId} onClearFocus={() => setFocusPurchaseId(null)} />}
         {tab === "points" && <PointsTab />}
         {tab === "audit" && <AuditTab subjects={SUBJECTS} />}
         {tab === "maintenance" && <MaintenanceTab subjects={SUBJECTS} />}

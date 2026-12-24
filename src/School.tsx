@@ -211,7 +211,7 @@ export function MyProposals({ subjects }: { subjects: Subject[] }) {
 }
 
 /** Trang quản trị: danh sách đề xuất, Ban giám hiệu duyệt, nhân viên thiết bị đánh dấu đã mua */
-export function ProposalsTab({ subjects = [] }: { subjects?: Subject[] }) {
+export function ProposalsTab({ subjects = [], onCreatePurchase, onOpenPurchase }: { subjects?: Subject[]; onCreatePurchase?: (p: Proposal) => void; onOpenPurchase?: (purchaseId: string) => void }) {
   const { user } = useAuth()
   const [d, setD] = useState<{ proposals: Proposal[]; canDecide: boolean } | null>(null)
   const [filter, setFilter] = useState("Chờ duyệt")
@@ -498,6 +498,11 @@ export function ProposalsTab({ subjects = [] }: { subjects?: Subject[] }) {
                   {p.status === "Đã duyệt" && (user?.isEquipment
                     ? <button onClick={() => bought(p)} className={btnPrimary}>Đánh dấu đã mua</button>
                     : <span className="text-xs text-gray-500 self-center">Chờ nhân viên thiết bị đánh dấu đã mua</span>)}
+                  {p.status === "Đã mua" && (p.purchaseId
+                    ? (user?.isEquipment
+                      ? <button onClick={() => onOpenPurchase?.(p.purchaseId!)} className={btnGhost}>Xem phiếu nhập</button>
+                      : <span className="text-xs text-emerald-700 font-medium self-center">Đã lập phiếu nhập</span>)
+                    : (user?.isEquipment && <button onClick={() => onCreatePurchase?.(p)} className={btnPrimary}>Lập phiếu nhập</button>))}
                 </div>
               </div>
             </li>

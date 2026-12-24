@@ -441,11 +441,36 @@ export function createPurchase(body, user) {
     const date = parseDate(body.date);
     if (!date) return { error: "Ngày nhập không hợp lệ (DD/MM/YYYY)" };
     if (!Array.isArray(body.items) || !body.items.length) return { error: "Cần ít nhất một thiết bị" };
+    let proposal = null;
+    if (body.proposalId !== undefined && body.proposalId !== null && body.proposalId !== "") {
+      if (typeof body.proposalId !== "string") return { error: "Mã đề xuất không hợp lệ." };
+      if (!user.isEquipment) return { error: "Chỉ nhân viên thiết bị được nhập kho từ đề xuất.", status: 403 };
+      proposal = await db.collection("proposals").get(body.proposalId);
+      if (!proposal) return { error: "Không tìm thấy đề xuất.", status: 404 };
+      if (proposal.status !== "Đã mua") return { error: "Chỉ lập phiếu nhập từ đề xuất đã mua.", status: 409 };
+      if ((await listPurchases()).some(p => p.proposalId === proposal.id)) {
+        return { error: "Đề xuất đã có phiếu nhập kho.", status: 409 };
+      }
+      if (body.items.length !== proposal.items?.length || body.items.length > 50) {
+        return { error: "Phiếu nhập phải có đủ các dòng của đề xuất (tối đa 50 dòng)." };
+      }
+    }
+    const proposalLines = new Set();
     const items = [], codes = new Set(), lots = db.collection("lots");
     for (const it of body.items.slice(0, 50)) {
       const eq = await equipmentCol().get(it?.equipmentId);
       const qty = int(it?.quantity, 1, 10000), price = int(it?.unitPrice ?? 0, 0, 1_000_000_000);
       if (!eq || qty === null || price === null) return { error: "Danh sách thiết bị nhập không hợp lệ" };
+      if (proposal) {
+        const index = it.proposalItemIndex;
+        const approved = Number.isInteger(index) ? proposal.items[index] : null;
+        if (!approved || proposalLines.has(index) || approved.quantity !== qty ||
+            (approved.equipmentId && approved.equipmentId !== eq.id) ||
+            (!approved.equipmentId && approved.subjectId && approved.subjectId !== eq.subjectId)) {
+          return { error: "Thiết bị hoặc số lượng nhập không khớp dòng đề xuất." };
+        }
+        proposalLines.add(index);
+      }
       const rawExpiry = it.expiry ?? "", rawCode = it.lotCode ?? "";
       if (typeof rawExpiry !== "string" || typeof rawCode !== "string") return { error: "Hạn dùng hoặc mã lô không hợp lệ." };
       const expiry = rawExpiry.trim();
@@ -459,11 +484,13 @@ export function createPurchase(body, user) {
         codes.add(code);
       }
       items.push({ equipmentId: eq.id, name: eq.name, subjectId: eq.subjectId, quantity: qty, unitPrice: price, amount: qty * price,
+        ...(proposal && { proposalItemIndex: it.proposalItemIndex }),
         ...(code && { lotCode: code, expiry: expiry ? formatDate(parseDate(expiry)) : "" }) });
     }
+    const purchaseId = newId();
     const now = new Date().toISOString();
     for (const it of items) {
-      await applyDelta(it.equipmentId, { qtyGood: it.quantity }, { kind: "Ghi tăng", by: user.name, byId: user.id,
+      await applyDelta(it.equipmentId, { qtyGood: it.quantity }, { kind: "Ghi tăng", by: user.name, byId: user.id, refId: purchaseId,
         note: it.quantity + " × " + it.unitPrice.toLocaleString("vi-VN") + " đ" + (body.supplier ? " – " + str(body.supplier, 80) : "") });
       const patch = {};
       if (it.unitPrice > 0) patch.unitPrice = it.unitPrice;
@@ -478,7 +505,7 @@ export function createPurchase(body, user) {
         createdAt: now, createdBy: user.name, updatedAt: now, updatedBy: user.name
       });
     }
-    const doc = { id: newId(), date: formatDate(date), supplier: str(body.supplier, 150), note: str(body.note, 300),
+    const doc = { id: purchaseId, ...(proposal && { proposalId: proposal.id }), date: formatDate(date), supplier: str(body.supplier, 150), note: str(body.note, 300),
       items, total: items.reduce((s, it) => s + it.amount, 0), createdBy: user.name, createdAt: now };
     await purchaseCol().insert(doc);
     await refreshCache();
