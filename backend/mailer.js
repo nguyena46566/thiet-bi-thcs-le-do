@@ -4,10 +4,17 @@
  */
 
 import nodemailer from "nodemailer";
+import db from "./database.js";
 
 let transporter = null;
 
-function getTransporter() {
+async function getTransporter() {
+  try {
+    if ((await db.collection("settings").get("systemConfig"))?.emailEnabled === false) return null;
+  } catch (err) {
+    console.warn("[Mailer] Không đọc được cấu hình gửi email:", err.message);
+    return null;
+  }
   if (transporter) return transporter;
 
   const host = process.env.SMTP_HOST;
@@ -44,7 +51,7 @@ const STATUS_STYLE = {
  * Gửi email cho admin khi có yêu cầu mượn mới (trạng thái "Chờ duyệt").
  */
 export async function sendBorrowNotification(record) {
-  const transport = getTransporter();
+  const transport = await getTransporter();
   if (!transport) return;
 
   const notifyEmail = process.env.NOTIFY_EMAIL;
@@ -100,7 +107,7 @@ export async function sendBorrowNotification(record) {
  * Gửi email cho giáo viên khi phiếu được duyệt hoặc bị từ chối.
  */
 export async function sendStatusEmail(record, status, reason) {
-  const transport = getTransporter();
+  const transport = await getTransporter();
   if (!transport || !record.userEmail) return;
   const approved = status === "Mượn";
   const st = STATUS_STYLE[status];
@@ -139,7 +146,7 @@ export async function sendStatusEmail(record, status, reason) {
  * Nhắc giáo viên trả thiết bị: kind = "due" (hạn trả là ngày mai) | "overdue" (đã quá hạn)
  */
 export async function sendReminderEmail(record, kind, lateDays = 0) {
-  const transport = getTransporter();
+  const transport = await getTransporter();
   if (!transport || !record.userEmail) return false;
   const due = kind === "due";
   const subject = due
@@ -170,7 +177,7 @@ export async function sendReminderEmail(record, kind, lateDays = 0) {
 
 /** Gửi một email HTML bất kỳ (dùng cho email xác nhận của Ban giám hiệu) */
 export async function sendHtmlEmail(to, subject, html) {
-  const transport = getTransporter();
+  const transport = await getTransporter();
   if (!transport || !to) return false;
   try {
     await transport.sendMail({ from: `"Hệ thống Thiết bị THCS Lê Độ" <${process.env.SMTP_USER}>`, to, subject: String(subject).replace(/[\r\n]+/g, " "), html });

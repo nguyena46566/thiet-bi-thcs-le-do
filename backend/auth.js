@@ -126,6 +126,13 @@ export function requireAuth(req, res, next) {
 /** Người có quyền quyết định: Ban giám hiệu khi trường đã có tài khoản Ban giám hiệu, nếu chưa thì nhân viên thiết bị */
 export const canDecide = (u) => (principalConfigured() ? !!u?.isPrincipal : !!u?.isAdmin);
 
+/** Quản trị hệ thống thuần (không kiêm vai trò nghiệp vụ/giảng dạy) không mượn cá nhân hay báo hỏng/mất */
+export const canBorrow = (u) => {
+  if (!u) return false;
+  if (Array.isArray(u.roles) && u.roles.length > 0) return u.roles.some((r) => r !== "sysadmin");
+  return !u.isSysadmin;
+};
+
 /**
  * Việc Ban giám hiệu được GHI dữ liệu (ngoài việc xem): chỉ ra quyết định.
  * Tác nghiệp hằng ngày (nhập kho, trả thiết bị, kiểm kê, thanh lý…) do nhân viên thiết bị làm để tách người làm và người duyệt.

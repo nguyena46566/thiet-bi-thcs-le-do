@@ -76,8 +76,9 @@ export function registerRolePageRoutes(app, { requireAuth, wrap }) {
     const inv = await refreshCache();
     const exp = (e) => (e.expiry ? parseDate(e.expiry) : null);
     const audits = await db.collection("audits").all(), maint = await db.collection("maintenance").all();
-    const light = (r) => ({ id: r.id, code: r.code || "", teacherName: r.teacherName, className: r.className, subjectName: r.subjectName, equipment: r.equipment, borrowDate: r.borrowDate, returnDate: r.returnDate, period: r.period, periods: r.periods, status: r.status, needsSpecialApproval: !!r.needsSpecialApproval });
+    const light = (r) => ({ id: r.id, code: r.code || "", teacherName: r.teacherName, className: r.className, subjectName: r.subjectName, equipment: r.equipment, borrowDate: r.borrowDate, returnDate: r.returnDate, period: r.period, periods: r.periods, status: r.status, needsSpecialApproval: !!r.needsSpecialApproval, extensionRequest: r.extensionRequest || null, earlyReturn: r.earlyReturn || null });
     const allPending = records.filter((r) => r.status === "Chờ duyệt");
+    const consumeReqs = await db.collection("consumerequests").all();
     res.json({
       today: today.toISOString().slice(0, 10),
       pendingTotal: allPending.length,
@@ -85,8 +86,11 @@ export function registerRolePageRoutes(app, { requireAuth, wrap }) {
       pending: allPending.sort((a, b) => (parseDate(a.borrowDate) - parseDate(b.borrowDate))).slice(0, 15).map((r) => light(strip(r))),
       toPrepare: records.filter((r) => r.status === "Đã duyệt").map((r) => light(strip(r))),
       readyToHandover: records.filter((r) => r.status === "Sẵn sàng").map((r) => light(strip(r))),
-      dueToday: records.filter((r) => r.status === "Mượn" && due(r) && due(r).getTime() === today.getTime()).map((r) => light(strip(r))),
+      dueToday: records.filter((r) => r.status === "Mượn" && ((due(r) && due(r).getTime() === today.getTime()) || !!r.earlyReturn?.requestedAt)).map((r) => light(strip(r))),
       overdue: records.filter((r) => r.status === "Mượn" && due(r) && due(r) < today).map((r) => light(strip(r))),
+      extensionRequests: records.filter((r) => r.status === "Mượn" && r.extensionRequest?.status === "Chờ duyệt").map((r) => light(strip(r))),
+      earlyReturns: records.filter((r) => r.status === "Mượn" && !!r.earlyReturn?.requestedAt).map((r) => light(strip(r))),
+      consumeRequestsWaiting: consumeReqs.filter((c) => c.status === "Chờ xử lý").length,
       issues: (await db.collection("issues").all()).filter((i) => i.status === "Chờ xử lý"),
       lossesWaiting: (await listLossReports()).filter((x) => x.status === "Chờ xác nhận").map(clean),
       disposalsWaiting: (await db.collection("disposals").all()).filter((d) => d.status === "Chờ duyệt"),

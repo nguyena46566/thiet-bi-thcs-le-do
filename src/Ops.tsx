@@ -3,8 +3,8 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { ConfirmDialog, type ConfirmDialogState } from "./ConfirmDialog"
 import {
   fetchSystemStatus, fetchBackups, downloadBackup, restoreBackup, fetchLoginLog, fetchRooms, fetchInventory, fetchMinlist, fetchLibStats,
-  fetchAudits, fetchMaintenance, fetchDecisions, fetchStocktakes, fetchReadingPeriods, fetchDemoStatus, createDemoData, removeDemoData, removeDemoLibraryData, resetDemoPasswords, fetchEvidenceCodes, saveEvidenceCodes, fetchCapabilities,
-  type SystemStatus, type BackupEntry, type LoginEntry,
+  fetchAudits, fetchMaintenance, fetchDecisions, fetchStocktakes, fetchReadingPeriods, fetchDemoStatus, createDemoData, removeDemoData, removeDemoLibraryData, resetDemoPasswords, fetchEvidenceCodes, saveEvidenceCodes, fetchCapabilities, fetchSystemConfig, saveSystemConfig,
+  type SystemStatus, type BackupEntry, type LoginEntry, type SystemConfig,
 } from "@/api"
 import { exportExcel } from "./Operations"
 
@@ -26,13 +26,20 @@ const TABLE_NAMES: Record<string, string> = {
 // ===================================================================
 export function SystemTab() {
   const [s, setS] = useState<SystemStatus | null>(null)
+  const [cfg, setCfg] = useState<SystemConfig | null>(null)
+  const [classesText, setClassesText] = useState("")
+  const [groupsText, setGroupsText] = useState("")
   const [backups, setBackups] = useState<BackupEntry[]>([])
   const [preview, setPreview] = useState<{ file: File; createdAt?: string; counts: Record<string, number>; current?: Record<string, number> } | null>(null)
   const [confirmText, setConfirmText] = useState("")
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(""), [ok, setOk] = useState("")
   const fileRef = useRef<HTMLInputElement>(null)
-  const load = useCallback(() => { fetchSystemStatus().then(setS).catch((e) => setError(e.message)); fetchBackups().then(setBackups).catch(() => {}) }, [])
+  const load = useCallback(() => {
+    fetchSystemStatus().then(setS).catch((e) => setError(e.message))
+    fetchBackups().then(setBackups).catch(() => {})
+    fetchSystemConfig().then((c) => { setCfg(c); setClassesText(c.classes.join(", ")); setGroupsText(c.groups.join("\n")) }).catch(() => {})
+  }, [])
   useEffect(() => { load() }, [load])
   if (!s) return <p className="text-sm text-gray-500">{error || "Đang tải…"}</p>
   const act = async (fn: () => Promise<string>) => { setBusy(true); setError(""); setOk(""); try { setOk(await fn()); load() } catch (e) { setError(e instanceof Error ? e.message : "Lỗi") } finally { setBusy(false) } }
@@ -46,6 +53,56 @@ export function SystemTab() {
         ))}
       </div>
       <DemoPanel onChange={load} />
+      {cfg && (
+        <div className={`${card} p-5 space-y-4`}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-bold text-gray-900">Cấu hình năm học, lớp, tổ chuyên môn & dịch vụ</h2>
+              <p className="text-xs text-gray-500 mt-0.5">{cfg.updatedAt ? `Cập nhật gần nhất: ${vnTime(cfg.updatedAt)} bởi ${cfg.updatedBy}` : "Đang dùng cấu hình mặc định của Trường THCS Lê Độ"}</p>
+            </div>
+            <button
+              disabled={busy}
+              onClick={() => act(async () => {
+                const saved = await saveSystemConfig({
+                  schoolName: cfg.schoolName,
+                  schoolYear: cfg.schoolYear,
+                  classes: classesText.split(/[,;\n]+/).map((x) => x.trim()).filter(Boolean),
+                  groups: groupsText.split(/\n+/).map((x) => x.trim()).filter(Boolean),
+                  emailEnabled: cfg.emailEnabled,
+                  notifyOverdue: cfg.notifyOverdue,
+                  aiEnabled: cfg.aiEnabled,
+                })
+                setCfg(saved)
+                return "Đã lưu cấu hình hệ thống"
+              })}
+              className={btnPrimary}
+            >Lưu cấu hình</button>
+          </div>
+          <div className="grid md:grid-cols-2 gap-4 text-sm">
+            <div>
+              <label className="block text-xs font-semibold text-gray-600 mb-1" htmlFor="cfg-school">Tên trường</label>
+              <input id="cfg-school" className="w-full border border-[#e5e2da] rounded-lg px-3 py-2 text-sm" value={cfg.schoolName} onChange={(e) => setCfg({ ...cfg, schoolName: e.target.value })} />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-gray-600 mb-1" htmlFor="cfg-year">Năm học hiện hành (VD: 2026-2027)</label>
+              <input id="cfg-year" className="w-full border border-[#e5e2da] rounded-lg px-3 py-2 text-sm" value={cfg.schoolYear} onChange={(e) => setCfg({ ...cfg, schoolYear: e.target.value })} />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-gray-600 mb-1" htmlFor="cfg-classes">Danh sách lớp (phân cách bằng dấu phẩy)</label>
+              <textarea id="cfg-classes" rows={3} className="w-full border border-[#e5e2da] rounded-lg px-3 py-2 text-sm" value={classesText} onChange={(e) => setClassesText(e.target.value)} />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-gray-600 mb-1" htmlFor="cfg-groups">Tổ chuyên môn (mỗi dòng 1 tổ)</label>
+              <textarea id="cfg-groups" rows={3} className="w-full border border-[#e5e2da] rounded-lg px-3 py-2 text-sm" value={groupsText} onChange={(e) => setGroupsText(e.target.value)} />
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-5 pt-1 text-sm text-gray-700">
+            <label className="inline-flex items-center gap-2"><input type="checkbox" checked={cfg.emailEnabled} onChange={(e) => setCfg({ ...cfg, emailEnabled: e.target.checked })} /> Bật gửi email thông báo</label>
+            <label className="inline-flex items-center gap-2"><input type="checkbox" checked={cfg.notifyOverdue} onChange={(e) => setCfg({ ...cfg, notifyOverdue: e.target.checked })} /> Bật nhắc hạn trả tự động</label>
+            <label className="inline-flex items-center gap-2"><input type="checkbox" checked={cfg.aiEnabled} onChange={(e) => setCfg({ ...cfg, aiEnabled: e.target.checked })} /> Bật trợ lý AI soạn phiếu</label>
+          </div>
+        </div>
+      )}
       <div className={`${card} p-5`}>
         <h2 className="font-bold text-gray-900 mb-1">Kiểm tra trước khi vận hành chính thức ({passed}/{s.checks.length})</h2>
         <ul className="grid md:grid-cols-2 gap-x-6 gap-y-1.5 mt-3 text-sm">{s.checks.map((c) => <li key={c.label} className="flex gap-2"><span aria-hidden="true" className={c.ok ? "text-green-600" : "text-red-600"}>{c.ok ? "✓" : "✗"}</span><span className={c.ok ? "text-gray-700" : "text-gray-900 font-medium"}>{c.label}</span><span className="sr-only">{c.ok ? "đạt" : "chưa đạt"}</span></li>)}</ul>

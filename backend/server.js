@@ -1,3 +1,4 @@
+import { getSystemConfig } from "./systemConfig.js";
 import "dotenv/config";
 import express from "express";
 import compression from "compression";
@@ -14,11 +15,12 @@ import {
   isAdmin,
   isPrincipal,
   principalConfigured,
+  canBorrow,
   requireAuth,
   requireAdmin,
 } from "./auth.js";
 import notifications from "./notifications.js";
-import { initInventory, registerInventoryRoutes, processReturnLocked, undoReturnLocked, checkAssets, assignAssets, scoreOf, RULES, schoolYearOf } from "./inventory.js";
+import { initInventory, registerInventoryRoutes, processReturnLocked, undoReturnLocked, checkAssets, assignAssets, scoreOf, RULES, activeSchoolYear } from "./inventory.js";
 import { registerOperationRoutes, startReminderScheduler } from "./operations.js";
 import { initMinlist, registerMinlistRoutes } from "./minlist.js";
 import { registerPlanningRoutes } from "./planning.js";
@@ -225,18 +227,25 @@ app.get("/api/records/mine", requireAuth, wrap(async (req, res) => {
 }));
 
 async function borrowRestriction(user) {
+  if (!canBorrow(user)) {
+    return { status: 403, error: "Quản trị hệ thống thuần không đăng ký mượn cá nhân khi chưa được giao thêm vai trò phù hợp." };
+  }
   if (!user.isAdmin) {
     const { score, locked } = await scoreOf(user.id);
     if (locked) return { status: 403, error: `Tài khoản đang tạm khóa quyền mượn vì điểm thi đua còn ${score} (dưới ${RULES.lockBelow}). Vui lòng liên hệ phòng thiết bị.` };
   }
 }
 
-async function prepareBooking(user, b, active, checkedBySlot = false) {
+async function prepareBooking(user, b, active, checkedBySlot = false, existingClass = "") {
   const subject = SUBJECTS.find((s) => s.id === b.subjectId);
   if (!subject) return { status: 400, error: "Môn học không hợp lệ" };
 
   const teacherName = str(b.teacherName, 80);
   const className = str(b.className, 20);
+  const classes = (await getSystemConfig())?.classes;
+  if (className && Array.isArray(classes) && classes.length && className !== existingClass && !classes.includes(className)) {
+    return { status: 400, error: "Lớp không có trong danh sách cấu hình của trường" };
+  }
   const equipmentText = str(b.equipment, 500);
   // Tiết sử dụng: mảng mã tiết (S1..S5 sáng, C1..C5 chiều); phiếu cũ gửi "Tiết n"
   const slots = normalizeSlots(Array.isArray(b.periods) && b.periods.length ? b.periods : [b.period]);
@@ -338,17 +347,17 @@ async function prepareBooking(user, b, active, checkedBySlot = false) {
 }
 
 async function nextBookingCode() {
-  const year = schoolYearOf();
+  const year = await activeSchoolYear();
   const prefix = "PM" + year.slice(2, 4) + year.slice(7, 9) + "-";
   let seq = 0;
   for (const r of await db.records.findAll()) {
     if (r.code?.startsWith(prefix)) seq = Math.max(seq, Number(r.code.slice(prefix.length)) || 0);
   }
-  return () => prefix + String(++seq).padStart(4, "0");
+  return () => ({ code: prefix + String(++seq).padStart(4, "0"), schoolYear: year });
 }
 
 async function saveBooking(record, nextCode) {
-  record.code = nextCode();
+  Object.assign(record, nextCode());
   await db.records.create(record);
   await notifications.createNotification({
     type: "borrow", title: "Yêu cầu mượn mới",
@@ -364,6 +373,197 @@ app.post("/api/records", requireAuth, wrap((req, res) => serial(async () => {
   if (result.error) return res.status(result.status).json({ error: result.error });
   await saveBooking(result.value, await nextBookingCode());
   res.status(201).json(result.value);
+})));
+
+// Giáo viên chỉnh sửa phiếu mượn khi đang ở trạng thái Chờ duyệt
+app.patch("/api/records/:id", requireAuth, wrap((req, res) => serial(async () => {
+  const user = req.session.user;
+  const existing = await db.records.findById(req.params.id);
+  if (!existing) return res.status(404).json({ error: "Không tìm thấy phiếu mượn" });
+  if (existing.userId !== user.id) return res.status(403).json({ error: "Chỉ người đăng ký mới được sửa phiếu này" });
+  if (existing.status !== "Chờ duyệt") return res.status(409).json({ error: "Chỉ chỉnh sửa được phiếu đang ở trạng thái Chờ duyệt" });
+  const active = (await db.records.findActive()).filter((r) => r.id !== existing.id);
+  const merged = {
+    subjectId: existing.subjectId,
+    teacherName: existing.teacherName,
+    className: existing.className,
+    equipment: existing.equipment,
+    borrowDate: existing.borrowDate,
+    returnDate: existing.returnDate,
+    periods: existing.periods,
+    period: existing.period,
+    periodPPCT: existing.periodPPCT,
+    lessonName: existing.lessonName,
+    usageType: existing.usageType,
+    notes: existing.notes,
+    roomId: existing.roomId,
+    items: existing.items,
+    urgentReason: existing.urgentReason,
+    ...(req.body || {}),
+  };
+  const result = await borrowRestriction(user) || await prepareBooking(user, merged, active, false, existing.className);
+  if (result.error) return res.status(result.status).json({ error: result.error });
+  const { id: _id, createdAt: _createdAt, status: _st, userId: _uid, userName: _un, userEmail: _ue, ...patch } = result.value;
+  if (!patch.needsSpecialApproval) { patch.needsSpecialApproval = false; patch.specialReason = ""; }
+  if (!patch.roomId) { patch.roomId = ""; patch.roomName = ""; }
+  const updated = await db.records.update(existing.id, { ...patch, updatedAt: new Date().toISOString() });
+  res.json(updated);
+})));
+
+// Giáo viên xác nhận đã nhận thiết bị khi phiếu ở trạng thái Sẵn sàng -> Đang mượn
+app.post("/api/records/:id/confirm-receipt", requireAuth, wrap((req, res) => serial(async () => {
+  const user = req.session.user;
+  const existing = await db.records.findById(req.params.id);
+  if (!existing) return res.status(404).json({ error: "Không tìm thấy phiếu mượn" });
+  if (existing.userId !== user.id) return res.status(403).json({ error: "Chỉ giáo viên đăng ký mới được xác nhận đã nhận thiết bị" });
+  if (existing.status !== "Sẵn sàng") return res.status(409).json({ error: "Phiếu chưa ở trạng thái Sẵn sàng bàn giao" });
+  const assigned = await assignAssets(existing, existing.items, false);
+  if (assigned.error) return res.status(assigned.status || 400).json({ error: assigned.error });
+  const now = new Date().toISOString();
+  const changes = {
+    status: "Mượn",
+    handedOverAt: now,
+    receivedAt: now,
+    receivedBy: user.name,
+    receivedById: user.id,
+    handoverMode: "teacher_confirmed",
+    updatedAt: now,
+    ...(assigned.value.length ? { items: assigned.value } : {}),
+  };
+  const updated = await db.records.update(existing.id, changes);
+  await notifications.createNotification({
+    type: "system", title: "Giáo viên xác nhận đã nhận thiết bị",
+    message: `${user.name} xác nhận đã nhận "${existing.equipment}" (${existing.code || existing.className})`,
+    recordId: existing.id, userId: user.id, userName: user.name,
+  });
+  res.json(updated);
+})));
+
+// Giáo viên yêu cầu gia hạn phiếu đang mượn
+app.post("/api/records/:id/extend", requireAuth, wrap((req, res) => serial(async () => {
+  const user = req.session.user;
+  const existing = await db.records.findById(req.params.id);
+  if (!existing) return res.status(404).json({ error: "Không tìm thấy phiếu mượn" });
+  if (existing.userId !== user.id) return res.status(403).json({ error: "Chỉ người mượn mới được gửi yêu cầu gia hạn" });
+  if (existing.status !== "Mượn") return res.status(409).json({ error: "Chỉ gia hạn được phiếu đang mượn" });
+  const newReturnDate = str(req.body?.newReturnDate, 20);
+  const reason = str(req.body?.reason, 300);
+  const curDue = parseDate(existing.returnDate), nextDue = parseDate(newReturnDate);
+  if (!nextDue || formatDate(nextDue) !== newReturnDate) return res.status(400).json({ error: "Ngày trả mới không hợp lệ (DD/MM/YYYY)" });
+  if (!curDue || nextDue <= curDue) return res.status(400).json({ error: "Ngày trả mới phải sau ngày trả hiện tại" });
+  if (!reason) return res.status(400).json({ error: "Vui lòng ghi lý do xin gia hạn" });
+  const now = new Date().toISOString();
+  const updated = await db.records.update(existing.id, {
+    extensionRequest: { newReturnDate, reason, requestedAt: now, status: "Chờ duyệt", by: user.name },
+    updatedAt: now,
+  });
+  await notifications.createNotification({
+    type: "system", title: "Yêu cầu gia hạn mượn thiết bị",
+    message: `${user.name} xin gia hạn "${existing.equipment}" đến ${newReturnDate}: ${reason}`,
+    recordId: existing.id, userId: user.id, userName: user.name,
+  });
+  res.json(updated);
+})));
+
+// Nhân viên thiết bị duyệt / từ chối yêu cầu gia hạn
+app.post("/api/records/:id/extend/decide", requireAdmin, wrap((req, res) => serial(async () => {
+  const me = req.session.user;
+  if (!me.isEquipment) return res.status(403).json({ error: "Chỉ nhân viên thiết bị được duyệt gia hạn" });
+  const existing = await db.records.findById(req.params.id);
+  if (!existing) return res.status(404).json({ error: "Không tìm thấy phiếu mượn" });
+  if (existing.userId === me.id) return res.status(403).json({ error: "Không tự duyệt gia hạn phiếu của mình" });
+  if (existing.status !== "Mượn" || existing.extensionRequest?.status !== "Chờ duyệt") {
+    return res.status(409).json({ error: "Phiếu không có yêu cầu gia hạn đang chờ duyệt" });
+  }
+  const approve = !!req.body?.approve;
+  const note = str(req.body?.note, 300);
+  const now = new Date().toISOString();
+  if (!approve) {
+    if (!note) return res.status(400).json({ error: "Từ chối gia hạn cần ghi lý do" });
+    const updated = await db.records.update(existing.id, {
+      extensionRequest: { ...existing.extensionRequest, status: "Từ chối", decidedBy: me.name, decidedAt: now, note },
+      updatedAt: now,
+    });
+    return res.json(updated);
+  }
+  const curDue = parseDate(existing.returnDate);
+  const nextDue = parseDate(existing.extensionRequest.newReturnDate);
+  const extStart = new Date(curDue.getTime() + 864e5);
+  const active = (await db.records.findActive()).filter((r) => r.id !== existing.id);
+  const slots = normalizeSlots(Array.isArray(existing.periods) && existing.periods.length ? existing.periods : [existing.period]);
+  for (const it of existing.items || []) {
+    const eq = getEquipment(it.equipmentId);
+    if (!eq) continue;
+    const av = availabilityOf(eq, extStart, nextDue, active, slots);
+    if (av.available < it.quantity) {
+      return res.status(409).json({ error: `Không thể gia hạn: “${eq.name}” bị trùng lịch từ ${av.at} (còn ${av.available}/${av.stock})` });
+    }
+  }
+  if (existing.roomId) {
+    const cells = requestCells(extStart, nextDue, slots);
+    const clash = active.find((r) => r.roomId === existing.roomId && cells.some(([d, sl]) => recordCovers(r, d, sl)));
+    if (clash) return res.status(409).json({ error: `Không thể gia hạn: phòng bộ môn trùng lịch với ${clash.teacherName} (${clash.borrowDate})` });
+  }
+  const history = [...(existing.extensions || []), { from: existing.returnDate, to: existing.extensionRequest.newReturnDate, reason: existing.extensionRequest.reason, approvedBy: me.name, at: now }];
+  const updated = await db.records.update(existing.id, {
+    returnDate: existing.extensionRequest.newReturnDate,
+    extensions: history,
+    extensionRequest: { ...existing.extensionRequest, status: "Đã duyệt", decidedBy: me.name, decidedAt: now, note },
+    updatedAt: now,
+  });
+  await notifications.createNotification({
+    type: "system", title: "Đã duyệt gia hạn",
+    message: `"${existing.equipment}" (${existing.teacherName}) gia hạn đến ${existing.extensionRequest.newReturnDate}`,
+    recordId: existing.id, userId: me.id, userName: me.name,
+  });
+  res.json(updated);
+})));
+
+// Giáo viên báo trả sớm thiết bị đang mượn
+app.post("/api/records/:id/early-return", requireAuth, wrap((req, res) => serial(async () => {
+  const user = req.session.user;
+  const existing = await db.records.findById(req.params.id);
+  if (!existing) return res.status(404).json({ error: "Không tìm thấy phiếu mượn" });
+  if (existing.userId !== user.id) return res.status(403).json({ error: "Chỉ người mượn mới được báo trả sớm" });
+  if (existing.status !== "Mượn") return res.status(409).json({ error: "Chỉ báo trả sớm được phiếu đang mượn" });
+  const now = new Date().toISOString();
+  const note = str(req.body?.note, 300);
+  const updated = await db.records.update(existing.id, {
+    earlyReturn: { requestedAt: now, note, by: user.name },
+    updatedAt: now,
+  });
+  await notifications.createNotification({
+    type: "return", title: "Giáo viên báo trả sớm",
+    message: `${user.name} báo trả sớm "${existing.equipment}"${note ? `: ${note}` : ""}`,
+    recordId: existing.id, userId: user.id, userName: user.name,
+  });
+  res.json(updated);
+})));
+
+// Giáo viên đánh giá tình trạng thiết bị sau khi sử dụng (phiếu đã Trả)
+app.post("/api/records/:id/feedback", requireAuth, wrap((req, res) => serial(async () => {
+  const user = req.session.user;
+  const existing = await db.records.findById(req.params.id);
+  if (!existing) return res.status(404).json({ error: "Không tìm thấy phiếu mượn" });
+  if (existing.userId !== user.id) return res.status(403).json({ error: "Chỉ người mượn mới được đánh giá phiếu này" });
+  if (existing.status !== "Trả") return res.status(409).json({ error: "Chỉ đánh giá sau khi đã trả thiết bị" });
+  const condition = str(req.body?.condition, 40);
+  if (!["Tốt", "Cần kiểm tra", "Hỏng nhẹ"].includes(condition)) return res.status(400).json({ error: "Chọn mức đánh giá hợp lệ (Tốt / Cần kiểm tra / Hỏng nhẹ)" });
+  const note = str(req.body?.note, 400);
+  if (condition !== "Tốt" && !note) return res.status(400).json({ error: "Vui lòng ghi nhận xét tình trạng cần kiểm tra hoặc hỏng nhẹ" });
+  const now = new Date().toISOString();
+  const updated = await db.records.update(existing.id, {
+    postUseFeedback: { condition, note, at: now, by: user.name },
+    updatedAt: now,
+  });
+  if (condition !== "Tốt") {
+    await notifications.createNotification({
+      type: "system", title: `Đánh giá sau sử dụng: ${condition}`,
+      message: `${user.name} đánh giá "${existing.equipment}" (${condition}): ${note}`,
+      recordId: existing.id, userId: user.id, userName: user.name,
+    });
+  }
+  res.json(updated);
 })));
 
 app.post("/api/records/clone-week", requireAuth, wrap((req, res) => serial(async () => {

@@ -15,7 +15,7 @@ import { SUBJECTS, badgeColor } from "./subjects"
 import { NAV_ICON } from "./navIcons"
 import { NotificationBell } from "./NotificationBell"
 import { ChevronDown, PanelLeftClose, Search as SearchIcon } from "lucide-react"
-import { TeacherHome, BorrowPage, SubjectsPage, InfoPage } from "./Teacher"
+import { TeacherHome, TeacherRecordActions, BorrowPage, SubjectsPage, InfoPage } from "./Teacher"
 import { PointsRulesText } from "./Inventory"
 import ChatWidget from "@/ChatWidget"
 import {
@@ -23,6 +23,7 @@ import {
   fetchMyRecords,
   fetchInventory,
   updateRecordStatus,
+  decideExtension,
   rejectStaleRecords,
   deleteRecord,
   fetchNotifications,
@@ -85,7 +86,7 @@ function Sidebar({ page, setPage, collapsed, onToggleCollapse }: { page: Page; s
   const [open, setOpen] = useState(false)
   const [unreadCount, setUnreadCount] = useState(0)
   const inAdmin = page.startsWith("admin")
-  const adminSection = inAdmin ? page.split("/")[1] || "tong-quan" : ""
+  const adminSection = inAdmin ? page.split("?")[0].split("/")[1] || "tong-quan" : ""
 
   useEffect(() => {
     if (!user?.isAdmin) return
@@ -158,16 +159,16 @@ function Sidebar({ page, setPage, collapsed, onToggleCollapse }: { page: Page; s
               </label>
             )}
 
-            {ADMIN_MENU.filter((g) => g.group !== "Thư viện" && g.items.some((it) => menuAllowed(user, g.group, it.id))).map((g) => {
-              const name = g.group || "Điều hành"
+            {ADMIN_MENU.filter((g) => g.items.some((it) => menuAllowed(user, g.group, it.id))).map((g) => {
+              const name = g.group || "Công việc hôm nay"
               const items = g.items.filter((it) => menuAllowed(user, g.group, it.id))
               const hasActive = inAdmin && items.some((it) => it.id === adminSection)
               const match = (label: string) => !qf || fold(label).includes(qf)
               if (qf && !items.some((it) => match(it.label))) return null
               const defaultOpen =
                 (user?.isSysadmin && name === "Hệ thống") ||
-                (user?.isEquipment && ["Điều hành", "Nghiệp vụ", "Danh mục"].includes(name)) ||
-                (user?.isPrincipal && !user?.isEquipment && name === "Điều hành")
+                (user?.isEquipment && ["Công việc hôm nay", "Mượn – trả", "Quản lý kho"].includes(name)) ||
+                (user?.isPrincipal && !user?.isEquipment && ["Công việc hôm nay", "Kế hoạch – báo cáo"].includes(name))
               const isClosed = !qf && !hasActive && (closed[name] ?? !defaultOpen)
               return (
                 <div key={name}>
@@ -180,7 +181,7 @@ function Sidebar({ page, setPage, collapsed, onToggleCollapse }: { page: Page; s
               )
             })}
 
-            {(() => {
+            {(!user?.isSysadmin || (user.roles || []).some((r) => r !== "sysadmin")) && (() => {
               const inPersonal = ["home", "muon", "mine", "mon-hoc"].includes(page) || SUBJECTS.some((s) => s.id === page)
               const personalShown = personalOpen || inPersonal
               return (
@@ -526,29 +527,35 @@ function SubjectPage({ subjectId, setPage, refreshKey = 0, onBorrow }: {
 }
 
 // ADMIN PAGE
-// Menu trang quản trị (bố cục kiểu phần mềm quản lý: thanh bên trái chia nhóm nghiệp vụ)
+// Menu trang quản trị chia 6 nhóm nghiệp vụ chuẩn cho Nhân viên thiết bị + nhóm Hệ thống cho Quản trị
 const ADMIN_MENU: { group: string; items: { id: string; label: string; tab: string }[] }[] = [
-  { group: "", items: [{ id: "tong-quan", label: "Tổng quan", tab: "dashboard" }] },
-  { group: "Nghiệp vụ", items: [
+  { group: "Công việc hôm nay", items: [{ id: "tong-quan", label: "Tổng quan kho", tab: "dashboard" }] },
+  { group: "Mượn – trả", items: [
     { id: "muon-tra", label: "Mượn – trả thiết bị", tab: "records" },
-    { id: "ghi-tang", label: "Ghi tăng (nhập kho)", tab: "purchases" },
-    { id: "ghi-giam", label: "Ghi giảm (thanh lý, mất)", tab: "disposals" },
-    { id: "kiem-ke", label: "Kiểm kê", tab: "audit" },
-    { id: "bao-tri", label: "Bảo trì – sửa chữa", tab: "maintenance" },
-    { id: "hoa-chat", label: "Hóa chất – vật tư tiêu hao", tab: "chemicals" },
-    { id: "xac-nhan-mat", label: "Xác nhận mất thiết bị", tab: "loss" },
-    { id: "de-xuat", label: "Đề xuất mua sắm", tab: "proposals" },
   ] },
-  { group: "Danh mục", items: [{ id: "danh-muc", label: "Danh mục thiết bị", tab: "inventory" }, { id: "phong", label: "Phòng bộ môn", tab: "rooms" }, { id: "toi-thieu", label: "Danh mục tối thiểu (TT 38)", tab: "minlist" }] },
-  { group: "Kế hoạch", items: [
+  { group: "Quản lý kho", items: [
+    { id: "danh-muc", label: "Danh mục thiết bị", tab: "inventory" },
+    { id: "ghi-tang", label: "Ghi tăng (nhập kho)", tab: "purchases" },
+    { id: "ghi-giam", label: "Đề nghị ghi giảm", tab: "disposals" },
+    { id: "phong", label: "Phòng bộ môn", tab: "rooms" },
+  ] },
+  { group: "Hóa chất – vật tư", items: [
+    { id: "hoa-chat", label: "Hóa chất – vật tư tiêu hao", tab: "chemicals" },
+  ] },
+  { group: "Bảo trì – kiểm kê", items: [
+    { id: "bao-tri", label: "Bảo trì – sửa chữa", tab: "maintenance" },
+    { id: "kiem-ke", label: "Kiểm kê – đối soát", tab: "audit" },
+    { id: "xac-nhan-mat", label: "Báo mất thiết bị", tab: "loss" },
+  ] },
+  { group: "Kế hoạch – báo cáo", items: [
+    { id: "de-xuat", label: "Đề xuất mua sắm", tab: "proposals" },
+    { id: "toi-thieu", label: "Danh mục tối thiểu (TT 38)", tab: "minlist" },
     { id: "ke-hoach", label: "Kế hoạch năm học", tab: "plans" },
     { id: "quyet-dinh", label: "Quyết định thành lập", tab: "decisions" },
-  ] },
-  { group: "Giáo viên", items: [{ id: "thi-dua", label: "Điểm thi đua", tab: "points" }] },
-  { group: "Báo cáo", items: [
+    { id: "thi-dua", label: "Điểm thi đua", tab: "points" },
+    { id: "so-sach", label: "Sổ sách, biểu mẫu", tab: "books" },
     { id: "bao-cao", label: "Báo cáo tổng hợp", tab: "reports" },
     { id: "cuoi-nam", label: "Báo cáo cuối năm", tab: "year-end" },
-    { id: "so-sach", label: "Sổ sách, biểu mẫu", tab: "books" },
     { id: "du-lieu-nganh", label: "Xuất dữ liệu CSDL ngành", tab: "csdl" },
   ] },
   { group: "Hệ thống", items: [
@@ -556,7 +563,7 @@ const ADMIN_MENU: { group: string; items: { id: string; label: string; tab: stri
     { id: "nguoi-dung", label: "Người dùng và phân quyền", tab: "users" },
     { id: "du-lieu-ca-nhan", label: "Yêu cầu dữ liệu cá nhân", tab: "datareq" },
     { id: "nhat-ky-dang-nhap", label: "Nhật ký đăng nhập", tab: "loginlog" },
-    { id: "he-thong", label: "Sao lưu, trạng thái hệ thống", tab: "system" },
+    { id: "he-thong", label: "Cấu hình, sao lưu, hệ thống", tab: "system" },
   ] },
 ]
 const ADMIN_ITEMS = ADMIN_MENU.flatMap((g) => g.items)
@@ -588,11 +595,10 @@ function menuAllowed(user: ReturnType<typeof useAuth>["user"], _group: string, i
   return false
 }
 
-function AdminPage({ section = "tong-quan", go }: { section?: string; go: (section: string) => void }) {
+function AdminPage({ section = "tong-quan", initialFilter = "", go }: { section?: string; initialFilter?: string; go: (section: string) => void }) {
   const { user } = useAuth()
   const current = ADMIN_ITEMS.find((i) => i.id === section) || ADMIN_ITEMS[0]
   const tab = current.tab
-  // Nhân viên thư viện chỉ được vào nhóm Thư viện và Sổ khách: các mục khác chuyển về trang mượn – trả sách
   const currentGroup = ADMIN_MENU.find((g) => g.items.some((i) => i.id === current.id))?.group || ""
   const blocked = !menuAllowed(user, currentGroup, current.id)
   const firstAllowed = ADMIN_MENU.flatMap((g) => g.items.map((it) => ({ g: g.group, id: it.id }))).find((x) => menuAllowed(user, x.g, x.id))?.id
@@ -607,7 +613,8 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
   const [focusDisposalId, setFocusDisposalId] = useState<string | null>(null)
   const [records, setRecords] = useState<BorrowRecord[]>([])
   const [filterSubject, setFilterSubject] = useState("")
-  const [filterStatus, setFilterStatus] = useState("")
+  const [filterStatus, setFilterStatus] = useState(initialFilter)
+  useEffect(() => { if (section === "muon-tra" && initialFilter) setFilterStatus(initialFilter) }, [section, initialFilter])
   const [search, setSearch] = useState("")
   const [debouncedSearch, setDebouncedSearch] = useState("")
   const [loading, setLoading] = useState(true)
@@ -645,11 +652,14 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
     const ctrl = new AbortController()
     latestRequest.current = ctrl
     setLoading(true)
-    const status = (filterStatus === "overdue" || filterStatus === "due_today") ? "Mượn" : filterStatus === "stale_pending" ? "Chờ duyệt" : filterStatus
+    const status = (filterStatus === "overdue" || filterStatus === "due_today" || filterStatus === "return_queue" || filterStatus === "ext_pending" || filterStatus === "early_return") ? "Mượn" : filterStatus === "stale_pending" ? "Chờ duyệt" : filterStatus
     fetchRecords({ subjectId: filterSubject || undefined, status: status || undefined, search: debouncedSearch || undefined }, ctrl.signal)
       .then((list) => setRecords(
         filterStatus === "overdue" ? list.filter(isOverdue)
         : filterStatus === "due_today" ? list.filter((r) => isDueToday(r))
+        : filterStatus === "return_queue" ? list.filter((r) => isDueToday(r) || !!r.earlyReturn?.requestedAt)
+        : filterStatus === "ext_pending" ? list.filter((r) => r.extensionRequest?.status === "Chờ duyệt")
+        : filterStatus === "early_return" ? list.filter((r) => !!r.earlyReturn?.requestedAt)
         : filterStatus === "stale_pending" ? list.filter((r) => isOverduePending(r))
         : list
       ))
@@ -744,7 +754,7 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
         {tab === "loss" && <LossTab onRequestDisposal={(r) => { setFocusDisposalId(null); setDraftDisposalLoss(r); go("ghi-giam") }} onOpenDisposal={(id) => { setDraftDisposalLoss(null); setFocusDisposalId(id); go("ghi-giam") }} />}
         {tab === "rooms" && <RoomsTab subjects={SUBJECTS} />}
         {tab === "minlist" && <MinlistTab subjects={SUBJECTS} />}
-        {tab === "chemicals" && <ChemicalsTab />}
+        {tab === "chemicals" && <ChemicalsTab expiryOnly={initialFilter === "expiry"} />}
         {tab === "plans" && <PlansTab />}
         {tab === "decisions" && <DecisionsTab />}
         {tab === "csdl" && <CsdlExportTab subjects={SUBJECTS} />}
@@ -780,7 +790,11 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
                 <option value="Trả">Đã trả</option>
                 <option value="Từ chối">Từ chối</option>
                 <option value="due_today">Đến hạn trả hôm nay</option>
-                <option value="overdue">Quá hạn trả</option><option value="stale_pending">Quá ngày, chưa duyệt</option>
+                <option value="return_queue">Cần nhận trả hôm nay / trả sớm</option>
+                <option value="overdue">Quá hạn trả</option>
+                <option value="ext_pending">Xin gia hạn chờ duyệt</option>
+                <option value="early_return">Giáo viên báo trả sớm</option>
+                <option value="stale_pending">Quá ngày, chưa duyệt</option>
               </select>
               <span className="text-sm text-gray-500 ml-auto">{loading ? "..." : `${records.length} kết quả`}</span>
             </div>
@@ -804,6 +818,9 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
                   {r.status === "Chờ duyệt" && r.needsSpecialApproval && principalConfigured && !user?.isPrincipal && user?.isEquipment && r.userId !== user?.id && <span className="px-2 py-1 text-xs text-violet-700 font-medium whitespace-nowrap">Chờ BGH duyệt</span>}
                   {r.status === "Đã duyệt" && user?.isEquipment && <button onClick={() => handleStatusChange(r.id, "Sẵn sàng")} className={`${btn} bg-teal-700 hover:bg-teal-800 text-white`}>Chuẩn bị xong</button>}
                   {r.status === "Sẵn sàng" && user?.isEquipment && <button onClick={() => handleStatusChange(r.id, "Mượn")} className={`${btn} bg-blue-700 hover:bg-blue-800 text-white`}>Bàn giao</button>}
+                  {r.status === "Mượn" && user?.isEquipment && r.extensionRequest?.status === "Chờ duyệt" && r.userId !== user?.id && (
+                    <button onClick={async () => { try { await decideExtension(r.id, true); showToast("Đã duyệt gia hạn"); loadData() } catch (e) { setRecDlg({ kind: "error", title: "Không duyệt được gia hạn", msg: e instanceof Error ? e.message : "Lỗi" }) } }} className={`${btn} bg-indigo-700 hover:bg-indigo-800 text-white`}>Duyệt gia hạn</button>
+                  )}
                   {r.status === "Mượn" && user?.isEquipment && <button onClick={() => setReturning(r)} className={`${btn} bg-[#14264b] hover:bg-[#1d3566] text-white`}>Đã trả</button>}
                   {r.status === "Trả" && user?.isEquipment && <button onClick={() => handleStatusChange(r.id, "Mượn")} className={`${btn} bg-gray-100 hover:bg-gray-200 text-gray-700`}>Hoàn tác</button>}
                   {user?.isAdmin && <button onClick={() => handleDelete(r.id)} className={`${btn} text-gray-500 hover:text-red-600 hover:bg-red-50`} aria-label="Xóa phiếu" title="Xóa phiếu">Xóa</button>}
@@ -861,6 +878,9 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
                                 {r.returnDate && r.returnDate !== r.borrowDate && <div className="text-gray-500">→ {r.returnDate}</div>}
                               </td>
                               <td className="px-2.5 py-2.5"><StatusBadge r={r} small />
+                                {r.extensionRequest?.status === "Chờ duyệt" && <div className="text-xs text-indigo-700 font-medium mt-1 whitespace-nowrap" title={r.extensionRequest.reason}>Xin gia hạn → {r.extensionRequest.newReturnDate}</div>}
+                                {r.earlyReturn?.requestedAt && r.status === "Mượn" && <div className="text-xs text-emerald-700 font-medium mt-1 whitespace-nowrap" title={r.earlyReturn.note || ""}>GV báo trả sớm</div>}
+                                {r.postUseFeedback && <div className="text-xs text-slate-600 mt-1 whitespace-nowrap" title={r.postUseFeedback.note || ""}>Đánh giá: {r.postUseFeedback.condition}</div>}
                                 {r.returnReport && (r.returnReport.items.length > 0 || r.returnReport.lateDays > 0) && (
                                   <div className="text-xs text-rose-600 mt-1 whitespace-nowrap" title={r.returnReport.note || undefined}>
                                     {[r.returnReport.lateDays > 0 && `trễ ${r.returnReport.lateDays} ngày`, r.returnReport.items.some((x) => x.damaged) && `hỏng ${r.returnReport.items.reduce((a, x) => a + x.damaged, 0)}`, r.returnReport.items.some((x) => x.lost) && `mất ${r.returnReport.items.reduce((a, x) => a + x.lost, 0)}`].filter(Boolean).join(" · ")}
@@ -920,7 +940,7 @@ function AdminPage({ section = "tong-quan", go }: { section?: string; go: (secti
         {tab === "purchases" && <PurchasesTab subjects={SUBJECTS} proposal={draftPurchaseProposal} onClearProposal={() => setDraftPurchaseProposal(null)} focusPurchaseId={focusPurchaseId} onClearFocus={() => setFocusPurchaseId(null)} />}
         {tab === "points" && <PointsTab />}
         {tab === "audit" && <AuditTab subjects={SUBJECTS} />}
-        {tab === "maintenance" && <MaintenanceTab subjects={SUBJECTS} />}
+        {tab === "maintenance" && <MaintenanceTab subjects={SUBJECTS} runningOnly={initialFilter === "running"} />}
         {tab === "reports" && <ReportsTab />}
         {tab === "year-end" && <YearEndReportTab />}
         {details && <BorrowDetails record={details} onClose={() => setDetails(null)} />}
@@ -1065,7 +1085,7 @@ function AdminSummary({ onPick, active, refreshKey }: { onPick: (status: string)
 }
 
 // PHIẾU CỦA TÔI (giáo viên)
-function MyRecordsPage({ setPage }: { setPage: (p: Page) => void }) {
+function MyRecordsPage({ setPage, onEdit }: { setPage: (p: Page) => void; onEdit?: (r: BorrowRecord) => void }) {
   const { user, login } = useAuth()
   const [records, setRecords] = useState<BorrowRecord[] | null>(null)
   const [error, setError] = useState("")
@@ -1170,11 +1190,9 @@ function MyRecordsPage({ setPage }: { setPage: (p: Page) => void }) {
                       </p>
                     )
                   })()}
-                  {r.status === "Chờ duyệt" && (
-                    <div className="mt-3">
-                      <button onClick={() => cancel(r)} className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-[#e5e2da] text-gray-700 hover:border-red-300 hover:text-red-700">Hủy yêu cầu</button>
-                    </div>
-                  )}
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    <TeacherRecordActions r={r} onEdit={onEdit} onCancel={cancel} onChanged={(m) => { showToast(m); load() }} />
+                  </div>
                 </div>
               )
             })}
@@ -1191,7 +1209,7 @@ function MyRecordsPage({ setPage }: { setPage: (p: Page) => void }) {
 const PAGES = new Set<string>(["home", "noiquy", "admin", "mine", "dang-nhap", "cho-duyet", "bgh", "to-truong", "bao-mat", "ho-so", "muon", "mon-hoc", "thong-tin", "nv-thiet-bi", "quan-tri", ...SUBJECTS.map((s) => s.id)])
 function readHash(): Page {
   const h = decodeURIComponent(window.location.hash.replace(/^#\/?/, ""))
-  if (/^admin\/[a-z-]+$/.test(h)) return h // các mục trong trang quản trị
+  if (/^admin\/[a-z-]+(?:\?filter=[^&]+)?$/.test(h)) return h // các mục trong trang quản trị (có thể kèm ?filter=...)
   if (/^thiet-bi\/[\w.-]+(?:\/(?:LD-[A-F0-9]{12}|LO-[A-Z0-9-]+))?$/i.test(h)) return h // trang chi tiết thiết bị (mở từ mã QR)
   return PAGES.has(h) ? h : "home"
 }
@@ -1227,9 +1245,9 @@ export default function AppContent() {
   const [refreshKey, setRefreshKey] = useState(0)
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => { try { return localStorage.getItem("sidebar-collapsed") === "1" } catch { return false } })
   const toggleSidebar = useCallback(() => setSidebarCollapsed((c) => { const next = !c; try { localStorage.setItem("sidebar-collapsed", next ? "1" : "0") } catch { /* bỏ qua */ }; return next }), [])
-  // Mở phiếu đăng ký mượn: theo ngày chọn, nhân bản phiếu cũ, hoặc theo môn
-  const [borrowPreset, setBorrowPreset] = useState<{ date?: string; clone?: BorrowRecord; subjectId?: string; draft?: BorrowDraft; key?: number } | null>(null)
-  const openBorrow = useCallback((o: { date?: string; clone?: BorrowRecord; subjectId?: string; draft?: BorrowDraft }) => { setBorrowPreset({ ...o, key: Date.now() }); setPage("muon") }, [setPage])
+  // Mở phiếu đăng ký mượn: theo ngày chọn, nhân bản phiếu cũ, chỉnh sửa phiếu chờ duyệt, hoặc theo môn
+  const [borrowPreset, setBorrowPreset] = useState<{ date?: string; clone?: BorrowRecord; edit?: BorrowRecord; subjectId?: string; draft?: BorrowDraft; key?: number } | null>(null)
+  const openBorrow = useCallback((o: { date?: string; clone?: BorrowRecord; edit?: BorrowRecord; subjectId?: string; draft?: BorrowDraft }) => { setBorrowPreset({ ...o, key: Date.now() }); setPage("muon") }, [setPage])
 
   // Trợ lý AI, đăng ký nhanh, trang thiết bị: đều mở chung một phiếu đăng ký
   const fillFormFromChat = useCallback((draft: BorrowDraft) => { setBorrowPreset({ draft, key: Date.now() }); setPage("muon") }, [setPage])
@@ -1237,6 +1255,7 @@ export default function AppContent() {
   if (!user) return null
 
   const currentSubjectId = SUBJECTS.find((s) => s.id === page)?.id
+  const canBorrowPersonally = user.roles?.length ? user.roles.some((role) => role !== "sysadmin") : !user.isSysadmin
 
   return (
     <div className={`min-h-screen bg-[#f7f6f2] font-sans workspace ${sidebarCollapsed ? "pt-14" : "lg:pl-72"}`}>
@@ -1257,12 +1276,17 @@ export default function AppContent() {
       {page === "nv-thiet-bi" && (user?.isEquipment ? <EquipmentStaffPage go={setPage} /> : <main className="pt-24 px-6 text-sm text-gray-500">Trang dành cho nhân viên thiết bị.</main>)}
       {page === "quan-tri" && (user?.isSysadmin ? <SysadminPage go={setPage} /> : <main className="pt-24 px-6 text-sm text-gray-500">Trang dành cho quản trị hệ thống.</main>)}
       {page === "to-truong" && (user?.isHead ? <HeadPage WeekGrid={WeekGrid} /> : <main className="pt-24 px-6 text-sm text-gray-500">Trang dành cho tổ trưởng chuyên môn.</main>)}
-      {page === "home" && <TeacherHome go={setPage} onBorrow={openBorrow} onDraft={fillFormFromChat} />}
-      {page === "muon" && <BorrowPage key={borrowPreset?.key || 0} go={setPage} preset={borrowPreset} onDone={() => { setBorrowPreset(null); setPage("home") }} />}
+      {page === "home" && (canBorrowPersonally ? <TeacherHome go={setPage} onBorrow={openBorrow} onDraft={fillFormFromChat} /> : <SysadminPage go={setPage} />)}
+      {page === "muon" && (canBorrowPersonally ? <BorrowPage key={borrowPreset?.key || 0} go={setPage} preset={borrowPreset} onDone={() => { setBorrowPreset(null); setPage("home") }} /> : <main className="pt-24 px-6 text-sm text-gray-500">Tài khoản quản trị hệ thống thuần không đăng ký mượn thiết bị.</main>)}
       {page === "mon-hoc" && <SubjectsPage go={setPage} />}
       {(page === "thong-tin" || page === "noiquy") && <InfoPage go={setPage} equipmentRules={<NoiQuyContent />} pointsRules={user ? <PointsRulesText /> : undefined} />}
-      {page.startsWith("admin") && <AdminPage section={page.split("/")[1]} go={(sec) => setPage(`admin/${sec}`)} />}
-      {page === "mine" && <MyRecordsPage setPage={setPage} />}
+      {page.startsWith("admin") && (() => {
+        const [pathPart, qs] = page.split("?")
+        const sec = pathPart.split("/")[1]
+        const initFilter = qs ? new URLSearchParams(qs).get("filter") || "" : ""
+        return <AdminPage section={sec} initialFilter={initFilter} go={(next) => setPage(`admin/${next}`)} />
+      })()}
+      {page === "mine" && <MyRecordsPage setPage={setPage} onEdit={(r) => openBorrow({ edit: r })} />}
       {page.startsWith("thiet-bi/") && (() => {
         const [, eqId, subCode] = page.split("/")
         const isLot = !!subCode && /^LO-/i.test(subCode)

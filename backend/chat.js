@@ -436,6 +436,7 @@ export function createChatRouter({ requireAuth } = {}) {
     const system = buildSystem(user, subjectId);
     const LABELS = { claude: "Claude", deepseek: "DeepSeek", gemini: "Gemini" };
     try {
+      if ((await db.collection("settings").get("systemConfig"))?.aiEnabled === false) return res.json(manual);
       const directory = await db.collection("users").all();
       const names = [...new Set([user.name, ...directory.map(account => account.name)])]
         .filter(name => typeof name === "string" && name.trim().length >= 3)

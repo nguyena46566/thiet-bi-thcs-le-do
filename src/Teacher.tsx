@@ -3,7 +3,7 @@
 // chọn thiết bị bằng tìm kiếm / lọc môn với nút + −; mượn theo tiết hoặc dài hạn; nhân bản phiếu; hủy khi chưa duyệt
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { ConfirmDialog, type ConfirmDialogState } from "./ConfirmDialog"
-import { fetchMyRecords, createRecord, deleteRecord, fetchAvailable, fetchRoomsAvailability, fetchLessons, cloneWeekRecords, fold, type BorrowRecord, type AvailableItem, type Room, type BorrowItem, type BorrowDraft, type LessonPlan, type CloneWeekResult } from "@/api"
+import { fetchSchoolConfig, fetchMyRecords, createRecord, updateRecord, deleteRecord, confirmReceipt, requestExtension, reportEarlyReturn, submitRecordFeedback, reportIssue, fetchAvailable, fetchRoomsAvailability, fetchLessons, cloneWeekRecords, fold, type IssueKind, type BorrowRecord, type AvailableItem, type Room, type BorrowItem, type BorrowDraft, type LessonPlan, type CloneWeekResult } from "@/api"
 import { useAuth } from "./AuthContext"
 import { SUBJECTS, TEACHING_SUBJECTS, SHARED_SUBJECT } from "./subjects"
 import { DashboardGrid, StatCard } from "@/Dashboard"
@@ -49,8 +49,182 @@ function statusOf(r: BorrowRecord) {
 }
 const covers = (r: BorrowRecord, d: Date) => { const a = fromVn(r.borrowDate), b = fromVn(r.returnDate) || a; return !!a && !!b && a <= d && d <= b }
 
+// Hành động theo trạng thái phiếu cho Giáo viên (dùng chung ở Lịch của tôi & Phiếu của tôi)
+export function TeacherRecordActions({ r, onChanged, onEdit, onCancel }: {
+  r: BorrowRecord
+  onChanged: (msg: string) => void
+  onEdit?: (r: BorrowRecord) => void
+  onCancel?: (r: BorrowRecord) => void
+}) {
+  const [modal, setModal] = useState<null | "extend" | "early" | "feedback" | "issue">(null)
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState("")
+  const [extDate, setExtDate] = useState(() => {
+    const d = fromVn(r.returnDate) || new Date()
+    return iso(addDays(d, 2))
+  })
+  const [extReason, setExtReason] = useState("")
+  const [earlyNote, setEarlyNote] = useState("")
+  const [fbCond, setFbCond] = useState<"Tốt" | "Cần kiểm tra" | "Hỏng nhẹ">("Tốt")
+  const [fbNote, setFbNote] = useState("")
+  const [issueEqId, setIssueEqId] = useState(() => r.items?.[0]?.equipmentId || "")
+  const [issueQty, setIssueQty] = useState(1)
+  const [issueNote, setIssueNote] = useState("")
+  const [issueKind, setIssueKind] = useState<IssueKind>("Hỏng")
+
+  const run = async (fn: () => Promise<unknown>, okMsg: string) => {
+    setBusy(true); setErr("")
+    try { await fn(); setModal(null); onChanged(okMsg) }
+    catch (e) { setErr(e instanceof Error ? e.message : "Có lỗi xảy ra") }
+    finally { setBusy(false) }
+  }
+
+  const smBtn = "min-h-[36px] px-3 py-1.5 rounded-md text-xs font-semibold border transition-colors"
+  return (
+    <>
+      {r.status === "Chờ duyệt" && onEdit && (
+        <button type="button" onClick={() => onEdit(r)} className={`${smBtn} border-[#14264b]/30 text-[#14264b] hover:bg-[#14264b]/5`}>Chỉnh sửa</button>
+      )}
+      {r.status === "Chờ duyệt" && onCancel && (
+        <button type="button" onClick={() => onCancel(r)} className={`${smBtn} border-[#e5e2da] text-gray-700 hover:border-red-300 hover:text-red-700`}>Hủy</button>
+      )}
+      {r.status === "Sẵn sàng" && (
+        <button type="button" disabled={busy} onClick={() => run(() => confirmReceipt(r.id), "Đã xác nhận nhận thiết bị")} className={`${smBtn} bg-teal-700 border-teal-700 text-white hover:bg-teal-800`}>
+          Xác nhận đã nhận TB
+        </button>
+      )}
+      {r.status === "Mượn" && r.extensionRequest?.status !== "Chờ duyệt" && (
+        <button type="button" onClick={() => { setErr(""); setModal("extend") }} className={`${smBtn} border-blue-200 text-blue-800 bg-blue-50/60 hover:bg-blue-100`}>
+          Xin gia hạn
+        </button>
+      )}
+      {r.status === "Mượn" && !r.earlyReturn?.requestedAt && (
+        <button type="button" onClick={() => { setErr(""); setModal("early") }} className={`${smBtn} border-emerald-200 text-emerald-800 bg-emerald-50/60 hover:bg-emerald-100`}>
+          Báo trả sớm
+        </button>
+      )}
+      {r.status === "Mượn" && (r.items?.length || 0) > 0 && (
+        <button type="button" onClick={() => { setErr(""); setIssueEqId(r.items?.[0]?.equipmentId || ""); setIssueQty(1); setIssueNote(""); setIssueKind("Hỏng"); setModal("issue") }} className={`${smBtn} border-rose-200 text-rose-700 bg-rose-50/60 hover:bg-rose-100`}>
+          Báo hỏng / mất / thiếu phụ kiện
+        </button>
+      )}
+      {r.status === "Trả" && !r.postUseFeedback && (
+        <button type="button" onClick={() => { setErr(""); setFbCond("Tốt"); setFbNote(""); setModal("feedback") }} className={`${smBtn} border-amber-300 text-amber-900 bg-amber-50 hover:bg-amber-100`}>
+          Đánh giá thiết bị
+        </button>
+      )}
+      {r.postUseFeedback && (
+        <span className="px-2 py-1 rounded text-xs font-medium bg-slate-100 text-slate-700" title={r.postUseFeedback.note || ""}>
+          Đánh giá: {r.postUseFeedback.condition}
+        </span>
+      )}
+      {r.extensionRequest?.status === "Chờ duyệt" && (
+        <span className="px-2 py-1 rounded text-xs font-medium bg-blue-50 text-blue-800 border border-blue-200">
+          Chờ duyệt gia hạn → {r.extensionRequest.newReturnDate}
+        </span>
+      )}
+      {r.earlyReturn?.requestedAt && r.status === "Mượn" && (
+        <span className="px-2 py-1 rounded text-xs font-medium bg-emerald-50 text-emerald-800 border border-emerald-200">
+          Đã báo trả sớm
+        </span>
+      )}
+
+      {modal && (
+        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" role="dialog" aria-modal="true">
+          <div className="bg-white rounded-lg border border-[#e5e2da] shadow-xl max-w-md w-full p-5 space-y-3">
+            {modal === "extend" && (
+              <>
+                <h3 className="font-bold text-gray-900">Yêu cầu gia hạn mượn thiết bị</h3>
+                <p className="text-xs text-gray-600">{r.equipment} · hạn hiện tại: <strong>{r.returnDate}</strong></p>
+                {err && <div className="text-xs text-red-700 bg-red-50 border border-red-200 rounded p-2">{err}</div>}
+                <div>
+                  <label className={label} htmlFor={`ext-d-${r.id}`}>Ngày trả mới</label>
+                  <input id={`ext-d-${r.id}`} type="date" className={field} value={extDate} onChange={(e) => setExtDate(e.target.value)} />
+                </div>
+                <div>
+                  <label className={label} htmlFor={`ext-r-${r.id}`}>Lý do gia hạn</label>
+                  <textarea id={`ext-r-${r.id}`} rows={2} className={field} placeholder="VD: Lớp đổi lịch tiết thực hành sang thứ Sáu…" value={extReason} onChange={(e) => setExtReason(e.target.value)} />
+                </div>
+                <div className="flex justify-end gap-2 pt-2">
+                  <button type="button" onClick={() => setModal(null)} className={btnGhost}>Đóng</button>
+                  <button type="button" disabled={busy} onClick={() => run(() => requestExtension(r.id, toVn(extDate), extReason.trim()), "Đã gửi yêu cầu gia hạn cho phòng thiết bị")} className={btnPrimary}>Gửi yêu cầu</button>
+                </div>
+              </>
+            )}
+            {modal === "early" && (
+              <>
+                <h3 className="font-bold text-gray-900">Báo trả thiết bị sớm</h3>
+                <p className="text-xs text-gray-600">{r.equipment} · Nhân viên thiết bị sẽ nhận được thông báo để tiếp nhận trả sớm.</p>
+                {err && <div className="text-xs text-red-700 bg-red-50 border border-red-200 rounded p-2">{err}</div>}
+                <div>
+                  <label className={label} htmlFor={`early-n-${r.id}`}>Ghi chú thời gian mang trả (không bắt buộc)</label>
+                  <input id={`early-n-${r.id}`} className={field} placeholder="VD: Mang trả cuối tiết 4 sáng nay" value={earlyNote} onChange={(e) => setEarlyNote(e.target.value)} />
+                </div>
+                <div className="flex justify-end gap-2 pt-2">
+                  <button type="button" onClick={() => setModal(null)} className={btnGhost}>Đóng</button>
+                  <button type="button" disabled={busy} onClick={() => run(() => reportEarlyReturn(r.id, earlyNote.trim()), "Đã báo trả sớm cho phòng thiết bị")} className={btnPrimary}>Xác nhận báo trả sớm</button>
+                </div>
+              </>
+            )}
+            {modal === "feedback" && (
+              <>
+                <h3 className="font-bold text-gray-900">Đánh giá tình trạng thiết bị sau sử dụng</h3>
+                <p className="text-xs text-gray-600">{r.equipment}</p>
+                {err && <div className="text-xs text-red-700 bg-red-50 border border-red-200 rounded p-2">{err}</div>}
+                <div className="grid grid-cols-3 gap-2">
+                  {(["Tốt", "Cần kiểm tra", "Hỏng nhẹ"] as const).map((c) => (
+                    <button key={c} type="button" onClick={() => setFbCond(c)} className={`py-2 px-2 rounded-md text-xs font-semibold border ${fbCond === c ? "bg-[#14264b] text-white border-[#14264b]" : "bg-white border-slate-300 text-slate-700"}`}>{c}</button>
+                  ))}
+                </div>
+                <div>
+                  <label className={label} htmlFor={`fb-n-${r.id}`}>Nhận xét {fbCond !== "Tốt" ? "(bắt buộc)" : "(không bắt buộc)"}</label>
+                  <textarea id={`fb-n-${r.id}`} rows={2} className={field} placeholder="Mô tả tình trạng hoặc phụ kiện cần lưu ý…" value={fbNote} onChange={(e) => setFbNote(e.target.value)} />
+                </div>
+                <div className="flex justify-end gap-2 pt-2">
+                  <button type="button" onClick={() => setModal(null)} className={btnGhost}>Đóng</button>
+                  <button type="button" disabled={busy} onClick={() => run(() => submitRecordFeedback(r.id, fbCond, fbNote.trim()), "Đã gửi đánh giá tình trạng thiết bị")} className={btnPrimary}>Gửi đánh giá</button>
+                </div>
+              </>
+            )}
+            {modal === "issue" && (
+              <>
+                <h3 className="font-bold text-gray-900">Báo sự cố thiết bị</h3>
+                <label className={label}>Loại sự cố
+                  <select className={field} value={issueKind} onChange={(e) => setIssueKind(e.target.value as IssueKind)}>
+                    <option>Hỏng</option><option>Mất</option><option>Thiếu phụ kiện</option>
+                  </select>
+                </label>
+                <p className="text-xs text-gray-600">Thông tin sẽ gửi ngay cho nhân viên thiết bị kiểm tra.</p>
+                {err && <div className="text-xs text-red-700 bg-red-50 border border-red-200 rounded p-2">{err}</div>}
+                <div>
+                  <label className={label} htmlFor={`iss-eq-${r.id}`}>Thiết bị</label>
+                  <select id={`iss-eq-${r.id}`} className={field} value={issueEqId} onChange={(e) => setIssueEqId(e.target.value)}>
+                    {(r.items || []).map((it) => <option key={it.equipmentId} value={it.equipmentId}>{it.equipmentId} (mượn {it.quantity})</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className={label} htmlFor={`iss-q-${r.id}`}>Số lượng gặp sự cố</label>
+                  <input id={`iss-q-${r.id}`} type="number" min={1} max={100} className={field} value={issueQty} onChange={(e) => setIssueQty(Math.max(1, Number(e.target.value) || 1))} />
+                </div>
+                <div>
+                  <label className={label} htmlFor={`iss-n-${r.id}`}>Mô tả sự cố</label>
+                  <textarea id={`iss-n-${r.id}`} rows={2} className={field} placeholder="VD: Vỡ ống nghiệm / thiếu dây dẫn…" value={issueNote} onChange={(e) => setIssueNote(e.target.value)} />
+                </div>
+                <div className="flex justify-end gap-2 pt-2">
+                  <button type="button" onClick={() => setModal(null)} className={btnGhost}>Đóng</button>
+                  <button type="button" disabled={busy} onClick={() => run(() => reportIssue(issueEqId, issueQty, issueNote.trim(), { recordId: r.id, kind: issueKind }), "Đã gửi báo sự cố cho phòng thiết bị")} className={btnPrimary}>Gửi báo sự cố</button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+    </>
+  )
+}
+
 // LỊCH MƯỢN CỦA TÔI (trang đầu của thầy cô)
-export function TeacherHome({ go, onBorrow, onDraft }: { go: (p: string) => void; onBorrow: (o: { date?: string; clone?: BorrowRecord; subjectId?: string }) => void; onDraft?: (d: BorrowDraft) => void }) {
+export function TeacherHome({ go, onBorrow, onDraft }: { go: (p: string) => void; onBorrow: (o: { date?: string; clone?: BorrowRecord; edit?: BorrowRecord; subjectId?: string }) => void; onDraft?: (d: BorrowDraft) => void }) {
   const { user } = useAuth()
   const [list, setList] = useState<BorrowRecord[] | null>(null)
   const [subjectLessons, setLessons] = useState<LessonPlan[]>([])
@@ -287,8 +461,8 @@ export function TeacherHome({ go, onBorrow, onDraft }: { go: (p: string) => void
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <span className={`px-2 py-0.5 rounded text-xs font-medium ring-1 ${cls}`}>{st}</span>
-                    <button onClick={() => onBorrow({ clone: r })} className="min-h-[38px] px-3 py-1.5 rounded-md text-xs font-semibold border border-[#e5e2da] hover:border-[#14264b]">Nhân bản</button>
-                    {r.status === "Chờ duyệt" && <button onClick={() => cancel(r)} className="min-h-[38px] px-3 py-1.5 rounded-md text-xs font-semibold border border-[#e5e2da] hover:border-red-300 hover:text-red-700">Hủy</button>}
+                    <button onClick={() => onBorrow({ clone: r })} className="min-h-[36px] px-3 py-1.5 rounded-md text-xs font-semibold border border-[#e5e2da] hover:border-[#14264b]">Nhân bản</button>
+                    <TeacherRecordActions r={r} onEdit={(rec) => onBorrow({ edit: rec })} onCancel={cancel} onChanged={(m) => { setMsg(m); load() }} />
                   </div>
                 </li>
               )
@@ -528,9 +702,16 @@ export function TeacherHome({ go, onBorrow, onDraft }: { go: (p: string) => void
   )
 }
 
-// PHIẾU ĐĂNG KÝ MƯỢN (một trang)
-export function BorrowPage({ go, preset, onDone }: { go: (p: string) => void; preset: { date?: string; clone?: BorrowRecord; subjectId?: string; draft?: BorrowDraft } | null; onDone: () => void }) {
+// PHIẾU ĐĂNG KÝ MƯỢN (một trang, hỗ trợ tạo mới, nhân bản & chỉnh sửa phiếu chờ duyệt)
+export function BorrowPage({ go, preset, onDone }: { go: (p: string) => void; preset: { date?: string; clone?: BorrowRecord; edit?: BorrowRecord; subjectId?: string; draft?: BorrowDraft } | null; onDone: () => void }) {
   const { user, login } = useAuth()
+  const [configuredClasses, setConfiguredClasses] = useState<string[]>([])
+  useEffect(() => {
+    if (!user) return
+    let active = true
+    fetchSchoolConfig().then((cfg) => { if (active) setConfiguredClasses(cfg.classes) }).catch(() => {})
+    return () => { active = false }
+  }, [user])
   const [mineAll, setMineAll] = useState<BorrowRecord[]>([])
   const [mode, setMode] = useState<"day" | "long">("day")
   const [date, setDate] = useState(() => preset?.date || iso(firstBookable()))
@@ -555,12 +736,19 @@ export function BorrowPage({ go, preset, onDone }: { go: (p: string) => void; pr
   useEffect(() => { if (user) fetchMyRecords().then(setMineAll).catch(() => {}) }, [user])
   // Môn mặc định: môn thầy cô mượn gần nhất
   useEffect(() => { if (!subjectId && mineAll.length) setSubjectId(mineAll[0].subjectId) }, [mineAll, subjectId])
-  // Nhân bản: lấy lại môn, lớp, tiết, thiết bị, phòng; thầy cô chọn ngày mới
+  // Nhân bản hoặc chỉnh sửa phiếu đang chờ duyệt
   useEffect(() => {
-    const r = preset?.clone; if (!r) return
+    const r = preset?.edit || preset?.clone; if (!r) return
     setSubjectId(r.subjectId); setClassName(r.className); setSlots(r.periods?.length && r.periods.length < 10 ? r.periods : []); setLessonName(r.lessonName || ""); setPeriodPPCT(r.periodPPCT || "")
-    setUsageType(r.usageType || "Thực hành"); setRoomId(r.roomId || ""); setQty(Object.fromEntries((r.items || []).map((it) => [it.equipmentId, it.quantity])))
-    if (r.borrowDate !== r.returnDate) setMode("long")
+    setUsageType(r.usageType || "Thực hành"); setRoomId(r.roomId || ""); setNotes(r.notes || ""); setQty(Object.fromEntries((r.items || []).map((it) => [it.equipmentId, it.quantity])))
+    if (preset?.edit) {
+      const fd = fromVn(r.borrowDate), td = fromVn(r.returnDate)
+      if (fd) setDate(iso(fd))
+      if (td && r.borrowDate !== r.returnDate) { setMode("long"); setLongTo(iso(td)) }
+      if (r.urgentReason) setUrgentReason(r.urgentReason)
+    } else if (r.borrowDate !== r.returnDate) {
+      setMode("long")
+    }
   }, [preset])
   // Bản nháp do trợ lý AI hoặc ô "đăng ký nhanh" điền sẵn
   useEffect(() => {
@@ -595,7 +783,7 @@ export function BorrowPage({ go, preset, onDone }: { go: (p: string) => void; pr
       .sort((a, b) => (b.available > 0 ? 1 : 0) - (a.available > 0 ? 1 : 0) || a.name.localeCompare(b.name, "vi"))
   }, [avail, q, filter, subjectId])
   const picked = Object.entries(qty).filter(([, n]) => n > 0)
-  const nameOf = (id: string) => avail?.find((a) => a.id === id)?.name || preset?.clone?.items?.find((i) => i.equipmentId === id)?.equipmentId || id
+  const nameOf = (id: string) => avail?.find((a) => a.id === id)?.name || (preset?.edit || preset?.clone)?.items?.find((i) => i.equipmentId === id)?.equipmentId || id
   const setN = (id: string, n: number) => setQty((s) => ({ ...s, [id]: Math.max(0, n) }))
   const toggleSlot = (s: string) => setSlots((x) => (x.includes(s) ? x.filter((y) => y !== s) : [...x, s].sort((a, b) => ALL_SLOTS.indexOf(a) - ALL_SLOTS.indexOf(b))))
   const preset2 = (kind: string) => {
@@ -642,8 +830,9 @@ export function BorrowPage({ go, preset, onDone }: { go: (p: string) => void; pr
       const hrsNow = hoursUntilBorrow(from, useSlots)
       const urgentNow = !user.isAdmin && hrsNow !== null && hrsNow > 0 && hrsNow < 24
       const ur = urgentNow ? urgentReason.trim() : ""
-      const r = await createRecord({ subjectId, subjectName: SUBJECTS.find((s) => s.id === subjectId)?.name, teacherName: user.name, className: className.trim().toUpperCase(),
-        equipment: picked.map(([id, n]) => `${nameOf(id)} (x${n})`).join(", "), borrowDate: toVn(from), returnDate: toVn(to), notes, periods: useSlots, periodPPCT, lessonName, usageType, roomId: roomId || undefined, items, ...(ur ? { urgentReason: ur } : {}) })
+      const payload = { subjectId, subjectName: SUBJECTS.find((s) => s.id === subjectId)?.name, teacherName: user.name, className: className.trim().toUpperCase(),
+        equipment: picked.map(([id, n]) => `${nameOf(id)} (x${n})`).join(", "), borrowDate: toVn(from), returnDate: toVn(to), notes, periods: useSlots, periodPPCT, lessonName, usageType, roomId: roomId || undefined, items, ...(ur ? { urgentReason: ur } : {}) }
+      const r = preset?.edit ? await updateRecord(preset.edit.id, payload) : await createRecord(payload)
       setDone(r)
     } catch (e) { setError(e instanceof Error ? e.message : "Có lỗi xảy ra") } finally { submittingRef.current = false; setBusy(false) }
   }
@@ -654,7 +843,7 @@ export function BorrowPage({ go, preset, onDone }: { go: (p: string) => void; pr
     <main className="pt-20 lg:pt-8 pb-28 px-4 lg:px-8">
       <div className="max-w-6xl mx-auto">
         <div className="flex items-center gap-3 mb-5"><button onClick={() => go("home")} className="inline-flex items-center min-h-[40px] pr-3 text-sm text-gray-600 hover:text-gray-900">← Lịch của tôi</button></div>
-        <h1 className="text-[28px] font-bold text-[#181a1f] tracking-tight mb-5">{preset?.clone ? "Nhân bản phiếu mượn" : "Đăng ký mượn thiết bị"}</h1>
+        <h1 className="text-[28px] font-bold text-[#181a1f] tracking-tight mb-5">{preset?.edit ? `Chỉnh sửa phiếu ${preset.edit.code || ""}` : preset?.clone ? "Nhân bản phiếu mượn" : "Đăng ký mượn thiết bị"}</h1>
         <div className="grid xl:grid-cols-5 gap-5 items-start">
           <div className="xl:col-span-3 min-w-0 space-y-5">
             <section className={`${card} p-5`}>
@@ -667,7 +856,7 @@ export function BorrowPage({ go, preset, onDone }: { go: (p: string) => void; pr
                     <div id="b-slots" tabIndex={-1} aria-invalid={errField === "slots" ? "true" : undefined} className={`space-y-1.5 rounded-md p-1 -m-1 border ${errField === "slots" ? "border-red-400" : "border-transparent"}`}><div className="grid grid-cols-5 gap-1.5"><span className="col-span-5 text-xs text-gray-600">Sáng</span>{MORNING.map((s) => <SlotBtn key={s} s={s} />)}</div>
                       <div className="grid grid-cols-5 gap-1.5"><span className="col-span-5 text-xs text-gray-600">Chiều</span>{AFTERNOON.map((s) => <SlotBtn key={s} s={s} />)}</div></div></div>}
                 <div><label className={label} htmlFor="b-subject">Môn</label><select id="b-subject" aria-invalid={errField === "subject" ? "true" : undefined} className={`${field} ${errField === "subject" ? "border-red-400" : ""}`} value={subjectId} onChange={(e) => { setSubjectId(e.target.value); if (errField === "subject") setErrField("") }}><option value="">Chọn môn…</option>{SUBJECTS.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></div>
-                <div><label className={label} htmlFor="b-class">Lớp</label><input id="b-class" aria-invalid={errField === "class" ? "true" : undefined} className={`${field} ${errField === "class" ? "border-red-400" : ""}`} value={className} placeholder="VD: 8A1" onChange={(e) => { setClassName(e.target.value); if (errField === "class") setErrField("") }} /></div>
+                <div><label className={label} htmlFor="b-class">Lớp</label><input id="b-class" list="configured-classes" aria-invalid={errField === "class" ? "true" : undefined} className={`${field} ${errField === "class" ? "border-red-400" : ""}`} value={className} placeholder="VD: 8A1" onChange={(e) => { setClassName(e.target.value); if (errField === "class") setErrField("") }} /><datalist id="configured-classes">{configuredClasses.map((c) => <option key={c} value={c} />)}</datalist></div>
                 <div><label className={label} htmlFor="b-ppct">Tiết PPCT (không bắt buộc)</label><input id="b-ppct" className={field} value={periodPPCT} placeholder="VD: Tiết 24" onChange={(e) => setPeriodPPCT(e.target.value)} /></div>
                 <div><label className={label} htmlFor="b-lesson">Tên bài (không bắt buộc)</label><input id="b-lesson" className={field} value={lessonName} onChange={(e) => setLessonName(e.target.value)} /></div>
                 <div><span className={label}>Mục đích</span><div className="flex gap-2">{["Thực hành", "Biểu diễn"].map((u) => <button key={u} type="button" onClick={() => setUsageType(u)} aria-pressed={usageType === u} className={`flex-1 py-2.5 rounded-md text-sm font-medium border ${usageType === u ? "border-[#14264b] bg-[#14264b]/5 text-[#14264b]" : "border-[#e5e2da]"}`}>{u}</button>)}</div></div>
@@ -837,8 +1026,8 @@ export function InfoPage({ equipmentRules, pointsRules, go }: { equipmentRules: 
 const ROLE_COLS = ["Giáo viên", "Tổ trưởng", "NV thiết bị", "Ban giám hiệu", "Quản trị hệ thống"]
 // L = thực hiện · D = duyệt, quyết định · X = chỉ xem · Ý = cho ý kiến · – = không
 const ROLE_ROWS: [string, string[]][] = [
-  ["Đăng ký mượn thiết bị (mọi người dùng đã đăng nhập)", ["L", "L", "L", "L", "L"]],
-  ["Duyệt, từ chối phiếu mượn", ["–", "–", "D", "D", "–"]],
+  ["Đăng ký mượn thiết bị", ["L", "L", "L", "L", "–"]],
+  ["Duyệt, từ chối phiếu mượn thường", ["–", "–", "D", "–", "–"]],
   ["Nhận trả thiết bị, ghi hỏng, mất", ["–", "–", "L", "–", "–"]],
   ["Nhập kho, kiểm kê, bảo trì, hóa chất, phòng bộ môn", ["–", "–", "L", "X", "–"]],
   ["Thanh lý thiết bị", ["–", "–", "Lập đề nghị", "D", "–"]],
@@ -854,7 +1043,7 @@ function RolesMatrix() {
   const cell = (v: string) => (v === "–" ? <span className="text-gray-300">–</span> : <span className={v.startsWith("D") ? "font-semibold text-[#14264b]" : v === "X" || v.startsWith("X ") ? "text-gray-500" : "text-gray-800"}>{v === "L" ? "Làm" : v === "D" ? "Duyệt" : v.startsWith("D (") ? `Duyệt${v.slice(1)}` : v === "X" ? "Xem" : v.startsWith("X (") ? `Xem${v.slice(1)}` : v}</span>)
   return (
     <div>
-      <p className="text-sm text-gray-600 mb-3">Mỗi người chỉ thấy và làm được việc của vai trò mình. Một người có nhiều vai trò (ví dụ nhân viên thiết bị kiêm thủ thư) thì được cộng quyền các vai trò đó.</p>
+      <p className="text-sm text-gray-600 mb-3">Mỗi người chỉ thấy và làm được việc của vai trò mình. Một người có nhiều vai trò (ví dụ nhân viên thiết bị kiêm tổ trưởng) thì được cộng quyền các vai trò đó.</p>
       <div className="overflow-x-auto"><table className="w-full text-sm">
         <thead><tr className="bg-gray-50"><th className="text-left px-2 py-2 font-semibold text-gray-600">Việc</th>{ROLE_COLS.map((c) => <th key={c} className="px-2 py-2 font-semibold text-gray-600 whitespace-nowrap">{c}</th>)}</tr></thead>
         <tbody className="divide-y divide-gray-100">{ROLE_ROWS.map(([name, v]) => <tr key={name}><td className="px-3.5 py-2.5 text-gray-800 min-w-[220px]">{name}</td>{v.map((x, i) => <td key={i} className="px-3.5 py-2.5 text-center whitespace-nowrap">{cell(x)}</td>)}</tr>)}</tbody>

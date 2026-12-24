@@ -4,7 +4,7 @@
  */
 import db, { newId } from "./database.js";
 import { principalConfigured } from "./auth.js";
-import { schoolYearOf } from "./inventory.js";
+import { activeSchoolYear } from "./inventory.js";
 
 const planCol = () => db.collection("plans");
 const decCol = () => db.collection("decisions");
@@ -47,7 +47,7 @@ export function registerPlanningRoutes(app, { requireAdmin, wrap }) {
   app.get("/api/plans", requireAdmin, wrap(async (req, res) => res.json({ plans: await planCol().all(), canDecide: canDecide(req.session.user) })));
   app.post("/api/plans", requireAdmin, wrap(async (req, res) => {
     if (!canEditPlan(req.session.user)) return res.status(403).json({ error: "Chỉ nhân viên thiết bị lập kế hoạch" });
-    const year = schoolYearOf();
+    const year = await activeSchoolYear();
     const b = req.body || {};
     const doc = {
       id: newId(), schoolYear: year, status: "Nháp", createdBy: req.session.user.name, createdAt: new Date().toISOString(),

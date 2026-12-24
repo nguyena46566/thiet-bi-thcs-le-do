@@ -4,9 +4,9 @@ import { useCallback, useEffect, useState } from "react"
 import { ConfirmDialog, type ConfirmDialogState } from "./ConfirmDialog"
 import { GenericStatusBadge } from "./StatusBadge"
 import {
-  fetchAlerts, fetchConsumptions, consume, fetchInventory, fetchPlans, createPlan, updatePlan, submitPlan, decidePlan, deletePlan,
+  fetchAlerts, fetchConsumptions, consume, fetchConsumeRequests, decideConsumeRequest, fetchInventory, fetchPlans, createPlan, updatePlan, submitPlan, decidePlan, deletePlan,
   fetchDecisions, saveDecision, deleteDecision, fetchMinlist, fetchReport, fold,
-  type Equipment, type Consumption, type Plan, type PlanTask, type Decision, type Report,
+  type Equipment, type Consumption, type ConsumeRequest, type Plan, type PlanTask, type Decision, type Report,
 } from "@/api"
 import { SUBJECTS } from "./subjects"
 import { printHtml, esc, para, table, dots } from "./printing"
@@ -22,10 +22,13 @@ const isoToVn = (d: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d ||
 const Err = ({ msg }: { msg: string }) => (msg ? <div role="alert" className="bg-red-50 border border-red-200 text-red-700 rounded-lg px-4 py-3 text-sm mb-3">{msg}</div> : null)
 
 // HÓA CHẤT – VẬT TƯ TIÊU HAO
-export function ChemicalsTab() {
+export function ChemicalsTab({ expiryOnly = false }: { expiryOnly?: boolean }) {
+  const { user } = useAuth()
   const [al, setAl] = useState<{ expired: Equipment[]; expiringSoon: Equipment[]; lowStock: Equipment[]; noExpiry: Equipment[] } | null>(null)
   const [inv, setInv] = useState<Equipment[]>([])
   const [list, setList] = useState<Consumption[]>([])
+  const [reqs, setReqs] = useState<ConsumeRequest[]>([])
+  const [reqDlg, setReqDlg] = useState<ConfirmDialogState | null>(null)
   const [f, setF] = useState({ equipmentId: "", quantity: 1, receiver: "", purpose: "", date: todayIso() })
   const [error, setError] = useState("")
   const [ok, setOk] = useState("")
@@ -42,10 +45,13 @@ export function ChemicalsTab() {
       .then((r) => { setInv(r); setInvBusy(false) })
       .catch((e) => { setInvErr(e instanceof Error ? e.message : "Không tải được danh mục hóa chất"); setInvBusy(false) })
     fetchConsumptions().then(setList).catch(() => {})
+    fetchConsumeRequests().then(setReqs).catch(() => {})
   }, [])
   useEffect(() => { load() }, [load])
   const consumables = inv.filter((e) => e.kind === "Hóa chất" || e.kind === "Vật tư tiêu hao")
+  const expiryIds = new Set([...(al?.expired || []), ...(al?.expiringSoon || [])].map((e) => e.id))
   const filteredConsumables = consumables.filter((e) => {
+    if (expiryOnly && !expiryIds.has(e.id)) return false
     if (chemSubj && e.subjectId !== chemSubj) return false
     if (chemGrade && !(e.grades || []).includes(Number(chemGrade))) return false
     if (chemKind && e.kind !== chemKind) return false
@@ -69,6 +75,28 @@ export function ChemicalsTab() {
           {box("Sắp hết hạn (30 ngày)", al.expiringSoon, "bg-amber-50 border-amber-200 text-amber-900", (e) => `hạn ${e.expiry}`)}
           {box("Dưới mức tồn tối thiểu", al.lowStock, "bg-orange-50 border-orange-200 text-orange-900", (e) => `còn ${e.qtyGood}/${e.minStock}`)}
           {box("Hóa chất chưa ghi hạn dùng", al.noExpiry, "bg-gray-50 border-[#e5e2da] text-gray-700", (e) => e.location || "")}
+        </div>
+      )}
+      <ConfirmDialog state={reqDlg} onClose={() => setReqDlg(null)} />
+      {reqs.filter((r) => r.status === "Chờ xử lý").length > 0 && (
+        <div className={`${card} p-5`}>
+          <h2 className="font-bold text-gray-900 mb-3">Đề nghị xuất hóa chất / vật tư chờ duyệt ({reqs.filter((r) => r.status === "Chờ xử lý").length})</h2>
+          <ul className="divide-y divide-gray-100 text-sm">
+            {reqs.filter((r) => r.status === "Chờ xử lý").map((rq) => (
+              <li key={rq.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="font-medium text-gray-900">{rq.name} × {rq.quantity} {rq.unit}</div>
+                  <div className="text-xs text-gray-500">{rq.requesterName}{rq.group ? ` (${rq.group})` : ""} · dự kiến {rq.expectedDate} · {rq.purpose}</div>
+                </div>
+                {user?.isEquipment && (
+                  <div className="flex gap-2">
+                    <button type="button" onClick={() => setReqDlg({ title: "Từ chối đề nghị xuất hóa chất", inputLabel: "Lý do từ chối", required: true, onConfirm: async (n) => { await decideConsumeRequest(rq.id, false, n); setOk("Đã từ chối đề nghị"); load() } })} className={btnGhost}>Từ chối</button>
+                    <button type="button" onClick={async () => { setError(""); setOk(""); try { await decideConsumeRequest(rq.id, true); setOk(`Đã xuất ${rq.quantity} ${rq.unit} ${rq.name}`); load() } catch (e) { setError(e instanceof Error ? e.message : "Lỗi") } }} className={btnPrimary}>Duyệt & Xuất kho</button>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
         </div>
       )}
       <div className={`${card} overflow-hidden`}>

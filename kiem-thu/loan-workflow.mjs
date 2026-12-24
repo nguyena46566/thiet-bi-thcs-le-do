@@ -60,6 +60,65 @@ try {
   await move(principal, "special", "Đã duyệt", 409);
   const special = await move(principal, "special", "Đã duyệt", 200, { specialApprovalNote: "Kiểm thử" });
   assert.equal(special.specialApproval.note, "Kiểm thử");
+
+  // P13: Teacher edit pending slip, teacher confirm receipt, extension request + staff approval, early return, post-use rating
+  const testDevice = await api(staff, "inventory/equipment", "POST", {
+    name: "Ampe kế hồi quy sự cố", subjectId: "vat-li", quantity: 1, qtyGood: 2,
+  }, 201);
+  const tSlip = await api(teacher, "records", "POST", {
+    subjectId: "vat-li", teacherName: "GV Kiểm thử", className: "8/2",
+    equipment: "Ampe kế", items: [{ equipmentId: testDevice.id, quantity: 1 }], borrowDate: "12/01/2090", returnDate: "12/01/2090", periods: ["S2"],
+  }, 201);
+  // Edit pending slip by owner works; by other user fails
+  await api(staff, `records/${tSlip.id}`, "PATCH", { className: "8/3" }, 403);
+  const edited = await api(teacher, `records/${tSlip.id}`, "PATCH", { className: "8/3", notes: "Đổi lớp" }, 200);
+  assert.equal(edited.className, "8/3");
+  assert.equal(edited.notes, "Đổi lớp");
+  assert.equal(edited.status, "Chờ duyệt");
+
+  // Approve -> Ready -> Teacher confirms receipt -> Mượn
+  await move(staff, tSlip.id, "Đã duyệt");
+  // Cannot edit once approved
+  await api(teacher, `records/${tSlip.id}`, "PATCH", { className: "8/4" }, 409);
+  await move(staff, tSlip.id, "Sẵn sàng");
+  // Non-owner cannot confirm receipt
+  await api(staff, `records/${tSlip.id}/confirm-receipt`, "POST", {}, 403);
+  const received = await api(teacher, `records/${tSlip.id}/confirm-receipt`, "POST", {}, 200);
+  assert.equal(received.status, "Mượn");
+  assert.ok(received.receivedAt);
+  assert.equal(received.handoverMode, "teacher_confirmed");
+
+  const issuePath = `inventory/equipment/${testDevice.id}/issues`;
+  const issueData = { recordId: tSlip.id, kind: "Mất", quantity: 1, note: "Mẫu kiểm tra báo mất" };
+  await api(staff, issuePath, "POST", issueData, 404);
+  await api(teacher, issuePath, "POST", { ...issueData, quantity: 2 }, 400);
+  const issue = await api(teacher, issuePath, "POST", issueData, 201);
+  assert.equal(issue.recordId, tSlip.id);
+  assert.equal(issue.kind, "Mất");
+  await api(teacher, issuePath, "POST", issueData, 409);
+  await api(staff, `issues/${issue.id}/resolve`, "POST", { accept: true }, 200);
+  const stock = (await api(staff, "inventory/equipment")).find(x => x.id === testDevice.id);
+  assert.equal(stock.qtyGood, 2);
+  assert.equal(stock.qtyBroken, 0);
+  assert.equal(stock.qtyLostPending ?? 0, 0);
+
+  // Extension request -> Staff approves
+  const extReq = await api(teacher, `records/${tSlip.id}/extend`, "POST", { newReturnDate: "14/01/2090", reason: "Chưa dạy xong tiết thực hành" }, 200);
+  assert.equal(extReq.extensionRequest.status, "Chờ duyệt");
+  await api(principal, `records/${tSlip.id}/extend/decide`, "POST", { approve: true }, 403);
+  const extApproved = await api(staff, `records/${tSlip.id}/extend/decide`, "POST", { approve: true }, 200);
+  assert.equal(extApproved.returnDate, "14/01/2090");
+  assert.equal(extApproved.extensionRequest.status, "Đã duyệt");
+
+  // Early return notice
+  const early = await api(teacher, `records/${tSlip.id}/early-return`, "POST", { note: "Trả cuối buổi sáng" }, 200);
+  assert.ok(early.earlyReturn?.requestedAt);
+
+  // Return -> Teacher post-use rating
+  await move(staff, tSlip.id, "Trả");
+  const rated = await api(teacher, `records/${tSlip.id}/feedback`, "POST", { condition: "Cần kiểm tra", note: "Kim hơi lệch nhẹ" }, 200);
+  assert.equal(rated.postUseFeedback.condition, "Cần kiểm tra");
+
   console.log("PASS loan-workflow");
 } finally {
   globalThis.fetch = realFetch;

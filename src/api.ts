@@ -70,6 +70,13 @@ export interface BorrowRecord {
   readyById?: string;
   handedOverAt?: string;
   handedOverById?: string;
+  receivedAt?: string;
+  receivedBy?: string;
+  handoverMode?: string;
+  extensionRequest?: { newReturnDate: string; reason: string; requestedAt: string; status: "Chờ duyệt" | "Đã duyệt" | "Từ chối"; decidedBy?: string; decidedAt?: string; note?: string };
+  extensions?: { from: string; to: string; reason: string; approvedBy: string; at: string }[];
+  earlyReturn?: { requestedAt: string; note?: string; by: string };
+  postUseFeedback?: { condition: "Tốt" | "Cần kiểm tra" | "Hỏng nhẹ"; note?: string; at: string; by: string };
   specialApproval?: { note: string; by: string; at: string };
   /** Biên bản trả: hỏng / mất / trễ hạn */
   returnReport?: {
@@ -731,29 +738,41 @@ export const decideDisposal = (id: string, approve: boolean, decisionNo: string,
 export const reviewProposal = (id: string, opinion: "Đồng ý" | "Không đồng ý", note: string) => call<Proposal>("POST", `/api/proposals/${encodeURIComponent(id)}/review`, { opinion, note });
 
 // ============ BÁO HỎNG THIẾT BỊ ============
-export interface EquipmentIssue { id: string; status: "Chờ xử lý" | "Đã xác nhận" | "Không xác nhận"; equipmentId: string; name: string; subjectId: string; quantity: number; note: string; reporterId: string; reporterName: string; createdAt: string; resolvedBy?: string; resolvedAt?: string; resolution?: string }
-export const reportIssue = (equipmentId: string, quantity: number, note: string) => call<EquipmentIssue>("POST", `/api/inventory/equipment/${encodeURIComponent(equipmentId)}/issues`, { quantity, note });
+export type IssueKind = "Hỏng" | "Mất" | "Thiếu phụ kiện";
+export interface EquipmentIssue { id: string; kind?: IssueKind; recordId?: string; recordCode?: string; status: "Chờ xử lý" | "Đã xác nhận" | "Không xác nhận"; equipmentId: string; name: string; subjectId: string; quantity: number; note: string; reporterId: string; reporterName: string; createdAt: string; resolvedBy?: string; resolvedAt?: string; resolution?: string }
+export const reportIssue = (equipmentId: string, quantity: number, note: string, context?: { recordId: string; kind: IssueKind }) => call<EquipmentIssue>("POST", `/api/inventory/equipment/${encodeURIComponent(equipmentId)}/issues`, { quantity, note, ...context });
 export const fetchIssues = () => call<EquipmentIssue[]>("GET", "/api/issues");
 export const fetchMyIssues = () => call<EquipmentIssue[]>("GET", "/api/issues/mine");
 export const resolveIssue = (id: string, accept: boolean, note = "") => call<EquipmentIssue>("POST", `/api/issues/${encodeURIComponent(id)}/resolve`, { accept, note });
 
 // ============ TRANG RIÊNG THEO VAI TRÒ ============
-export interface StaffRecord { id: string; code: string; userId?: string; teacherName: string; className: string; subjectName: string; equipment: string; borrowDate: string; returnDate: string; period?: string; periods?: string[]; status: string; needsSpecialApproval: boolean }
+export interface StaffRecord { id: string; code: string; userId?: string; teacherName: string; className: string; subjectName: string; equipment: string; borrowDate: string; returnDate: string; period?: string; periods?: string[]; status: string; needsSpecialApproval: boolean; extensionRequest?: BorrowRecord["extensionRequest"] | null; earlyReturn?: BorrowRecord["earlyReturn"] | null }
 export interface StaffOverview {
-  today: string; pendingTotal?: number; pendingStale?: number; pending: StaffRecord[]; toPrepare?: StaffRecord[]; readyToHandover?: StaffRecord[]; dueToday: StaffRecord[]; overdue: StaffRecord[]; issues: EquipmentIssue[]; lossesWaiting: LossReport[]; disposalsWaiting: Disposal[]; toBuy: Proposal[];
+  today: string; pendingTotal?: number; pendingStale?: number; pending: StaffRecord[]; toPrepare?: StaffRecord[]; readyToHandover?: StaffRecord[]; dueToday: StaffRecord[]; overdue: StaffRecord[]; extensionRequests?: StaffRecord[]; earlyReturns?: StaffRecord[]; consumeRequestsWaiting?: number; issues: EquipmentIssue[]; lossesWaiting: LossReport[]; disposalsWaiting: Disposal[]; toBuy: Proposal[];
   alerts: { expired: number; expiringSoon: number; lowStock: number }; auditsRunning: number; maintenanceRunning: number;
   stats: { types: number; good: number; broken: number; repair: number; noPrice: number };
-}
-export interface LibLoanView { id: string; copyCode: string; title: string; readerName: string; readerType: string; className: string; mode: string; loanDate: string; dueDate: string; returnDate: string | null; condition: string; overdueDays: number; compensation: { amount: number; status: string; basis: string } | null }
-export interface LibraryOverview {
-  today: string; term: string; schoolYear: string; minReading: number; overdue: LibLoanView[]; compensation: LibLoanView[];
-  receiptsWaiting: { id: string; invoiceNo: string; supplier: string; invoiceDate: string; lineCount: number }[]; readingLacking: { className: string; done: number }[]; readingToday: number;
-  stats: { titles: number; copies: number; onShelf: number; unshelved: number; borrowing: number; loansToday: number; returnsToday: number; readers: number };
 }
 export interface AdminOverview {
   storage: string; uptimeMinutes: number; lastBackup: { at: string; kind: string } | null; backupEncrypted: boolean; logins24h: { ok: number; failed: number };
   failedChecks: { label: string; ok: boolean }[]; checks: { label: string; ok: boolean }[]; pendingUsers: AppUser[]; dataRequests: { id: string; userName?: string; type: string; content: string; createdAt: string }[]; demoActive: boolean; users: { active: number; locked: number; pending: number };
 }
 export const fetchStaffOverview = () => call<StaffOverview>("GET", "/api/staff/overview");
-export const fetchLibraryOverview = () => call<LibraryOverview>("GET", "/api/library/overview");
 export const fetchAdminOverview = () => call<AdminOverview>("GET", "/api/admin/overview");
+
+// ============ P12–P13: CẤU HÌNH HỆ THỐNG, ĐỀ NGHỊ XUẤT HÓA CHẤT & LUỒNG GIÁO VIÊN ============
+export interface SystemConfig { schoolName: string; schoolYear: string; classes: string[]; groups: string[]; emailEnabled: boolean; notifyOverdue: boolean; aiEnabled: boolean; updatedAt?: string | null; updatedBy?: string }
+export const fetchSchoolConfig = () => call<Pick<SystemConfig, "schoolName" | "schoolYear" | "classes" | "groups">>("GET", "/api/config/public");
+export const fetchSystemConfig = () => call<SystemConfig>("GET", "/api/admin/config");
+export const saveSystemConfig = (cfg: Partial<SystemConfig>) => call<SystemConfig>("PUT", "/api/admin/config", cfg);
+
+export interface ConsumeRequest { id: string; status: "Chờ xử lý" | "Đã xuất" | "Từ chối"; equipmentId: string; name: string; subjectId: string; unit: string; quantity: number; purpose: string; expectedDate: string; requesterId: string; requesterName: string; group?: string; createdAt: string; decidedBy?: string; decidedAt?: string; decisionNote?: string; consumptionId?: string }
+export const fetchConsumeRequests = () => call<ConsumeRequest[]>("GET", "/api/inventory/consume-requests");
+export const createConsumeRequest = (b: { equipmentId: string; quantity: number; purpose: string; expectedDate?: string }) => call<ConsumeRequest>("POST", "/api/inventory/consume-requests", b);
+export const decideConsumeRequest = (id: string, approve: boolean, note = "") => call<ConsumeRequest>("POST", `/api/inventory/consume-requests/${encodeURIComponent(id)}/decide`, { approve, note });
+
+export const updateRecord = (id: string, b: Partial<NewRecordInput>) => call<BorrowRecord>("PATCH", `/api/records/${encodeURIComponent(id)}`, b);
+export const confirmReceipt = (id: string) => call<BorrowRecord>("POST", `/api/records/${encodeURIComponent(id)}/confirm-receipt`, {});
+export const requestExtension = (id: string, newReturnDate: string, reason: string) => call<BorrowRecord>("POST", `/api/records/${encodeURIComponent(id)}/extend`, { newReturnDate, reason });
+export const decideExtension = (id: string, approve: boolean, note = "") => call<BorrowRecord>("POST", `/api/records/${encodeURIComponent(id)}/extend/decide`, { approve, note });
+export const reportEarlyReturn = (id: string, note = "") => call<BorrowRecord>("POST", `/api/records/${encodeURIComponent(id)}/early-return`, { note });
+export const submitRecordFeedback = (id: string, condition: "Tốt" | "Cần kiểm tra" | "Hỏng nhẹ", note = "") => call<BorrowRecord>("POST", `/api/records/${encodeURIComponent(id)}/feedback`, { condition, note });

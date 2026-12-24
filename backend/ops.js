@@ -1,3 +1,4 @@
+import { getSystemConfig, validSchoolYear } from "./systemConfig.js";
 /**
  * Vận hành hệ thống
  *  - Sao lưu toàn bộ dữ liệu (nén gzip, mã hóa AES-256-GCM bằng BACKUP_KEY), tải về hoặc để GitHub Actions lấy hằng ngày
@@ -7,8 +8,8 @@
 import crypto from "crypto";
 import zlib from "zlib";
 import db, { newId, DOC_TABLES } from "./database.js";
-import { serial, refreshCache } from "./inventory.js";
-import { reloadUsers } from "./users.js";
+import { serial, refreshCache, schoolYearOf } from "./inventory.js";
+import { reloadUsers, GROUPS } from "./users.js";
 
 const APP_ID = "thiet-bi-thcs-le-do";
 const MAGIC = Buffer.from("TBK1");
@@ -147,6 +148,57 @@ export function registerOpsRoutes(app, { requireAuth, wrap, express }) {
     const doc = { id: "evidenceCodes", codes, updatedAt: new Date().toISOString(), updatedBy: u.name };
     if (await evCol().get("evidenceCodes")) await evCol().update("evidenceCodes", doc); else await evCol().insert(doc);
     res.json(codes);
+  }));
+
+  // ---------- Cấu hình hệ thống (năm học, lớp, tổ chuyên môn, thông báo/email/AI) ----------
+  const DEFAULT_CLASSES = [
+    "6/1", "6/2", "6/3", "6/4", "6/5",
+    "7/1", "7/2", "7/3", "7/4", "7/5",
+    "8/1", "8/2", "8/3", "8/4", "8/5",
+    "9/1", "9/2", "9/3", "9/4", "9/5",
+  ];
+  const loadSystemConfig = async () => {
+    const saved = await getSystemConfig();
+    return {
+      schoolName: saved?.schoolName || "Trường THCS Lê Độ",
+      schoolYear: validSchoolYear(saved?.schoolYear) ? saved.schoolYear : schoolYearOf(),
+      classes: Array.isArray(saved?.classes) && saved.classes.length ? saved.classes : DEFAULT_CLASSES,
+      groups: Array.isArray(saved?.groups) && saved.groups.length ? saved.groups : GROUPS,
+      emailEnabled: saved?.emailEnabled !== undefined ? !!saved.emailEnabled : !!process.env.SMTP_USER,
+      notifyOverdue: saved?.notifyOverdue !== undefined ? !!saved.notifyOverdue : true,
+      aiEnabled: saved?.aiEnabled !== undefined ? !!saved.aiEnabled : (process.env.AI_PROVIDER || "").toLowerCase() !== "off",
+      updatedAt: saved?.updatedAt || null,
+      updatedBy: saved?.updatedBy || "",
+    };
+  };
+  app.get("/api/config/public", requireAuth, wrap(async (_req, res) => {
+    const cfg = await loadSystemConfig();
+    res.json({ schoolName: cfg.schoolName, schoolYear: cfg.schoolYear, classes: cfg.classes, groups: cfg.groups, aiEnabled: cfg.aiEnabled });
+  }));
+  app.get("/api/admin/config", requireAuth, requireSysadmin, wrap(async (_req, res) => res.json(await loadSystemConfig())));
+  app.put("/api/admin/config", requireAuth, requireSysadmin, wrap(async (req, res) => {
+    const b = req.body || {};
+    const prev = await loadSystemConfig();
+    if (b.schoolYear !== undefined && !validSchoolYear(b.schoolYear)) return res.status(400).json({ error: "Năm học phải gồm hai năm liên tiếp, ví dụ 2026-2027" });
+    const cleanList = (arr, fallback, maxLen = 60, maxItems = 120) => {
+      if (!Array.isArray(arr)) return fallback;
+      const out = [...new Set(arr.map((x) => String(x ?? "").trim().slice(0, maxLen)).filter(Boolean))].slice(0, maxItems);
+      return out.length ? out : fallback;
+    };
+    const next = {
+      id: "systemConfig",
+      schoolName: String(b.schoolName ?? prev.schoolName).trim().slice(0, 120) || prev.schoolName,
+      schoolYear: b.schoolYear ?? prev.schoolYear,
+      classes: cleanList(b.classes, prev.classes, 20, 100),
+      groups: cleanList(b.groups, prev.groups, 80, 30),
+      emailEnabled: b.emailEnabled !== undefined ? !!b.emailEnabled : prev.emailEnabled,
+      notifyOverdue: b.notifyOverdue !== undefined ? !!b.notifyOverdue : prev.notifyOverdue,
+      aiEnabled: b.aiEnabled !== undefined ? !!b.aiEnabled : prev.aiEnabled,
+      updatedAt: new Date().toISOString(),
+      updatedBy: req.session.user.name,
+    };
+    if (await evCol().get("systemConfig")) await evCol().update("systemConfig", next); else await evCol().insert(next);
+    res.json(next);
   }));
 
   // ---------- Trạng thái hệ thống ----------

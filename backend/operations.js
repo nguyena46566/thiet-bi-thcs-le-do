@@ -10,8 +10,8 @@ import { proposalForGroup } from "./rolepages.js";
 import db, { newId } from "./database.js";
 import { SUBJECTS } from "./chatTools.js";
 import { analyzeShortages, parseDate, formatDate, todayVN, getEquipment, committedStock, availabilityOf, normalizeSlots, slotLabel, requestCells, recordCovers, recordSlots, isExpired as isExpiredEq } from "./equipment.js";
-import { checkAssets, listInventory, listPurchases, serial, applyDelta, refreshCache, withDerived, equipmentCol, purchaseCol, penaltyCol, int, str, schoolYearOf, createLossReport, listLossReports, confirmLoss, rejectLoss, logChange, listChanges, lossCol, planLotConsumption, applyLotConsumption } from "./inventory.js";
-import { principalConfigured, canDecide } from "./auth.js";
+import { checkAssets, listInventory, listPurchases, serial, applyDelta, refreshCache, withDerived, equipmentCol, purchaseCol, penaltyCol, int, str, activeSchoolYear, createLossReport, listLossReports, confirmLoss, rejectLoss, logChange, listChanges, lossCol, planLotConsumption, applyLotConsumption } from "./inventory.js";
+import { principalConfigured, canDecide, canBorrow } from "./auth.js";
 import notifications from "./notifications.js";
 import { sendReminderEmail } from "./mailer.js";
 import { compare } from "./minlist.js";
@@ -465,7 +465,7 @@ export async function buildReport(q) {
   });
 
   return { value: {
-    from: formatDate(from), to: formatDate(to), generatedAt: new Date().toISOString(), schoolYear: schoolYearOf(),
+    from: formatDate(from), to: formatDate(to), generatedAt: new Date().toISOString(), schoolYear: await activeSchoolYear(),
     summary: {
       records: records.length, pending: statusCount("Chờ duyệt"), approved: statusCount("Đã duyệt"), ready: statusCount("Sẵn sàng"), borrowing: statusCount("Mượn"), returned: statusCount("Trả"), rejected: statusCount("Từ chối"),
       teachers: tMap.size, lateReturns: late.length, overdueNow, damaged: sumRep("damaged"), lost: sumRep("lost"), compensation,
@@ -497,10 +497,12 @@ export async function buildReport(q) {
 let lastAutoRun = "";
 
 export async function runReminders() {
+  const cfg = await db.collection("settings").get("systemConfig");
   const today = todayVN();
   const tomorrow = new Date(today.getTime() + DAY);
   const todayStr = formatDate(today);
   const res = { date: todayStr, due: 0, overdue: 0, sent: 0, noEmail: 0 };
+  if (cfg?.emailEnabled === false) return res;
   for (const r of await db.records.findActive()) {
     if (r.status !== "Mượn") continue;
     const due = parseDate(r.returnDate);
@@ -509,7 +511,7 @@ export async function runReminders() {
       res.due++;
       if (!r.userEmail) { res.noEmail++; continue; }
       if (await sendReminderEmail(r, "due")) { res.sent++; await db.records.update(r.id, { remindedDue: todayStr }); }
-    } else if (due < today) {
+    } else if (due < today && cfg?.notifyOverdue !== false) {
       const lateDays = Math.round((today - due) / DAY);
       const last = parseDate(r.lastOverdueReminder);
       if (last && today - last < 2 * DAY) continue; // nhắc quá hạn 2 ngày một lần
@@ -596,6 +598,7 @@ export function registerOperationRoutes(app, { requireAuth, requireAdmin, wrap }
     });
   }));
   const consumeCol = () => db.collection("consumptions");
+  const consumeReqCol = () => db.collection("consumerequests");
   app.get("/api/inventory/consumptions", requireAdmin, wrap(async (req, res) => res.json(await consumeCol().all())));
   app.post("/api/inventory/consume", requireAdmin, wrap(async (req, res) => {
     const b = req.body || {};
@@ -620,6 +623,76 @@ export function registerOperationRoutes(app, { requireAuth, requireAdmin, wrap }
       return { value: doc };
     });
     send(res, r, 201);
+  }));
+  // Đề nghị xuất hóa chất / vật tư (Giáo viên & Tổ trưởng đề nghị -> Nhân viên thiết bị duyệt & xuất kho)
+  app.get("/api/inventory/consume-requests", requireAuth, wrap(async (req, res) => {
+    const u = req.session.user;
+    if (!canBorrow(u) && !u.isAdmin) return res.status(403).json({ error: "Quản trị hệ thống thuần không truy cập đề nghị xuất hóa chất" });
+    const all = (await consumeReqCol().all()).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    if (u.isEquipment || u.isPrincipal) return res.json(all);
+    if (u.isHead && u.group) {
+      const ids = new Set(SUBJECTS.filter((s) => s.group === u.group).map((s) => s.id));
+      return res.json(all.filter((x) => x.requesterId === u.id || ids.has(x.subjectId)));
+    }
+    res.json(all.filter((x) => x.requesterId === u.id));
+  }));
+  app.post("/api/inventory/consume-requests", requireAuth, wrap(async (req, res) => {
+    const u = req.session.user;
+    if (!canBorrow(u)) return res.status(403).json({ error: "Quản trị hệ thống thuần không gửi đề nghị xuất hóa chất" });
+    const b = req.body || {};
+    const eq = await equipmentCol().get(b.equipmentId);
+    if (!eq) return res.status(400).json({ error: "Chọn hóa chất / vật tư" });
+    if ((eq.kind || "Thiết bị") === "Thiết bị") return res.status(400).json({ error: "Chỉ đề nghị xuất hóa chất hoặc vật tư tiêu hao" });
+    const qty = int(b.quantity, 1, 100000);
+    if (qty === null) return res.status(400).json({ error: "Số lượng không hợp lệ" });
+    const purpose = str(b.purpose, 200);
+    if (!purpose) return res.status(400).json({ error: "Nhập mục đích / bài thực hành sử dụng" });
+    const date = parseDate(b.expectedDate) || todayVN();
+    const doc = await consumeReqCol().insert({
+      id: newId(), status: "Chờ xử lý", equipmentId: eq.id, name: eq.name, subjectId: eq.subjectId || "", unit: eq.unit || "",
+      quantity: qty, purpose, expectedDate: formatDate(date), requesterId: u.id, requesterName: u.name, group: u.group || "",
+      createdAt: new Date().toISOString(),
+    });
+    await notifications.createNotification({ type: "system", title: "Đề nghị xuất hóa chất", message: `${u.name} đề nghị xuất ${qty} ${eq.unit || ""} ${eq.name} (${purpose})`, userId: u.id, userName: u.name }).catch(() => {});
+    res.status(201).json(doc);
+  }));
+  app.post("/api/inventory/consume-requests/:id/decide", requireAdmin, wrap(async (req, res) => {
+    const u = req.session.user;
+    if (!u?.isEquipment) return res.status(403).json({ error: "Chỉ nhân viên thiết bị được duyệt xuất hóa chất" });
+    const out = await serial(async () => {
+      const item = await consumeReqCol().get(req.params.id);
+      if (!item) return { error: "Không tìm thấy đề nghị xuất hóa chất", status: 404 };
+      if (item.status !== "Chờ xử lý") return { error: "Đề nghị đã được xử lý", status: 409 };
+      const approve = !!req.body?.approve;
+      const note = str(req.body?.note, 300);
+      const stamp = { decidedBy: u.name, decidedById: u.id, decidedAt: new Date().toISOString(), decisionNote: note };
+      if (!approve) {
+        if (!note) return { error: "Từ chối cần ghi lý do", status: 400 };
+        return { value: await consumeReqCol().update(item.id, { ...stamp, status: "Từ chối" }) };
+      }
+      const eq = await equipmentCol().get(item.equipmentId);
+      if (!eq) return { error: "Không tìm thấy hóa chất / vật tư", status: 404 };
+      if ((eq.qtyGood || 0) < item.quantity) return { error: `Chỉ còn ${eq.qtyGood || 0} ${eq.unit || ""}`, status: 409 };
+      const allocation = await planLotConsumption(eq, item.quantity);
+      if (allocation?.error) return { error: allocation.error, status: 409 };
+      if (!allocation && isExpiredEq(eq)) return { error: "Hóa chất đã hết hạn sử dụng, không xuất dùng được", status: 409 };
+      const lots = allocation?.value;
+      const cDoc = {
+        id: newId(), equipmentId: eq.id, name: eq.name, unit: eq.unit || "", quantity: item.quantity,
+        receiver: item.requesterName, purpose: item.purpose, date: item.expectedDate || formatDate(todayVN()),
+        requestId: item.id, createdBy: u.name, createdAt: stamp.decidedAt, ...(lots && { lots }),
+      };
+      const lotNote = lots?.map((l) => `${l.lotCode} × ${l.quantity}`).join(", ");
+      await applyDelta(eq.id, { qtyGood: -item.quantity, qtyConsumed: item.quantity }, {
+        kind: "Xuất dùng", refId: cDoc.id, by: u.name, byId: u.id, ...(lots && { lots }),
+        note: [cDoc.receiver, cDoc.purpose, lotNote].filter(Boolean).join(" – "),
+      });
+      if (lots) await applyLotConsumption(lots, u);
+      await consumeCol().insert(cDoc);
+      await refreshCache();
+      return { value: await consumeReqCol().update(item.id, { ...stamp, status: "Đã xuất", consumptionId: cDoc.id }) };
+    });
+    send(res, out);
   }));
   // Nhật ký thay đổi trong khoảng thời gian (dùng cho Sổ theo dõi tình trạng thiết bị – Mẫu 1)
   app.get("/api/inventory/changes", requireAdmin, wrap(async (req, res) => {
@@ -677,28 +750,59 @@ export function registerOperationRoutes(app, { requireAuth, requireAdmin, wrap }
     res.json(doc);
   }));
 
-  app.get("/api/audits", requireAdmin, wrap(async (req, res) => res.json(await listAudits())));
+  app.get("/api/audits", requireAuth, wrap(async (req, res) => {
+    const u = req.session.user;
+    if (!u.isAdmin && !u.isHead) return res.status(403).json({ error: "Bạn không có quyền xem kiểm kê" });
+    res.json(await listAudits());
+  }));
   app.post("/api/audits", requireAdmin, wrap(async (req, res) => send(res, await startAudit(req.session.user, req.body || {}), 201)));
-  app.get("/api/audits/:id", requireAdmin, wrap(async (req, res) => send(res, await getAudit(req.params.id))));
+  app.get("/api/audits/:id", requireAuth, wrap(async (req, res) => {
+    const u = req.session.user;
+    if (!u.isAdmin && !u.isHead) return res.status(403).json({ error: "Bạn không có quyền xem kiểm kê" });
+    const r = await getAudit(req.params.id);
+    if (!r.error && u.isHead && !u.isAdmin && u.group) {
+      const ids = new Set(SUBJECTS.filter((s) => s.group === u.group).map((s) => s.id));
+      return res.json({ ...r.value, items: (r.value.items || []).filter((it) => ids.has(it.subjectId)) });
+    }
+    send(res, r);
+  }));
   app.patch("/api/audits/:id", requireAdmin, wrap(async (req, res) => send(res, await saveAuditCounts(req.params.id, req.body || {}))));
   app.post("/api/audits/:id/finish", requireAdmin, wrap(async (req, res) => send(res, await finishAudit(req.params.id, req.session.user))));
   app.delete("/api/audits/:id", requireAdmin, wrap(async (req, res) => send(res, await cancelAudit(req.params.id))));
 
-  // ---------- Báo hỏng thiết bị: giáo viên (hoặc bất kỳ ai đã đăng nhập) báo, nhân viên thiết bị xác nhận thì mới chuyển sang "hỏng" ----------
+  // ---------- Báo hỏng thiết bị: giáo viên (hoặc người có quyền mượn) báo, nhân viên thiết bị xác nhận ----------
   const issueCol = () => db.collection("issues");
-  app.post("/api/inventory/equipment/:id/issues", requireAuth, wrap(async (req, res) => {
+  app.post("/api/inventory/equipment/:id/issues", requireAuth, wrap((req, res) => serial(async () => {
     const u = req.session.user;
+    if (!canBorrow(u)) return res.status(403).json({ error: "Quản trị hệ thống thuần không thực hiện báo hỏng/mất thiết bị" });
     const eq = await equipmentCol().get(req.params.id);
     if (!eq) return res.status(404).json({ error: "Không tìm thấy thiết bị" });
     const qty = int(req.body?.quantity, 1, 1000), note = str(req.body?.note, 300);
     if (qty === null) return res.status(400).json({ error: "Số lượng hỏng không hợp lệ" });
     if (!note) return res.status(400).json({ error: "Ghi mô tả tình trạng hỏng" });
-    if (qty > (eq.qtyGood || 0)) return res.status(409).json({ error: `Chỉ có ${eq.qtyGood || 0} thiết bị đang tốt` });
-    if ((await issueCol().all()).some((i) => i.status === "Chờ xử lý" && i.equipmentId === eq.id && i.reporterId === u.id)) return res.status(409).json({ error: "Thầy/cô đã báo hỏng thiết bị này, đang chờ nhân viên thiết bị xử lý" });
-    const doc = await issueCol().insert({ id: newId(), status: "Chờ xử lý", equipmentId: eq.id, name: eq.name, subjectId: eq.subjectId, quantity: qty, note, reporterId: u.id, reporterName: u.name, createdAt: new Date().toISOString() });
-    await notifications.createNotification({ type: "system", title: "Báo thiết bị hỏng", message: `${u.name} báo hỏng ${qty} ${eq.name}: ${note}`, userId: u.id, userName: u.name }).catch(() => {});
+    const recordId = req.body?.recordId;
+    const kind = req.body?.kind ?? "Hỏng";
+    if (!["Hỏng", "Mất", "Thiếu phụ kiện"].includes(kind) || (kind !== "Hỏng" && !recordId)) {
+      return res.status(400).json({ error: "Loại sự cố cần gắn với phiếu mượn" });
+    }
+    let record;
+    if (recordId !== undefined) {
+      if (typeof recordId !== "string" || !recordId) return res.status(400).json({ error: "Mã phiếu không hợp lệ" });
+      record = await db.records.findById(recordId);
+      if (!record || record.userId !== u.id) return res.status(404).json({ error: "Không tìm thấy phiếu mượn của bạn" });
+      if (record.status !== "Mượn") return res.status(409).json({ error: "Chỉ báo sự cố trên phiếu đang mượn" });
+      const borrowed = (record.items || []).filter(item => item.equipmentId === eq.id).reduce((sum, item) => sum + item.quantity, 0);
+      if (qty > borrowed) return res.status(400).json({ error: "Số lượng báo vượt số đã mượn" });
+    } else if (qty > (eq.qtyGood || 0)) {
+      return res.status(409).json({ error: `Chỉ có ${eq.qtyGood || 0} thiết bị đang tốt` });
+    }
+    if ((await issueCol().all()).some((i) => i.status === "Chờ xử lý" && i.equipmentId === eq.id && i.reporterId === u.id && i.recordId === recordId && (i.kind || "Hỏng") === kind)) {
+      return res.status(409).json({ error: "Sự cố này đang chờ nhân viên thiết bị xử lý" });
+    }
+    const doc = await issueCol().insert({ id: newId(), status: "Chờ xử lý", equipmentId: eq.id, name: eq.name, subjectId: eq.subjectId, quantity: qty, note, kind, ...(record && { recordId: record.id, recordCode: record.code }), reporterId: u.id, reporterName: u.name, createdAt: new Date().toISOString() });
+    await notifications.createNotification({ type: "system", title: `Báo sự cố thiết bị · ${kind}`, message: `${u.name}: ${qty} ${eq.name} · ${note}`, ...(record && { recordId: record.id }), userId: u.id, userName: u.name }).catch(() => {});
     res.status(201).json(doc);
-  }));
+  })));
   app.get("/api/issues", requireAdmin, wrap(async (req, res) => res.json((await issueCol().all()).sort((a, b) => b.createdAt.localeCompare(a.createdAt)))));
   app.get("/api/issues/mine", requireAuth, wrap(async (req, res) => res.json((await issueCol().all()).filter((i) => i.reporterId === req.session.user.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt)))));
   app.post("/api/issues/:id/resolve", requireAdmin, wrap(async (req, res) => {
@@ -713,6 +817,8 @@ export function registerOperationRoutes(app, { requireAuth, requireAdmin, wrap }
         if (!note) return { error: "Không xác nhận cần ghi lý do", status: 400 };
         return { value: await issueCol().update(i.id, { ...stamp, status: "Không xác nhận" }) };
       }
+      // Sự cố trên phiếu đang mượn được đối chiếu khi nhận trả để chỉ cập nhật tồn một lần.
+      if (i.recordId) return { value: await issueCol().update(i.id, { ...stamp, status: "Đã xác nhận" }) };
       const eq = await equipmentCol().get(i.equipmentId);
       if (!eq || (eq.qtyGood || 0) < i.quantity) return { error: "Số thiết bị tốt trong kho không còn đủ để chuyển sang hỏng", status: 409 };
       await applyDelta(eq.id, { qtyGood: -i.quantity, qtyBroken: i.quantity }, { kind: "Báo hỏng", by: u.name, note: `${i.reporterName}: ${i.note}` });
@@ -911,6 +1017,7 @@ export function registerOperationRoutes(app, { requireAuth, requireAdmin, wrap }
   }
   app.post("/api/proposals", requireAuth, wrap(async (req, res) => {
     const u = req.session.user;
+    if (!canBorrow(u)) return res.status(403).json({ error: "Vai trò hiện tại không gửi đề xuất mua sắm" });
     const rows = Array.isArray(req.body?.items) ? req.body.items : [];
     const scoped = !u.isAdmin && u.subjects?.length > 0;
     if (scoped) {
@@ -1050,7 +1157,7 @@ export function registerOperationRoutes(app, { requireAuth, requireAdmin, wrap }
     if (!u.isEquipment && !u.isPrincipal && !u.isSysadmin) {
       return res.status(403).json({ error: "Không có quyền xem báo cáo cuối năm" });
     }
-    const sy = String(req.query.schoolYear || schoolYearOf());
+    const sy = String(req.query.schoolYear || await activeSchoolYear());
     const y0 = Number(sy.split("-")[0]) || new Date().getFullYear();
     const inSy = (d) => d && d >= `${y0}-09-01` && d <= `${y0 + 1}-08-31`;
 

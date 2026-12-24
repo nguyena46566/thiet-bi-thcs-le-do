@@ -8,7 +8,7 @@ import { EqImg } from "@/EqImage"
 import {
   fetchAudits, startAudit, fetchAudit, saveAudit, finishAudit, cancelAudit,
   fetchInventory, fetchMaintenanceLimits, fetchMaintenance, createMaintenance, completeMaintenance, fetchReport, fetchEquipmentDetail,
-  fetchDisposals, createDisposal, decideDisposal, fetchCapabilities, type Capabilities, reportIssue, fetchIssues, fetchMyIssues, resolveIssue, type EquipmentIssue, fetchRecords, fetchNotifications, fetchLossReports, confirmLoss, rejectLoss, fetchRooms, fetchRoomLog,
+  fetchSchoolConfig, fetchDisposals, createDisposal, decideDisposal, fetchCapabilities, type Capabilities, reportIssue, fetchIssues, fetchMyIssues, resolveIssue, type EquipmentIssue, fetchRecords, fetchNotifications, fetchLossReports, confirmLoss, rejectLoss, fetchRooms, fetchRoomLog,
   fetchEquipmentHistory, verifyLoss, fetchAlerts, fetchChanges, fetchYearEndReport, type EquipmentHistory, type YearEndReport,
   type Audit, type AuditItem, type Equipment, type Maintenance, type Report, type BorrowDraft, type Disposal, type BorrowRecord, type Notification, type LossReport, type Room,
 } from "@/api"
@@ -263,7 +263,7 @@ export function AuditTab({ subjects }: { subjects: Subject[] }) {
 // ===================================================================
 // BẢO TRÌ / BẢO DƯỠNG
 // ===================================================================
-export function MaintenanceTab({ subjects }: { subjects: Subject[] }) {
+export function MaintenanceTab({ subjects, runningOnly = false }: { subjects: Subject[]; runningOnly?: boolean }) {
   const [inventory, setInventory] = useState<Equipment[]>([])
   const [list, setList] = useState<Maintenance[] | null>(null)
   const [f, setF] = useState({ equipmentId: "", quantity: 1, source: "broken", kind: "Sửa chữa", content: "", vendor: "", date: todayIso(), assetIds: [] as string[] })
@@ -303,6 +303,11 @@ export function MaintenanceTab({ subjects }: { subjects: Subject[] }) {
       setError("")
       resolveIssue(i.id, true, "")
         .then(() => {
+          if (i.recordId) {
+            showToast("Đã ghi nhận sự cố. Hãy đối chiếu trên phiếu khi nhận trả.")
+            loadIssues(); load()
+            return
+          }
           setF((cur) => ({ ...cur, equipmentId: i.equipmentId, quantity: i.quantity, source: "broken", kind: "Sửa chữa", content: i.note || cur.content, assetIds: [] }))
           showToast(`Đã xác nhận hỏng ${i.quantity} “${i.name}” — đã điền sẵn biểu mẫu gửi sửa`)
           loadIssues(); load()
@@ -342,11 +347,11 @@ export function MaintenanceTab({ subjects }: { subjects: Subject[] }) {
     <div className="space-y-5">
     {pendingIssues.length > 0 && (
       <section className={`${card} overflow-hidden border-amber-200`}>
-        <div className="px-5 py-3.5 border-b border-gray-100 bg-amber-50"><h2 className="font-semibold text-gray-900">Báo hỏng chờ xử lý ({pendingIssues.length})</h2><p className="text-xs text-gray-600">Giáo viên báo qua mã QR thiết bị. Xác nhận thì thiết bị chuyển sang “hỏng” (không cho mượn); sau đó gửi sửa hoặc thanh lý.</p></div>
+        <div className="px-5 py-3.5 border-b border-gray-100 bg-amber-50"><h2 className="font-semibold text-gray-900">Báo sự cố chờ xử lý ({pendingIssues.length})</h2><p className="text-xs text-gray-600">Sự cố từ phiếu đang mượn được đối chiếu khi nhận trả. Báo hỏng trực tiếp có thể chuyển thiết bị sang nhóm hỏng để gửi sửa.</p></div>
         <ul className="divide-y divide-gray-50">{pendingIssues.map((i) => (
           <li key={i.id} className="px-5 py-3 flex flex-wrap items-center justify-between gap-2 text-sm">
-            <div className="min-w-0"><div className="font-medium text-gray-900">{i.name} × {i.quantity}</div><div className="text-xs text-gray-500">{i.reporterName} · {fmtTime(i.createdAt)} · {i.note}</div></div>
-            <div className="flex gap-2"><button onClick={() => resolve(i, false)} className={btnGhost}>Không xác nhận</button><button onClick={() => resolve(i, true)} className={btnPrimary}>Xác nhận hỏng</button></div>
+            <div className="min-w-0"><div className="font-medium text-gray-900">{i.name} × {i.quantity} · {i.kind || "Hỏng"}{i.recordCode && ` · ${i.recordCode}`}</div><div className="text-xs text-gray-500">{i.reporterName} · {fmtTime(i.createdAt)} · {i.note}</div></div>
+            <div className="flex gap-2"><button onClick={() => resolve(i, false)} className={btnGhost}>Không xác nhận</button><button onClick={() => resolve(i, true)} className={btnPrimary}>{i.recordId ? "Ghi nhận sự cố" : "Xác nhận hỏng"}</button></div>
           </li>
         ))}</ul>
       </section>
@@ -432,7 +437,7 @@ export function MaintenanceTab({ subjects }: { subjects: Subject[] }) {
         </div>
         <div className={`${card} overflow-hidden`}>
           <div className="px-5 py-4 border-b border-gray-100 flex justify-between"><h2 className="font-bold text-gray-900">Đã hoàn thành</h2><span className="text-sm text-gray-500">Tổng chi phí: <strong className="text-gray-800">{money(totalCost)}</strong></span></div>
-          {finished.length === 0 ? <p className="p-6 text-center text-sm text-gray-500">Chưa có</p> : (
+          {runningOnly ? <p className="p-6 text-center text-sm text-gray-500">Đang lọc phiếu đang thực hiện</p> : finished.length === 0 ? <p className="p-6 text-center text-sm text-gray-500">Chưa có</p> : (
             <div className="overflow-x-auto"><table className="w-full text-sm min-w-[520px]">
               <thead><tr className="bg-gray-50">{["Thiết bị", "Thời gian", "Kết quả", "Chi phí", ""].map((h) => <th key={h} className={th}>{h || <span className="sr-only">Thao tác</span>}</th>)}</tr></thead>
               <tbody className="divide-y divide-gray-50">{finished.map((m) => (
@@ -468,10 +473,10 @@ export function MaintenanceTab({ subjects }: { subjects: Subject[] }) {
 // ===================================================================
 // BÁO CÁO TỔNG HỢP
 // ===================================================================
-function presets() {
+function presets(schoolYear?: string) {
   const t = new Date(), y = t.getFullYear(), m = t.getMonth()
   const iso = (d: Date) => d.toLocaleDateString("sv-SE")
-  const syStart = m >= 8 ? y : y - 1
+  const syStart = schoolYear ? Number(schoolYear.slice(0, 4)) : (m >= 8 ? y : y - 1)
   return [
     { k: "month", l: "Tháng này", from: iso(new Date(y, m, 1)), to: iso(new Date(y, m + 1, 0)) },
     { k: "hk1", l: "Học kỳ I", from: `${syStart}-09-01`, to: `${syStart + 1}-01-15` },
@@ -481,9 +486,22 @@ function presets() {
 }
 
 export function ReportsTab() {
-  const ps = useMemo(presets, [])
+  const [schoolYear, setSchoolYear] = useState<string>()
+  const ps = useMemo(() => presets(schoolYear), [schoolYear])
   const [from, setFrom] = useState(ps[3].from)
   const [to, setTo] = useState(ps[3].to)
+  useEffect(() => {
+    let active = true
+    fetchSchoolConfig().then((cfg) => {
+      if (!active) return
+      setSchoolYear(cfg.schoolYear)
+      const defaultYear = presets()[3]
+      const configuredYear = presets(cfg.schoolYear)[3]
+      setFrom((old) => old === defaultYear.from ? configuredYear.from : old)
+      setTo((old) => old === defaultYear.to ? configuredYear.to : old)
+    }).catch(() => {})
+    return () => { active = false }
+  }, [])
   const [r, setR] = useState<Report | null>(null)
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
@@ -916,11 +934,14 @@ export const isOverduePending = (r: BorrowRecord, t0?: Date) => {
   const bd = parseVnDate(r.borrowDate)
   return !!bd && bd.getTime() < base.getTime()
 }
-export const isDueToday = (r: BorrowRecord, t0?: Date) => {
+const vietnamDate = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Ho_Chi_Minh" })
+export const isDueToday = (r: BorrowRecord, date = new Date()) => {
   if (r.status !== "Mượn") return false
-  const base = t0 || (() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d })()
   const rd = parseVnDate(r.returnDate)
-  return !!rd && rd.getTime() === base.getTime()
+  if (!rd) return false
+  const day = [rd.getDate(), rd.getMonth() + 1, rd.getFullYear()]
+    .map((x) => String(x).padStart(2, "0")).join("/")
+  return day === vietnamDate.format(date)
 }
 
 export function Dashboard({ go, onOpenRecords }: { go: (section: string) => void; onOpenRecords?: (status: string) => void }) {
@@ -935,9 +956,11 @@ export function Dashboard({ go, onOpenRecords }: { go: (section: string) => void
   const [error, setError] = useState(false)
   const load = useCallback(() => {
     setLoading(true); setError(false)
-    const p = presets()[3]
     Promise.all([
-      fetchReport(isoToVn(p.from), isoToVn(p.to)).then(setRep),
+      fetchSchoolConfig().catch(() => null).then((cfg) => {
+        const p = presets(cfg?.schoolYear)[3]
+        return fetchReport(isoToVn(p.from), isoToVn(p.to))
+      }).then(setRep),
       fetchRecords().then(setRecords),
       fetchInventory().then(setInv),
       fetchNotifications({ limit: 8 }).then(setNotifs),
@@ -954,7 +977,7 @@ export function Dashboard({ go, onOpenRecords }: { go: (section: string) => void
   const approved = records.filter((r) => r.status === "Đã duyệt")
   const ready = records.filter((r) => r.status === "Sẵn sàng")
   const overdue = records.filter((r) => r.status === "Mượn" && (parseVnDate(r.returnDate)?.getTime() ?? Infinity) < t0.getTime())
-  const dueToday = records.filter((r) => isDueToday(r, t0))
+  const dueToday = records.filter((r) => isDueToday(r))
   const todayOut = records.filter((r) => r.status === "Mượn" && parseVnDate(r.borrowDate)?.getTime() === t0.getTime())
   const broken = inv.reduce((s, e) => s + e.qtyBroken, 0)
   const value = inv.reduce((s, e) => s + (e.qtyGood + e.qtyBroken + e.qtyRepair) * (e.unitPrice || 0), 0)
@@ -1188,7 +1211,7 @@ export function printDoc(title: string, subtitle: string, head: string[], rows: 
 }
 
 export function BooksTab({ subjects }: { subjects: Subject[] }) {
-  const ps = useMemo(presets, [])
+  const ps = useMemo(() => presets(), [])
   const [from, setFrom] = useState(ps[3].from)
   const [to, setTo] = useState(ps[3].to)
   const [subjectId, setSubjectId] = useState("")

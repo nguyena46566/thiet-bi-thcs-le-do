@@ -1,3 +1,4 @@
+import { getSystemConfig, validSchoolYear } from "./systemConfig.js";
 /**
  * Phân hệ kho thiết bị (đợt 1):
  *  - Danh mục thiết bị lưu trong CSDL, số lượng theo tình trạng: tốt / hỏng / mất / đang sửa, đơn giá
@@ -527,7 +528,13 @@ export function schoolYearOf(d = new Date()) {
   return m >= 8 ? `${y}-${y + 1}` : `${y - 1}-${y}`;
 }
 
-async function penaltiesOf(userId, year = schoolYearOf()) {
+export async function activeSchoolYear() {
+  const config = await getSystemConfig();
+  return validSchoolYear(config?.schoolYear) ? config.schoolYear : schoolYearOf();
+}
+
+async function penaltiesOf(userId, year) {
+  year ??= await activeSchoolYear();
   return (await penaltyCol().all()).filter((p) => p.userId === userId && p.schoolYear === year);
 }
 
@@ -538,14 +545,14 @@ export async function scoreOf(userId) {
 }
 
 async function addPenalty(p) {
-  const doc = { id: newId(), createdAt: new Date().toISOString(), schoolYear: schoolYearOf(), ...p };
+  const doc = { id: newId(), createdAt: new Date().toISOString(), schoolYear: await activeSchoolYear(), ...p };
   await penaltyCol().insert(doc);
   return doc;
 }
 
 /** Bảng điểm tất cả giáo viên có phiếu hoặc có điểm trong năm học */
 export async function listScores() {
-  const year = schoolYearOf();
+  const year = await activeSchoolYear();
   const map = new Map();
   const touch = (userId, name) => {
     if (!userId) return null;
@@ -557,6 +564,9 @@ export async function listScores() {
   for (const r of await db.records.findAll()) {
     const key = teacherKey(r);
     if (!key) continue;
+    const date = parseDate(r.borrowDate);
+    const recordYear = r.schoolYear || (date && schoolYearOf(new Date(date.getTime() + 12 * 3600000)));
+    if (recordYear !== year) continue;
     const t = touch(key, r.createdByAdmin ? r.teacherName : r.userName || r.teacherName);
     t.records++;
   }
@@ -842,8 +852,8 @@ export function registerInventoryRoutes(app, { requireAuth, requireAdmin, wrap }
   app.post("/api/inventory/purchases", requireAdmin, wrap(async (req, res) => send(res, await createPurchase(req.body || {}, req.session.user), 201)));
 
   app.get("/api/points/rules", requireAuth, (req, res) => res.json(RULES));
-  app.get("/api/points/me", requireAuth, wrap(async (req, res) => res.json({ ...(await scoreOf(req.session.user.id)), rules: RULES, schoolYear: schoolYearOf() })));
-  app.get("/api/points", requireAdmin, wrap(async (req, res) => res.json({ teachers: await listScores(), rules: RULES, schoolYear: schoolYearOf() })));
+  app.get("/api/points/me", requireAuth, wrap(async (req, res) => res.json({ ...(await scoreOf(req.session.user.id)), rules: RULES, schoolYear: await activeSchoolYear() })));
+  app.get("/api/points", requireAdmin, wrap(async (req, res) => res.json({ teachers: await listScores(), rules: RULES, schoolYear: await activeSchoolYear() })));
   app.get("/api/points/:userId", requireAdmin, wrap(async (req, res) => res.json(await scoreOf(req.params.userId))));
   // Nhập đơn giá (năm sử dụng, xuất xứ) hàng loạt từ Excel: tìm theo mã thiết bị, nếu không có thì theo tên (không phân biệt dấu)
   app.post("/api/inventory/prices/import", requireAdmin, wrap(async (req, res) => {

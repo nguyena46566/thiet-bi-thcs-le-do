@@ -546,7 +546,7 @@ export function UsersTab() {
       <label key={k} className={`flex items-center gap-1 text-xs px-2 py-1 rounded-lg border ${val.includes(k) ? "border-[#14264b] bg-[#14264b]/5" : "border-[#e5e2da]"}`}><input type="checkbox" aria-label={`${l} ${idp}`} checked={val.includes(k)} onChange={(e) => set(e.target.checked ? [...val, k] : val.filter((x) => x !== k))} />{l}</label>
     ))}</div>
   )
-  const groupSel = (val: string, set: (g: string) => void) => <select aria-label="Tổ chuyên môn" className="border border-[#e5e2da] rounded-lg px-3.5 py-2.5 text-xs" value={val} onChange={(e) => set(e.target.value)}><option value="">— Tổ —</option>{d.groups.map((g) => <option key={g}>{g}</option>)}</select>
+  const groupSel = (val: string, set: (g: string) => void) => <select aria-label="Tổ chuyên môn" className="border border-[#e5e2da] rounded-lg px-3.5 py-2.5 text-xs" value={val} onChange={(e) => set(e.target.value)}><option value="">— Tổ —</option>{val && !d.groups.includes(val) && <option value={val}>{val} (đã gán)</option>}{d.groups.map((g) => <option key={g}>{g}</option>)}</select>
   const posSel = (val: string, set: (p: string) => void, idp: string, allowEmpty = false) => (
     <select aria-label={`Chức vụ ${idp}`} className="border border-[#e5e2da] rounded-lg px-3 py-2 text-xs bg-white" value={positions.includes(val) ? val : ""} onChange={(e) => { if (allowEmpty || e.target.value) set(e.target.value) }}>
       <option value="" disabled={!allowEmpty}>— Chọn chức vụ —</option>
