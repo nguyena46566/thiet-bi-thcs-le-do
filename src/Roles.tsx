@@ -5,8 +5,8 @@ import { GenericStatusBadge } from "./StatusBadge"
 import { Avatar } from "@/Avatar"
 import {
   changeMyPassword, fetchUsers, approveUser, rejectUser, updateUser, createUser, resetUserPassword,
-  fetchPrincipalOverview, fetchHeadOverview, confirmLoss, rejectLoss, decideProposal, updateRecordStatus, fold, decideDisposal, reviewProposal, reportIssue,
-  type AppUser, type RoleLog, type BorrowRecord, type Proposal, type LossReport, type Plan, type ShortageItem, type PrincipalApprovalCounts,
+  fetchPrincipalOverview, fetchHeadOverview, confirmLoss, rejectLoss, decideProposal, decideAudit, updateRecordStatus, fold, decideDisposal, reviewProposal, reportIssue, requestMaintenance, aggregateHeadProposals, createPlan, submitPlan,
+  type AppUser, type RoleLog, type BorrowRecord, type Proposal, type ShortageItem, type PrincipalApprovalCounts, type PrincipalOverview, type HeadOverview,
 } from "@/api"
 import { useAuth } from "./AuthContext"
 import { printDoc, exportExcel } from "./Operations"
@@ -78,7 +78,7 @@ export function ChangePassword() {
 // TRANG BAN GIÁM HIỆU
 export function PrincipalPage({ go }: { go: (p: string) => void }) {
   const { user } = useAuth()
-  const [d, setD] = useState<{ losses: LossReport[]; proposals: Proposal[]; plans: Plan[]; special: BorrowRecord[]; disposals: import("@/api").Disposal[]; approvalCounts?: PrincipalApprovalCounts; approvalTotal?: number; byGroup?: { group: string; records: number; teachers: number; practice: number; late: number }[]; directEdits: { id: string; name: string; by: string; createdAt: string; diff: Record<string, number>; note: string }[]; stats: { monthRecords: number; borrowing: number; overdue: number; pending: number } } | null>(null)
+  const [d, setD] = useState<PrincipalOverview | null>(null)
   const [error, setError] = useState("")
   const [pDlg, setPDlg] = useState<{ kind: "proposal"; id: string; approve: boolean } | { kind: "special"; id: string; approve: boolean } | null>(null)
   const [cDlg, setCDlg] = useState<ConfirmDialogState | null>(null)
@@ -87,16 +87,18 @@ export function PrincipalPage({ go }: { go: (p: string) => void }) {
   const [pErr, setPErr] = useState("")
   const load = useCallback(() => { fetchPrincipalOverview().then(setD).catch((e) => setError(e.message)) }, [])
   useEffect(() => { load() }, [load])
+  const auditRows = d?.audits || []
   const counts: PrincipalApprovalCounts = d
-    ? d.approvalCounts || {
-        losses: d.losses.length,
-        proposals: d.proposals.length,
-        plans: d.plans.length,
-        disposals: d.disposals.length,
-        special: d.special.filter((r) => r.userId !== user?.id).length,
+    ? {
+        losses: d.approvalCounts?.losses ?? d.losses.length,
+        proposals: d.approvalCounts?.proposals ?? d.proposals.length,
+        plans: d.approvalCounts?.plans ?? d.plans.length,
+        disposals: d.approvalCounts?.disposals ?? d.disposals.length,
+        special: d.approvalCounts?.special ?? d.special.filter((r) => r.userId !== user?.id).length,
+        audits: d.approvalCounts?.audits ?? auditRows.length,
       }
-    : { losses: 0, proposals: 0, plans: 0, disposals: 0, special: 0 }
-  const total = d ? (d.approvalTotal ?? (counts.losses + counts.proposals + counts.plans + counts.disposals + counts.special)) : 0
+    : { losses: 0, proposals: 0, plans: 0, disposals: 0, special: 0, audits: 0 }
+  const total = d ? (d.approvalTotal ?? (counts.losses + counts.proposals + counts.plans + counts.disposals + counts.special + (counts.audits || 0))) : 0
   const quickGroups: { key: keyof PrincipalApprovalCounts; label: string; route: string; panelId: string; hasRows: boolean }[] = d
     ? [
         { key: "losses", label: "Xác nhận mất", route: "admin/xac-nhan-mat", panelId: "bgh-losses", hasRows: d.losses.length > 0 },
@@ -104,6 +106,7 @@ export function PrincipalPage({ go }: { go: (p: string) => void }) {
         { key: "special", label: "Mượn đặc biệt", route: "admin/muon-tra", panelId: "bgh-special", hasRows: d.special.length > 0 },
         { key: "disposals", label: "Thanh lý / ghi giảm", route: "admin/ghi-giam", panelId: "bgh-disposals", hasRows: d.disposals.length > 0 },
         { key: "plans", label: "Kế hoạch", route: "admin/ke-hoach", panelId: "bgh-plans", hasRows: d.plans.length > 0 },
+        { key: "audits", label: "Kết quả kiểm kê", route: "admin/kiem-ke", panelId: "bgh-audits", hasRows: auditRows.length > 0 },
       ]
     : []
   const zeroItems = d
@@ -113,6 +116,7 @@ export function PrincipalPage({ go }: { go: (p: string) => void }) {
         ...(counts.special === 0 && d.special.length === 0 ? [{ label: "Phiếu mượn dài ngày thiết bị giá trị cao", count: 0 }] : []),
         ...(counts.disposals === 0 && d.disposals.length === 0 ? [{ label: "Đề nghị thanh lý (ghi giảm)", count: 0 }] : []),
         ...(counts.plans === 0 && d.plans.length === 0 ? [{ label: "Kế hoạch chờ duyệt", count: 0 }] : []),
+        ...((counts.audits || 0) === 0 && auditRows.length === 0 ? [{ label: "Kết quả kiểm kê chờ duyệt", count: 0 }] : []),
       ]
     : []
   return (
@@ -138,20 +142,59 @@ export function PrincipalPage({ go }: { go: (p: string) => void }) {
               <h2 className="text-sm font-bold text-[#181a1f]">Trung tâm phê duyệt</h2>
               <span className="text-xs text-[#555b66]">Tổng cần quyết định: <strong className="text-[#14264b] tabular-nums">{total}</strong></span>
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
               {quickGroups.map((g) => (
                 <button
                   key={g.key}
                   type="button"
                   onClick={() => (g.hasRows ? document.getElementById(g.panelId)?.scrollIntoView({ behavior: "smooth" }) : go(g.route))}
-                  className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-md border text-left text-sm transition-colors ${counts[g.key] > 0 ? "border-[#14264b]/30 bg-amber-50/60 hover:bg-amber-50 text-[#181a1f]" : "border-[#e5e2da] bg-[#faf9f5] hover:bg-white text-[#555b66]"}`}
+                  className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-md border text-left text-sm transition-colors ${(counts[g.key] || 0) > 0 ? "border-[#14264b]/30 bg-amber-50/60 hover:bg-amber-50 text-[#181a1f]" : "border-[#e5e2da] bg-[#faf9f5] hover:bg-white text-[#555b66]"}`}
                 >
                   <span className="font-medium truncate">{g.label}</span>
-                  <span className={`px-2 py-0.5 rounded-full text-xs font-bold tabular-nums ${counts[g.key] > 0 ? "bg-[#14264b] text-white" : "bg-gray-200 text-gray-600"}`}>{counts[g.key]}</span>
+                  <span className={`px-2 py-0.5 rounded-full text-xs font-bold tabular-nums ${(counts[g.key] || 0) > 0 ? "bg-[#14264b] text-white" : "bg-gray-200 text-gray-600"}`}>{counts[g.key] || 0}</span>
                 </button>
               ))}
             </div>
           </section>
+
+          {(d.assetSummary || d.tt38Summary) && (
+            <section aria-label="Giám sát tài sản và TT38" className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              {d.assetSummary && (
+                <div className={`${card} p-4`}>
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <h2 className="text-sm font-bold text-[#181a1f]">Tổng quan tài sản toàn trường</h2>
+                    <button type="button" onClick={() => go("admin/bao-cao")} className="text-xs font-semibold text-[#14264b] hover:underline">Xem báo cáo</button>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-sm">
+                    <div><div className="text-lg font-bold tabular-nums text-[#181a1f]">{d.assetSummary.types}</div><div className="text-xs text-[#555b66]">Loại TB</div></div>
+                    <div><div className="text-lg font-bold tabular-nums text-emerald-700">{d.assetSummary.good}</div><div className="text-xs text-[#555b66]">Đang tốt</div></div>
+                    <div><div className="text-lg font-bold tabular-nums text-amber-700">{d.assetSummary.broken}</div><div className="text-xs text-[#555b66]">Hỏng</div></div>
+                    <div><div className="text-lg font-bold tabular-nums text-blue-700">{d.assetSummary.repair}</div><div className="text-xs text-[#555b66]">Đang sửa</div></div>
+                    <div><div className="text-lg font-bold tabular-nums text-rose-700">{d.assetSummary.lost}</div><div className="text-xs text-[#555b66]">Mất</div></div>
+                  </div>
+                  <div className="mt-3 pt-2.5 border-t border-[#e5e2da] text-xs text-[#555b66] flex flex-wrap items-center justify-between gap-2">
+                    <span>Tổng nguyên giá ước tính: <strong className="text-[#14264b] tabular-nums">{d.assetSummary.totalValue.toLocaleString("vi-VN")} đ</strong></span>
+                    <button type="button" onClick={() => go("admin/nguoi-dung")} className="font-semibold text-[#14264b] hover:underline">Phân công chuyên môn →</button>
+                  </div>
+                </div>
+              )}
+              {d.tt38Summary && (
+                <div className={`${card} p-4`}>
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <h2 className="text-sm font-bold text-[#181a1f]">Đáp ứng danh mục tối thiểu (TT 38)</h2>
+                    <button type="button" onClick={() => go("admin/toi-thieu")} className="text-xs font-semibold text-[#14264b] hover:underline">Chi tiết TT38</button>
+                  </div>
+                  <div className="flex items-end justify-between gap-4 mb-2">
+                    <div className="text-3xl font-bold tabular-nums text-[#14264b]">{d.tt38Summary.rate}%</div>
+                    <div className="text-xs text-[#555b66] tabular-nums">Đủ {d.tt38Summary.ok}/{d.tt38Summary.total} · Thiếu {d.tt38Summary.lacking} · Chưa có {d.tt38Summary.notHave}</div>
+                  </div>
+                  <div className="w-full h-2.5 rounded-full bg-[#efede6] overflow-hidden">
+                    <div className="h-full bg-[#14264b] transition-all" style={{ width: `${Math.min(100, Math.max(0, d.tt38Summary.rate))}%` }} />
+                  </div>
+                </div>
+              )}
+            </section>
+          )}
 
           <DashboardGrid>
             {d.losses.length > 0 && (
@@ -220,8 +263,28 @@ export function PrincipalPage({ go }: { go: (p: string) => void }) {
                 <ul className="divide-y divide-gray-50 -my-2">
                   {d.plans.slice(0, 5).map((p) => (
                     <li key={p.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2">
-                      <div><div className="font-medium text-gray-900 text-sm">{p.title}</div><div className="text-xs text-gray-500">Trình bởi {p.createdBy} · {vnTime(p.submittedAt)}</div></div>
+                      <div><div className="font-medium text-gray-900 text-sm">{p.title}</div><div className="text-xs text-gray-500">Trình bởi {p.createdBy}{p.group ? ` · ${p.group}` : ""} · {vnTime(p.submittedAt)}</div></div>
                       <button onClick={() => go("admin/ke-hoach")} className={btnPrimary}>Mở để duyệt</button>
+                    </li>
+                  ))}
+                </ul>
+              </Panel>
+              </div>
+            )}
+            {auditRows.length > 0 && (
+              <div id="bgh-audits" className="xl:col-span-6">
+              <Panel title="Kết quả kiểm kê chờ duyệt" count={counts.audits || 0} onMore={() => go("admin/kiem-ke")}>
+                <ul className="divide-y divide-gray-50 -my-2">
+                  {auditRows.slice(0, 5).map((a) => (
+                    <li key={a.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="font-medium text-gray-900 text-sm">{a.title}</div>
+                        <div className="text-xs text-gray-500">Hoàn tất {vnTime(a.finishedAt)} bởi {a.finishedBy || "—"} · Chênh lệch: {a.summary?.discrepancies ?? 0} (thiếu {a.summary?.missing ?? 0}, thừa {a.summary?.surplus ?? 0})</div>
+                      </div>
+                      <div className="flex gap-2">
+                        <button onClick={() => setCDlg({ title: "Yêu cầu đối soát lại kiểm kê", inputLabel: "Lý do / yêu cầu đối soát", required: true, onConfirm: async (n) => { await decideAudit(a.id, false, n); load() } })} className={btnGhost}>Đối soát lại</button>
+                        <button onClick={() => setCDlg({ title: "Phê duyệt kết quả kiểm kê", inputLabel: "Ghi chú phê duyệt (không bắt buộc)", confirmText: "Phê duyệt", onConfirm: async (n) => { await decideAudit(a.id, true, n); load() } })} className={btnPrimary}>Duyệt</button>
+                      </div>
                     </li>
                   ))}
                 </ul>
@@ -318,11 +381,14 @@ export function PrincipalPage({ go }: { go: (p: string) => void }) {
 // TRANG TỔ TRƯỞNG CHUYÊN MÔN
 export function HeadPage({ WeekGrid }: { WeekGrid: (p: { records: BorrowRecord[] }) => React.ReactElement }) {
   const { user } = useAuth()
-  const [d, setD] = useState<{ group: string; subjects: { id: string; name: string }[]; records: BorrowRecord[]; proposals: Proposal[]; shortages?: ShortageItem[] } | null>(null)
+  const [d, setD] = useState<HeadOverview | null>(null)
   const [subject, setSubject] = useState("")
   const [error, setError] = useState("")
   const [dlg, setDlg] = useState<ConfirmDialogState | null>(null)
   const [issueDlg, setIssueDlg] = useState<{ item: ShortageItem; qty: number; note: string; err: string; busy: boolean } | null>(null)
+  const [maintDlg, setMaintDlg] = useState<{ item: ShortageItem; qty: number; kind: "Sửa chữa" | "Bảo dưỡng"; note: string; err: string; busy: boolean } | null>(null)
+  const [planDlg, setPlanDlg] = useState<{ term: "HK1" | "HK2" | "Cả năm"; targets: Record<string, number>; err: string; busy: boolean } | null>(null)
+  const [aggIds, setAggIds] = useState<string[]>([])
   const [issueOk, setIssueOk] = useState("")
   const submitIssue = async () => {
     if (!issueDlg) return
@@ -337,8 +403,43 @@ export function HeadPage({ WeekGrid }: { WeekGrid: (p: { records: BorrowRecord[]
       setIssueDlg(null)
     } catch (e) { setIssueDlg((cur) => (cur ? { ...cur, busy: false, err: e instanceof Error ? e.message : "Lỗi báo hỏng" } : null)) }
   }
+  const submitMaint = async () => {
+    if (!maintDlg) return
+    const qty = Math.floor(Number(maintDlg.qty) || 0)
+    const note = maintDlg.note.trim()
+    if (qty < 1) { setMaintDlg({ ...maintDlg, err: "Số lượng tối thiểu là 1." }); return }
+    if (!note) { setMaintDlg({ ...maintDlg, err: "Ghi nội dung đề nghị bảo trì." }); return }
+    setMaintDlg({ ...maintDlg, busy: true, err: "" })
+    try {
+      await requestMaintenance({ equipmentId: maintDlg.item.id, quantity: qty, kind: maintDlg.kind, note })
+      setIssueOk(`Đã gửi đề nghị ${maintDlg.kind.toLowerCase()} ${qty} “${maintDlg.item.name}” cho nhân viên thiết bị.`)
+      setMaintDlg(null)
+      loadHead()
+    } catch (e) { setMaintDlg((cur) => (cur ? { ...cur, busy: false, err: e instanceof Error ? e.message : "Lỗi gửi đề nghị" } : null)) }
+  }
   const loadHead = useCallback(() => { fetchHeadOverview().then(setD).catch((e) => setError(e.message)) }, [])
   useEffect(() => { loadHead() }, [loadHead])
+  const submitGroupPlan = async (autoSubmit: boolean) => {
+    if (!planDlg || !d) return
+    setPlanDlg({ ...planDlg, busy: true, err: "" })
+    try {
+      const created = await createPlan({ scope: "group", term: planDlg.term, practiceTargets: planDlg.targets, sections: { chiTieu: d.subjects.map((s) => `${s.name}: ${planDlg.targets[s.id] || 0} tiết`).join("; ") } })
+      if (autoSubmit) await submitPlan(created.id)
+      setIssueOk(autoSubmit ? `Đã lập và trình duyệt kế hoạch ${planDlg.term} của tổ.` : `Đã lưu nháp kế hoạch ${planDlg.term} của tổ.`)
+      setPlanDlg(null)
+      loadHead()
+    } catch (e) { setPlanDlg((cur) => (cur ? { ...cur, busy: false, err: e instanceof Error ? e.message : "Lỗi lập kế hoạch" } : null)) }
+  }
+  const aggregateSelected = async () => {
+    if (aggIds.length < 2) return
+    setError(""); setIssueOk("")
+    try {
+      await aggregateHeadProposals(aggIds)
+      setAggIds([])
+      setIssueOk(`Đã tổng hợp ${aggIds.length} đề xuất thành 1 đề xuất chung của tổ.`)
+      loadHead()
+    } catch (e) { setError(e instanceof Error ? e.message : "Lỗi tổng hợp đề xuất") }
+  }
   // Tổ trưởng cho ý kiến về đề xuất của tổ; Ban giám hiệu thấy ý kiến này khi duyệt
   const review = (id: string, opinion: "Đồng ý" | "Không đồng ý") => setDlg({
     title: opinion === "Không đồng ý" ? "Không đồng ý đề xuất" : "Đồng ý đề xuất",
@@ -474,7 +575,10 @@ export function HeadPage({ WeekGrid }: { WeekGrid: (p: { records: BorrowRecord[]
                             <td className="px-3 py-2 tabular-nums">{x.qtyRepair ?? 0}</td>
                             <td className="px-3 py-2 tabular-nums font-semibold text-rose-700">{x.netShortage ?? x.needed}</td>
                             <td className="px-3 py-2 text-xs text-gray-600">{x.reason}</td>
-                            <td className="px-3 py-2 text-right whitespace-nowrap">{x.qtyGood > 0 && <button type="button" onClick={() => { setIssueOk(""); setIssueDlg({ item: x, qty: 1, note: "", err: "", busy: false }) }} className="text-xs font-semibold text-[#14264b] hover:underline">Báo hỏng</button>}</td>
+                            <td className="px-3 py-2 text-right whitespace-nowrap space-x-2">
+                              {x.qtyGood > 0 && <button type="button" onClick={() => { setIssueOk(""); setIssueDlg({ item: x, qty: 1, note: "", err: "", busy: false }) }} className="text-xs font-semibold text-[#14264b] hover:underline">Báo hỏng</button>}
+                              <button type="button" onClick={() => { setIssueOk(""); setMaintDlg({ item: x, qty: Math.max(1, x.broken || 1), kind: "Sửa chữa", note: "", err: "", busy: false }) }} className="text-xs font-semibold text-amber-800 hover:underline">Đề nghị bảo trì</button>
+                            </td>
                           </tr>
                         ))}
                       </tbody>
@@ -484,15 +588,25 @@ export function HeadPage({ WeekGrid }: { WeekGrid: (p: { records: BorrowRecord[]
               </Panel>
             </div>
             <Panel title="Đề xuất mua sắm của tổ" count={filteredProposals.length} emptyText="Chưa có đề xuất" className="md:col-span-2 xl:col-span-12">
+              {filteredProposals.filter((p) => p.status === "Chờ duyệt" && !p.aggregatedByGroup?.[d.group]).length >= 2 && (
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2 bg-[#faf9f5] border border-[#e5e2da] rounded-md px-3 py-2 text-xs">
+                  <span className="text-[#555b66]">Chọn ≥ 2 đề xuất chờ duyệt để tổng hợp thành 1 đề xuất chung của tổ (đã chọn: <strong>{aggIds.length}</strong>).</span>
+                  <button type="button" disabled={aggIds.length < 2} onClick={aggregateSelected} className="px-3 py-1.5 rounded-md bg-[#14264b] text-white font-semibold disabled:opacity-40">Tổng hợp ({aggIds.length})</button>
+                </div>
+              )}
               {filteredProposals.length > 0 && (<>
                 <div className="sm:hidden divide-y divide-gray-100">
                   {filteredProposals.map((p) => {
                     const mine = (p.headReviews || []).find((x) => x.group === d.group)
+                    const aggDone = !!p.aggregatedByGroup?.[d.group]
                     return (
                       <div key={p.id} className="p-4 space-y-2 text-sm">
                         <div className="flex items-start justify-between gap-2">
-                          <div className="font-semibold text-gray-900">{p.userName}</div>
-                          <GenericStatusBadge status={p.status} tone={p.status === "Đã duyệt" ? "blue" : undefined} />
+                          <label className="inline-flex items-center gap-2 font-semibold text-gray-900">
+                            {p.status === "Chờ duyệt" && !aggDone && <input type="checkbox" checked={aggIds.includes(p.id)} onChange={(e) => setAggIds((cur) => e.target.checked ? [...cur, p.id] : cur.filter((x) => x !== p.id))} />}
+                            <span>{p.userName}</span>
+                          </label>
+                          <GenericStatusBadge status={aggDone ? "Đã tổng hợp" : p.status} tone={p.status === "Đã duyệt" ? "blue" : undefined} />
                         </div>
                         <div className="text-gray-700">{p.items.map((i) => `${i.name} ×${i.quantity}`).join(", ")}</div>
                         <div className="text-xs text-gray-500">Dự kiến: <strong className="text-gray-900">{p.total.toLocaleString("vi-VN")} đ</strong></div>
@@ -508,11 +622,116 @@ export function HeadPage({ WeekGrid }: { WeekGrid: (p: { records: BorrowRecord[]
                     )
                   })}
                 </div>
-                <div className="hidden sm:block overflow-x-auto"><table className="w-full text-sm"><thead><tr className="bg-gray-50">{["Người đề xuất", "Thiết bị", "Dự kiến", "Trạng thái", "Ý kiến của tổ"].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
-                  <tbody className="divide-y divide-gray-50">{filteredProposals.map((p) => <tr key={p.id}><td className="px-3 py-2">{p.userName}</td><td className="px-3 py-2">{p.items.map((i) => `${i.name} ×${i.quantity}`).join(", ")}</td><td className="px-4 py-3 whitespace-nowrap">{p.total.toLocaleString("vi-VN")} đ</td><td className="px-4 py-3 text-xs font-semibold">{p.status}</td><td className="px-4 py-3 text-xs">{(() => { const mine = (p.headReviews || []).find((x) => x.group === d.group); return mine ? <span><strong className={mine.opinion === "Đồng ý" ? "text-green-700" : "text-red-700"}>{mine.opinion}</strong>{mine.note ? ` – ${mine.note}` : ""}</span> : p.status === "Chờ duyệt" ? <span className="flex gap-1.5"><button onClick={() => review(p.id, "Đồng ý")} className="px-2 py-1 rounded-md bg-[#14264b] text-white font-semibold">Đồng ý</button><button onClick={() => review(p.id, "Không đồng ý")} className="px-2 py-1 rounded-md bg-gray-100 font-semibold">Không đồng ý</button></span> : "—" })()}</td></tr>)}</tbody></table></div>
+                <div className="hidden sm:block overflow-x-auto"><table className="w-full text-sm"><thead><tr className="bg-gray-50">{["Chọn", "Người đề xuất", "Thiết bị", "Dự kiến", "Trạng thái", "Ý kiến của tổ"].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
+                  <tbody className="divide-y divide-gray-50">{filteredProposals.map((p) => { const aggDone = !!p.aggregatedByGroup?.[d.group]; return <tr key={p.id}><td className="px-3 py-2">{p.status === "Chờ duyệt" && !aggDone ? <input type="checkbox" aria-label={`Chọn đề xuất của ${p.userName}`} checked={aggIds.includes(p.id)} onChange={(e) => setAggIds((cur) => e.target.checked ? [...cur, p.id] : cur.filter((x) => x !== p.id))} /> : ""}</td><td className="px-3 py-2">{p.userName}</td><td className="px-3 py-2">{p.items.map((i) => `${i.name} ×${i.quantity}`).join(", ")}</td><td className="px-4 py-3 whitespace-nowrap">{p.total.toLocaleString("vi-VN")} đ</td><td className="px-4 py-3 text-xs font-semibold">{aggDone ? "Đã tổng hợp (tổ)" : p.status}</td><td className="px-4 py-3 text-xs">{(() => { const mine = (p.headReviews || []).find((x) => x.group === d.group); return mine ? <span><strong className={mine.opinion === "Đồng ý" ? "text-green-700" : "text-red-700"}>{mine.opinion}</strong>{mine.note ? ` – ${mine.note}` : ""}</span> : p.status === "Chờ duyệt" && !aggDone ? <span className="flex gap-1.5"><button onClick={() => review(p.id, "Đồng ý")} className="px-2 py-1 rounded-md bg-[#14264b] text-white font-semibold">Đồng ý</button><button onClick={() => review(p.id, "Không đồng ý")} className="px-2 py-1 rounded-md bg-gray-100 font-semibold">Không đồng ý</button></span> : "—" })()}</td></tr> })}</tbody></table></div>
               </>)}
             </Panel>
+
+            <div className="xl:col-span-6">
+              <Panel title="Kế hoạch học kỳ & Tiến độ thực hành" count={(d.plans || []).length} emptyText="Chưa có kế hoạch học kỳ của tổ">
+                <div className="mb-3 flex justify-end">
+                  <button type="button" onClick={() => setPlanDlg({ term: "HK1", targets: Object.fromEntries(d.subjects.map((s) => [s.id, 10])), err: "", busy: false })} className="px-3 py-1.5 rounded-md bg-[#14264b] text-white text-xs font-semibold">+ Lập kế hoạch học kỳ</button>
+                </div>
+                {(d.practiceProgress || []).length > 0 && (
+                  <div className="space-y-2 mb-4">
+                    {(d.practiceProgress || []).filter((x) => !subject || x.subjectId === subject).map((row) => {
+                      const pct = row.target > 0 ? Math.min(100, Math.round((row.actual / row.target) * 100)) : 0
+                      return (
+                        <div key={row.subjectId} className="text-xs">
+                          <div className="flex justify-between mb-1"><span className="font-medium text-gray-800">{row.subjectName}</span><span className="tabular-nums text-gray-600">{row.actual}{row.target > 0 ? ` / ${row.target} tiết (${pct}%)` : " tiết thực hành"}</span></div>
+                          <div className="w-full h-2 rounded-full bg-gray-100 overflow-hidden"><div className="h-full bg-[#14264b]" style={{ width: `${row.target > 0 ? pct : (row.actual > 0 ? 100 : 0)}%` }} /></div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
+                {(d.plans || []).length > 0 && (
+                  <ul className="divide-y divide-gray-50 text-xs">
+                    {(d.plans || []).slice(0, 5).map((p) => (
+                      <li key={p.id} className="py-2 flex items-center justify-between gap-2">
+                        <div><div className="font-medium text-gray-900">{p.title}</div><div className="text-gray-500">{p.term || "Cả năm"} · {p.schoolYear}</div></div>
+                        <div className="flex items-center gap-2">
+                          <GenericStatusBadge status={p.status} />
+                          {(p.status === "Nháp" || p.status === "Trả lại") && <button type="button" onClick={async () => { try { await submitPlan(p.id); setIssueOk("Đã gửi BGH duyệt kế hoạch"); loadHead() } catch (e) { setError(e instanceof Error ? e.message : "Lỗi") } }} className="text-[#14264b] font-semibold hover:underline">Gửi duyệt</button>}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </Panel>
+            </div>
+            <div className="xl:col-span-6">
+              <Panel title="Kiểm kê & Đề nghị bảo trì của tổ" count={(d.audits || []).length + (d.maintenanceRequests || []).length} emptyText="Chưa có kiểm kê hoặc đề nghị bảo trì">
+                {(d.audits || []).length > 0 && (
+                  <div className="mb-3">
+                    <div className="text-xs font-semibold text-gray-500 uppercase mb-1.5">Kết quả kiểm kê (chỉ xem)</div>
+                    <ul className="divide-y divide-gray-50 text-xs">
+                      {(d.audits || []).slice(0, 4).map((a) => (
+                        <li key={a.id} className="py-1.5 flex items-center justify-between gap-2">
+                          <span className="font-medium text-gray-900">{a.title}</span>
+                          <span className="text-gray-600 tabular-nums">Lệch {a.discrepancies} · {a.approvalStatus}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {(d.maintenanceRequests || []).length > 0 && (
+                  <div>
+                    <div className="text-xs font-semibold text-gray-500 uppercase mb-1.5">Bảo trì / đề nghị bảo trì</div>
+                    <ul className="divide-y divide-gray-50 text-xs">
+                      {(d.maintenanceRequests || []).slice(0, 5).map((m) => (
+                        <li key={m.id} className="py-1.5 flex items-center justify-between gap-2">
+                          <span><strong>{m.name}</strong> × {m.quantity} · {m.kind}</span>
+                          <GenericStatusBadge status={m.status} />
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </Panel>
+            </div>
           </DashboardGrid>
+        </div>
+      )}
+      {maintDlg && (
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-[60] bg-black/40 flex items-center justify-center p-4">
+          <div className="bg-white rounded-lg shadow-xl max-w-md w-full p-5 space-y-3">
+            <h3 className="text-base font-bold text-gray-900">Đề nghị bảo trì thiết bị tổ</h3>
+            <p className="text-sm text-gray-600">{maintDlg.item.name}</p>
+            <div className="grid grid-cols-2 gap-3">
+              <div><label className={label}>Hình thức</label><select className={field} value={maintDlg.kind} onChange={(e) => setMaintDlg({ ...maintDlg, kind: e.target.value as "Sửa chữa" | "Bảo dưỡng" })}><option>Sửa chữa</option><option>Bảo dưỡng</option></select></div>
+              <div><label className={label}>Số lượng</label><input type="number" min={1} className={field} value={maintDlg.qty} onChange={(e) => setMaintDlg({ ...maintDlg, qty: Math.max(1, Math.floor(Number(e.target.value) || 1)) })} /></div>
+            </div>
+            <div><label className={label}>Nội dung đề nghị *</label><textarea rows={3} className={field} value={maintDlg.note} onChange={(e) => setMaintDlg({ ...maintDlg, note: e.target.value, err: "" })} placeholder="VD: Bảo dưỡng định kỳ trước HK2…" /></div>
+            {maintDlg.err && <div role="alert" className="text-xs text-rose-600 font-medium">{maintDlg.err}</div>}
+            <div className="flex justify-end gap-2">
+              <button type="button" disabled={maintDlg.busy} onClick={() => setMaintDlg(null)} className={btnGhost}>Hủy</button>
+              <button type="button" disabled={maintDlg.busy} onClick={submitMaint} className={btnPrimary}>{maintDlg.busy ? "Đang gửi…" : "Gửi đề nghị"}</button>
+            </div>
+          </div>
+        </div>
+      )}
+      {planDlg && d && (
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-[60] bg-black/40 flex items-center justify-center p-4">
+          <div className="bg-white rounded-lg shadow-xl max-w-md w-full p-5 space-y-3">
+            <h3 className="text-base font-bold text-gray-900">Lập kế hoạch sử dụng thiết bị theo học kỳ</h3>
+            <div><label className={label}>Học kỳ</label><select className={field} value={planDlg.term} onChange={(e) => setPlanDlg({ ...planDlg, term: e.target.value as "HK1" | "HK2" | "Cả năm" })}><option value="HK1">HK1</option><option value="HK2">HK2</option><option value="Cả năm">Cả năm</option></select></div>
+            <div className="space-y-2">
+              <div className="text-xs font-semibold text-gray-600">Chỉ tiêu số tiết thực hành theo môn</div>
+              {d.subjects.map((s) => (
+                <div key={s.id} className="flex items-center justify-between gap-3 text-sm">
+                  <span>{s.name}</span>
+                  <input type="number" min={0} max={500} className="w-24 border border-[#d6d2c8] rounded-md px-2.5 py-1.5 text-sm text-right" value={planDlg.targets[s.id] ?? 0} onChange={(e) => setPlanDlg({ ...planDlg, targets: { ...planDlg.targets, [s.id]: Math.max(0, Math.floor(Number(e.target.value) || 0)) } })} />
+                </div>
+              ))}
+            </div>
+            {planDlg.err && <div role="alert" className="text-xs text-rose-600 font-medium">{planDlg.err}</div>}
+            <div className="flex flex-wrap justify-end gap-2">
+              <button type="button" disabled={planDlg.busy} onClick={() => setPlanDlg(null)} className={btnGhost}>Hủy</button>
+              <button type="button" disabled={planDlg.busy} onClick={() => submitGroupPlan(false)} className={btnGhost}>Lưu nháp</button>
+              <button type="button" disabled={planDlg.busy} onClick={() => submitGroupPlan(true)} className={btnPrimary}>Lưu & Gửi BGH duyệt</button>
+            </div>
+          </div>
         </div>
       )}
       <ConfirmDialog state={dlg} onClose={() => setDlg(null)} />

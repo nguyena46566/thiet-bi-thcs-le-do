@@ -14,6 +14,16 @@ const canDecide = (u) => (principalConfigured() ? !!u?.isPrincipal : !!u?.isAdmi
 const canEditPlan = (u) => !!(u?.isEquipment || (u?.isAdmin && !u?.roles));
 
 const SECTION_KEYS = ["canCu", "thuanLoi", "khoKhan", "mucTieu", "yeuCau", "chiTieu", "chiDao", "canBoThietBi", "kinhPhi"];
+const TERMS = ["HK1", "HK2", "Cả năm"];
+const cleanTargets = (raw) => {
+  const out = {};
+  if (!raw || typeof raw !== "object") return out;
+  for (const [k, v] of Object.entries(raw)) {
+    const n = Math.floor(Number(v));
+    if (k && Number.isFinite(n) && n >= 0 && n <= 1000) out[str(k, 40)] = n;
+  }
+  return out;
+};
 
 /** Lịch công tác mặc định theo năm học (đề xuất, trường sửa được) */
 function defaultTasks(year) {
@@ -39,27 +49,58 @@ function cleanPlan(b, cur = {}) {
   const tasks = Array.isArray(b.tasks)
     ? b.tasks.slice(0, 60).map((t) => ({ id: str(t.id, 40) || newId(), name: str(t.name, 200), start: isoDate(t.start), end: isoDate(t.end) || isoDate(t.start), owner: str(t.owner, 80), done: !!t.done })).filter((t) => t.name)
     : cur.tasks;
-  return { title: str(b.title ?? cur.title, 200), number: str(b.number ?? cur.number, 40), sections, tasks };
+  return {
+    title: str(b.title ?? cur.title, 200),
+    number: str(b.number ?? cur.number, 40),
+    term: TERMS.includes(b.term) ? b.term : (TERMS.includes(cur.term) ? cur.term : "Cả năm"),
+    practiceTargets: b.practiceTargets !== undefined ? cleanTargets(b.practiceTargets) : (cur.practiceTargets || {}),
+    sections,
+    tasks,
+  };
 }
 
-export function registerPlanningRoutes(app, { requireAdmin, wrap }) {
-  // ----- Kế hoạch năm học -----
-  app.get("/api/plans", requireAdmin, wrap(async (req, res) => res.json({ plans: await planCol().all(), canDecide: canDecide(req.session.user) })));
-  app.post("/api/plans", requireAdmin, wrap(async (req, res) => {
-    if (!canEditPlan(req.session.user)) return res.status(403).json({ error: "Chỉ nhân viên thiết bị lập kế hoạch" });
+export function registerPlanningRoutes(app, { requireAuth, requireAdmin, wrap }) {
+  const authOrAdmin = requireAuth || requireAdmin;
+  // ----- Kế hoạch năm học & kế hoạch học kỳ theo tổ -----
+  app.get("/api/plans", authOrAdmin, wrap(async (req, res) => {
+    const u = req.session.user;
+    if (!u.isAdmin && !u.isHead) return res.status(403).json({ error: "Bạn không có quyền xem kế hoạch" });
+    const all = await planCol().all();
+    const plans = u.isAdmin ? all : all.filter((p) => p.scope === "group" && p.group === u.group);
+    res.json({ plans, canDecide: canDecide(u) });
+  }));
+  app.post("/api/plans", authOrAdmin, wrap(async (req, res) => {
+    const u = req.session.user;
+    const isGroupPlan = u.isHead && (!canEditPlan(u) || req.body?.scope === "group");
+    if (!canEditPlan(u) && !isGroupPlan) return res.status(403).json({ error: "Chỉ nhân viên thiết bị hoặc tổ trưởng chuyên môn lập kế hoạch" });
+    if (isGroupPlan && !u.group) return res.status(400).json({ error: "Tài khoản tổ trưởng chưa được gán tổ chuyên môn" });
     const year = await activeSchoolYear();
     const b = req.body || {};
+    const term = TERMS.includes(b.term) ? b.term : (isGroupPlan ? "HK1" : "Cả năm");
+    const defaultTitle = isGroupPlan
+      ? `Kế hoạch sử dụng thiết bị ${u.group} – ${term} năm học ${year.replace("-", " – ")}`
+      : `Kế hoạch quản lý, sử dụng thiết bị, đồ dùng dạy học năm học ${year.replace("-", " – ")}`;
+    const cleaned = cleanPlan({ title: defaultTitle, term, tasks: isGroupPlan ? [] : defaultTasks(year), ...b });
     const doc = {
-      id: newId(), schoolYear: year, status: "Nháp", createdBy: req.session.user.name, createdAt: new Date().toISOString(),
-      ...cleanPlan({ title: `Kế hoạch quản lý, sử dụng thiết bị, đồ dùng dạy học năm học ${year.replace("-", " – ")}`, tasks: defaultTasks(year), ...b }),
+      id: newId(),
+      schoolYear: year,
+      scope: isGroupPlan ? "group" : "school",
+      ...(isGroupPlan ? { group: u.group } : {}),
+      status: "Nháp",
+      createdBy: u.name,
+      createdById: u.id,
+      createdAt: new Date().toISOString(),
+      ...cleaned,
+      tasks: cleaned.tasks || (isGroupPlan ? [] : defaultTasks(year)),
     };
-    if (!doc.tasks?.length) doc.tasks = defaultTasks(year);
     res.status(201).json(await planCol().insert(doc));
   }));
-  app.patch("/api/plans/:id", requireAdmin, wrap(async (req, res) => {
-    if (!canEditPlan(req.session.user)) return res.status(403).json({ error: "Chỉ nhân viên thiết bị sửa kế hoạch" });
+  app.patch("/api/plans/:id", authOrAdmin, wrap(async (req, res) => {
+    const u = req.session.user;
     const cur = await planCol().get(req.params.id);
     if (!cur) return res.status(404).json({ error: "Không tìm thấy kế hoạch" });
+    const isOwnerHead = u.isHead && cur.scope === "group" && cur.group === u.group;
+    if (!canEditPlan(u) && !isOwnerHead) return res.status(403).json({ error: "Chỉ nhân viên thiết bị hoặc tổ trưởng phụ trách sửa kế hoạch này" });
     const b = req.body || {};
     // Kế hoạch đã duyệt: chỉ cập nhật tiến độ (đánh dấu việc đã xong), không sửa nội dung
     if (cur.status === "Đã duyệt") {
@@ -70,27 +111,36 @@ export function registerPlanningRoutes(app, { requireAdmin, wrap }) {
     if (cur.status === "Chờ duyệt") return res.status(409).json({ error: "Kế hoạch đang chờ duyệt, không sửa được" });
     res.json(await planCol().update(cur.id, { ...cleanPlan(b, cur), updatedAt: new Date().toISOString() }));
   }));
-  app.post("/api/plans/:id/submit", requireAdmin, wrap(async (req, res) => {
-    if (!canEditPlan(req.session.user)) return res.status(403).json({ error: "Chỉ nhân viên thiết bị gửi duyệt kế hoạch" });
+  app.post("/api/plans/:id/submit", authOrAdmin, wrap(async (req, res) => {
+    const u = req.session.user;
     const cur = await planCol().get(req.params.id);
     if (!cur) return res.status(404).json({ error: "Không tìm thấy kế hoạch" });
+    const isOwnerHead = u.isHead && cur.scope === "group" && cur.group === u.group;
+    if (!canEditPlan(u) && !isOwnerHead) return res.status(403).json({ error: "Chỉ nhân viên thiết bị hoặc tổ trưởng phụ trách gửi duyệt kế hoạch" });
     if (!["Nháp", "Trả lại"].includes(cur.status)) return res.status(409).json({ error: "Kế hoạch không ở trạng thái nháp" });
-    if (!cur.sections?.chiTieu || !cur.tasks?.length) return res.status(400).json({ error: "Cần có chỉ tiêu và lịch công tác trước khi trình duyệt" });
-    res.json(await planCol().update(cur.id, { status: "Chờ duyệt", submittedAt: new Date().toISOString(), submittedBy: req.session.user.name }));
+    const hasGroupContent = cur.scope === "group" && (Object.keys(cur.practiceTargets || {}).length > 0 || !!cur.tasks?.length || !!cur.sections?.chiTieu);
+    if (!hasGroupContent && (!cur.sections?.chiTieu || !cur.tasks?.length)) return res.status(400).json({ error: "Cần có chỉ tiêu và lịch công tác trước khi trình duyệt" });
+    res.json(await planCol().update(cur.id, { status: "Chờ duyệt", submittedAt: new Date().toISOString(), submittedBy: u.name, submittedById: u.id }));
   }));
   app.post("/api/plans/:id/decide", requireAdmin, wrap(async (req, res) => {
-    if (!canDecide(req.session.user)) return res.status(403).json({ error: "Chỉ Ban giám hiệu được duyệt kế hoạch" });
+    const u = req.session.user;
+    if (!canDecide(u)) return res.status(403).json({ error: "Chỉ Ban giám hiệu được duyệt kế hoạch" });
     const cur = await planCol().get(req.params.id);
     if (!cur) return res.status(404).json({ error: "Không tìm thấy kế hoạch" });
     if (cur.status !== "Chờ duyệt") return res.status(409).json({ error: "Kế hoạch chưa được trình duyệt" });
+    if ((cur.createdById && cur.createdById === u.id) || (cur.submittedById && cur.submittedById === u.id)) {
+      return res.status(403).json({ error: "Không tự duyệt kế hoạch do chính mình lập hoặc gửi" });
+    }
     const approve = !!req.body?.approve, note = str(req.body?.note, 500);
     if (!approve && !note) return res.status(400).json({ error: "Trả lại kế hoạch cần ghi ý kiến" });
-    res.json(await planCol().update(cur.id, { status: approve ? "Đã duyệt" : "Trả lại", decidedBy: req.session.user.name, decidedAt: new Date().toISOString(), decisionNote: note }));
+    res.json(await planCol().update(cur.id, { status: approve ? "Đã duyệt" : "Trả lại", decidedBy: u.name, decidedAt: new Date().toISOString(), decisionNote: note }));
   }));
-  app.delete("/api/plans/:id", requireAdmin, wrap(async (req, res) => {
-    if (!canEditPlan(req.session.user)) return res.status(403).json({ error: "Chỉ nhân viên thiết bị xóa kế hoạch" });
+  app.delete("/api/plans/:id", authOrAdmin, wrap(async (req, res) => {
+    const u = req.session.user;
     const cur = await planCol().get(req.params.id);
     if (!cur) return res.status(404).json({ error: "Không tìm thấy kế hoạch" });
+    const isOwnerHead = u.isHead && cur.scope === "group" && cur.group === u.group;
+    if (!canEditPlan(u) && !isOwnerHead) return res.status(403).json({ error: "Chỉ nhân viên thiết bị hoặc tổ trưởng phụ trách xóa kế hoạch" });
     if (cur.status === "Đã duyệt") return res.status(409).json({ error: "Không xóa kế hoạch đã duyệt" });
     res.json(await planCol().remove(cur.id));
   }));

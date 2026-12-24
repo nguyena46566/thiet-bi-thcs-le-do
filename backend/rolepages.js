@@ -3,6 +3,7 @@ import db from "./database.js";
 import { SUBJECTS } from "./chatTools.js";
 import { listLossReports, listChanges, refreshCache } from "./inventory.js";
 import { analyzeShortages, parseDate, todayVN, recordSlots } from "./equipment.js";
+import { compare as compareMinlist } from "./minlist.js";
 
 const clean = ({ emailToken, emailTokenExpires, ...x }) => x;
 
@@ -25,19 +26,47 @@ export function registerRolePageRoutes(app, { requireAuth, wrap }) {
     const records = await db.records.findAll();
     const today = todayVN();
     const month = records.filter((r) => { const d = parseDate(r.borrowDate); return d && d.getMonth() === today.getMonth() && d.getFullYear() === today.getFullYear(); });
-    const [lossReports, proposals, plans, disposals, changes] = await Promise.all([
+    const [lossReports, proposals, plans, disposals, changes, audits, inv, minItems, schoolSettings] = await Promise.all([
       listLossReports(), db.collection("proposals").all(), db.collection("plans").all(),
-      db.collection("disposals").all(), listChanges(),
+      db.collection("disposals").all(), listChanges(), db.collection("audits").all(),
+      refreshCache(), db.collection("minlist").all(), db.collection("settings").get("school"),
     ]);
+    const pendingAudits = audits.filter((a) => a.status === "Hoàn tất" && (!a.approvalStatus || a.approvalStatus === "Chờ duyệt")).map((a) => ({
+      id: a.id, title: a.title, subjectId: a.subjectId, finishedAt: a.finishedAt, finishedBy: a.finishedBy, summary: a.summary || null,
+    }));
     const pending = {
       losses: lossReports.filter(x => x.status === "Chờ xác nhận").map(clean),
       proposals: proposals.filter(x => x.status === "Chờ duyệt").map(clean),
       plans: plans.filter(x => x.status === "Chờ duyệt"),
       disposals: disposals.filter(x => x.status === "Chờ duyệt"),
       special: records.filter(x => x.needsSpecialApproval && x.status === "Chờ duyệt"),
+      audits: pendingAudits,
     };
     const approvalCounts = Object.fromEntries(Object.entries(pending).map(([key, rows]) =>
       [key, key === "special" ? rows.filter(x => x.userId !== u.id).length : rows.length]));
+    const assetSummary = inv.reduce((acc, e) => {
+      const good = Number(e.qtyGood) || 0, broken = Number(e.qtyBroken) || 0, repair = Number(e.qtyRepair) || 0, lost = Number(e.qtyLost) || 0;
+      const price = Number(e.unitPrice) || 0;
+      acc.types++;
+      acc.good += good;
+      acc.broken += broken;
+      acc.repair += repair;
+      acc.lost += lost;
+      acc.totalValue += (good + broken + repair) * price;
+      return acc;
+    }, { types: 0, good: 0, broken: 0, repair: 0, lost: 0, totalValue: 0 });
+    const compared = compareMinlist(minItems, schoolSettings || { teachers: {}, hsPerRoom: 45, classes: { 6: 0, 7: 0, 8: 0, 9: 0 } }, inv);
+    const applicable = compared.filter((x) => x.status !== "Không áp dụng");
+    const tt38Ok = applicable.filter((x) => x.status === "Đủ").length;
+    const tt38Lacking = applicable.filter((x) => x.status === "Thiếu").length;
+    const tt38NotHave = applicable.filter((x) => x.status === "Chưa có").length;
+    const tt38Summary = {
+      total: applicable.length,
+      ok: tt38Ok,
+      lacking: tt38Lacking,
+      notHave: tt38NotHave,
+      rate: applicable.length ? Math.round((tt38Ok / applicable.length) * 100) : 0,
+    };
     const groupOf = new Map(SUBJECTS.map((s) => [s.id, s.group]));
     const byGroup = [...new Set(SUBJECTS.map((s) => s.group).filter(Boolean))].map((group) => {
       const list = records.filter((r) => r.status !== "Từ chối" && (r.group || groupOf.get(r.subjectId)) === group);
@@ -53,6 +82,8 @@ export function registerRolePageRoutes(app, { requireAuth, wrap }) {
       ...pending,
       approvalCounts,
       approvalTotal: Object.values(approvalCounts).reduce((sum, count) => sum + count, 0),
+      assetSummary,
+      tt38Summary,
       byGroup,
       // Giám sát: các lần sửa tay làm GIẢM số lượng trong 30 ngày qua (nơi dễ che giấu thất thoát)
       directEdits: changes.filter((c) => c.kind === "Sửa trực tiếp" && Object.values(c.diff || {}).some((v) => v < 0) && c.createdAt >= new Date(Date.now() - 30 * 864e5).toISOString()).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 20),
@@ -115,8 +146,38 @@ export function registerRolePageRoutes(app, { requireAuth, wrap }) {
     const records = (await db.records.findAll()).filter((r) => ids.has(r.subjectId)).map(({ userId, userEmail, ...r }) => r);
     const allProposals = await db.collection("proposals").all();
     const proposals = allProposals.map(p => proposalForGroup(p, group)).filter(Boolean);
-    await refreshCache();
+    const [allPlans, allAudits, allMaint] = await Promise.all([
+      db.collection("plans").all(),
+      db.collection("audits").all(),
+      db.collection("maintenance").all(),
+      refreshCache(),
+    ]);
+    const plans = allPlans.filter((p) => p.scope === "group" && p.group === group).sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
+    const latestPlan = plans.find((p) => p.status === "Đã duyệt") || plans[0] || null;
+    const practiceProgress = subjects.map((s) => {
+      const actual = records
+        .filter((r) => r.subjectId === s.id && r.status !== "Từ chối" && (r.usageType || "Biểu diễn") === "Thực hành")
+        .reduce((sum, r) => sum + Math.max(1, recordSlots(r).length), 0);
+      const target = Number(latestPlan?.practiceTargets?.[s.id]) || 0;
+      return { subjectId: s.id, subjectName: s.name, actual, target };
+    });
+    const audits = allAudits
+      .filter((a) => a.status === "Hoàn tất")
+      .map((a) => {
+        const items = (a.items || []).filter((it) => ids.has(it.subjectId));
+        return {
+          id: a.id, title: a.title, finishedAt: a.finishedAt, approvalStatus: a.approvalStatus || "Chờ duyệt",
+          itemCount: items.length,
+          discrepancies: items.filter((it) => it.diff).length,
+          missing: items.filter((it) => it.diff < 0).reduce((s, it) => s + Math.abs(it.diff), 0),
+        };
+      })
+      .filter((a) => a.itemCount > 0)
+      .sort((a, b) => String(b.finishedAt || "").localeCompare(String(a.finishedAt || "")));
+    const maintenanceRequests = allMaint
+      .filter((m) => ids.has(m.subjectId))
+      .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
     const shortages = analyzeShortages({ proposals: allProposals }).items.filter(item => ids.has(item.subjectId));
-    res.json({ group, subjects, records, proposals, shortages });
+    res.json({ group, subjects, records, proposals, shortages, plans, practiceProgress, audits, maintenanceRequests });
   }));
 }

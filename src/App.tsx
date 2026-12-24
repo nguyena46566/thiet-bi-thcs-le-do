@@ -584,7 +584,7 @@ function DemoBanner({ go }: { go: (section: string) => void }) {
 /** Các mục quản trị chỉ quản trị hệ thống dùng */
 const SYSTEM_ITEMS = ["nguoi-dung", "du-lieu-ca-nhan", "nhat-ky-dang-nhap", "he-thong"]
 /** Ban giám hiệu: xem và ra quyết định (duyệt mất, mua sắm, thanh lý, kế hoạch, điểm thi đua), xem báo cáo */
-const PRINCIPAL_ITEMS = ["tong-quan", "muon-tra", "xac-nhan-mat", "de-xuat", "ghi-giam", "ke-hoach", "thi-dua", "toi-thieu", "bao-cao", "so-sach", "thong-bao", "nguoi-dung"]
+const PRINCIPAL_ITEMS = ["tong-quan", "muon-tra", "kiem-ke", "xac-nhan-mat", "de-xuat", "ghi-giam", "ke-hoach", "thi-dua", "toi-thieu", "bao-cao", "so-sach", "thong-bao", "nguoi-dung"]
 function menuAllowed(user: ReturnType<typeof useAuth>["user"], _group: string, id: string) {
   if (!user) return false
   if (id === "cuoi-nam" && (user.isEquipment || user.isPrincipal || user.isSysadmin)) return true

@@ -795,7 +795,7 @@ registerDemoRoutes(app, { requireAuth, wrap });
 // ============ DỮ LIỆU CÁ NHÂN: ĐỒNG Ý, HỒ SƠ CỦA TÔI, KHÁCH VÃNG LAI ============
 registerPrivacyRoutes(app, { requireAuth, requireAdmin, wrap });
 // ============ KẾ HOẠCH NĂM HỌC, QUYẾT ĐỊNH THÀNH LẬP TỔ / HỘI ĐỒNG ============
-registerPlanningRoutes(app, { requireAdmin, wrap });
+registerPlanningRoutes(app, { requireAuth, requireAdmin, wrap });
 
 app.use("/api", (req, res) => res.status(404).json({ error: "Không tìm thấy API" }));
 

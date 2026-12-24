@@ -474,8 +474,8 @@ export const returnRecord = (id: string, returnReport: ReturnReportInput) => cal
 
 // ============ KIỂM KÊ, BẢO TRÌ, BÁO CÁO ============
 export interface AuditItem { scanned?: string[]; assetIds?: string[]; lastTrace?: { by?: string; kind?: string; at?: string; code?: string } | null; equipmentId: string; name: string; subjectId: string; location: string; sysGood: number; sysBroken: number; sysRepair?: number; out: number; countGood: number | null; countBroken: number | null; note: string; expected?: number; diff?: number }
-export interface Audit { id: string; status: "Đang kiểm kê" | "Hoàn tất"; title: string; subjectId: string; createdAt: string; createdBy: string; finishedAt?: string; items: AuditItem[]; summary?: { counted: number; notCounted: number; missing: number; surplus: number; discrepancies: number }; itemCount?: number; countedCount?: number }
-export interface Maintenance { id: string; equipmentId: string; name: string; subjectId: string; quantity: number; source: "good" | "broken"; kind: string; content: string; vendor: string; date: string; status: "Đang thực hiện" | "Hoàn thành"; cost: number; repaired?: number; disposed?: number; proposedDisposal?: number; disposalId?: string | null; resultNote?: string; finishedOn?: string; createdBy: string; assetIds?: string[] }
+export interface Audit { id: string; status: "Đang kiểm kê" | "Hoàn tất"; approvalStatus?: "Chờ duyệt" | "Đã duyệt" | "Yêu cầu đối soát"; approvalNote?: string; approvedBy?: string; approvedAt?: string; resubmitNote?: string; resubmittedBy?: string; resubmittedAt?: string; title: string; subjectId: string; createdAt: string; createdBy: string; finishedAt?: string; items: AuditItem[]; summary?: { counted: number; notCounted: number; missing: number; surplus: number; discrepancies: number }; itemCount?: number; countedCount?: number }
+export interface Maintenance { id: string; equipmentId: string; name: string; subjectId: string; quantity: number; source: "good" | "broken"; kind: string; content: string; vendor: string; date: string; status: "Đề nghị bảo trì" | "Đang thực hiện" | "Hoàn thành" | "Từ chối"; cost: number; repaired?: number; disposed?: number; proposedDisposal?: number; disposalId?: string | null; resultNote?: string; decisionNote?: string; requestedBy?: string; finishedOn?: string; createdBy: string; assetIds?: string[] }
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Report = any
 
@@ -484,9 +484,11 @@ export const startAudit = (b: { subjectId?: string; title?: string }) => call<Au
 export const fetchAudit = (id: string) => call<Audit>("GET", `/api/audits/${encodeURIComponent(id)}`);
 export const saveAudit = (id: string, items: { equipmentId: string; countGood: number | null; countBroken: number | null; note: string }[]) => call<Audit>("PATCH", `/api/audits/${encodeURIComponent(id)}`, { items });
 export const finishAudit = (id: string) => call<Audit>("POST", `/api/audits/${encodeURIComponent(id)}/finish`);
+export const resubmitAudit = (id: string, note: string, items?: { equipmentId: string; countGood: number | null; countBroken: number | null; note: string }[]) => call<Audit>("POST", `/api/audits/${encodeURIComponent(id)}/resubmit`, { note, ...(items ? { items } : {}) });
 export const cancelAudit = (id: string) => call<boolean>("DELETE", `/api/audits/${encodeURIComponent(id)}`);
 export const fetchMaintenance = () => call<Maintenance[]>("GET", "/api/maintenance");
 export const createMaintenance = (b: { equipmentId: string; quantity: number; source: string; kind: string; content: string; vendor: string; date: string; assetIds?: string[] }) => call<Maintenance>("POST", "/api/maintenance", b);
+export const acceptMaintenance = (id: string, accept: boolean, opts: { source?: "good" | "broken"; vendor?: string; note?: string } = {}) => call<Maintenance>("POST", `/api/maintenance/${encodeURIComponent(id)}/accept`, { accept, ...opts });
 export const completeMaintenance = (id: string, b: { repaired: number; disposed: number; cost: number; note: string }) => call<Maintenance>("POST", `/api/maintenance/${encodeURIComponent(id)}/complete`, b);
 export const fetchReport = (from: string, to: string) => call<Report>("GET", `/api/reports?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`);
 export const sendRemindersNow = () => call<{ due: number; overdue: number; sent: number; noEmail: number }>("POST", "/api/cron/reminders");
@@ -520,7 +522,7 @@ export const fetchRoomLog = (id: string, from: string, to: string) => call<{ roo
 
 export interface ProposalSellerReference { seller: string; title: string; url: string; price: number; fetchedAt: string }
 export interface ProposalItem { name: string; subjectId: string; equipmentId?: string | null; quantity: number; estPrice: number; reason: string; sellerReference?: ProposalSellerReference }
-export interface Proposal { id: string; status: "Chờ duyệt" | "Đã duyệt" | "Từ chối" | "Đã mua"; items: ProposalItem[]; total: number; purpose: string; userId: string; userName: string; createdAt: string; decisionNote?: string; decidedBy?: string; purchaseNote?: string; purchaseId?: string | null; headReviews?: HeadReview[] }
+export interface Proposal { id: string; status: "Chờ duyệt" | "Đã duyệt" | "Từ chối" | "Đã mua" | "Đã tổng hợp"; items: ProposalItem[]; total: number; purpose: string; userId: string; userName: string; createdAt: string; decisionNote?: string; decidedBy?: string; purchaseNote?: string; purchaseId?: string | null; aggregatedInto?: string; aggregatedByGroup?: Record<string, string>; headReviews?: HeadReview[] }
 export interface HeadReview { group: string; by: string; opinion: "Đồng ý" | "Không đồng ý"; note: string; at: string }
 export const fetchProposals = (mine = false) => call<{ proposals: Proposal[]; canDecide: boolean }>("GET", `/api/proposals${mine ? "?mine=1" : ""}`);
 export interface ProposalSuggestion { source: string; sources?: string[]; mon?: string; name: string; subjectId: string; equipmentId: string | null; quantity: number; estPrice: number; reason: string }
@@ -582,7 +584,7 @@ export const consume = (b: { equipmentId: string; quantity: number; receiver: st
 export const fetchChanges = (from: string, to: string) => call<ChangeEntry[]>("GET", `/api/inventory/changes?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`);
 
 export interface PlanTask { id: string; name: string; start: string; end: string; owner: string; done: boolean }
-export interface Plan { id: string; schoolYear: string; title: string; number: string; status: "Nháp" | "Chờ duyệt" | "Đã duyệt" | "Trả lại"; sections: Record<string, string>; tasks: PlanTask[]; createdBy: string; createdAt: string; submittedAt?: string; decidedBy?: string; decidedAt?: string; decisionNote?: string }
+export interface Plan { id: string; schoolYear: string; scope?: "school" | "group"; group?: string; term?: "HK1" | "HK2" | "Cả năm"; practiceTargets?: Record<string, number>; title: string; number: string; status: "Nháp" | "Chờ duyệt" | "Đã duyệt" | "Trả lại"; sections: Record<string, string>; tasks: PlanTask[]; createdBy: string; createdAt: string; submittedAt?: string; decidedBy?: string; decidedAt?: string; decisionNote?: string }
 export const fetchPlans = () => call<{ plans: Plan[]; canDecide: boolean }>("GET", "/api/plans");
 export const createPlan = (b: Partial<Plan> = {}) => call<Plan>("POST", "/api/plans", b);
 export const updatePlan = (id: string, b: Partial<Plan>) => call<Plan>("PATCH", `/api/plans/${encodeURIComponent(id)}`, b);
@@ -609,9 +611,33 @@ export const rejectUser = (id: string) => call<{ ok: boolean }>("POST", `/api/us
 export const updateUser = (id: string, b: Partial<AppUser>) => call<AppUser>("PATCH", `/api/users/${encodeURIComponent(id)}`, b);
 export const createUser = (b: { name: string; username: string; email: string; password: string; roles: string[]; group: string; position?: string; subjects?: string[]; test?: boolean }) => call<AppUser>("POST", "/api/users", b);
 export const resetUserPassword = (id: string, password: string) => call<{ ok: boolean }>("POST", `/api/users/${encodeURIComponent(id)}/password`, { password });
-export interface PrincipalApprovalCounts { losses: number; proposals: number; plans: number; disposals: number; special: number }
-export const fetchPrincipalOverview = () => call<{ losses: LossReport[]; proposals: Proposal[]; plans: Plan[]; special: BorrowRecord[]; disposals: Disposal[]; approvalCounts?: PrincipalApprovalCounts; approvalTotal?: number; byGroup?: { group: string; records: number; teachers: number; practice: number; late: number }[]; directEdits: { id: string; name: string; by: string; createdAt: string; diff: Record<string, number>; note: string }[]; stats: { monthRecords: number; borrowing: number; overdue: number; pending: number } }>("GET", "/api/principal/overview");
-export const fetchHeadOverview = (group = "") => call<{ group: string; subjects: { id: string; name: string; group: string }[]; records: BorrowRecord[]; proposals: Proposal[]; shortages?: ShortageItem[] }>("GET", `/api/head/overview?group=${encodeURIComponent(group)}`);
+export interface PrincipalApprovalCounts { losses: number; proposals: number; plans: number; disposals: number; special: number; audits?: number }
+export interface PrincipalAuditRow { id: string; title: string; subjectId: string; finishedAt?: string; finishedBy?: string; summary?: { counted: number; notCounted: number; missing: number; surplus: number; discrepancies: number } | null }
+export interface PrincipalOverview {
+  losses: LossReport[]; proposals: Proposal[]; plans: Plan[]; special: BorrowRecord[]; disposals: Disposal[]; audits?: PrincipalAuditRow[];
+  approvalCounts?: PrincipalApprovalCounts; approvalTotal?: number;
+  assetSummary?: { types: number; good: number; broken: number; repair: number; lost: number; totalValue: number };
+  tt38Summary?: { total: number; ok: number; lacking: number; notHave: number; rate: number };
+  byGroup?: { group: string; records: number; teachers: number; practice: number; late: number }[];
+  directEdits: { id: string; name: string; by: string; createdAt: string; diff: Record<string, number>; note: string }[];
+  stats: { monthRecords: number; borrowing: number; overdue: number; pending: number };
+}
+export interface HeadOverview {
+  group: string;
+  subjects: { id: string; name: string; group: string }[];
+  records: BorrowRecord[];
+  proposals: Proposal[];
+  shortages?: ShortageItem[];
+  plans?: Plan[];
+  practiceProgress?: { subjectId: string; subjectName: string; actual: number; target: number }[];
+  audits?: { id: string; title: string; finishedAt?: string; approvalStatus: string; itemCount: number; discrepancies: number; missing: number }[];
+  maintenanceRequests?: { id: string; equipmentId: string; name: string; subjectId: string; quantity: number; kind: string; content: string; status: string; date: string; requestedBy?: string; createdBy: string; createdAt: string }[];
+}
+export const fetchPrincipalOverview = () => call<PrincipalOverview>("GET", "/api/principal/overview");
+export const fetchHeadOverview = (group = "") => call<HeadOverview>("GET", `/api/head/overview?group=${encodeURIComponent(group)}`);
+export const decideAudit = (id: string, approve: boolean, note = "") => call<Audit>("POST", `/api/audits/${encodeURIComponent(id)}/decide`, { approve, note });
+export const requestMaintenance = (b: { equipmentId: string; quantity: number; kind: "Sửa chữa" | "Bảo dưỡng"; note: string }) => call<Maintenance>("POST", "/api/maintenance/request", b);
+export const aggregateHeadProposals = (proposalIds: string[], purpose = "") => call<Proposal>("POST", "/api/head/proposals/aggregate", { proposalIds, purpose });
 
 // ============ THƯ VIỆN ============
 export interface ReceiptLine { id: string; title: string; author: string; publisher: string; year: string; kind: string; grade: string; isbn: string; invoiceQty: number; price: number; receivedQty: number | null; note: string; titleId?: string; codeFrom?: string; codeTo?: string; diff?: number }

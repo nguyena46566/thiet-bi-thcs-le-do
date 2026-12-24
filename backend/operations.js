@@ -241,6 +241,7 @@ export function completeMaintenance(id, body, user) {
   return serial(async () => {
     const m = await maintCol().get(id);
     if (!m) return { error: "Không tìm thấy phiếu bảo trì", status: 404 };
+    if (m.status === "Đề nghị bảo trì") return { error: "Đề nghị bảo trì chưa được tiếp nhận", status: 409 };
     if (m.status !== "Đang thực hiện") return { error: "Phiếu bảo trì đã hoàn thành", status: 409 };
     const repaired = int(body?.repaired ?? m.quantity, 0, m.quantity);
     const disposed = int(body?.disposed ?? 0, 0, m.quantity);
@@ -768,6 +769,157 @@ export function registerOperationRoutes(app, { requireAuth, requireAdmin, wrap }
   }));
   app.patch("/api/audits/:id", requireAdmin, wrap(async (req, res) => send(res, await saveAuditCounts(req.params.id, req.body || {}))));
   app.post("/api/audits/:id/finish", requireAdmin, wrap(async (req, res) => send(res, await finishAudit(req.params.id, req.session.user))));
+  app.post("/api/audits/:id/decide", requireAdmin, wrap(async (req, res) => {
+    const u = req.session.user;
+    if (!canDecide(u)) return res.status(403).json({ error: "Chỉ Ban giám hiệu được phê duyệt kết quả kiểm kê" });
+    const cur = await auditCol().get(req.params.id);
+    if (!cur) return res.status(404).json({ error: "Không tìm thấy đợt kiểm kê" });
+    if (cur.status !== "Hoàn tất") return res.status(409).json({ error: "Chỉ duyệt đợt kiểm kê đã hoàn tất" });
+    if (cur.approvalStatus && cur.approvalStatus !== "Chờ duyệt") {
+      return res.status(409).json({ error: cur.approvalStatus === "Đã duyệt" ? "Đợt kiểm kê đã được phê duyệt" : "Đợt kiểm kê đang chờ đối soát lại, cần nhân viên thiết bị gửi lại trước khi duyệt" });
+    }
+    const approve = !!req.body?.approve;
+    const note = str(req.body?.note, 400);
+    if (!approve && !note) return res.status(400).json({ error: "Yêu cầu đối soát lại cần ghi rõ lý do" });
+    const updated = await auditCol().update(cur.id, {
+      approvalStatus: approve ? "Đã duyệt" : "Yêu cầu đối soát",
+      approvedBy: u.name,
+      approvedAt: new Date().toISOString(),
+      approvalNote: note,
+    });
+    res.json(updated);
+  }));
+  // Nhân viên thiết bị gửi lại đợt kiểm kê sau khi đối soát theo yêu cầu BGH (cho phép hiệu chỉnh số đếm theo delta, bảo toàn lịch sử)
+  app.post("/api/audits/:id/resubmit", requireAdmin, wrap((req, res) => serial(async () => {
+    const u = req.session.user;
+    if (!u.isEquipment) return res.status(403).json({ error: "Chỉ nhân viên thiết bị gửi lại kiểm kê sau đối soát" });
+    const cur = await auditCol().get(req.params.id);
+    if (!cur) return res.status(404).json({ error: "Không tìm thấy đợt kiểm kê" });
+    if (cur.status !== "Hoàn tất" || cur.approvalStatus !== "Yêu cầu đối soát") {
+      return res.status(409).json({ error: "Đợt kiểm kê không ở trạng thái yêu cầu đối soát lại" });
+    }
+    const note = str(req.body?.note, 500);
+    if (!note) return res.status(400).json({ error: "Ghi rõ kết quả đối soát trước khi gửi lại Ban giám hiệu" });
+
+    const now = new Date().toISOString();
+    const incoming = Array.isArray(req.body?.items) ? new Map(req.body.items.map((x) => [x?.equipmentId, x])) : null;
+    const updatedItems = [...(cur.items || [])];
+    const adjustments = [];
+
+    // Pha 1: kiểm tra toàn bộ dòng (số lượng, tồn kho, trạng thái báo mất liên kết) trước khi ghi bất kỳ thay đổi nào
+    const pendingOps = [];
+    if (incoming) {
+      for (let idx = 0; idx < updatedItems.length; idx++) {
+        const row = updatedItems[idx];
+        const patch = incoming.get(row.equipmentId);
+        if (!patch) continue;
+        const oldGood = row.countGood;
+        const oldBroken = row.countBroken ?? row.sysBroken;
+        const expected = row.expected ?? Math.max(0, row.sysGood - row.out) + row.sysBroken;
+        const oldDiff = row.diff ?? (oldGood !== null ? (oldGood + oldBroken) - expected : 0);
+        const rawGoodBlank = patch.countGood === null || patch.countGood === "" || patch.countGood === undefined;
+        const rawBrokenBlank = patch.countBroken === null || patch.countBroken === "" || patch.countBroken === undefined;
+        const newGood = rawGoodBlank ? oldGood : int(patch.countGood, 0, 100000);
+        const newBroken = rawBrokenBlank ? oldBroken : int(patch.countBroken, 0, 100000);
+        if ((!rawGoodBlank && newGood === null) || (!rawBrokenBlank && newBroken === null)) {
+          return res.status(400).json({ error: `Số lượng đối soát không hợp lệ ở “${row.name}”` });
+        }
+        const newNote = patch.note !== undefined ? str(patch.note, 200) : row.note;
+        if (newGood === null) {
+          pendingOps.push({ idx, row, eq: null, noteOnly: true, newNote });
+          continue;
+        }
+        const newDiff = (newGood + newBroken) - expected;
+        const deltaGood = oldGood !== null ? (newGood - oldGood) : (newGood - Math.max(0, row.sysGood - row.out));
+        const deltaBroken = oldGood !== null ? (newBroken - oldBroken) : (newBroken - row.sysBroken);
+        const deltaLostPending = oldGood !== null ? (Math.max(0, -newDiff) - Math.max(0, -oldDiff)) : Math.max(0, -newDiff);
+        let eq = null;
+        let nextGood = 0, nextBroken = 0, nextLostPending = 0;
+        let lossDoc = null;
+        if (deltaGood !== 0 || deltaBroken !== 0 || deltaLostPending !== 0) {
+          eq = await equipmentCol().get(row.equipmentId);
+          if (!eq) return res.status(404).json({ error: `Không tìm thấy thiết bị “${row.name}”` });
+          nextGood = (eq.qtyGood || 0) + deltaGood;
+          nextBroken = (eq.qtyBroken || 0) + deltaBroken;
+          nextLostPending = (eq.qtyLostPending || 0) + deltaLostPending;
+          if (nextGood < 0 || nextBroken < 0 || nextLostPending < 0) {
+            return res.status(409).json({ error: `Điều chỉnh vượt tồn kho hiện tại ở “${row.name}”` });
+          }
+          if (row.lossReportId && deltaLostPending !== 0) {
+            lossDoc = await lossCol().get(row.lossReportId);
+            if (lossDoc && lossDoc.status !== "Chờ xác nhận") {
+              return res.status(409).json({ error: `Báo mất của “${row.name}” đã được xử lý (${lossDoc.status}), không thể đổi chênh lệch kiểm kê` });
+            }
+          }
+        }
+        pendingOps.push({ idx, row, eq, oldGood, oldBroken, oldDiff, newGood, newBroken, newDiff, newNote, deltaGood, deltaBroken, deltaLostPending, nextGood, nextBroken, nextLostPending, lossDoc });
+      }
+
+      // Pha 2: áp dụng toàn bộ thay đổi tồn kho và đồng bộ báo mất liên kết
+      for (const op of pendingOps) {
+        if (op.noteOnly) {
+          updatedItems[op.idx] = { ...op.row, note: op.newNote };
+          continue;
+        }
+        const { idx, row, eq, oldGood, oldBroken, oldDiff, newGood, newBroken, newDiff, newNote, deltaGood, deltaBroken, deltaLostPending, nextGood, nextBroken, nextLostPending, lossDoc } = op;
+        let lossReportId = row.lossReportId ?? null;
+        if (eq) {
+          const after = { ...eq, qtyGood: nextGood, qtyBroken: nextBroken, qtyLostPending: nextLostPending, updatedAt: now };
+          await logChange(eq, after, { kind: "Đối soát kiểm kê", refId: cur.id, by: u.name, note: `${cur.title}: ${oldGood ?? "—"}→${newGood} tốt, ${oldBroken}→${newBroken} hỏng (${note})`, always: true });
+          await equipmentCol().update(eq.id, { qtyGood: nextGood, qtyBroken: nextBroken, qtyLostPending: nextLostPending, lastAuditAt: now, updatedAt: now });
+          if (deltaLostPending !== 0) {
+            if (newDiff < 0) {
+              if (lossDoc) {
+                await lossCol().update(lossDoc.id, { quantity: -newDiff, note: newNote || lossDoc.note, updatedAt: now });
+              } else {
+                const createdLoss = await createLossReport({
+                  equipmentId: eq.id, name: eq.name, quantity: -newDiff, unitPrice: eq.unitPrice || 0,
+                  source: "audit", auditId: cur.id, auditTitle: cur.title, note: newNote || note, reportedBy: u.name,
+                });
+                lossReportId = createdLoss.id;
+              }
+            } else if (lossDoc) {
+              await lossCol().update(lossDoc.id, {
+                status: "Không mất (đã tìm thấy)",
+                decidedBy: u.name,
+                decidedAt: now,
+                decisionNote: `Đối soát kiểm kê: ${note}`,
+              });
+              lossReportId = null;
+            }
+          }
+          adjustments.push({ equipmentId: row.equipmentId, name: row.name, oldGood, newGood, oldBroken, newBroken, oldDiff, newDiff });
+        }
+        updatedItems[idx] = { ...row, countGood: newGood, countBroken: newBroken, diff: newDiff, note: newNote, lossReportId };
+      }
+      if (adjustments.length) await refreshCache();
+    }
+
+    const counted = updatedItems.filter((r) => r.countGood !== null);
+    const missing = counted.filter((r) => r.diff < 0).reduce((s, r) => s + Math.abs(r.diff), 0);
+    const surplus = counted.filter((r) => r.diff > 0).reduce((s, r) => s + r.diff, 0);
+    const summary = { counted: counted.length, notCounted: updatedItems.length - counted.length, missing, surplus, discrepancies: counted.filter((r) => r.diff).length };
+    const recheckHistory = [...(cur.recheckHistory || []), {
+      at: now, by: u.name, note, approvalNote: cur.approvalNote || "", prevSummary: cur.summary || null, adjustments,
+    }];
+    const updated = await auditCol().update(cur.id, {
+      items: updatedItems,
+      summary,
+      recheckHistory,
+      approvalStatus: "Chờ duyệt",
+      resubmitNote: note,
+      resubmittedBy: u.name,
+      resubmittedAt: now,
+    });
+    await notifications.createNotification({
+      type: "system",
+      title: "Đã đối soát lại kiểm kê",
+      message: `${u.name} gửi lại đợt "${cur.title}"${adjustments.length ? ` (hiệu chỉnh ${adjustments.length} dòng)` : ""}: ${note}`,
+      userId: u.id,
+      userName: u.name,
+    }).catch(() => {});
+    res.json(updated);
+  })));
   app.delete("/api/audits/:id", requireAdmin, wrap(async (req, res) => send(res, await cancelAudit(req.params.id))));
 
   // ---------- Báo hỏng thiết bị: giáo viên (hoặc người có quyền mượn) báo, nhân viên thiết bị xác nhận ----------
@@ -841,6 +993,90 @@ export function registerOperationRoutes(app, { requireAuth, requireAdmin, wrap }
   app.post("/api/maintenance/:id/complete", requireAdmin, wrap(async (req, res) => {
     if (!req.session.user?.isEquipment) return res.status(403).json({ error: "Chỉ nhân viên thiết bị được hoàn thành bảo trì" });
     send(res, await completeMaintenance(req.params.id, req.body || {}, req.session.user));
+  }));
+  // Nhân viên thiết bị tiếp nhận hoặc từ chối đề nghị bảo trì từ tổ chuyên môn
+  app.post("/api/maintenance/:id/accept", requireAdmin, wrap(async (req, res) => {
+    const u = req.session.user;
+    if (!u?.isEquipment) return res.status(403).json({ error: "Chỉ nhân viên thiết bị được tiếp nhận đề nghị bảo trì" });
+    const out = await serial(async () => {
+      const m = await maintCol().get(req.params.id);
+      if (!m) return { error: "Không tìm thấy đề nghị bảo trì", status: 404 };
+      if (m.status !== "Đề nghị bảo trì") return { error: "Đề nghị bảo trì đã được xử lý", status: 409 };
+      const accept = !!req.body?.accept;
+      const note = str(req.body?.note, 300);
+      const now = new Date().toISOString();
+      if (!accept) {
+        if (!note) return { error: "Từ chối đề nghị bảo trì cần ghi rõ lý do", status: 400 };
+        return { value: await maintCol().update(m.id, { status: "Từ chối", decisionNote: note, decidedBy: u.name, decidedAt: now }) };
+      }
+      const eq = await equipmentCol().get(m.equipmentId);
+      if (!eq) return { error: "Không tìm thấy thiết bị", status: 404 };
+      const source = req.body?.source === "good" ? "qtyGood" : "qtyBroken";
+      const limits = await maintenanceLimits(eq);
+      const max = source === "qtyGood" ? limits.good : limits.broken;
+      if (m.quantity > max) {
+        return { status: 409, error: `Chỉ có thể gửi ${max} thiết bị ${source === "qtyGood" ? "tốt" : "hỏng"}. Đã trừ số đang mượn, giữ lịch hoặc chờ ghi giảm.` };
+      }
+      await applyDelta(eq.id, { [source]: -m.quantity, qtyRepair: m.quantity }, {
+        kind: "Gửi bảo trì", refId: m.id, byId: u.id, by: u.name, note: note || m.content,
+      });
+      await refreshCache();
+      return {
+        value: await maintCol().update(m.id, {
+          status: "Đang thực hiện",
+          source: source === "qtyGood" ? "good" : "broken",
+          vendor: str(req.body?.vendor, 150) || m.vendor || "",
+          acceptedBy: u.name,
+          acceptedById: u.id,
+          acceptedAt: now,
+          ...(note ? { decisionNote: note } : {}),
+        }),
+      };
+    });
+    send(res, out);
+  }));
+  // Đề nghị bảo trì / bảo dưỡng từ Tổ trưởng chuyên môn (hoặc NVTB)
+  app.post("/api/maintenance/request", requireAuth, wrap(async (req, res) => {
+    const u = req.session.user;
+    if (!u.isHead && !u.isEquipment) return res.status(403).json({ error: "Chỉ tổ trưởng chuyên môn hoặc nhân viên thiết bị gửi đề nghị bảo trì" });
+    const b = req.body || {};
+    const eq = await equipmentCol().get(b.equipmentId);
+    if (!eq) return res.status(404).json({ error: "Không tìm thấy thiết bị" });
+    if (u.isHead && !u.isEquipment) {
+      const groupIds = new Set(SUBJECTS.filter((s) => u.group && s.group === u.group).map((s) => s.id));
+      if (!groupIds.has(eq.subjectId)) return res.status(403).json({ error: "Thiết bị không thuộc môn của tổ chuyên môn" });
+    }
+    const qty = int(b.quantity, 1, 1000);
+    if (qty === null) return res.status(400).json({ error: "Số lượng không hợp lệ" });
+    const note = str(b.note || b.content, 300);
+    if (!note) return res.status(400).json({ error: "Ghi rõ lý do / nội dung đề nghị bảo trì" });
+    const doc = await maintCol().insert({
+      id: newId(),
+      equipmentId: eq.id,
+      name: eq.name,
+      subjectId: eq.subjectId,
+      group: u.group || "",
+      quantity: qty,
+      source: "broken",
+      kind: b.kind === "Bảo dưỡng" ? "Bảo dưỡng" : "Sửa chữa",
+      content: note,
+      vendor: "",
+      date: formatDate(todayVN()),
+      status: "Đề nghị bảo trì",
+      cost: 0,
+      requestedBy: u.name,
+      requestedById: u.id,
+      createdBy: u.name,
+      createdAt: new Date().toISOString(),
+    });
+    await notifications.createNotification({
+      type: "system",
+      title: "Đề nghị bảo trì từ tổ chuyên môn",
+      message: `${u.name} đề nghị ${doc.kind.toLowerCase()} ${qty} ${eq.name}: ${note}`,
+      userId: u.id,
+      userName: u.name,
+    }).catch(() => {});
+    res.status(201).json(doc);
   }));
 
   // Báo mất thiết bị: chỉ Ban giám hiệu (PRINCIPAL_EMAILS) xác nhận; chưa cấu hình thì quản trị viên xác nhận
@@ -1239,6 +1475,84 @@ export function registerOperationRoutes(app, { requireAuth, requireAdmin, wrap }
     if (p.status !== "Đã duyệt") return res.status(409).json({ error: "Chỉ đề xuất đã duyệt mới đánh dấu đã mua" });
     res.json(await propCol().update(p.id, { status: "Đã mua", purchaseNote: str(req.body?.note, 300), purchasedBy: req.session.user.name, purchasedAt: new Date().toISOString() }));
   }));
+  // Tổ trưởng tổng hợp nhiều đề xuất lẻ của giáo viên cùng tổ thành 1 đề xuất chung của tổ
+  app.post("/api/head/proposals/aggregate", requireAuth, wrap((req, res) => serial(async () => {
+    const u = req.session.user;
+    if (!u.isHead || !u.group) return res.status(403).json({ error: "Chỉ tổ trưởng chuyên môn được tổng hợp đề xuất của tổ" });
+    const ids = Array.isArray(req.body?.proposalIds) ? [...new Set(req.body.proposalIds.map((x) => String(x || "")).filter(Boolean))] : [];
+    if (ids.length < 2) return res.status(400).json({ error: "Chọn ít nhất 2 đề xuất để tổng hợp" });
+    const subjects = new Set(SUBJECTS.filter((s) => s.group === u.group).map((s) => s.id));
+    const sources = [];
+    for (const id of ids) {
+      const p = await propCol().get(id);
+      if (!p || p.status !== "Chờ duyệt" || p.aggregatedInto || p.aggregatedByGroup?.[u.group]) {
+        return res.status(409).json({ error: "Có đề xuất không ở trạng thái Chờ duyệt hoặc đã được tổ tổng hợp" });
+      }
+      if (!(p.items || []).some((it) => subjects.has(it.subjectId))) return res.status(403).json({ error: "Có đề xuất không thuộc tổ của thầy/cô" });
+      sources.push(p);
+    }
+    const merged = new Map();
+    for (const p of sources) {
+      for (const it of (p.items || []).filter((x) => subjects.has(x.subjectId))) {
+        const key = it.equipmentId || `${it.subjectId}::${String(it.name).trim().toLowerCase()}`;
+        const prev = merged.get(key);
+        if (prev) {
+          prev.quantity += Number(it.quantity) || 0;
+          if (!prev.estPrice && it.estPrice) prev.estPrice = it.estPrice;
+          prev.reason = [prev.reason, it.reason].filter(Boolean).join("; ").slice(0, 300);
+        } else {
+          merged.set(key, { ...it, quantity: Number(it.quantity) || 1 });
+        }
+      }
+    }
+    const items = [...merged.values()];
+    if (!items.length) return res.status(400).json({ error: "Không có thiết bị hợp lệ để tổng hợp" });
+    const now = new Date().toISOString();
+    const doc = await propCol().insert({
+      id: newId(),
+      status: "Chờ duyệt",
+      items,
+      total: items.reduce((sum, it) => sum + it.quantity * (it.estPrice || 0), 0),
+      purpose: str(req.body?.purpose, 300) || `Tổng hợp nhu cầu mua sắm ${u.group} (${sources.length} đề xuất)`,
+      group: u.group,
+      aggregatedFrom: sources.map((p) => p.id),
+      headReviews: [{ group: u.group, by: u.name, userId: u.id, opinion: "Đồng ý", note: `Tổng hợp từ ${sources.length} đề xuất`, at: now }],
+      userId: u.id,
+      userName: u.name,
+      createdAt: now,
+    });
+    for (const p of sources) {
+      const aggregatedByGroup = { ...(p.aggregatedByGroup || {}), [u.group]: doc.id };
+      const movedItems = (p.items || []).filter((it) => subjects.has(it.subjectId));
+      const remainingItems = (p.items || []).filter((it) => !subjects.has(it.subjectId));
+      const aggregatedItems = [...(p.aggregatedItems || []), ...movedItems.map((it) => ({ ...it, aggregatedGroup: u.group, aggregatedInto: doc.id, aggregatedAt: now }))];
+      if (!remainingItems.length) {
+        await propCol().update(p.id, {
+          status: "Đã tổng hợp",
+          aggregatedInto: doc.id,
+          aggregatedByGroup,
+          aggregatedItems,
+          updatedAt: now,
+        });
+      } else {
+        await propCol().update(p.id, {
+          items: remainingItems,
+          total: remainingItems.reduce((sum, it) => sum + (Number(it.quantity) || 0) * (Number(it.estPrice) || 0), 0),
+          aggregatedByGroup,
+          aggregatedItems,
+          updatedAt: now,
+        });
+      }
+    }
+    await notifications.createNotification({
+      type: "system",
+      title: "Tổ trưởng tổng hợp đề xuất mua sắm",
+      message: `${u.group} đã tổng hợp ${sources.length} đề xuất thành 1 đề xuất mới (${doc.total.toLocaleString("vi-VN")} đ)`,
+      userId: u.id,
+      userName: u.name,
+    }).catch(() => {});
+    res.status(201).json(doc);
+  })));
 
   app.get("/api/disposals", requireAdmin, wrap(async (req, res) => res.json(await listDisposals())));
   // Có Ban giám hiệu: nhân viên chỉ lập đề nghị, Ban giám hiệu duyệt mới trừ kho. Chưa có Ban giám hiệu: ghi giảm ngay như trước.

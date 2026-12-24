@@ -6,8 +6,8 @@ import { showToast } from "./Toast"
 import { useAuth } from "./AuthContext"
 import { EqImg } from "@/EqImage"
 import {
-  fetchAudits, startAudit, fetchAudit, saveAudit, finishAudit, cancelAudit,
-  fetchInventory, fetchMaintenanceLimits, fetchMaintenance, createMaintenance, completeMaintenance, fetchReport, fetchEquipmentDetail,
+  fetchAudits, startAudit, fetchAudit, saveAudit, finishAudit, resubmitAudit, cancelAudit,
+  fetchInventory, fetchMaintenanceLimits, fetchMaintenance, createMaintenance, acceptMaintenance, completeMaintenance, fetchReport, fetchEquipmentDetail,
   fetchSchoolConfig, fetchDisposals, createDisposal, decideDisposal, fetchCapabilities, type Capabilities, reportIssue, fetchIssues, fetchMyIssues, resolveIssue, type EquipmentIssue, fetchRecords, fetchNotifications, fetchLossReports, confirmLoss, rejectLoss, fetchRooms, fetchRoomLog,
   fetchEquipmentHistory, verifyLoss, fetchAlerts, fetchChanges, fetchYearEndReport, type EquipmentHistory, type YearEndReport,
   type Audit, type AuditItem, type Equipment, type Maintenance, type Report, type BorrowDraft, type Disposal, type BorrowRecord, type Notification, type LossReport, type Room,
@@ -46,6 +46,7 @@ export async function exportExcel(filename: string, sheets: { name: string; rows
 // KIỂM KÊ
 // ===================================================================
 export function AuditTab({ subjects }: { subjects: Subject[] }) {
+  const { user } = useAuth()
   const [list, setList] = useState<Audit[] | null>(null)
   const [current, setCurrent] = useState<Audit | null>(null)
   const [subjectId, setSubjectId] = useState("")
@@ -136,7 +137,9 @@ export function AuditTab({ subjects }: { subjects: Subject[] }) {
 
   if (current) {
     const done = current.status === "Hoàn tất"
-    const items = current.items.filter((i) => !onlyTodo || (done ? !!i.diff : i.countGood === null || !!diffOf(i)))
+    const rechecking = done && current.approvalStatus === "Yêu cầu đối soát" && !!user?.isEquipment
+    const editable = !done || rechecking
+    const items = current.items.filter((i) => !onlyTodo || (done && !rechecking ? !!i.diff : i.countGood === null || !!diffOf(i)))
     const counted = current.items.filter((i) => i.countGood !== null).length
     return (
       <div>
@@ -161,11 +164,37 @@ export function AuditTab({ subjects }: { subjects: Subject[] }) {
             {!done && <button onClick={save} disabled={busy} className={btnGhost}>Lưu nháp</button>}
             {!done && <button onClick={cancel} className={btnGhost}>Hủy đợt</button>}
             {!done && <button onClick={finish} disabled={busy || counted === 0} className={btnPrimary}>Hoàn tất kiểm kê</button>}
-            {done && <button onClick={() => printAuditMinutes(current, subjects)} className={btnPrimary}>In biên bản kiểm kê (Mẫu 6)</button>}
+            {done && current.approvalStatus === "Yêu cầu đối soát" && user?.isEquipment && (
+              <button
+                onClick={() => setDlg({
+                  title: "Gửi lại kết quả đối soát kiểm kê",
+                  inputLabel: "Ghi rõ kết quả đối soát (các số đếm vừa chỉnh sẽ được cập nhật theo chênh lệch)",
+                  required: true,
+                  confirmText: "Gửi lại BGH",
+                  onConfirm: async (note) => {
+                    const updated = await resubmitAudit(
+                      current.id,
+                      note,
+                      current.items.map((x) => ({ equipmentId: x.equipmentId, countGood: x.countGood, countBroken: x.countBroken, note: x.note })),
+                    )
+                    setCurrent(updated)
+                    showToast("Đã lưu số liệu đối soát và gửi lại Ban giám hiệu duyệt")
+                    load()
+                  },
+                })}
+                className={btnPrimary}
+              >Gửi lại BGH duyệt</button>
+            )}
+            {done && <button onClick={() => printAuditMinutes(current, subjects)} className={btnGhost}>In biên bản kiểm kê (Mẫu 6)</button>}
             {done && <button onClick={() => exportAudit(current)} className={btnGhost}>Xuất Excel</button>}
             {done && <button onClick={() => setCurrent(null)} className={btnGhost}>Đóng</button>}
           </div>
         </div>
+        {done && current.approvalStatus === "Yêu cầu đối soát" && (
+          <div role="alert" className="mb-4 rounded-md bg-amber-50 border border-amber-300 text-amber-900 px-4 py-3 text-sm">
+            <strong>Ban giám hiệu yêu cầu đối soát lại:</strong> {current.approvalNote || "Vui lòng kiểm tra lại số liệu chênh lệch trước khi gửi lại."}
+          </div>
+        )}
         {done && current.summary && (
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
             {[["Đã kiểm", current.summary.counted], ["Có chênh lệch", current.summary.discrepancies], ["Thiếu (chuyển sang mất)", current.summary.missing], ["Thừa (cộng vào tốt)", current.summary.surplus]].map(([l, v]) => (
@@ -180,7 +209,7 @@ export function AuditTab({ subjects }: { subjects: Subject[] }) {
             <thead><tr className="bg-gray-50 border-b border-gray-100">{["Thiết bị", "Tốt (sổ)", "Mượn", "Đang sửa", "Hỏng (sổ)", "Phải có", "Đếm: tốt", "Đếm: hỏng", "Lệch", "Ghi chú"].map((h) => <th key={h} className={`px-2.5 py-2.5 text-sm font-semibold text-gray-600 bg-[#faf9f5] whitespace-nowrap ${["Tốt (sổ)", "Mượn", "Đang sửa", "Hỏng (sổ)", "Phải có", "Đếm: tốt", "Đếm: hỏng", "Lệch"].includes(h) ? "text-right tabular-nums" : "text-left"}`}>{h || <span className="sr-only">Thao tác</span>}</th>)}</tr></thead>
             <tbody className="divide-y divide-gray-50">
               {items.map((i) => {
-                const d = done ? i.diff ?? null : diffOf(i)
+                const d = done && !rechecking ? i.diff ?? null : diffOf(i)
                 return (
                   <tr key={i.equipmentId} className={d ? (d < 0 ? "bg-rose-50/60" : "bg-amber-50/60") : ""}>
                     <td className="px-2.5 py-2.5 min-w-[190px]">
@@ -204,10 +233,10 @@ export function AuditTab({ subjects }: { subjects: Subject[] }) {
                     <td className="px-2.5 py-2.5 text-right tabular-nums text-amber-700">{i.sysRepair ?? 0}</td>
                     <td className="px-2.5 py-2.5 text-right tabular-nums text-gray-600">{i.sysBroken}</td>
                     <td className="px-2.5 py-2.5 text-right tabular-nums font-semibold">{i.expected ?? expected(i)}</td>
-                    <td className={`px-2.5 py-2.5 w-20 ${done ? "text-right tabular-nums" : ""}`}>{done ? (i.countGood ?? "–") : <input type="number" min={0} aria-label={`Đếm tốt: ${i.name}`} className={`${field} px-2 text-right tabular-nums`} value={i.countGood ?? ""} onChange={(e) => setItem(i.equipmentId, { countGood: numOrNull(e.target.value), ...(e.target.value === "" && { scanned: [] }) })} />}</td>
-                    <td className={`px-2.5 py-2.5 w-20 ${done ? "text-right tabular-nums" : ""}`}>{done ? (i.countBroken ?? "–") : <input type="number" min={0} aria-label={`Đếm hỏng: ${i.name}`} placeholder={String(i.sysBroken)} className={`${field} px-2 text-right tabular-nums`} value={i.countBroken ?? ""} onChange={(e) => setItem(i.equipmentId, { countBroken: numOrNull(e.target.value) })} />}</td>
+                    <td className={`px-2.5 py-2.5 w-20 ${editable ? "" : "text-right tabular-nums"}`}>{editable ? <input type="number" min={0} aria-label={`Đếm tốt: ${i.name}`} className={`${field} px-2 text-right tabular-nums`} value={i.countGood ?? ""} onChange={(e) => setItem(i.equipmentId, { countGood: numOrNull(e.target.value), ...(e.target.value === "" && { scanned: [] }) })} /> : (i.countGood ?? "–")}</td>
+                    <td className={`px-2.5 py-2.5 w-20 ${editable ? "" : "text-right tabular-nums"}`}>{editable ? <input type="number" min={0} aria-label={`Đếm hỏng: ${i.name}`} placeholder={String(i.sysBroken)} className={`${field} px-2 text-right tabular-nums`} value={i.countBroken ?? ""} onChange={(e) => setItem(i.equipmentId, { countBroken: numOrNull(e.target.value) })} /> : (i.countBroken ?? "–")}</td>
                     <td className={`px-2.5 py-2.5 text-right tabular-nums font-bold ${d === null ? "text-gray-300" : d < 0 ? "text-rose-600" : d > 0 ? "text-amber-600" : "text-green-600"}`}>{d === null ? "–" : d > 0 ? `+${d}` : d}</td>
-                    <td className="px-2.5 py-2.5 min-w-[130px]">{done ? <span className="text-xs text-gray-500">{i.note}</span> : <input aria-label={`Ghi chú: ${i.name}`} className={`${field} px-2`} value={i.note} onChange={(e) => setItem(i.equipmentId, { note: e.target.value })} />}</td>
+                    <td className="px-2.5 py-2.5 min-w-[130px]">{editable ? <input aria-label={`Ghi chú: ${i.name}`} className={`${field} px-2`} value={i.note} onChange={(e) => setItem(i.equipmentId, { note: e.target.value })} /> : <span className="text-xs text-gray-500">{i.note}</span>}</td>
                   </tr>
                 )
               })}
@@ -246,9 +275,16 @@ export function AuditTab({ subjects }: { subjects: Subject[] }) {
             {list.map((a) => (
               <li key={a.id} className="px-5 py-3 flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <div className="font-medium text-gray-900">{a.title} <span className={`ml-2 px-2 py-0.5 rounded-full text-xs font-bold ${a.status === "Hoàn tất" ? "bg-green-50 text-green-700" : "bg-amber-50 text-amber-700"}`}>{a.status}</span></div>
+                  <div className="font-medium text-gray-900">
+                    {a.title}{" "}
+                    <span className={`ml-2 px-2 py-0.5 rounded-full text-xs font-bold ${a.status === "Hoàn tất" ? "bg-green-50 text-green-700" : "bg-amber-50 text-amber-700"}`}>{a.status}</span>
+                    {a.approvalStatus && (
+                      <span className={`ml-1.5 px-2 py-0.5 rounded-full text-xs font-bold ${a.approvalStatus === "Đã duyệt" ? "bg-blue-50 text-blue-700" : a.approvalStatus === "Yêu cầu đối soát" ? "bg-rose-50 text-rose-700" : "bg-gray-100 text-gray-700"}`}>{a.approvalStatus}</span>
+                    )}
+                  </div>
                   <div className="text-xs text-gray-500">{a.subjectId ? subjects.find((s) => s.id === a.subjectId)?.name : "Toàn bộ kho"} · {a.countedCount}/{a.itemCount} thiết bị · {a.createdBy} · {fmtTime(a.finishedAt || a.createdAt)}
-                    {a.summary && ` · thiếu ${a.summary.missing}, thừa ${a.summary.surplus}`}</div>
+                    {a.summary && ` · thiếu ${a.summary.missing}, thừa ${a.summary.surplus}`}
+                    {a.approvalStatus === "Yêu cầu đối soát" && a.approvalNote ? ` · BGH: ${a.approvalNote}` : ""}</div>
                 </div>
                 <button onClick={async () => setCurrent(await fetchAudit(a.id))} className={btnGhost}>{a.status === "Hoàn tất" ? "Xem biên bản" : "Tiếp tục"}</button>
               </li>
@@ -338,13 +374,52 @@ export function MaintenanceTab({ subjects, runningOnly = false }: { subjects: Su
     setBusy(true); setError("")
     try { await completeMaintenance(done.id, res); setDone(null); load() } catch (e) { setError(e instanceof Error ? e.message : "Lỗi") } finally { setBusy(false) }
   }
+  const requested = (list || []).filter((m) => m.status === "Đề nghị bảo trì")
   const running = (list || []).filter((m) => m.status === "Đang thực hiện")
   const finished = (list || []).filter((m) => m.status === "Hoàn thành")
   const totalCost = finished.reduce((s, m) => s + (m.cost || 0), 0)
   const broken = inventory.filter((e) => e.qtyBroken > 0)
 
+  const handleMaintRequest = (m: Maintenance, accept: boolean) => {
+    if (accept) {
+      setError("")
+      acceptMaintenance(m.id, true, { source: m.kind === "Bảo dưỡng" ? "good" : "broken" })
+        .then(() => { showToast(`Đã tiếp nhận và chuyển “${m.name}” sang đang sửa`); load() })
+        .catch((e) => setError(e instanceof Error ? e.message : "Lỗi tiếp nhận đề nghị"))
+      return
+    }
+    setMDlg({
+      title: "Từ chối đề nghị bảo trì",
+      inputLabel: "Lý do từ chối",
+      required: true,
+      onConfirm: async (note) => { await acceptMaintenance(m.id, false, { note }); load() },
+    })
+  }
+
   return (
     <div className="space-y-5">
+    {requested.length > 0 && (
+      <section className={`${card} overflow-hidden border-indigo-200`}>
+        <div className="px-5 py-3.5 border-b border-gray-100 bg-indigo-50/70">
+          <h2 className="font-semibold text-gray-900">Đề nghị bảo trì từ tổ chuyên môn ({requested.length})</h2>
+          <p className="text-xs text-gray-600">Tiếp nhận sẽ kiểm tra tồn kho và chuyển số lượng tương ứng sang “đang sửa”.</p>
+        </div>
+        <ul className="divide-y divide-gray-50">
+          {requested.map((m) => (
+            <li key={m.id} className="px-5 py-3 flex flex-wrap items-center justify-between gap-2 text-sm">
+              <div className="min-w-0">
+                <div className="font-medium text-gray-900">{m.name} × {m.quantity} · {m.kind}</div>
+                <div className="text-xs text-gray-500">{m.requestedBy || m.createdBy} · {m.date} · {m.content}</div>
+              </div>
+              <div className="flex gap-2">
+                <button type="button" onClick={() => handleMaintRequest(m, false)} className={btnGhost}>Từ chối</button>
+                <button type="button" onClick={() => handleMaintRequest(m, true)} className={btnPrimary}>Tiếp nhận & Gửi sửa</button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
     {pendingIssues.length > 0 && (
       <section className={`${card} overflow-hidden border-amber-200`}>
         <div className="px-5 py-3.5 border-b border-gray-100 bg-amber-50"><h2 className="font-semibold text-gray-900">Báo sự cố chờ xử lý ({pendingIssues.length})</h2><p className="text-xs text-gray-600">Sự cố từ phiếu đang mượn được đối chiếu khi nhận trả. Báo hỏng trực tiếp có thể chuyển thiết bị sang nhóm hỏng để gửi sửa.</p></div>

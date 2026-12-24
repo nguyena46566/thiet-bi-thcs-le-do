@@ -142,6 +142,7 @@ const PRINCIPAL_WRITE = [
   ["POST", /^\/api\/proposals\/[^/]+\/decide$/],
   ["POST", /^\/api\/disposals\/[^/]+\/decide$/],
   ["POST", /^\/api\/plans\/[^/]+\/decide$/],
+  ["POST", /^\/api\/audits\/[^/]+\/decide$/],
   ["POST", /^\/api\/points\/(adjust|unlock)$/],
   ["PATCH", /^\/api\/records\/[^/]+\/status$/],
   ["PATCH", /^\/api\/notifications\/[^/]+\/read$/],
