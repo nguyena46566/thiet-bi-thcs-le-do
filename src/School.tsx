@@ -6,7 +6,7 @@ import { GenericStatusBadge } from "./StatusBadge"
 import { EmptyState } from "./UiHelpers"
 import { showToast } from "./Toast"
 import {
-  fetchRooms, createRoom, updateRoom, deleteRoom, fetchProposals, fetchProposalSuggestions, createProposal, decideProposal, markProposalPurchased, fetchShortages,
+  fetchRooms, createRoom, updateRoom, deleteRoom, fetchProposals, fetchProposalSuggestions, createProposal, staffCheckProposal, decideProposal, markProposalPurchased, fetchShortages,
   type Room, type Proposal, type ProposalItem, type ProposalSuggestion, type ShortageReport, type SellerSearchResult,
   searchProposalSellers,
 } from "@/api"
@@ -225,7 +225,7 @@ export function ProposalsTab({ subjects = [], onCreatePurchase, onOpenPurchase }
   const [sugSrc, setSugSrc] = useState("")
   const [sugSubj, setSugSubj] = useState("")
   const [sugErr, setSugErr] = useState("")
-  const [dlg, setDlg] = useState<{ kind: "decide"; p: Proposal; approve: boolean } | { kind: "bought"; p: Proposal } | null>(null)
+  const [dlg, setDlg] = useState<{ kind: "decide"; p: Proposal; approve: boolean } | { kind: "bought"; p: Proposal } | { kind: "check"; p: Proposal } | null>(null)
   const [dlgNote, setDlgNote] = useState("")
   const [dlgBusy, setDlgBusy] = useState(false)
   const [dlgErr, setDlgErr] = useState("")
@@ -250,6 +250,7 @@ export function ProposalsTab({ subjects = [], onCreatePurchase, onOpenPurchase }
     setDlgBusy(true); setDlgErr("")
     try {
       if (dlg.kind === "decide") await decideProposal(dlg.p.id, dlg.approve, dlgNote)
+      else if (dlg.kind === "check") await staffCheckProposal(dlg.p.id, dlgNote)
       else await markProposalPurchased(dlg.p.id, dlgNote)
       setDlg(null); load(); loadShortage(classCount)
     } catch (e) { setDlgErr(e instanceof Error ? e.message : "Lỗi") }
@@ -266,6 +267,7 @@ export function ProposalsTab({ subjects = [], onCreatePurchase, onOpenPurchase }
     } catch (e) { setSugErr(e instanceof Error ? e.message : "Lỗi tải gợi ý"); setSugList([]) }
   }
   const decide = (p: Proposal, approve: boolean) => { setDlgNote(""); setDlgErr(""); setDlg({ kind: "decide", p, approve }) }
+  const staffCheck = (p: Proposal) => { setDlgNote(p.staffCheck?.note || ""); setDlgErr(""); setDlg({ kind: "check", p }) }
   const bought = (p: Proposal) => { setDlgNote(""); setDlgErr(""); setDlg({ kind: "bought", p }) }
   if (!d) return <p className="text-sm text-gray-500">{error || "Đang tải…"}</p>
   const shown = d.proposals.filter((p) => !filter || p.status === filter)
@@ -463,11 +465,11 @@ export function ProposalsTab({ subjects = [], onCreatePurchase, onOpenPurchase }
         <div role="dialog" aria-modal="true" aria-labelledby="prop-dlg-title" className="fixed inset-0 z-[60] bg-black/40 flex items-center justify-center p-4" onKeyDown={(e) => { if (e.key === "Escape" && !dlgBusy) setDlg(null) }} onClick={(e) => { if (e.target === e.currentTarget && !dlgBusy) setDlg(null) }}>
           <div className="bg-white rounded-lg shadow-xl max-w-md w-full p-5 space-y-3">
             <h3 id="prop-dlg-title" className="text-base font-bold text-gray-900">
-              {dlg.kind === "decide" ? (dlg.approve ? "Duyệt đề xuất mua sắm" : "Không duyệt đề xuất mua sắm") : "Đánh dấu đã mua sắm"}
+              {dlg.kind === "decide" ? (dlg.approve ? "Duyệt đề xuất mua sắm" : "Không duyệt đề xuất mua sắm") : dlg.kind === "check" ? "Đối chiếu tồn kho & báo giá" : "Đánh dấu đã mua sắm"}
             </h3>
             <div>
               <label htmlFor="prop-dlg-note" className="block text-xs font-medium text-gray-700 mb-1">
-                {dlg.kind === "decide" ? (dlg.approve ? "Ý kiến khi duyệt (có thể để trống)" : "Lý do không duyệt") : "Ghi chú mua sắm (số hợp đồng, ngày giao…)"}
+                {dlg.kind === "decide" ? (dlg.approve ? "Ý kiến khi duyệt (có thể để trống)" : "Lý do không duyệt") : dlg.kind === "check" ? "Ghi chú đối chiếu tồn kho, báo giá (tự động chụp số liệu kho & cảnh báo mua trùng)" : "Ghi chú mua sắm (số hợp đồng, ngày giao…)"}
               </label>
               <input id="prop-dlg-note" className={field} value={dlgNote} onChange={(e) => setDlgNote(e.target.value)} />
             </div>
@@ -488,12 +490,44 @@ export function ProposalsTab({ subjects = [], onCreatePurchase, onOpenPurchase }
                 <div><div className="font-medium text-gray-900">{p.userName} <span className="text-xs text-gray-500 font-normal">· {fmt(p.createdAt)}</span></div>{p.purpose && <div className="text-sm text-gray-600">{p.purpose}</div>}</div>
                 <GenericStatusBadge status={p.status} tone={p.status === "Đã duyệt" ? "blue" : undefined} />
               </div>
+              {(() => {
+                const steps = [
+                  { label: "1. Đề xuất", done: true },
+                  { label: "2. Tổ CM", done: (p.headReviews || []).length > 0 || p.status !== "Chờ duyệt" },
+                  { label: "3. Đối chiếu kho", done: !!p.staffCheck || p.status !== "Chờ duyệt" },
+                  { label: "4. BGH duyệt", done: ["Đã duyệt", "Đã mua"].includes(p.status) },
+                  { label: "5. Đã mua", done: p.status === "Đã mua" },
+                  { label: "6. Nhập kho", done: !!p.purchaseId },
+                ]
+                return (
+                  <div className="mt-2 flex flex-wrap gap-1.5 text-[11px]">
+                    {steps.map((st) => (
+                      <span key={st.label} className={`px-2 py-0.5 rounded-full border font-medium ${st.done ? "bg-emerald-50 border-emerald-200 text-emerald-800" : "bg-gray-50 border-gray-200 text-gray-500"}`}>{st.done ? "✓ " : ""}{st.label}</span>
+                    ))}
+                  </div>
+                )
+              })()}
+              {(p.duplicateWarnings?.length || 0) > 0 && (
+                <div className="mt-2 rounded-md bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-900">
+                  <strong>Cảnh báo mua trùng:</strong>{" "}
+                  {p.duplicateWarnings!.map((w) => `${w.name} (trùng ${w.matches.length} đề xuất đang mở: ${w.matches.map((m) => `${m.userName} – ${m.status}`).join(", ")})`).join("; ")}
+                </div>
+              )}
+              {p.staffCheck && (
+                <div className="mt-2 text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-md px-3 py-1.5">
+                  <strong>Đã đối chiếu kho</strong> ({p.staffCheck.by} · {fmt(p.staffCheck.at)}){p.staffCheck.note ? `: ${p.staffCheck.note}` : ""}
+                  {p.staffCheck.stockSnapshot?.length > 0 && (
+                    <span className="ml-2 text-slate-500">[{p.staffCheck.stockSnapshot.map((s) => `${s.name}: tốt ${s.qtyGood}/hỏng ${s.qtyBroken}`).join("; ")}]</span>
+                  )}
+                </div>
+              )}
               <table className="w-full text-sm mt-2"><tbody>{p.items.map((it, i) => (
                 <tr key={i} className="border-t border-gray-50"><td className="py-1.5">{it.name}{it.reason && <span className="block text-xs text-gray-500">{it.reason}</span>}{it.sellerReference && <a className="block text-sm text-blue-700 underline" href={it.sellerReference.url} target="_blank" rel="noopener noreferrer">Báo giá · {it.sellerReference.seller}</a>}</td><td className="py-1.5 text-right tabular-nums whitespace-nowrap">{it.quantity} × {money(it.estPrice)}</td><td className="py-1.5 text-right tabular-nums font-semibold whitespace-nowrap w-32">{money(it.quantity * it.estPrice)}</td></tr>
               ))}</tbody></table>
               <div className="flex flex-wrap items-center justify-between gap-2 mt-2">
                 <span className="text-xs text-gray-500">{p.decidedBy ? `BGH: ${p.decidedBy}${p.decisionNote ? ` – ${p.decisionNote}` : ""}` : ""}{p.purchaseNote ? ` · Mua: ${p.purchaseNote}` : ""}</span>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
+                  {p.status === "Chờ duyệt" && user?.isEquipment && <button onClick={() => staffCheck(p)} className={btnGhost}>{p.staffCheck ? "Cập nhật đối chiếu kho" : "Đối chiếu tồn kho"}</button>}
                   {p.status === "Chờ duyệt" && d.canDecide && <><button onClick={() => decide(p, false)} className={btnGhost}>Không duyệt</button><button onClick={() => decide(p, true)} className={btnPrimary}>Duyệt</button></>}
                   {p.status === "Đã duyệt" && (user?.isEquipment
                     ? <button onClick={() => bought(p)} className={btnPrimary}>Đánh dấu đã mua</button>

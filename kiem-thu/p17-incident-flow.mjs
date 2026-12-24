@@ -117,6 +117,34 @@ try {
   assert.equal(lr.disposalStatus, "Đã duyệt");
   assert.equal(lr.stage, "Đã ghi giảm");
 
+  // 3) Direct broken issue -> resolve with createMaintenance: true -> auto-creates linked maintenance & syncs completion back
+  const eq2 = await api(staff, "inventory/equipment", "POST", { name: "Thiết bị P17-link", subjectId: "hoa-hoc", kind: "Thiết bị", qtyGood: 3, unitPrice: 80000 }, 201);
+  const issue2 = await api(teacher, `inventory/equipment/${eq2.id}/issues`, "POST", { quantity: 1, note: "Gãy kẹp giữ" }, 201);
+  const resolved2 = await api(staff, `issues/${issue2.id}/resolve`, "POST", { accept: true, createMaintenance: true }, 200);
+  assert.ok(resolved2.maintenanceId, "Expected linked maintenanceId");
+  assert.equal(resolved2.maintenanceStatus, "Đang thực hiện");
+  const cur2a = (await api(staff, "inventory/equipment")).find((x) => x.id === eq2.id);
+  assert.equal(cur2a.qtyGood, 2);
+  assert.equal(cur2a.qtyBroken, 0);
+  assert.equal(cur2a.qtyRepair, 1);
+  await api(staff, `maintenance/${resolved2.maintenanceId}/complete`, "POST", { repaired: 1, disposed: 0, cost: 20000, note: "Đã hàn lại" }, 200);
+  const cur2b = (await api(staff, "inventory/equipment")).find((x) => x.id === eq2.id);
+  assert.equal(cur2b.qtyGood, 3);
+  assert.equal(cur2b.qtyRepair, 0);
+  const issuesAfter = await api(staff, "issues");
+  assert.equal(issuesAfter.find((x) => x.id === issue2.id).maintenanceStatus, "Hoàn thành");
+
+  // 4) Guard: cannot resolve direct broken issue (neither normal confirm nor createMaintenance) when good stock is reserved for pending disposal
+  const eq3 = await api(staff, "inventory/equipment", "POST", { name: "Thiết bị P17-reserved", subjectId: "hoa-hoc", kind: "Thiết bị", qtyGood: 1, unitPrice: 50000 }, 201);
+  const issue3 = await api(teacher, `inventory/equipment/${eq3.id}/issues`, "POST", { quantity: 1, note: "Vỡ chân đế" }, 201);
+  await api(staff, "disposals", "POST", { equipmentId: eq3.id, quantity: 1, source: "good", reason: "Hư hỏng không sửa được", date: "24/12/2026" }, 201);
+  await api(staff, `issues/${issue3.id}/resolve`, "POST", { accept: true }, 409);
+  await api(staff, `issues/${issue3.id}/resolve`, "POST", { accept: true, createMaintenance: true }, 409);
+  const cur3 = (await api(staff, "inventory/equipment")).find((x) => x.id === eq3.id);
+  assert.equal(cur3.qtyGood, 1);
+  assert.equal(cur3.qtyBroken, 0);
+  assert.equal(cur3.qtyRepair, 0);
+
   console.log("PASS p17-incident-flow");
 } finally {
   globalThis.fetch = realFetch;

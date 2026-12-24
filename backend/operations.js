@@ -15,6 +15,7 @@ import { principalConfigured, canDecide, canBorrow } from "./auth.js";
 import notifications from "./notifications.js";
 import { sendReminderEmail } from "./mailer.js";
 import { compare } from "./minlist.js";
+import { validSchoolYear } from "./systemConfig.js";
 
 const auditCol = () => db.collection("audits");
 const maintCol = () => db.collection("maintenance");
@@ -261,6 +262,15 @@ export function completeMaintenance(id, body, user) {
       status: "Hoàn thành", repaired, disposed: 0, proposedDisposal: disposed, disposalId: proposal?.id || null, cost, resultNote: str(body?.note, 300),
       finishedAt: new Date().toISOString(), finishedOn: formatDate(todayVN()), finishedBy: user.name,
     });
+    if (m.issueId) {
+      const linkedIssue = await db.collection("issues").get(m.issueId);
+      if (linkedIssue) {
+        await db.collection("issues").update(m.issueId, {
+          maintenanceStatus: "Hoàn thành",
+          maintenanceFinishedAt: doc.finishedAt,
+        });
+      }
+    }
     await refreshCache();
     return { value: doc };
   });
@@ -383,11 +393,47 @@ export function decideDisposal(id, approve, decisionNo, note, user) {
 const inRange = (d, from, to) => { const x = parseDate(d); return !!x && x >= from && x <= to; };
 const isoIn = (iso, from, to) => { const x = parseDate(new Date(iso).toLocaleDateString("sv-SE", { timeZone: "Asia/Ho_Chi_Minh" })); return !!x && x >= from && x <= to; };
 
-export async function buildReport(q) {
-  const today = todayVN();
-  const from = parseDate(q.from) || new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1));
-  const to = parseDate(q.to) || today;
+/** Kỳ báo cáo dùng ngày lịch Việt Nam. Khoảng ngày trực tiếp được ưu tiên để giữ tương thích. */
+function reportRange(q, today, activeYear) {
+  const year = q.schoolYear || activeYear;
+  if (!validSchoolYear(year)) return { error: "Năm học không hợp lệ (YYYY-YYYY)" };
+  const period = q.period || (q.month ? "month" : q.semester ? "semester" : q.schoolYear ? "year" : "");
+  if (period && !["month", "semester", "year"].includes(period)) return { error: "Kỳ báo cáo không hợp lệ" };
+  const start = Number(year.slice(0, 4)), end = start + 1;
+  let from = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1)), to = today;
+  if (period === "month") {
+    const month = q.month || `${today.getUTCFullYear()}-${String(today.getUTCMonth() + 1).padStart(2, "0")}`;
+    if (typeof month !== "string" || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || Number(month.slice(0, 4)) < 1900)
+      return { error: "Tháng không hợp lệ (YYYY-MM)" };
+    const [y, m] = month.split("-").map(Number);
+    from = new Date(Date.UTC(y, m - 1, 1));
+    to = new Date(Date.UTC(y, m, 0));
+  } else if (period === "semester") {
+    const semester = q.semester || (today < new Date(Date.UTC(end, 0, 16)) ? "HK1" : "HK2");
+    if (!["HK1", "HK2"].includes(semester)) return { error: "Học kỳ phải là HK1 hoặc HK2" };
+    from = semester === "HK1" ? new Date(Date.UTC(start, 8, 1)) : new Date(Date.UTC(end, 0, 16));
+    to = semester === "HK1" ? new Date(Date.UTC(end, 0, 15)) : new Date(Date.UTC(end, 4, 31));
+  } else if (period === "year") {
+    from = new Date(Date.UTC(start, 8, 1));
+    to = new Date(Date.UTC(end, 7, 31));
+  }
+  if (q.from !== undefined && q.from !== "") {
+    from = typeof q.from === "string" ? parseDate(q.from) : null;
+    if (!from) return { error: "Ngày bắt đầu không hợp lệ" };
+  }
+  if (q.to !== undefined && q.to !== "") {
+    to = typeof q.to === "string" ? parseDate(q.to) : null;
+    if (!to) return { error: "Ngày kết thúc không hợp lệ" };
+  }
   if (to < from) return { error: "Ngày kết thúc phải sau ngày bắt đầu" };
+  return { from, to, year };
+}
+
+export async function buildReport(q = {}) {
+  const today = todayVN();
+  const range = reportRange(q, today, await activeSchoolYear());
+  if (range.error) return range;
+  const { from, to, year } = range;
 
   const all = await db.records.findAll();
   const records = all.filter((r) => inRange(r.borrowDate, from, to));
@@ -466,7 +512,7 @@ export async function buildReport(q) {
   });
 
   return { value: {
-    from: formatDate(from), to: formatDate(to), generatedAt: new Date().toISOString(), schoolYear: await activeSchoolYear(),
+    from: formatDate(from), to: formatDate(to), generatedAt: new Date().toISOString(), schoolYear: year,
     summary: {
       records: records.length, pending: statusCount("Chờ duyệt"), approved: statusCount("Đã duyệt"), ready: statusCount("Sẵn sàng"), borrowing: statusCount("Mượn"), returned: statusCount("Trả"), rejected: statusCount("Từ chối"),
       teachers: tMap.size, lateReturns: late.length, overdueNow, damaged: sumRep("damaged"), lost: sumRep("lost"), compensation,
@@ -476,6 +522,18 @@ export async function buildReport(q) {
       inventoryValue: invBySubject.reduce((s, x) => s + x.value, 0),
       disposedCount: disposals.reduce((s, d) => s + d.quantity, 0), disposedValue: disposals.reduce((s, d) => s + d.value, 0),
     },
+    // Các chỉ số dùng cùng tập phiếu lọc theo ngày mượn của báo cáo.
+    qualityStats: records.filter(r => r.status !== "Từ chối").reduce((stats, r) => {
+      stats.extensionCount += Array.isArray(r.extensions) ? r.extensions.length : 0;
+      if (r.earlyReturn?.requestedAt) stats.earlyReturnCount++;
+      const condition = r.postUseFeedback?.condition;
+      if (Object.hasOwn(stats.feedbackByCondition, condition)) {
+        stats.feedbackCount++;
+        stats.feedbackByCondition[condition]++;
+      }
+      return stats;
+    }, { extensionCount: 0, earlyReturnCount: 0, feedbackCount: 0,
+      feedbackByCondition: { "Tốt": 0, "Cần kiểm tra": 0, "Hỏng nhẹ": 0 } }),
     bySubject, byGroup, byEquipment, unusedEquipment, manualRecords: manual, byTeacher, byMonth, invBySubject,
     usageBySubject: SUBJECTS.map((s) => {
       const list = records.filter((r) => r.subjectId === s.id && r.status !== "Từ chối");
@@ -973,9 +1031,24 @@ export function registerOperationRoutes(app, { requireAuth, requireAdmin, wrap }
       if (i.recordId) return { value: await issueCol().update(i.id, { ...stamp, status: "Đã xác nhận" }) };
       const eq = await equipmentCol().get(i.equipmentId);
       if (!eq || (eq.qtyGood || 0) < i.quantity) return { error: "Số thiết bị tốt trong kho không còn đủ để chuyển sang hỏng", status: 409 };
+      const limits = await maintenanceLimits(eq);
+      if (i.quantity > limits.good) {
+        return { status: 409, error: `Chỉ có thể xác nhận hỏng ${limits.good} thiết bị tốt. Đã trừ số đang mượn, giữ lịch hoặc chờ ghi giảm.` };
+      }
+      const shouldMaintain = !!req.body?.createMaintenance;
       await applyDelta(eq.id, { qtyGood: -i.quantity, qtyBroken: i.quantity }, { kind: "Báo hỏng", by: u.name, note: `${i.reporterName}: ${i.note}` });
+      let maintId = null;
+      if (shouldMaintain) {
+        maintId = newId();
+        await applyDelta(eq.id, { qtyBroken: -i.quantity, qtyRepair: i.quantity }, { kind: "Gửi bảo trì", refId: maintId, byId: u.id, by: u.name, note: i.note });
+        await maintCol().insert({
+          id: maintId, issueId: i.id, equipmentId: eq.id, name: eq.name, subjectId: eq.subjectId, quantity: i.quantity,
+          source: "broken", kind: "Sửa chữa", content: str(req.body?.maintenanceContent, 300) || i.note, vendor: str(req.body?.vendor, 150),
+          date: formatDate(todayVN()), status: "Đang thực hiện", cost: 0, createdBy: u.name, createdAt: stamp.resolvedAt,
+        });
+      }
       await refreshCache();
-      return { value: await issueCol().update(i.id, { ...stamp, status: "Đã xác nhận" }) };
+      return { value: await issueCol().update(i.id, { ...stamp, status: "Đã xác nhận", ...(maintId ? { maintenanceId: maintId, maintenanceStatus: "Đang thực hiện" } : {}) }) };
     });
     send(res, out);
   }));
@@ -1182,13 +1255,71 @@ export function registerOperationRoutes(app, { requireAuth, requireAdmin, wrap }
     const classCount = Number.isFinite(count) && count > 0 ? count : undefined;
     res.json(analyzeShortages({ category, classCount, proposals: await propCol().all() }));
   }));
+  const normProposalName = (v) => String(v || "").trim().replace(/\s+/g, " ").toLowerCase();
+  const proposalItemsMatch = (a, b) => {
+    if (a.equipmentId && b.equipmentId && a.equipmentId === b.equipmentId) return true;
+    return (a.subjectId || "") === (b.subjectId || "") && !!normProposalName(a.name) && normProposalName(a.name) === normProposalName(b.name);
+  };
+  const findProposalDuplicates = (proposal, all) => {
+    const openOthers = all.filter((o) => o.id !== proposal.id && ["Chờ duyệt", "Đã duyệt", "Đã mua"].includes(o.status));
+    const warnings = [];
+    for (const it of proposal.items || []) {
+      const hits = openOthers.filter((o) => (o.items || []).some((x) => proposalItemsMatch(it, x)));
+      if (hits.length) {
+        warnings.push({
+          name: it.name,
+          equipmentId: it.equipmentId || null,
+          matches: hits.map((h) => ({ id: h.id, status: h.status, userName: h.userName })),
+        });
+      }
+    }
+    return warnings;
+  };
   app.get("/api/proposals", requireAuth, wrap(async (req, res) => {
     const u = req.session.user;
     const all = await propCol().all();
     // Không trả mã xác nhận qua email (chỉ Ban giám hiệu có trong hộp thư)
     const receipts = new Map((await listPurchases()).filter(p => p.proposalId).map(p => [p.proposalId, p.id]));
-    const safe = (all.filter((p) => (u.isAdmin && req.query.mine !== "1") || p.userId === u.id)).map(({ emailToken, emailTokenExpires, ...p }) => ({ ...p, purchaseId: receipts.get(p.id) || null }));
+    const safe = (all.filter((p) => (u.isAdmin && req.query.mine !== "1") || p.userId === u.id)).map(({ emailToken, emailTokenExpires, staffCheck, ...p }) => ({
+      ...p,
+      ...(staffCheck ? { staffCheck: u.isAdmin ? staffCheck : { ...staffCheck, duplicateWarnings: [] } } : {}),
+      purchaseId: receipts.get(p.id) || null,
+      duplicateWarnings: u.isAdmin && p.status === "Chờ duyệt" ? findProposalDuplicates(p, all) : [],
+    }));
     res.json({ proposals: safe, canDecide: canConfirm(u) });
+  }));
+  // Nhân viên thiết bị đối chiếu tồn kho & báo giá trước khi BGH duyệt (cảnh báo mua trùng)
+  app.post("/api/proposals/:id/staff-check", requireAdmin, wrap(async (req, res) => {
+    const u = req.session.user;
+    if (!u.isEquipment) return res.status(403).json({ error: "Chỉ nhân viên thiết bị đối chiếu tồn kho và báo giá" });
+    const p = await propCol().get(req.params.id);
+    if (!p) return res.status(404).json({ error: "Không tìm thấy đề xuất" });
+    if (p.status !== "Chờ duyệt") return res.status(409).json({ error: "Chỉ đối chiếu đề xuất đang chờ duyệt" });
+    const all = await propCol().all();
+    const inv = await refreshCache();
+    const byId = new Map(inv.map((e) => [e.id, e]));
+    const stockSnapshot = (p.items || []).map((it) => {
+      const eq = it.equipmentId ? byId.get(it.equipmentId) : null;
+      return {
+        name: it.name,
+        subjectId: it.subjectId || eq?.subjectId || "",
+        equipmentId: it.equipmentId || null,
+        qtyGood: eq?.qtyGood ?? 0,
+        qtyBroken: eq?.qtyBroken ?? 0,
+        qtyRepair: eq?.qtyRepair ?? 0,
+      };
+    });
+    const duplicateWarnings = findProposalDuplicates(p, all);
+    const staffCheck = {
+      by: u.name,
+      byId: u.id,
+      at: new Date().toISOString(),
+      note: str(req.body?.note, 400),
+      stockSnapshot,
+      duplicateWarnings,
+    };
+    const updated = await propCol().update(p.id, { staffCheck, updatedAt: staffCheck.at });
+    res.json({ ...updated, duplicateWarnings });
   }));
   // Tra giá tham khảo từ Google Shopping qua SerpApi. Kết quả không được AI suy đoán
   // và chỉ lưu nguồn khi người lập chọn mức giá trước khi gửi.
@@ -1565,7 +1696,12 @@ export function registerOperationRoutes(app, { requireAuth, requireAdmin, wrap }
     send(res, await decideDisposal(req.params.id, !!req.body?.approve, req.body?.decisionNo, req.body?.note, req.session.user));
   }));
 
-  app.get("/api/reports", requireAdmin, wrap(async (req, res) => send(res, await buildReport(req.query || {}))));
+  app.get("/api/reports", requireAdmin, wrap(async (req, res) => {
+    const u = req.session.user;
+    if (u.isSysadmin && !u.isEquipment && !u.isPrincipal)
+      return res.status(403).json({ error: "Quản trị hệ thống thuần không có quyền xem báo cáo nghiệp vụ" });
+    send(res, await buildReport(req.query || {}));
+  }));
 
   // Nhắc hạn trả: quản trị viên bấm tay, hoặc dịch vụ hẹn giờ (GitHub Actions) gọi kèm CRON_SECRET
   app.post("/api/cron/reminders", wrap(async (req, res) => {

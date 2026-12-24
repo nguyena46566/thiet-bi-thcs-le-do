@@ -11,8 +11,28 @@ export function proposalForGroup(proposal, group) {
   const subjects = new Set(SUBJECTS.filter(s => group && s.group === group).map(s => s.id));
   const items = (proposal.items || []).filter(item => subjects.has(item.subjectId));
   if (!items.length) return null;
+  const { staffCheck, duplicateWarnings: _dup, ...base } = clean(proposal);
+  const norm = (v) => String(v || "").trim().replace(/\s+/g, " ").toLowerCase();
+  const allItems = proposal.items || [];
+  const snapshotInGroup = (snapshot) => {
+    if (snapshot.subjectId) return subjects.has(snapshot.subjectId);
+    // Legacy snapshots must have an unambiguous match across the whole proposal.
+    const matches = snapshot.equipmentId
+      ? allItems.filter((it) => it.equipmentId === snapshot.equipmentId)
+      : allItems.filter((it) => norm(snapshot.name) && norm(it.name) === norm(snapshot.name));
+    return matches.length > 0 && matches.every((it) => subjects.has(it.subjectId));
+  };
+  const scopedStaffCheck = staffCheck
+    ? {
+        ...staffCheck,
+        stockSnapshot: (staffCheck.stockSnapshot || []).filter(snapshotInGroup),
+        duplicateWarnings: [],
+      }
+    : undefined;
   return {
-    ...clean(proposal),
+    ...base,
+    ...(scopedStaffCheck ? { staffCheck: scopedStaffCheck } : {}),
+    duplicateWarnings: [],
     items,
     total: items.reduce((sum, item) => sum + item.quantity * (item.estPrice || 0), 0),
     headReviews: (proposal.headReviews || []).filter(review => review.group === group),

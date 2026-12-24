@@ -87,6 +87,57 @@ try {
   assert.equal(sOverview.toPrepare.length, 1, "Expected 1 toPrepare in staff overview");
   assert.equal(sOverview.readyToHandover.length, 1, "Expected 1 readyToHandover in staff overview");
 
+  // Fixtures in the isolated test database exercise both semester boundaries and quality counters.
+  const { default: fixtureDb } = await import(pathToFileURL(path.join(temp, "database.js")).href);
+  await fixtureDb.records.update(r1.id, {
+    borrowDate: "15/09/2034", status: "Trả", extensions: [{ at: "2034-09-20T00:00:00Z" }, { at: "2034-09-22T00:00:00Z" }],
+    earlyReturn: { requestedAt: "2034-09-23T00:00:00Z" }, postUseFeedback: { condition: "Tốt" },
+  });
+  await fixtureDb.records.update(r2.id, {
+    borrowDate: "16/01/2035", status: "Trả", extensions: [],
+    postUseFeedback: { condition: "Hỏng nhẹ" },
+  });
+  const year = "schoolYear=2034-2035";
+  const monthRep = await api(staff, `reports?period=month&month=2034-09&${year}`);
+  assert.equal(monthRep.from, "01/09/2034");
+  assert.equal(monthRep.to, "30/09/2034");
+  assert.deepEqual(monthRep.qualityStats, {
+    extensionCount: 2, earlyReturnCount: 1, feedbackCount: 1,
+    feedbackByCondition: { "Tốt": 1, "Cần kiểm tra": 0, "Hỏng nhẹ": 0 },
+  });
+  const hk1 = await api(principal, `reports?period=semester&semester=HK1&${year}`);
+  assert.equal(hk1.from, "01/09/2034");
+  assert.equal(hk1.to, "15/01/2035");
+  assert.deepEqual(hk1.qualityStats, monthRep.qualityStats);
+  const hk2 = await api(staff, `reports?period=semester&semester=HK2&${year}`);
+  assert.equal(hk2.from, "16/01/2035");
+  assert.equal(hk2.to, "31/05/2035");
+  assert.deepEqual(hk2.qualityStats, {
+    extensionCount: 0, earlyReturnCount: 0, feedbackCount: 1,
+    feedbackByCondition: { "Tốt": 0, "Cần kiểm tra": 0, "Hỏng nhẹ": 1 },
+  });
+  const annual = await api(staff, `reports?period=year&${year}`);
+  assert.equal(annual.from, "01/09/2034");
+  assert.equal(annual.to, "31/08/2035");
+  assert.equal(annual.schoolYear, "2034-2035");
+  assert.deepEqual(annual.qualityStats, {
+    extensionCount: 2, earlyReturnCount: 1, feedbackCount: 2,
+    feedbackByCondition: { "Tốt": 1, "Cần kiểm tra": 0, "Hỏng nhẹ": 1 },
+  });
+  const direct = await api(staff, "reports?from=16/01/2035&to=31/01/2035");
+  assert.equal(direct.qualityStats.feedbackCount, 1);
+  const override = await api(staff, `reports?period=year&${year}&from=16/01/2035&to=31/01/2035`);
+  assert.equal(override.from, direct.from);
+  assert.equal(override.to, direct.to);
+  await api(staff, "reports?period=month&month=2034-13", "GET", undefined, 400);
+  await api(staff, "reports?period=semester&semester=HK3", "GET", undefined, 400);
+  await api(staff, "reports?period=year&schoolYear=2034-2036", "GET", undefined, 400);
+  await api(staff, "reports?period=invalid", "GET", undefined, 400);
+  await api(staff, "reports?from=31/02/2034&to=01/03/2034", "GET", undefined, 400);
+  const sysadmin = await login("quantri");
+  await api(sysadmin, "reports?period=year", "GET", undefined, 403);
+  await api(teacher, "reports?period=year", "GET", undefined, 403);
+
   console.log("PASS p18-reports-stats");
 } finally {
   globalThis.fetch = realFetch;

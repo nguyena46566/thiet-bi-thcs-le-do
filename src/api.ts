@@ -475,7 +475,7 @@ export const returnRecord = (id: string, returnReport: ReturnReportInput) => cal
 // ============ KIỂM KÊ, BẢO TRÌ, BÁO CÁO ============
 export interface AuditItem { scanned?: string[]; assetIds?: string[]; lastTrace?: { by?: string; kind?: string; at?: string; code?: string } | null; equipmentId: string; name: string; subjectId: string; location: string; sysGood: number; sysBroken: number; sysRepair?: number; out: number; countGood: number | null; countBroken: number | null; note: string; expected?: number; diff?: number }
 export interface Audit { id: string; status: "Đang kiểm kê" | "Hoàn tất"; approvalStatus?: "Chờ duyệt" | "Đã duyệt" | "Yêu cầu đối soát"; approvalNote?: string; approvedBy?: string; approvedAt?: string; resubmitNote?: string; resubmittedBy?: string; resubmittedAt?: string; title: string; subjectId: string; createdAt: string; createdBy: string; finishedAt?: string; items: AuditItem[]; summary?: { counted: number; notCounted: number; missing: number; surplus: number; discrepancies: number }; itemCount?: number; countedCount?: number }
-export interface Maintenance { id: string; equipmentId: string; name: string; subjectId: string; quantity: number; source: "good" | "broken"; kind: string; content: string; vendor: string; date: string; status: "Đề nghị bảo trì" | "Đang thực hiện" | "Hoàn thành" | "Từ chối"; cost: number; repaired?: number; disposed?: number; proposedDisposal?: number; disposalId?: string | null; resultNote?: string; decisionNote?: string; requestedBy?: string; finishedOn?: string; createdBy: string; assetIds?: string[] }
+export interface Maintenance { id: string; issueId?: string | null; equipmentId: string; name: string; subjectId: string; quantity: number; source: "good" | "broken"; kind: string; content: string; vendor: string; date: string; status: "Đề nghị bảo trì" | "Đang thực hiện" | "Hoàn thành" | "Từ chối"; cost: number; repaired?: number; disposed?: number; proposedDisposal?: number; disposalId?: string | null; resultNote?: string; decisionNote?: string; requestedBy?: string; finishedOn?: string; createdBy: string; assetIds?: string[] }
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Report = any
 
@@ -522,7 +522,10 @@ export const fetchRoomLog = (id: string, from: string, to: string) => call<{ roo
 
 export interface ProposalSellerReference { seller: string; title: string; url: string; price: number; fetchedAt: string }
 export interface ProposalItem { name: string; subjectId: string; equipmentId?: string | null; quantity: number; estPrice: number; reason: string; sellerReference?: ProposalSellerReference }
-export interface Proposal { id: string; status: "Chờ duyệt" | "Đã duyệt" | "Từ chối" | "Đã mua" | "Đã tổng hợp"; items: ProposalItem[]; total: number; purpose: string; userId: string; userName: string; createdAt: string; decisionNote?: string; decidedBy?: string; purchaseNote?: string; purchaseId?: string | null; aggregatedInto?: string; aggregatedByGroup?: Record<string, string>; headReviews?: HeadReview[] }
+export interface ProposalDuplicateWarning { name: string; equipmentId: string | null; matches: { id: string; status: string; userName: string }[] }
+export interface ProposalStaffCheck { by: string; byId: string; at: string; note: string; stockSnapshot: { name: string; equipmentId: string | null; qtyGood: number; qtyBroken: number; qtyRepair: number }[]; duplicateWarnings: ProposalDuplicateWarning[] }
+export interface Proposal { id: string; status: "Chờ duyệt" | "Đã duyệt" | "Từ chối" | "Đã mua" | "Đã tổng hợp"; items: ProposalItem[]; total: number; purpose: string; userId: string; userName: string; createdAt: string; decisionNote?: string; decidedBy?: string; purchaseNote?: string; purchaseId?: string | null; aggregatedInto?: string; aggregatedByGroup?: Record<string, string>; headReviews?: HeadReview[]; staffCheck?: ProposalStaffCheck; duplicateWarnings?: ProposalDuplicateWarning[] }
+export const staffCheckProposal = (id: string, note = "") => call<Proposal>("POST", `/api/proposals/${encodeURIComponent(id)}/staff-check`, { note });
 export interface HeadReview { group: string; by: string; opinion: "Đồng ý" | "Không đồng ý"; note: string; at: string }
 export const fetchProposals = (mine = false) => call<{ proposals: Proposal[]; canDecide: boolean }>("GET", `/api/proposals${mine ? "?mine=1" : ""}`);
 export interface ProposalSuggestion { source: string; sources?: string[]; mon?: string; name: string; subjectId: string; equipmentId: string | null; quantity: number; estPrice: number; reason: string }
@@ -765,11 +768,11 @@ export const reviewProposal = (id: string, opinion: "Đồng ý" | "Không đồ
 
 // ============ BÁO HỎNG THIẾT BỊ ============
 export type IssueKind = "Hỏng" | "Mất" | "Thiếu phụ kiện";
-export interface EquipmentIssue { id: string; kind?: IssueKind; recordId?: string; recordCode?: string; status: "Chờ xử lý" | "Đã xác nhận" | "Không xác nhận"; equipmentId: string; name: string; subjectId: string; quantity: number; note: string; reporterId: string; reporterName: string; createdAt: string; resolvedBy?: string; resolvedAt?: string; resolution?: string }
+export interface EquipmentIssue { id: string; kind?: IssueKind; recordId?: string; recordCode?: string; status: "Chờ xử lý" | "Đã xác nhận" | "Không xác nhận"; maintenanceId?: string | null; maintenanceStatus?: string; maintenanceFinishedAt?: string; equipmentId: string; name: string; subjectId: string; quantity: number; note: string; reporterId: string; reporterName: string; createdAt: string; resolvedBy?: string; resolvedAt?: string; resolution?: string }
 export const reportIssue = (equipmentId: string, quantity: number, note: string, context?: { recordId: string; kind: IssueKind }) => call<EquipmentIssue>("POST", `/api/inventory/equipment/${encodeURIComponent(equipmentId)}/issues`, { quantity, note, ...context });
 export const fetchIssues = () => call<EquipmentIssue[]>("GET", "/api/issues");
 export const fetchMyIssues = () => call<EquipmentIssue[]>("GET", "/api/issues/mine");
-export const resolveIssue = (id: string, accept: boolean, note = "") => call<EquipmentIssue>("POST", `/api/issues/${encodeURIComponent(id)}/resolve`, { accept, note });
+export const resolveIssue = (id: string, accept: boolean, note = "", createMaintenance = false) => call<EquipmentIssue>("POST", `/api/issues/${encodeURIComponent(id)}/resolve`, { accept, note, ...(createMaintenance ? { createMaintenance: true } : {}) });
 
 // ============ TRANG RIÊNG THEO VAI TRÒ ============
 export interface StaffRecord { id: string; code: string; userId?: string; teacherName: string; className: string; subjectName: string; equipment: string; borrowDate: string; returnDate: string; period?: string; periods?: string[]; status: string; needsSpecialApproval: boolean; extensionRequest?: BorrowRecord["extensionRequest"] | null; earlyReturn?: BorrowRecord["earlyReturn"] | null }

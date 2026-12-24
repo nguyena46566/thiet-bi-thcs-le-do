@@ -39,6 +39,47 @@ try {
     { name: device.name, subjectId: "hoa-hoc", equipmentId: device.id, quantity: 2, estPrice: 50 },
     { name: other.name, subjectId: "hoa-hoc", quantity: 1, estPrice: 10 }
   ] }, 201);
+  // P16: Duplicate warning (including when one proposal omits equipmentId) + staff stock check + privacy for teachers
+  const dupProposal = await api(teacher, "proposals", "POST", { items: [
+    { name: device.name, subjectId: "hoa-hoc", quantity: 1, estPrice: 50 }
+  ] }, 201);
+  await api(principal, `proposals/${proposal.id}/staff-check`, "POST", { note: "Thử" }, 403);
+  await api(teacher, `proposals/${proposal.id}/staff-check`, "POST", { note: "Thử" }, 403);
+  const checked = await api(staff, `proposals/${proposal.id}/staff-check`, "POST", { note: "Đã đối chiếu tồn kho và báo giá" }, 200);
+  assert.equal(checked.staffCheck.note, "Đã đối chiếu tồn kho và báo giá");
+  assert.equal(checked.staffCheck.stockSnapshot[0].qtyGood, 0);
+  assert.ok(checked.duplicateWarnings.some(w => w.equipmentId === device.id && w.matches.some(m => m.id === dupProposal.id)));
+  const beforeList = await api(principal, "proposals");
+  assert.ok(beforeList.proposals.find(p => p.id === proposal.id).duplicateWarnings.length >= 1);
+  // Teacher API MUST NOT leak other users' names/proposal IDs in duplicateWarnings
+  const teacherList = await api(teacher, "proposals?mine=1");
+  const myDup = teacherList.proposals.find(p => p.id === dupProposal.id);
+  assert.deepEqual(myDup.duplicateWarnings, []);
+  if (myDup.staffCheck) assert.deepEqual(myDup.staffCheck.duplicateWarnings, []);
+  // Head overview and review API MUST NOT leak staffCheck.duplicateWarnings
+  const head = await login("totruong");
+  const headOv = await api(head, "head/overview");
+  const headProp = headOv.proposals.find(p => p.id === proposal.id);
+  assert.deepEqual(headProp.duplicateWarnings, []);
+  assert.deepEqual(headProp.staffCheck.duplicateWarnings, []);
+  const reviewedProp = await api(head, `proposals/${proposal.id}/review`, "POST", { opinion: "Đồng ý", note: "Đúng nhu cầu tổ" }, 200);
+  assert.deepEqual(reviewedProp.duplicateWarnings, []);
+  assert.deepEqual(reviewedProp.staffCheck.duplicateWarnings, []);
+
+  // Multi-group proposal: KHTN head MUST NOT see Toán equipment/stock in staffCheck.stockSnapshot
+  const mathDevice = await api(staff, "inventory/equipment", "POST", { name: "Compa Toán bí mật", subjectId: "toan-hoc", kind: "Thiết bị", qtyGood: 9 }, 201);
+  const mixedProp = await api(staff, "proposals", "POST", { items: [
+    { name: device.name, subjectId: "hoa-hoc", equipmentId: device.id, quantity: 1, estPrice: 50 },
+    { name: mathDevice.name, subjectId: "toan-hoc", equipmentId: mathDevice.id, quantity: 2, estPrice: 30 },
+  ] }, 201);
+  await api(staff, `proposals/${mixedProp.id}/staff-check`, "POST", { note: "Đối chiếu hỗn hợp" }, 200);
+  const headOvMixed = await api(head, "head/overview");
+  const headMixed = headOvMixed.proposals.find(p => p.id === mixedProp.id);
+  assert.equal(headMixed.staffCheck.stockSnapshot.length, 1);
+  assert.equal(headMixed.staffCheck.stockSnapshot[0].equipmentId, device.id);
+  const headMixedReview = await api(head, `proposals/${mixedProp.id}/review`, "POST", { opinion: "Đồng ý", note: "Phần KHTN OK" }, 200);
+  assert.equal(headMixedReview.staffCheck.stockSnapshot.length, 1);
+  assert.equal(headMixedReview.staffCheck.stockSnapshot[0].equipmentId, device.id);
   const receipt = { date: "23/12/2026", proposalId: proposal.id, items: [
     { proposalItemIndex: 0, equipmentId: device.id, quantity: 2, unitPrice: 60 },
     { proposalItemIndex: 1, equipmentId: other.id, quantity: 1, unitPrice: 10 }
