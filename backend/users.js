@@ -160,7 +160,7 @@ export async function resolveGoogle(profile) {
   if (!u) {
     u = { id: profile.id, email: profile.email, name: profile.name || profile.email, avatar: profile.picture || null, roles: [], requestedRoles: ["teacher"], status: envAdmin || envPrincipal ? "active" : "pending", authType: "google", createdAt: now };
     if (u.status === "pending") {
-      await notifications.createNotification({ type: "system", title: "Yêu cầu tài khoản mới", message: `${u.name} (${u.email}) đăng nhập lần đầu, cần duyệt và gán vai trò`, userId: u.id, userName: u.name }).catch(() => {});
+      await notifications.createNotification({ event: "account.request", type: "system", title: "Yêu cầu tài khoản mới", message: `${u.name} (${u.email}) đăng nhập lần đầu, cần duyệt và gán vai trò`, userId: u.id, userName: u.name }).catch(() => {});
     }
   } else {
     Object.assign(u, { name: u.nameLocked ? u.name : profile.name || u.name, avatar: profile.picture || u.avatar, email: profile.email });
@@ -242,7 +242,7 @@ export function registerUserRoutes(app, { requireAuth, requireAdmin, wrap }) {
     const requestedRoles = cleanRoles(b.requestedRoles).filter((r) => r !== "sysadmin");
     const u = await save({ id: `pw-${username}`, username, name, email, roles: [], requestedRoles: requestedRoles.length ? requestedRoles : ["teacher"], requestedGroup: (await configuredGroups()).includes(b.group) ? b.group : "",
       status: "pending", authType: "password", passwordHash: hashPassword(b.password), createdAt: new Date().toISOString() });
-    await notifications.createNotification({ type: "system", title: "Yêu cầu tài khoản mới", message: `${name} đăng ký tài khoản “${username}” (${u.requestedRoles.map((r) => ROLES[r]).join(", ")}), cần duyệt`, userId: u.id, userName: name }).catch(() => {});
+    await notifications.createNotification({ event: "account.request", type: "system", title: "Yêu cầu tài khoản mới", message: `${name} đăng ký tài khoản “${username}” (${u.requestedRoles.map((r) => ROLES[r]).join(", ")}), cần duyệt`, userId: u.id, userName: name }).catch(() => {});
     res.status(201).json({ ok: true });
   }));
 

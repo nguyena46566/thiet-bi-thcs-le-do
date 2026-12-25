@@ -188,6 +188,12 @@ async function createPgDriver(databaseUrl) {
       const { rows } = await q("SELECT COUNT(*)::int AS n FROM notifications WHERE read = false");
       return rows[0].n;
     },
+    async markReadBy(ids, userId) {
+      if (!ids.length) return;
+      await q(`UPDATE notifications SET data = jsonb_set(data, '{readBy}',
+        coalesce(data->'readBy', '[]'::jsonb) || to_jsonb($2::text))
+        WHERE id = ANY($1::text[]) AND NOT (coalesce(data->'readBy', '[]'::jsonb) ? $2::text)`, [ids, userId]);
+    },
     async markRead(id) {
       const { rows } = await q(
         "UPDATE notifications SET read = true WHERE id = $1 RETURNING data || jsonb_build_object('read', true) AS data",
@@ -338,6 +344,14 @@ function createFileDriver() {
     },
     async unreadCount() {
       return load("notifications").filter((n) => !n.read).length;
+    },
+    async markReadBy(ids, userId) {
+      const wanted = new Set(ids);
+      for (const n of load("notifications")) {
+        if (!wanted.has(n.id)) continue;
+        n.readBy = [...new Set([...(n.readBy || []), userId])];
+      }
+      save("notifications");
     },
     async markRead(id) {
       const n = load("notifications").find((x) => x.id === id);

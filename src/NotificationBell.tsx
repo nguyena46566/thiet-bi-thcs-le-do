@@ -4,11 +4,12 @@
 //   tính từ dữ liệu của họ; "đã đọc" lưu trên máy (localStorage) theo từng tài khoản.
 import { useCallback, useEffect, useRef, useState } from "react"
 import { Bell, X } from "lucide-react"
-import { fetchNotifications, fetchUnreadCount, markNotificationRead, markAllNotificationsRead, fetchMyRecords, fetchMyIssues, type Notification, type BorrowRecord } from "@/api"
+import { fetchNotifications, NOTIFICATION_CATEGORIES, type NotificationCategory, markNotificationRead, markAllNotificationsRead, fetchMyRecords, fetchMyIssues, type Notification, type BorrowRecord } from "@/api"
 import { useAuth } from "./AuthContext"
+import { showToast } from "./Toast"
 
 type Tone = "info" | "ok" | "warn" | "bad"
-interface Item { id: string; title: string; message: string; at: string; read: boolean; go?: string; tone: Tone; serverId?: string }
+interface Item { category?: NotificationCategory; id: string; title: string; message: string; at: string; read: boolean; go?: string; tone: Tone; serverId?: string }
 
 const TONE_DOT: Record<Tone, string> = { info: "bg-blue-600", ok: "bg-green-700", warn: "bg-amber-600", bad: "bg-red-700" }
 const DAY = 864e5
@@ -21,18 +22,33 @@ const ago = (iso: string) => {
   return new Date(iso).toLocaleDateString("vi-VN")
 }
 const vnToIso = (s: string, endOfDay = false) => { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(s || ""); return m ? new Date(+m[3], +m[2] - 1, +m[1], endOfDay ? 23 : 0, endOfDay ? 59 : 0).toISOString() : "" }
+const readLocalIds = (key: string): string[] => {
+  try {
+    const v = JSON.parse(localStorage.getItem(key) || "[]")
+    return Array.isArray(v) ? v : []
+  } catch {
+    return []
+  }
+}
 
 /** Thông báo của máy chủ → mục hiển thị, kèm trang cần mở */
 function fromServer(n: Notification, u: { isPrincipal?: boolean; isSysadmin?: boolean; isEquipment?: boolean }): Item {
   const t = n.title || ""
-  const go = n.type === "overdue" || n.recordId ? "admin/muon-tra"
-    : /báo thiết bị hỏng/i.test(t) ? "admin/bao-tri"
-    : /thanh lý/i.test(t) ? (u.isPrincipal && !u.isEquipment ? "bgh" : "admin/ghi-giam")
-    : /đề xuất mua sắm/i.test(t) ? (u.isPrincipal && !u.isEquipment ? "bgh" : "admin/de-xuat")
-    : /dữ liệu cá nhân/i.test(t) ? (u.isSysadmin ? "admin/du-lieu-ca-nhan" : undefined)
-    : /tài khoản mới/i.test(t) ? (u.isSysadmin ? "admin/nguoi-dung" : undefined) : undefined
+  const category = n.category || "system"
+  const principal = u.isPrincipal && !u.isEquipment
+  const routes: Record<NotificationCategory, string | undefined> = {
+    borrow: principal ? "bgh" : "admin/muon-tra",
+    chemical: "admin/hoa-chat", incident: "admin/bao-tri", maintenance: "admin/bao-tri",
+    loss: principal ? "bgh" : "admin/xac-nhan-mat",
+    disposal: principal ? "bgh" : "admin/ghi-giam",
+    procurement: principal ? "bgh" : u.isEquipment ? "admin/de-xuat" : "to-truong",
+    audit: principal ? "bgh" : "admin/kiem-ke",
+    accounts: u.isSysadmin ? "quan-tri" : undefined,
+    privacy: u.isSysadmin ? "quan-tri" : undefined, system: undefined,
+  }
+  const go = routes[category]
   const tone: Tone = n.type === "overdue" ? "bad" : n.type === "return" ? "ok" : n.type === "borrow" ? "info" : "warn"
-  return { id: n.id, serverId: n.id, title: t, message: n.message, at: n.createdAt, read: n.read, go, tone }
+  return { category, id: n.id, serverId: n.id, title: t, message: n.message, at: n.createdAt, read: n.read, go, tone }
 }
 
 /** Thông báo của chính người dùng, suy ra từ phiếu mượn và báo hỏng của họ trong 3 tuần gần đây */
@@ -49,7 +65,7 @@ function ownFeed(records: BorrowRecord[], issues: { id: string; name: string; st
     if (r.status === "Trả" && recent(r.returnedAt)) out.push({ id: `ret-${r.id}`, title: `${code} đã nhận trả`, message: r.equipment, at: r.returnedAt!, read: false, go: "mine", tone: "info" })
   }
   for (const i of issues) if (i.status !== "Chờ xử lý" && recent(i.resolvedAt)) out.push({ id: `iss-${i.id}`, title: `Báo hỏng ${i.name}: ${i.status.toLowerCase()}`, message: i.resolution || "", at: i.resolvedAt!, read: false, tone: i.status === "Đã xác nhận" ? "ok" : "info" })
-  return out.map((x) => ({ ...x, read: new Date(x.at).getTime() <= seen })).sort((a, b) => b.at.localeCompare(a.at))
+  return out.map((x) => ({ ...x, category: x.id.startsWith("iss-") ? "incident" as const : "borrow" as const, read: new Date(x.at).getTime() <= seen })).sort((a, b) => b.at.localeCompare(a.at))
 }
 
 export function NotificationBell({ go, collapsed = false }: { go: (p: string) => void; collapsed?: boolean }) {
@@ -58,25 +74,30 @@ export function NotificationBell({ go, collapsed = false }: { go: (p: string) =>
   const [items, setItems] = useState<Item[] | null>(null)
   const [unread, setUnread] = useState(0)
   const panel = useRef<HTMLDivElement>(null)
-  const server = !!user?.isAdmin
+  const server = !!user
+  const [category, setCategory] = useState<NotificationCategory | "all">("all")
   const seenKey = user ? `notif-seen-${user.id}` : ""
   const seen = () => Number(localStorage.getItem(seenKey) || 0)
 
   const load = useCallback(async () => {
     if (!user) return
     try {
-      if (server) { const list = await fetchNotifications({ limit: 40 }); const mapped = list.map((n) => fromServer(n, user)); setItems(mapped); setUnread(mapped.filter((x) => !x.read).length) }
-      else {
+      const list = await fetchNotifications({ limit: 200 }).catch(() => [])
+      const mapped = list.map((n) => fromServer(n, user))
+      if (!user.isAdmin) {
         const [recs, iss] = await Promise.all([fetchMyRecords().catch(() => []), fetchMyIssues().catch(() => [])])
-        const feed = ownFeed(recs, iss, seen()); setItems(feed); setUnread(feed.filter((x) => !x.read).length)
+        const readIds = readLocalIds(seenKey + "-ids")
+        mapped.push(...ownFeed(recs, iss, seen()).map(x => ({ ...x, read: x.read || readIds.includes(x.id) })))
       }
+      mapped.sort((a, b) => b.at.localeCompare(a.at))
+      setItems(mapped); setUnread(mapped.filter(x => !x.read).length)
     } catch { setItems([]) }
   }, [user, server]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Số chưa đọc: làm mới định kỳ và khi chỗ khác báo có thay đổi
   useEffect(() => {
     if (!user) return
-    const tick = () => { if (document.visibilityState !== "visible") return; if (server) fetchUnreadCount().then(setUnread).catch(() => {}); else load() }
+    const tick = () => { if (document.visibilityState !== "visible") return; load() }
     load(); const t = setInterval(tick, server ? 30000 : 60000)
     window.addEventListener("notifs-changed", load); document.addEventListener("visibilitychange", tick)
     return () => { clearInterval(t); window.removeEventListener("notifs-changed", load); document.removeEventListener("visibilitychange", tick) }
@@ -87,12 +108,23 @@ export function NotificationBell({ go, collapsed = false }: { go: (p: string) =>
   if (!user) return null
   const changed = () => window.dispatchEvent(new Event("notifs-changed"))
   const markAll = async () => {
-    if (server) { await markAllNotificationsRead().catch(() => {}); changed() } else { localStorage.setItem(seenKey, String(Date.now())) }
+    try { if (server) await markAllNotificationsRead() }
+    catch { showToast("Không thể đánh dấu đã đọc. Vui lòng thử lại."); return }
+    localStorage.setItem(seenKey, String(Date.now()))
+    if (server) changed()
     setItems((l) => (l || []).map((x) => ({ ...x, read: true }))); setUnread(0)
   }
   const openItem = async (x: Item) => {
     if (!x.read) {
-      if (server && x.serverId) { await markNotificationRead(x.serverId).catch(() => {}); changed() }
+      if (server && x.serverId) {
+        try { await markNotificationRead(x.serverId) }
+        catch { showToast("Không thể đánh dấu đã đọc. Vui lòng thử lại."); return }
+        changed()
+      }
+      else {
+        const ids = readLocalIds(seenKey + "-ids")
+        localStorage.setItem(seenKey + "-ids", JSON.stringify([...new Set([...ids, x.id])]))
+      }
       setItems((l) => (l || []).map((y) => (y.id === x.id ? { ...y, read: true } : y))); setUnread((n) => Math.max(0, n - 1))
     }
     if (x.go) { setOpen(false); go(x.go) }
@@ -118,16 +150,25 @@ export function NotificationBell({ go, collapsed = false }: { go: (p: string) =>
                 <button onClick={() => setOpen(false)} aria-label="Đóng thông báo" className="w-9 h-9 rounded-lg flex items-center justify-center text-gray-500 hover:bg-gray-100"><X aria-hidden="true" className="w-5 h-5" /></button>
               </div>
             </div>
+            <div className="px-5 py-3 border-b border-gray-100">
+              <label className="text-xs text-gray-600">Chức năng
+                <select value={category} onChange={e => setCategory(e.target.value as NotificationCategory | "all")} className="ml-2 rounded border border-gray-300 px-2 py-1 text-sm text-gray-800">
+                  <option value="all">Tất cả</option>
+                  {Object.entries(NOTIFICATION_CATEGORIES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                </select>
+              </label>
+            </div>
             <div className="flex-1 overflow-y-auto">
-              {items === null ? <p className="p-6 text-sm text-gray-500">Đang tải…</p> : items.length === 0 ? (
+              {items === null ? <p className="p-6 text-sm text-gray-500">Đang tải…</p> : items.filter(x => category === "all" || x.category === category).length === 0 ? (
                 <div className="p-8 text-center"><Bell aria-hidden="true" className="w-8 h-8 mx-auto text-gray-300 mb-2" /><p className="text-sm text-gray-600">Chưa có thông báo nào.</p>
                   <p className="text-xs text-gray-500 mt-1">{server ? "Khi có phiếu mới, báo hỏng, đề nghị cần duyệt, thông báo sẽ hiện ở đây." : "Khi phiếu của thầy/cô được duyệt, bị từ chối hoặc quá hạn, thông báo sẽ hiện ở đây."}</p></div>
               ) : (
-                <ul className="divide-y divide-gray-100">{items.map((x) => (
+                <ul className="divide-y divide-gray-100">{items.filter(x => category === "all" || x.category === category).map((x) => (
                   <li key={x.id}>
                     <button onClick={() => openItem(x)} className={`w-full text-left px-5 py-3.5 flex gap-3 hover:bg-gray-50 ${x.read ? "" : "bg-amber-50/60"}`}>
                       <span aria-hidden="true" className={`mt-1.5 w-2 h-2 rounded-full flex-shrink-0 ${x.read ? "bg-gray-300" : TONE_DOT[x.tone]}`} />
                       <span className="min-w-0 flex-1">
+                        <span className="block text-xs text-gray-500">{NOTIFICATION_CATEGORIES[x.category || "system"]}</span>
                         <span className={`block text-sm ${x.read ? "text-gray-700" : "font-semibold text-gray-900"}`}>{x.title}</span>
                         {x.message && <span className="block text-sm text-gray-600 mt-0.5">{x.message}</span>}
                         <span className="block text-xs text-gray-500 mt-1">{ago(x.at)}{x.go ? " · bấm để mở" : ""}{!x.read && <span className="sr-only"> (chưa đọc)</span>}</span>

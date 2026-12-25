@@ -759,7 +759,7 @@ async function createLossReport(data) {
   const doc = { id: newId(), status: "Chờ xác nhận", createdAt: new Date().toISOString(), ...data };
   await lossCol().insert(doc);
   // Gửi email cho Ban giám hiệu để xác nhận ngay trong Gmail (không chờ gửi xong)
-  await notifications.createNotification({
+  await notifications.createNotification({ event: "loss.report",
     type: "system", title: "Báo mất thiết bị – chờ Ban giám hiệu xác nhận",
     message: `${data.quantity} ${data.name}${data.source === "audit" ? ` (kiểm kê: ${data.auditTitle || ""})` : ` (phiếu mượn của ${data.teacherName})`}`,
     recordId: data.recordId || null, userName: data.reportedBy,

@@ -110,7 +110,7 @@ export function registerPrivacyRoutes(app, { requireAuth, requireAdmin, wrap }) 
     if (!content && type !== "Rút lại đồng ý") return res.status(400).json({ error: "Ghi rõ nội dung yêu cầu" });
     const s = req.session.user;
     const doc = await reqCol().insert({ id: newId(), userId: s.id, userName: s.name, email: s.email, type, content, status: "Chờ xử lý", createdAt: new Date().toISOString() });
-    await notifications.createNotification({ type: "system", title: "Yêu cầu về dữ liệu cá nhân", message: `${s.name}: ${type}`, userId: s.id, userName: s.name }).catch(() => {});
+    await notifications.createNotification({ event: "privacy.request", type: "system", title: "Yêu cầu về dữ liệu cá nhân", message: `${s.name}: ${type}`, userId: s.id, userName: s.name }).catch(() => {});
     res.status(201).json(doc);
   }));
   app.get("/api/data-requests", requireAuth, requireSysadmin, wrap(async (req, res) => res.json(await reqCol().all())));

@@ -180,6 +180,10 @@ export function finishAudit(id, user) {
     await refreshCache();
     const summary = { counted: counted.length, notCounted: a.items.length - counted.length, missing, surplus, discrepancies: counted.filter((r) => r.diff).length };
     const doc = await auditCol().update(id, { items: a.items, status: "Hoàn tất", finishedAt: new Date().toISOString(), finishedBy: user.name, summary });
+    await notifications.createNotification({ event: "audit.finished", type: "system",
+      title: "Kết quả kiểm kê chờ duyệt", message: user.name + ' hoàn tất "' + a.title + '" · thiếu ' + missing + ', thừa ' + surplus,
+      userId: user.id, userName: user.name,
+    }).catch(() => {});
     return { value: doc };
   });
 }
@@ -359,7 +363,7 @@ async function insertProposal(eq, qty, body, user) {
     createdBy: user.name, createdById: user.id, createdAt: new Date().toISOString(),
   };
   await disposalCol().insert(doc);
-  await notifications.createNotification({ type: "system", title: "Đề nghị ghi giảm chờ duyệt", message: `${user.name} đề nghị ghi giảm ${qty} ${eq.name} (${doc.reason})`, userId: user.id, userName: user.name }).catch(() => {});
+  await notifications.createNotification({ event: "disposal.request", type: "system", title: "Đề nghị ghi giảm chờ duyệt", message: `${user.name} đề nghị ghi giảm ${qty} ${eq.name} (${doc.reason})`, userId: user.id, userName: user.name }).catch(() => {});
   return doc;
 }
 
@@ -712,7 +716,7 @@ export function registerOperationRoutes(app, { requireAuth, requireAdmin, wrap }
       quantity: qty, purpose, expectedDate: formatDate(date), requesterId: u.id, requesterName: u.name, group: u.group || "",
       createdAt: new Date().toISOString(),
     });
-    await notifications.createNotification({ type: "system", title: "Đề nghị xuất hóa chất", message: `${u.name} đề nghị xuất ${qty} ${eq.unit || ""} ${eq.name} (${purpose})`, userId: u.id, userName: u.name }).catch(() => {});
+    await notifications.createNotification({ event: "chemical.request", type: "system", title: "Đề nghị xuất hóa chất", message: `${u.name} đề nghị xuất ${qty} ${eq.unit || ""} ${eq.name} (${purpose})`, userId: u.id, userName: u.name }).catch(() => {});
     res.status(201).json(doc);
   }));
   app.post("/api/inventory/consume-requests/:id/decide", requireAdmin, wrap(async (req, res) => {
@@ -969,7 +973,7 @@ export function registerOperationRoutes(app, { requireAuth, requireAdmin, wrap }
       resubmittedBy: u.name,
       resubmittedAt: now,
     });
-    await notifications.createNotification({
+    await notifications.createNotification({ event: "audit.resubmitted",
       type: "system",
       title: "Đã đối soát lại kiểm kê",
       message: `${u.name} gửi lại đợt "${cur.title}"${adjustments.length ? ` (hiệu chỉnh ${adjustments.length} dòng)` : ""}: ${note}`,
@@ -1010,7 +1014,7 @@ export function registerOperationRoutes(app, { requireAuth, requireAdmin, wrap }
       return res.status(409).json({ error: "Sự cố này đang chờ nhân viên thiết bị xử lý" });
     }
     const doc = await issueCol().insert({ id: newId(), status: "Chờ xử lý", equipmentId: eq.id, name: eq.name, subjectId: eq.subjectId, quantity: qty, note, kind, ...(record && { recordId: record.id, recordCode: record.code }), reporterId: u.id, reporterName: u.name, createdAt: new Date().toISOString() });
-    await notifications.createNotification({ type: "system", title: `Báo sự cố thiết bị · ${kind}`, message: `${u.name}: ${qty} ${eq.name} · ${note}`, ...(record && { recordId: record.id }), userId: u.id, userName: u.name }).catch(() => {});
+    await notifications.createNotification({ event: "incident.report", type: "system", title: `Báo sự cố thiết bị · ${kind}`, message: `${u.name}: ${qty} ${eq.name} · ${note}`, ...(record && { recordId: record.id }), userId: u.id, userName: u.name }).catch(() => {});
     res.status(201).json(doc);
   })));
   app.get("/api/issues", requireAdmin, wrap(async (req, res) => res.json((await issueCol().all()).sort((a, b) => b.createdAt.localeCompare(a.createdAt)))));
@@ -1142,7 +1146,7 @@ export function registerOperationRoutes(app, { requireAuth, requireAdmin, wrap }
       createdBy: u.name,
       createdAt: new Date().toISOString(),
     });
-    await notifications.createNotification({
+    await notifications.createNotification({ event: "maintenance.request",
       type: "system",
       title: "Đề nghị bảo trì từ tổ chuyên môn",
       message: `${u.name} đề nghị ${doc.kind.toLowerCase()} ${qty} ${eq.name}: ${note}`,
@@ -1407,7 +1411,7 @@ export function registerOperationRoutes(app, { requireAuth, requireAdmin, wrap }
     const doc = { id: newId(), status: "Chờ duyệt", items, total: items.reduce((a, it) => a + it.quantity * it.estPrice, 0), purpose: str(req.body?.purpose, 300),
       userId: u.id, userName: u.name, createdAt: new Date().toISOString() };
     await propCol().insert(doc);
-    await notifications.createNotification({ type: "system", title: "Đề xuất mua sắm mới", message: `${u.name} đề xuất ${items.length} thiết bị (dự kiến ${doc.total.toLocaleString("vi-VN")} đ)`, userId: u.id, userName: u.name });
+    await notifications.createNotification({ event: "procurement.request", recipientGroups: [...new Set(items.map(it => SUBJECTS.find(s => s.id === it.subjectId)?.group).filter(Boolean))], type: "system", title: "Đề xuất mua sắm mới", message: `${u.name} đề xuất ${items.length} thiết bị (dự kiến ${doc.total.toLocaleString("vi-VN")} đ)`, userId: u.id, userName: u.name });
     res.status(201).json(doc);
   }));
 
@@ -1675,7 +1679,7 @@ export function registerOperationRoutes(app, { requireAuth, requireAdmin, wrap }
         });
       }
     }
-    await notifications.createNotification({
+    await notifications.createNotification({ event: "procurement.aggregated",
       type: "system",
       title: "Tổ trưởng tổng hợp đề xuất mua sắm",
       message: `${u.group} đã tổng hợp ${sources.length} đề xuất thành 1 đề xuất mới (${doc.total.toLocaleString("vi-VN")} đ)`,

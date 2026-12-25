@@ -92,7 +92,16 @@ export interface Stats {
   pending: number;
 }
 
+export const NOTIFICATION_CATEGORIES = {
+  borrow: "Mượn – trả", chemical: "Hóa chất – vật tư", incident: "Báo hỏng",
+  maintenance: "Bảo trì", loss: "Báo mất", disposal: "Ghi giảm",
+  procurement: "Đề xuất mua sắm", audit: "Kiểm kê", accounts: "Tài khoản",
+  privacy: "Dữ liệu cá nhân", system: "Hệ thống",
+} as const
+export type NotificationCategory = keyof typeof NOTIFICATION_CATEGORIES
 export interface Notification {
+  category?: NotificationCategory;
+  event?: string;
   id: string;
   type: "borrow" | "return" | "overdue" | "system";
   title: string;
@@ -272,17 +281,19 @@ export async function fetchUnreadCount(): Promise<number> {
 }
 
 export async function markNotificationRead(id: string): Promise<void> {
-  await fetch(`${API_BASE}/api/notifications/${encodeURIComponent(id)}/read`, {
+  const res = await fetch(`${API_BASE}/api/notifications/${encodeURIComponent(id)}/read`, {
     method: "PATCH",
     credentials: "include",
   });
+  if (!res.ok) throw new Error("Không thể đánh dấu đã đọc");
 }
 
 export async function markAllNotificationsRead(): Promise<void> {
-  await fetch(`${API_BASE}/api/notifications/mark-all-read`, {
+  const res = await fetch(`${API_BASE}/api/notifications/mark-all-read`, {
     method: "POST",
     credentials: "include",
   });
+  if (!res.ok) throw new Error("Không thể đánh dấu đã đọc");
 }
 
 export interface LessonPlan {

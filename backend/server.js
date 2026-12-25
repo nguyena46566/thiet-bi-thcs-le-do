@@ -359,7 +359,7 @@ async function nextBookingCode() {
 async function saveBooking(record, nextCode) {
   Object.assign(record, nextCode());
   await db.records.create(record);
-  await notifications.createNotification({
+  await notifications.createNotification({ event: "borrow.request", special: !!record.needsSpecialApproval,
     type: "borrow", title: "Yêu cầu mượn mới",
     message: record.teacherName + ' yêu cầu mượn "' + record.equipment + '" (' + record.subjectName + ') - Chờ duyệt',
     recordId: record.id, userId: record.userId, userName: record.userName,
@@ -431,7 +431,7 @@ app.post("/api/records/:id/confirm-receipt", requireAuth, wrap((req, res) => ser
     ...(assigned.value.length ? { items: assigned.value } : {}),
   };
   const updated = await db.records.update(existing.id, changes);
-  await notifications.createNotification({
+  await notifications.createNotification({ event: "borrow.received",
     type: "system", title: "Giáo viên xác nhận đã nhận thiết bị",
     message: `${user.name} xác nhận đã nhận "${existing.equipment}" (${existing.code || existing.className})`,
     recordId: existing.id, userId: user.id, userName: user.name,
@@ -457,7 +457,7 @@ app.post("/api/records/:id/extend", requireAuth, wrap((req, res) => serial(async
     extensionRequest: { newReturnDate, reason, requestedAt: now, status: "Chờ duyệt", by: user.name },
     updatedAt: now,
   });
-  await notifications.createNotification({
+  await notifications.createNotification({ event: "borrow.extension", special: !!existing.needsSpecialApproval,
     type: "system", title: "Yêu cầu gia hạn mượn thiết bị",
     message: `${user.name} xin gia hạn "${existing.equipment}" đến ${newReturnDate}: ${reason}`,
     recordId: existing.id, userId: user.id, userName: user.name,
@@ -511,7 +511,7 @@ app.post("/api/records/:id/extend/decide", requireAdmin, wrap((req, res) => seri
     extensionRequest: { ...existing.extensionRequest, status: "Đã duyệt", decidedBy: me.name, decidedAt: now, note },
     updatedAt: now,
   });
-  await notifications.createNotification({
+  await notifications.createNotification({ event: "borrow.extensionApproved",
     type: "system", title: "Đã duyệt gia hạn",
     message: `"${existing.equipment}" (${existing.teacherName}) gia hạn đến ${existing.extensionRequest.newReturnDate}`,
     recordId: existing.id, userId: me.id, userName: me.name,
@@ -532,7 +532,7 @@ app.post("/api/records/:id/early-return", requireAuth, wrap((req, res) => serial
     earlyReturn: { requestedAt: now, note, by: user.name },
     updatedAt: now,
   });
-  await notifications.createNotification({
+  await notifications.createNotification({ event: "borrow.earlyReturn",
     type: "return", title: "Giáo viên báo trả sớm",
     message: `${user.name} báo trả sớm "${existing.equipment}"${note ? `: ${note}` : ""}`,
     recordId: existing.id, userId: user.id, userName: user.name,
@@ -557,7 +557,7 @@ app.post("/api/records/:id/feedback", requireAuth, wrap((req, res) => serial(asy
     updatedAt: now,
   });
   if (condition !== "Tốt") {
-    await notifications.createNotification({
+    await notifications.createNotification({ event: "borrow.feedback",
       type: "system", title: `Đánh giá sau sử dụng: ${condition}`,
       message: `${user.name} đánh giá "${existing.equipment}" (${condition}): ${note}`,
       recordId: existing.id, userId: user.id, userName: user.name,
@@ -671,7 +671,7 @@ app.patch("/api/records/:id/status", requireAdmin, wrap((req, res) => serial(asy
     sendStatusEmail(updated, status === "Đã duyệt" ? "Mượn" : status, reason);
   }
   const actionText = { "Đã duyệt": "Đã duyệt cho mượn", "Sẵn sàng": "Sẵn sàng bàn giao", "Mượn": existing.status === "Trả" ? "Đã hoàn tác nhận trả" : "Đã bàn giao", "Trả": "Đã trả", "Từ chối": "Đã từ chối" }[status];
-  await notifications.createNotification({
+  await notifications.createNotification({ event: "borrow.status",
     type: status === "Trả" ? "return" : "system",
     title: actionText,
     message: `"${existing.equipment}" - ${existing.teacherName}`,
@@ -716,7 +716,7 @@ app.post("/api/records/reject-stale", requireAuth, wrap((req, res) => serial(asy
     }
   }
   if (rejected > 0) {
-    await notifications.createNotification({
+    await notifications.createNotification({ event: "borrow.expired",
       type: "system",
       title: "Từ chối phiếu quá ngày",
       message: `Đã từ chối ${rejected} phiếu quá ngày chưa duyệt (${reason})`,
@@ -738,7 +738,7 @@ app.delete("/api/records/:id", requireAuth, wrap(async (req, res) => {
   }
   await db.records.remove(req.params.id);
   if (!user.isAdmin) {
-    await notifications.createNotification({
+    await notifications.createNotification({ event: "borrow.cancel",
       type: "system",
       title: "Giáo viên hủy yêu cầu",
       message: `${existing.teacherName} đã hủy yêu cầu mượn "${existing.equipment}" (${existing.subjectName})`,
@@ -760,20 +760,21 @@ app.get("/api/stats", requireAuth, wrap(async (req, res) => res.json(await db.re
 app.get("/api/stats/:subjectId", requireAuth, wrap(async (req, res) => res.json(await db.records.stats(req.params.subjectId))));
 
 // ============ NOTIFICATIONS ============
-app.get("/api/notifications", requireAdmin, wrap(async (req, res) => {
+app.get("/api/notifications", requireAuth, wrap(async (req, res) => {
   const limit = Math.min(Math.max(parseInt(req.query.limit) || 50, 1), 200);
-  res.json(await notifications.getNotifications({ limit, unreadOnly: req.query.unreadOnly === "true" }));
+  res.json(await notifications.listFor(req.session.user, { limit, unreadOnly: req.query.unreadOnly === "true" }));
 }));
-app.get("/api/notifications/unread-count", requireAdmin, wrap(async (req, res) => {
-  res.json({ count: await notifications.getUnreadCount() });
+app.get("/api/notifications/unread-count", requireAuth, wrap(async (req, res) => {
+  const list = await notifications.listFor(req.session.user, { limit: 200, unreadOnly: true });
+  res.json({ count: list.length });
 }));
-app.patch("/api/notifications/:id/read", requireAdmin, wrap(async (req, res) => {
-  const r = await notifications.markAsRead(req.params.id);
-  if (!r) return res.status(404).json({ error: "Không tìm thấy" });
-  res.json(r);
+app.patch("/api/notifications/:id/read", requireAuth, wrap(async (req, res) => {
+  const result = await notifications.markFor(req.session.user, req.params.id);
+  if (!result) return res.status(404).json({ error: "Không tìm thấy" });
+  res.json(result);
 }));
-app.post("/api/notifications/mark-all-read", requireAdmin, wrap(async (req, res) => {
-  res.json(await notifications.markAllAsRead());
+app.post("/api/notifications/mark-all-read", requireAuth, wrap(async (req, res) => {
+  res.json(await notifications.markFor(req.session.user));
 }));
 
 // ============ CHAT (AI chatbot) ============

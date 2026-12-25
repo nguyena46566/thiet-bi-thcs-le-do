@@ -26,6 +26,8 @@ import {
   decideExtension,
   rejectStaleRecords,
   deleteRecord,
+  NOTIFICATION_CATEGORIES,
+  type NotificationCategory,
   fetchNotifications,
   fetchUnreadCount,
   markNotificationRead,
@@ -619,6 +621,7 @@ function AdminPage({ section = "tong-quan", initialFilter = "", go }: { section?
   const [debouncedSearch, setDebouncedSearch] = useState("")
   const [loading, setLoading] = useState(true)
   const [notifs, setNotifs] = useState<Notification[]>([])
+  const [notifCategory, setNotifCategory] = useState<NotificationCategory | "all">("all")
   const [unreadCount, setUnreadCount] = useState(0)
   const [rejectStaleIds, setRejectStaleIds] = useState<string[] | null>(null)
   const [rejectStaleReason, setRejectStaleReason] = useState("Quá ngày sử dụng nhưng chưa được duyệt")
@@ -947,36 +950,48 @@ function AdminPage({ section = "tong-quan", initialFilter = "", go }: { section?
         {returning && <ReturnDialog record={returning} subjects={SUBJECTS} onClose={() => setReturning(null)} onDone={() => { setReturning(null); showToast("Đã xác nhận trả thiết bị"); loadData(); loadNotifs() }} />}
         {handover && <HandoverDialog record={handover.record} inventory={handover.inventory} subjects={SUBJECTS} onClose={() => setHandover(null)} onDone={() => { setHandover(null); showToast("Đã duyệt và giao thiết bị"); loadData(); loadNotifs() }} />}
 
-        {tab === "notifications" && (
+        {tab === "notifications" && (() => {
+          const filteredNotifs = notifs.filter(n => notifCategory === "all" || n.category === notifCategory)
+          return (
           <div className="bg-white rounded-lg shadow-sm border border-gray-100 overflow-hidden">
             <div className="p-4 border-b border-gray-100 flex items-center justify-between">
-              <h2 className="font-bold text-gray-900">Thông báo ({notifs.length})</h2>
-              {unreadCount > 0 && <button onClick={async () => { await markAllNotificationsRead(); loadNotifs() }} className="text-xs text-blue-600 hover:text-blue-800 font-medium">Đọc hết</button>}
+              <h2 className="font-bold text-gray-900">Thông báo ({filteredNotifs.length})</h2>
+              {unreadCount > 0 && <button onClick={async () => { try { await markAllNotificationsRead(); loadNotifs() } catch { showToast("Không thể đánh dấu đã đọc. Vui lòng thử lại.") } }} className="text-xs text-blue-600 hover:text-blue-800 font-medium">Đọc hết</button>}
             </div>
-            {notifs.length === 0 ? (
+            <div className="px-4 py-3 border-b border-gray-100">
+              <label className="text-sm text-gray-600">Chức năng
+                <select value={notifCategory} onChange={e => setNotifCategory(e.target.value as NotificationCategory | "all")} className="ml-2 rounded border border-gray-300 px-2 py-1">
+                  <option value="all">Tất cả</option>
+                  {Object.entries(NOTIFICATION_CATEGORIES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                </select>
+              </label>
+            </div>
+            {filteredNotifs.length === 0 ? (
               <div className="text-center py-16 text-gray-500">
                 <svg aria-hidden="true" className="w-10 h-10 mx-auto mb-3 text-gray-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path strokeLinecap="round" strokeLinejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0" /></svg>
                 <p className="text-sm">Trống</p>
               </div>
             ) : (
               <div className="divide-y divide-gray-50">
-                {notifs.map((n) => (
+                {filteredNotifs.map((n) => (
                   <div key={n.id} className={`px-5 py-4 flex items-start gap-3 ${n.read ? "" : "bg-blue-50/40"}`}>
                     <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 text-xs ${n.type === "borrow" ? "bg-blue-100 text-blue-600" : n.type === "return" ? "bg-green-100 text-green-600" : "bg-gray-100 text-gray-600"}`}>
                       {n.type === "borrow" ? "📥" : n.type === "return" ? "📤" : "ℹ️"}
                     </div>
                     <div className="flex-1 min-w-0">
+                      <p className="text-xs text-gray-500">{NOTIFICATION_CATEGORIES[n.category || "system"]}</p>
                       <h4 className={`text-sm ${n.read ? "text-gray-700" : "font-bold text-gray-900"}`}>{n.title}</h4>
                       <p className="text-xs text-gray-500 mt-0.5">{n.message}</p>
                       <p className="text-xs text-gray-500 mt-1">{new Date(n.createdAt).toLocaleString("vi-VN")}</p>
                     </div>
-                    {!n.read && <button onClick={async () => { await markNotificationRead(n.id); loadNotifs() }} className="text-xs text-blue-500 font-bold">OK</button>}
+                    {!n.read && <button onClick={async () => { try { await markNotificationRead(n.id); loadNotifs() } catch { showToast("Không thể đánh dấu đã đọc. Vui lòng thử lại.") } }} className="text-xs text-blue-500 font-bold">OK</button>}
                   </div>
                 ))}
               </div>
             )}
           </div>
-        )}
+          )
+        })()}
         </section>
         </div>
       </div>
