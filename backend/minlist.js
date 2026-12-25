@@ -38,8 +38,11 @@ export function parseNorm(v, mon = "") {
 }
 const gradesOf = (v) => [...new Set((String(v || "").match(/[6-9]/g) || []).map(Number))].sort();
 
+const normalizeSubject = (v) => str(v, 80).replace(/^mỹ\s+thuật$/iu, "Mĩ thuật");
+
 function validItem(b) {
-  const mon = TT38_SUBJECTS.includes(b.mon) ? b.mon : null;
+  const monRaw = normalizeSubject(b.mon);
+  const mon = TT38_SUBJECTS.includes(monRaw) ? monRaw : null;
   const name = str(b.name, 300);
   if (!mon) return { error: "Môn không đúng tên trong Thông tư 38" };
   if (!name) return { error: "Thiếu tên thiết bị" };
@@ -241,7 +244,7 @@ export function registerMinlistRoutes(app, { requireAdmin, wrap, getInventory })
   }));
   // Khôi phục danh mục gốc của một môn (xóa các dòng hiện có của môn đó, nạp lại theo Thông tư)
   app.post("/api/minlist/reseed", requireAdmin, wrap(async (req, res) => {
-    const mon = req.body?.mon;
+    const mon = normalizeSubject(req.body?.mon);
     const rows = seedRows()[mon];
     if (!rows) return res.status(400).json({ error: "Chưa có dữ liệu gốc cho môn này" });
     for (const it of await col().all()) if (it.mon === mon) await col().remove(it.id);
@@ -249,7 +252,8 @@ export function registerMinlistRoutes(app, { requireAdmin, wrap, getInventory })
   }));
   // Rà soát nhanh cả môn: đánh dấu hàng loạt các dòng CHƯA liên kết là "trường chưa có" (none), "không áp dụng" (na) hoặc bỏ đánh dấu (clear)
   app.post("/api/minlist/bulk", requireAdmin, wrap(async (req, res) => {
-    const { mon, action } = req.body || {};
+    const mon = normalizeSubject(req.body?.mon);
+    const { action } = req.body || {};
     if (!TT38_SUBJECTS.includes(mon)) return res.status(400).json({ error: "Chọn môn" });
     if (!["none", "na", "clear"].includes(action)) return res.status(400).json({ error: "Thao tác không hợp lệ" });
     let n = 0;
@@ -263,7 +267,8 @@ export function registerMinlistRoutes(app, { requireAdmin, wrap, getInventory })
   }));
   // Gợi ý liên kết tự động theo tên thiết bị (xem trước, bấm xác nhận mới lưu)
   app.post("/api/minlist/auto-link", requireAdmin, wrap(async (req, res) => {
-    const { mon, apply } = req.body || {};
+    const mon = req.body?.mon ? normalizeSubject(req.body.mon) : req.body?.mon;
+    const { apply } = req.body || {};
     const groups = { "Toán": ["toan-hoc"], "Ngoại ngữ": ["tieng-anh"], "Ngữ văn": ["ngu-van-gdcd"], "Giáo dục công dân": ["ngu-van-gdcd"], "Lịch sử và Địa lí": ["lich-su-dia-li"], "Giáo dục thể chất": ["gdtc"], "Khoa học tự nhiên": ["vat-li", "hoa-hoc", "sinh-hoc"], "Công nghệ": ["cong-nghe"], "Tin học": ["tin-hoc"], "Âm nhạc": ["am-nhac"], "Mĩ thuật": ["mi-thuat"], "Mỹ thuật": ["mi-thuat"] };
     const fold = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").toLowerCase();
     const words = (t) => [...new Set(fold(t).split(/[^a-z0-9]+/).filter((w) => w.length > 3))];
@@ -281,17 +286,117 @@ export function registerMinlistRoutes(app, { requireAdmin, wrap, getInventory })
   app.delete("/api/minlist/:id", requireAdmin, wrap(async (req, res) => res.json(await col().remove(req.params.id))));
   // Nhập nhiều dòng (từ file Excel theo mẫu); replace=true thì xóa các dòng cũ của những môn có trong file
   app.post("/api/minlist/import", requireAdmin, wrap(async (req, res) => {
-    const rows = Array.isArray(req.body?.rows) ? req.body.rows.slice(0, 2000) : [];
-    const ok = [], errors = [];
-    rows.forEach((r, i) => { const v = validItem(r); if (v.error) errors.push(`Dòng ${i + 2}: ${v.error}`); else ok.push(v.value); });
-    if (!ok.length) return res.status(400).json({ error: errors[0] || "File không có dòng hợp lệ", errors: errors.slice(0, 20) });
-    if (req.body?.replace) {
-      const mons = new Set(ok.map((x) => x.mon));
-      for (const it of await col().all()) if (mons.has(it.mon)) await col().remove(it.id);
+    if (!Array.isArray(req.body?.rows)) {
+      return res.status(400).json({ error: "Dữ liệu nhập không hợp lệ (thiếu danh sách dòng)." });
     }
-    const now = new Date().toISOString();
-    let ord = Date.now();
-    for (const v of ok) await col().insert({ id: newId(), ...v, ord: ord++, linkedEquipmentIds: [], source: "Nhập từ file", createdAt: now });
-    res.json({ imported: ok.length, errors: errors.slice(0, 20) });
+    const rows = req.body.rows;
+    if (rows.length > 2000) {
+      return res.status(400).json({ error: `File vượt quá giới hạn 2.000 dòng (${rows.length} dòng). Hãy chia nhỏ tệp.` });
+    }
+    const replace = Boolean(req.body?.replace);
+    const dryRun = Boolean(req.body?.dryRun);
+    const fold = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[đĐ]/g, "d").toLowerCase().replace(/\s+/g, " ").trim();
+    const keyOf = (v) => `${fold(v.mon)}|${fold(v.stt)}|${fold(v.name)}`;
+    const isBlank = (r) => ![r?.mon, r?.stt, r?.group, r?.topic, r?.name, r?.purpose, r?.target, r?.unit, r?.norm, r?.grades, r?.note]
+      .some((x) => x !== "" && x != null && String(x).trim() !== "");
+    const isSummary = (r) => [r?.mon, r?.stt, r?.name].some((x) => /^tong(\s+cong)?$/.test(fold(x)));
+
+    const validateAgainst = (existing) => {
+      const existingKeys = new Set(existing.map((it) => keyOf(it)));
+      const seenKeys = new Map();
+      const ok = [];
+      const errors = [];
+      const duplicates = [];
+      let skippedSummary = 0;
+
+      rows.forEach((r, i) => {
+        if (!r || typeof r !== "object" || isBlank(r)) return;
+        if (isSummary(r)) { skippedSummary++; return; }
+        const rowNo = Number.isInteger(r._row) && r._row > 0 ? r._row : i + 2;
+        const v = validItem(r);
+        if (v.error) { errors.push(`Dòng ${rowNo}: ${v.error}`); return; }
+        const key = keyOf(v.value);
+        if (seenKeys.has(key)) {
+          duplicates.push(`Dòng ${rowNo}: trùng mục "${v.value.name}" (${v.value.mon}) với dòng ${seenKeys.get(key)}`);
+          return;
+        }
+        seenKeys.set(key, rowNo);
+        if (!replace && existingKeys.has(key)) {
+          duplicates.push(`Dòng ${rowNo}: mục "${v.value.name}" (${v.value.mon}) đã có trong danh mục hiện tại`);
+          return;
+        }
+        ok.push({ rowNo, ...v.value });
+      });
+
+      const subjects = [...new Set(ok.map((x) => x.mon))];
+      const monsSet = new Set(subjects);
+      const affected = replace ? existing.filter((it) => monsSet.has(it.mon)) : [];
+      const willReplaceCount = affected.length;
+      const willLoseLinksCount = affected.filter((it) => (it.linkedEquipmentIds || []).length > 0).length;
+      const canCommit = ok.length > 0 && errors.length === 0 && duplicates.length === 0;
+      return { ok, errors, duplicates, skippedSummary, subjects, willReplaceCount, willLoseLinksCount, canCommit };
+    };
+
+    if (dryRun) {
+      const check = validateAgainst(await col().all());
+      return res.json({
+        dryRun: true,
+        canCommit: check.canCommit,
+        validCount: check.ok.length,
+        skippedSummary: check.skippedSummary,
+        subjects: check.subjects,
+        willReplaceCount: check.willReplaceCount,
+        willLoseLinksCount: check.willLoseLinksCount,
+        preview: check.ok.slice(0, 50).map(({ rowNo, mon, stt, name, unit, norm, grades }) => ({
+          rowNo, mon, stt, name, unit, norm, grades,
+        })),
+        errors: check.errors.slice(0, 50),
+        duplicates: check.duplicates.slice(0, 50),
+      });
+    }
+
+    const result = await db.withTransaction(["minlist"], async (txDb) => {
+      await txDb.advisoryLock("minlist_import");
+      const mCol = txDb.collection("minlist");
+      const existing = await mCol.all();
+      const check = validateAgainst(existing);
+      if (!check.canCommit) {
+        return {
+          status: 400,
+          body: {
+            error: check.errors[0] || check.duplicates[0] || "File không có dòng hợp lệ.",
+            canCommit: false,
+            validCount: check.ok.length,
+            skippedSummary: check.skippedSummary,
+            subjects: check.subjects,
+            willReplaceCount: check.willReplaceCount,
+            willLoseLinksCount: check.willLoseLinksCount,
+            errors: check.errors.slice(0, 50),
+            duplicates: check.duplicates.slice(0, 50),
+          },
+        };
+      }
+      if (replace) {
+        const mons = new Set(check.subjects);
+        for (const it of existing) {
+          if (mons.has(it.mon)) await mCol.remove(it.id);
+        }
+      }
+      const now = new Date().toISOString();
+      let ord = Date.now();
+      for (const { rowNo: _rowNo, ...v } of check.ok) {
+        await mCol.insert({ id: newId(), ...v, ord: ord++, linkedEquipmentIds: [], source: "Nhập từ file", createdAt: now });
+      }
+      return {
+        status: 200,
+        body: {
+          imported: check.ok.length,
+          skippedSummary: check.skippedSummary,
+          errors: [],
+          duplicates: [],
+        },
+      };
+    });
+    res.status(result.status).json(result.body);
   }));
 }

@@ -6,7 +6,7 @@ import {
   fetchAudits, fetchMaintenance, fetchDecisions, fetchStocktakes, fetchReadingPeriods, fetchDemoStatus, createDemoData, removeDemoData, removeDemoLibraryData, resetDemoPasswords, fetchEvidenceCodes, saveEvidenceCodes, fetchCapabilities, fetchSystemConfig, saveSystemConfig,
   type SystemStatus, type BackupEntry, type LoginEntry, type SystemConfig,
 } from "@/api"
-import { exportExcel } from "./Operations"
+import { exportExcel, formulaCell, numCell, type ExcelValue } from "./excel"
 
 const card = "bg-white rounded-lg shadow-sm border border-gray-100"
 const btnPrimary = "px-4 py-2 rounded-lg bg-[#14264b] hover:bg-[#1d3566] text-white text-sm font-semibold disabled:opacity-50"
@@ -172,8 +172,77 @@ export function CsdlExportTab({ subjects }: { subjects: { id: string; name: stri
     try {
       const [rooms, inv, ml, lib] = await Promise.all([fetchRooms(), fetchInventory(), fetchMinlist(), fetchLibStats().catch(() => null)])
       const sName = (id: string) => subjects.find((s) => s.id === id)?.name || id
-      const bySubject = subjects.map((s) => { const l = inv.filter((e) => e.subjectId === s.id); return { "Môn": s.name, "Số loại thiết bị": l.length, "Số lượng tốt": l.reduce((a, e) => a + e.qtyGood, 0), "Hỏng / đang sửa": l.reduce((a, e) => a + e.qtyBroken + e.qtyRepair, 0), "Mất": l.reduce((a, e) => a + e.qtyLost, 0), "Giá trị (đ)": l.reduce((a, e) => a + (e.qtyGood + e.qtyBroken + e.qtyRepair) * (e.unitPrice || 0), 0) } })
-      const minBy = ml.subjects.map((m) => { const it = ml.items.filter((i) => i.mon === m); return { "Môn (TT 38/2021)": m, "Số dòng danh mục": it.length, "Đủ": it.filter((i) => i.status === "Đủ").length, "Thiếu": it.filter((i) => i.status === "Thiếu").length, "Chưa có": it.filter((i) => i.status === "Chưa có").length, "Chưa liên kết / khai báo": it.filter((i) => i.status === "Chưa liên kết" || i.status === "Chưa khai báo số GV").length, "Tỉ lệ đủ (%)": it.length ? Math.round((it.filter((i) => i.status === "Đủ").length / it.length) * 100) : 0 } }).filter((r) => r["Số dòng danh mục"])
+      const bySubjectData = subjects.map((s) => {
+        const l = inv.filter((e) => e.subjectId === s.id)
+        return {
+          name: s.name,
+          types: l.length,
+          good: l.reduce((a, e) => a + e.qtyGood, 0),
+          brokenRepair: l.reduce((a, e) => a + e.qtyBroken + e.qtyRepair, 0),
+          lost: l.reduce((a, e) => a + e.qtyLost, 0),
+          val: l.reduce((a, e) => a + (e.qtyGood + e.qtyBroken + e.qtyRepair) * (e.unitPrice || 0), 0),
+        }
+      })
+      const bySubject: Record<string, ExcelValue>[] = bySubjectData.map((x) => ({
+        "Môn": x.name,
+        "Số loại thiết bị": numCell(x.types, "#,##0"),
+        "Số lượng tốt": numCell(x.good, "#,##0"),
+        "Hỏng / đang sửa": numCell(x.brokenRepair, "#,##0"),
+        "Mất": numCell(x.lost, "#,##0"),
+        "Giá trị (đ)": numCell(x.val, "#,##0"),
+      }))
+      if (bySubjectData.length > 0) {
+        const n = bySubjectData.length + 1
+        bySubject.push({
+          "Môn": "Tổng cộng",
+          "Số loại thiết bị": formulaCell(`SUM(B2:B${n})`, bySubjectData.reduce((a, x) => a + x.types, 0), "#,##0"),
+          "Số lượng tốt": formulaCell(`SUM(C2:C${n})`, bySubjectData.reduce((a, x) => a + x.good, 0), "#,##0"),
+          "Hỏng / đang sửa": formulaCell(`SUM(D2:D${n})`, bySubjectData.reduce((a, x) => a + x.brokenRepair, 0), "#,##0"),
+          "Mất": formulaCell(`SUM(E2:E${n})`, bySubjectData.reduce((a, x) => a + x.lost, 0), "#,##0"),
+          "Giá trị (đ)": formulaCell(`SUM(F2:F${n})`, bySubjectData.reduce((a, x) => a + x.val, 0), "#,##0"),
+        })
+      }
+
+      const minByData = ml.subjects
+        .map((m) => {
+          const it = ml.items.filter((i) => i.mon === m && i.status !== "Không áp dụng")
+          return {
+            mon: m,
+            total: it.length,
+            ok: it.filter((i) => i.status === "Đủ").length,
+            short: it.filter((i) => i.status === "Thiếu").length,
+            none: it.filter((i) => i.status === "Chưa có").length,
+            unlinked: it.filter((i) => i.status === "Chưa liên kết" || i.status === "Chưa khai báo số GV").length,
+          }
+        })
+        .filter((r) => r.total > 0)
+      const minBy: Record<string, ExcelValue>[] = minByData.map((x, idx) => {
+        const r = idx + 2
+        return {
+          "Môn (TT 38/2021)": x.mon,
+          "Số dòng danh mục": numCell(x.total, "#,##0"),
+          "Đủ": numCell(x.ok, "#,##0"),
+          "Thiếu": numCell(x.short, "#,##0"),
+          "Chưa có": numCell(x.none, "#,##0"),
+          "Chưa liên kết / khai báo": numCell(x.unlinked, "#,##0"),
+          "Tỉ lệ đủ (%)": formulaCell(`IFERROR(C${r}/B${r},0)`, x.total ? x.ok / x.total : 0, "0%"),
+        }
+      })
+      if (minByData.length > 0) {
+        const n = minByData.length + 1
+        const totRow = n + 1
+        const totTotal = minByData.reduce((a, x) => a + x.total, 0)
+        const totOk = minByData.reduce((a, x) => a + x.ok, 0)
+        minBy.push({
+          "Môn (TT 38/2021)": "Tổng cộng",
+          "Số dòng danh mục": formulaCell(`SUM(B2:B${n})`, totTotal, "#,##0"),
+          "Đủ": formulaCell(`SUM(C2:C${n})`, totOk, "#,##0"),
+          "Thiếu": formulaCell(`SUM(D2:D${n})`, minByData.reduce((a, x) => a + x.short, 0), "#,##0"),
+          "Chưa có": formulaCell(`SUM(E2:E${n})`, minByData.reduce((a, x) => a + x.none, 0), "#,##0"),
+          "Chưa liên kết / khai báo": formulaCell(`SUM(F2:F${n})`, minByData.reduce((a, x) => a + x.unlinked, 0), "#,##0"),
+          "Tỉ lệ đủ (%)": formulaCell(`IFERROR(C${totRow}/B${totRow},0)`, totTotal ? totOk / totTotal : 0, "0%"),
+        })
+      }
       const sheets = [
         { name: "Phòng học bộ môn", rows: rooms.map((r) => ({ "Tên phòng": r.name, "Loại": r.kind, "Môn sử dụng": (r.subjectIds || []).map(sName).join(", ") || "Mọi môn", "Phòng ghép": (r.subjectIds || []).length > 1 ? "Có" : "Không", "Ghi chú": r.note })) },
         { name: "Thiết bị theo môn", rows: bySubject },

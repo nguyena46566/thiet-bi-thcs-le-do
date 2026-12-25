@@ -830,6 +830,58 @@ export function rejectLoss(id, user, note, quality = {}) {
   });
 }
 
+export function parseUnitPrice(raw) {
+  if (raw === "" || raw == null) return null;
+  if (typeof raw === "number") return Number.isFinite(raw) ? raw : NaN;
+  const s = String(raw)
+    .trim()
+    .replace(/(?:vnđ|vnd|đ|₫)$/i, "")
+    .replace(/[\s\u00a0]+/g, "");
+  if (!s) return null;
+  if (!/^-?[\d.,]+$/.test(s)) return NaN;
+  const hasDot = s.includes(".");
+  const hasComma = s.includes(",");
+  if (hasDot && hasComma) {
+    if (s.lastIndexOf(",") > s.lastIndexOf(".")) {
+      if (!/^-?\d{1,3}(\.\d{3})+,\d+$/.test(s)) return NaN;
+      return Number(s.replace(/\./g, "").replace(",", "."));
+    }
+    if (!/^-?\d{1,3}(,\d{3})+\.\d+$/.test(s)) return NaN;
+    return Number(s.replace(/,/g, ""));
+  }
+  if (hasDot) {
+    const dots = (s.match(/\./g) || []).length;
+    if (dots > 1) {
+      if (!/^-?\d{1,3}(\.\d{3})+$/.test(s)) return NaN;
+      return Number(s.replace(/\./g, ""));
+    }
+    if (/^-?[1-9]\d{0,2}\.\d{3}$/.test(s)) return Number(s.replace(/\./g, ""));
+    if (/^-?\d+\.\d+$/.test(s)) return Number(s);
+    return NaN;
+  }
+  if (hasComma) {
+    const commas = (s.match(/,/g) || []).length;
+    if (commas > 1) {
+      if (!/^-?\d{1,3}(,\d{3})+$/.test(s)) return NaN;
+      return Number(s.replace(/,/g, ""));
+    }
+    if (/^-?[1-9]\d{0,2},\d{3}$/.test(s)) return Number(s.replace(/,/g, ""));
+    if (/^-?\d+,\d+$/.test(s)) return Number(s.replace(",", "."));
+    return NaN;
+  }
+  return /^-?\d+$/.test(s) ? Number(s) : NaN;
+}
+
+function parseYearInUse(raw) {
+  if (raw === "" || raw == null) return null;
+  if (typeof raw === "number") return Number.isInteger(raw) && raw >= 1990 && raw <= 2100 ? raw : NaN;
+  const s = String(raw).trim();
+  if (!s) return null;
+  if (!/^\d{4}$/.test(s)) return NaN;
+  const y = Number(s);
+  return y >= 1990 && y <= 2100 ? y : NaN;
+}
+
 // Dùng chung cho operations.js (kiểm kê, bảo trì, báo cáo)
 export { serial, applyDelta, refreshCache, withDerived, equipmentCol, purchaseCol, penaltyCol, int, str, createLossReport };
 export { lossCol };
@@ -857,25 +909,140 @@ export function registerInventoryRoutes(app, { requireAuth, requireAdmin, wrap }
   app.get("/api/points/:userId", requireAdmin, wrap(async (req, res) => res.json(await scoreOf(req.params.userId))));
   // Nhập đơn giá (năm sử dụng, xuất xứ) hàng loạt từ Excel: tìm theo mã thiết bị, nếu không có thì theo tên (không phân biệt dấu)
   app.post("/api/inventory/prices/import", requireAdmin, wrap(async (req, res) => {
-    const rows = (Array.isArray(req.body?.rows) ? req.body.rows : []).slice(0, 2000);
-    const fold = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").toLowerCase().replace(/\s+/g, " ").trim();
-    const all = await equipmentCol().all();
-    const byId = new Map(all.map((e) => [e.id, e])), byName = new Map(all.map((e) => [fold(e.name), e]));
-    const out = { updated: 0, notFound: [], invalid: [] };
-    for (const [n, r] of rows.entries()) {
-      const ref = String(r.id ?? r.ref ?? "").trim(), name = String(r.name ?? "").trim();
-      const e = byId.get(ref) || byName.get(fold(name)) || byName.get(fold(ref));
-      if (!e) { out.notFound.push(`Dòng ${n + 2}: ${ref || name || "(trống)"}`); continue; }
-      const price = r.unitPrice === "" || r.unitPrice == null ? null : Number(String(r.unitPrice).replace(/[.\s]/g, "").replace(",", "."));
-      const year = r.yearInUse === "" || r.yearInUse == null ? null : Math.floor(Number(r.yearInUse));
-      if (price !== null && (!Number.isFinite(price) || price < 0 || price > 5e9)) { out.invalid.push(`Dòng ${n + 2}: đơn giá “${r.unitPrice}” không hợp lệ`); continue; }
-      if (year !== null && (!Number.isFinite(year) || year < 1990 || year > 2100)) { out.invalid.push(`Dòng ${n + 2}: năm “${r.yearInUse}” không hợp lệ`); continue; }
-      const patch = {}; if (price !== null) patch.unitPrice = Math.round(price); if (year !== null) patch.yearInUse = year; if (str(r.origin, 60)) patch.origin = str(r.origin, 60);
-      if (!Object.keys(patch).length) continue;
-      await equipmentCol().update(e.id, { ...patch, updatedAt: new Date().toISOString() }); out.updated++;
+    if (!Array.isArray(req.body?.rows)) {
+      return res.status(400).json({ error: "Dữ liệu nhập không hợp lệ (thiếu danh sách dòng)." });
     }
-    await refreshCache();
-    res.json({ ...out, notFound: out.notFound.slice(0, 30), invalid: out.invalid.slice(0, 30) });
+    const rows = req.body.rows;
+    if (rows.length > 2000) {
+      return res.status(400).json({ error: `File vượt quá giới hạn 2.000 dòng (${rows.length} dòng). Hãy chia nhỏ tệp.` });
+    }
+    const dryRun = Boolean(req.body?.dryRun);
+    const fold = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/đ/g, "d").replace(/\s+/g, " ").trim();
+    const isSummary = (ref, name) => /^tong(\s+cong)?$/.test(fold(ref)) || /^tong(\s+cong)?$/.test(fold(name));
+
+    const validateAgainst = (all) => {
+      const byId = new Map(all.map((e) => [e.id, e]));
+      const byName = new Map(all.map((e) => [fold(e.name), e]));
+      const seenIds = new Map();
+      const valid = [];
+      const notFound = [];
+      const invalid = [];
+      const duplicates = [];
+      let unchangedCount = 0;
+      let skippedSummary = 0;
+      let totalRows = 0;
+
+      for (const [n, r] of rows.entries()) {
+        if (!r || typeof r !== "object") continue;
+        const ref = String(r.id ?? r.ref ?? "").trim();
+        const name = String(r.name ?? "").trim();
+        const hasAny = [ref, name, r.unitPrice, r.yearInUse, r.origin].some((v) => v !== "" && v != null && String(v).trim() !== "");
+        if (!hasAny) continue;
+        if (isSummary(ref, name)) { skippedSummary++; continue; }
+        totalRows++;
+        const rowNo = Number.isInteger(r._row) && r._row > 0 ? r._row : n + 2;
+        const e = byId.get(ref) || byName.get(fold(name)) || byName.get(fold(ref));
+        if (!e) { notFound.push(`Dòng ${rowNo}: ${ref || name || "(trống)"}`); continue; }
+        if (seenIds.has(e.id)) {
+          duplicates.push(`Dòng ${rowNo}: trùng thiết bị "${e.id}" với dòng ${seenIds.get(e.id)}`);
+          continue;
+        }
+        seenIds.set(e.id, rowNo);
+
+        const price = parseUnitPrice(r.unitPrice);
+        if (price !== null && (!Number.isFinite(price) || price < 0 || price > 5e9)) {
+          invalid.push(`Dòng ${rowNo}: đơn giá "${r.unitPrice}" không hợp lệ`);
+          continue;
+        }
+        const year = parseYearInUse(r.yearInUse);
+        if (year !== null && (!Number.isFinite(year) || year < 1990 || year > 2100)) {
+          invalid.push(`Dòng ${rowNo}: năm sử dụng "${r.yearInUse}" không hợp lệ (1990–2100)`);
+          continue;
+        }
+        const origin = str(r.origin, 60);
+        const patch = {};
+        if (price !== null && Math.round(price) !== (e.unitPrice || 0)) patch.unitPrice = Math.round(price);
+        if (year !== null && year !== (e.yearInUse || null)) patch.yearInUse = year;
+        if (origin && origin !== (e.origin || "")) patch.origin = origin;
+        if (!Object.keys(patch).length) { unchangedCount++; continue; }
+        valid.push({
+          rowNo,
+          id: e.id,
+          name: e.name,
+          oldPrice: e.unitPrice || 0,
+          newPrice: patch.unitPrice ?? (e.unitPrice || 0),
+          oldYear: e.yearInUse || "",
+          newYear: patch.yearInUse ?? (e.yearInUse || ""),
+          oldOrigin: e.origin || "",
+          newOrigin: patch.origin ?? (e.origin || ""),
+          patch,
+        });
+      }
+      const canCommit = invalid.length === 0 && duplicates.length === 0 && notFound.length === 0 && valid.length > 0;
+      return { valid, notFound, invalid, duplicates, unchangedCount, skippedSummary, totalRows, canCommit };
+    };
+
+    if (dryRun) {
+      const check = validateAgainst(await equipmentCol().all());
+      return res.json({
+        dryRun: true,
+        canCommit: check.canCommit,
+        totalRows: check.totalRows,
+        validCount: check.valid.length,
+        unchangedCount: check.unchangedCount,
+        skippedSummary: check.skippedSummary,
+        preview: check.valid.slice(0, 50).map(({ patch: _p, ...p }) => p),
+        notFound: check.notFound.slice(0, 50),
+        invalid: check.invalid.slice(0, 50),
+        duplicates: check.duplicates.slice(0, 50),
+      });
+    }
+
+    const result = await serial(async () => {
+      const txRes = await db.withTransaction(["equipment"], async (txDb) => {
+        await txDb.advisoryLock("inventory_prices_import");
+        const eqCol = txDb.collection("equipment");
+        const check = validateAgainst(await eqCol.all());
+        if (check.invalid.length || check.duplicates.length || check.notFound.length) {
+          return {
+            status: 400,
+            committed: false,
+            body: {
+              error: check.invalid[0] || check.duplicates[0] || check.notFound[0] || "Dữ liệu nhập có lỗi, chưa ghi bản ghi nào.",
+              dryRun: false,
+              canCommit: false,
+              totalRows: check.totalRows,
+              updated: 0,
+              unchangedCount: check.unchangedCount,
+              skippedSummary: check.skippedSummary,
+              notFound: check.notFound.slice(0, 50),
+              invalid: check.invalid.slice(0, 50),
+              duplicates: check.duplicates.slice(0, 50),
+            },
+          };
+        }
+        const now = new Date().toISOString();
+        for (const item of check.valid) {
+          await eqCol.update(item.id, { ...item.patch, updatedAt: now });
+        }
+        return {
+          status: 200,
+          committed: check.valid.length > 0,
+          body: {
+            updated: check.valid.length,
+            unchangedCount: check.unchangedCount,
+            skippedSummary: check.skippedSummary,
+            notFound: [],
+            invalid: [],
+            duplicates: [],
+          },
+        };
+      });
+      if (txRes.committed) await refreshCache();
+      return txRes;
+    });
+
+    res.status(result.status).json(result.body);
   }));
   // Cộng, trừ điểm thủ công và mở khóa là quyết định thi đua: Ban giám hiệu làm (chưa có Ban giám hiệu thì nhân viên thiết bị)
   const needDecide = (req, res, next) => (canDecide(req.session.user) ? next() : res.status(403).json({ error: "Chỉ Ban giám hiệu được cộng, trừ điểm thi đua và mở khóa" }));

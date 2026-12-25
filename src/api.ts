@@ -585,7 +585,43 @@ export const reseedMinlist = (mon: string) => call<{ imported: number }>("POST",
 export const saveMinSettings = (s: MinSettings) => call<MinSettings>("PUT", "/api/minlist/settings", s);
 export const linkMinItem = (id: string, linkedEquipmentIds: string[]) => call<MinItem>("PATCH", `/api/minlist/${encodeURIComponent(id)}`, { linkedEquipmentIds });
 export const deleteMinItem = (id: string) => call<boolean>("DELETE", `/api/minlist/${encodeURIComponent(id)}`);
-export const importMinlist = (rows: Record<string, unknown>[], replace: boolean) => call<{ imported: number; errors: string[] }>("POST", "/api/minlist/import", { rows, replace });
+export interface MinlistImportPreviewRow {
+  rowNo: number;
+  mon: string;
+  stt: string;
+  name: string;
+  unit: string;
+  norm: string;
+  grades: number[];
+}
+export interface MinlistImportDryRunResult {
+  dryRun: true;
+  canCommit: boolean;
+  validCount: number;
+  skippedSummary: number;
+  subjects: string[];
+  willReplaceCount: number;
+  willLoseLinksCount: number;
+  preview: MinlistImportPreviewRow[];
+  errors: string[];
+  duplicates: string[];
+}
+export type MinlistImportPreview = MinlistImportDryRunResult;
+export interface MinlistImportCommitResult {
+  imported: number;
+  skippedSummary: number;
+  errors: string[];
+  duplicates: string[];
+}
+export function importMinlist(rows: Record<string, unknown>[], replace: boolean, dryRun: true): Promise<MinlistImportDryRunResult>;
+export function importMinlist(rows: Record<string, unknown>[], replace: boolean, dryRun?: false): Promise<MinlistImportCommitResult>;
+export function importMinlist(rows: Record<string, unknown>[], replace: boolean, opts: { dryRun: true }): Promise<MinlistImportDryRunResult>;
+export function importMinlist(rows: Record<string, unknown>[], replace: boolean, opts?: { dryRun?: false }): Promise<MinlistImportCommitResult>;
+export function importMinlist(rows: Record<string, unknown>[], replace: boolean, opts?: boolean | { dryRun?: boolean }): Promise<MinlistImportDryRunResult | MinlistImportCommitResult>;
+export function importMinlist(rows: Record<string, unknown>[], replace: boolean, opts?: boolean | { dryRun?: boolean }) {
+  const dryRun = typeof opts === "boolean" ? opts : Boolean(opts?.dryRun);
+  return call<MinlistImportDryRunResult | MinlistImportCommitResult>("POST", "/api/minlist/import", { rows, replace, dryRun });
+}
 
 /** Bỏ dấu tiếng Việt để tìm kiếm không phân biệt dấu */
 export const fold = (s: string) => (s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase();
@@ -767,7 +803,57 @@ export const setMinSiteState = (id: string, siteState: "none" | "na" | "") => ca
 export const bulkMinlist = (mon: string, action: "none" | "na" | "clear") => call<{ updated: number }>("POST", "/api/minlist/bulk", { mon, action });
 export const autoLinkMinlist = (mon: string, apply: boolean) => call<{ applied: boolean; count: number; suggestions: { itemId: string; stt: string; item: string; equipmentId: string; equipment: string; match: number }[] }>("POST", "/api/minlist/auto-link", { mon, apply });
 // Nhập đơn giá thiết bị từ Excel; mã minh chứng kiểm định
-export const importPrices = (rows: Record<string, unknown>[]) => call<{ updated: number; notFound: string[]; invalid: string[] }>("POST", "/api/inventory/prices/import", { rows });
+export interface PriceImportRow {
+  _row?: number;
+  id?: string;
+  ref?: string;
+  name?: string;
+  unitPrice?: unknown;
+  yearInUse?: unknown;
+  origin?: unknown;
+  [key: string]: unknown;
+}
+export interface PriceImportPreviewRow {
+  rowNo: number;
+  id: string;
+  name: string;
+  oldPrice: number;
+  newPrice: number;
+  oldYear: number | string;
+  newYear: number | string;
+  oldOrigin: string;
+  newOrigin: string;
+}
+export interface PriceImportDryRunResult {
+  dryRun: true;
+  canCommit: boolean;
+  totalRows: number;
+  validCount: number;
+  unchangedCount: number;
+  skippedSummary: number;
+  preview: PriceImportPreviewRow[];
+  notFound: string[];
+  invalid: string[];
+  duplicates: string[];
+}
+export type PriceImportPreview = PriceImportDryRunResult;
+export interface PriceImportCommitResult {
+  updated: number;
+  unchangedCount: number;
+  skippedSummary: number;
+  notFound: string[];
+  invalid: string[];
+  duplicates: string[];
+}
+export function importPrices(rows: Record<string, unknown>[], dryRun: true): Promise<PriceImportDryRunResult>;
+export function importPrices(rows: Record<string, unknown>[], dryRun?: false): Promise<PriceImportCommitResult>;
+export function importPrices(rows: Record<string, unknown>[], opts: { dryRun: true }): Promise<PriceImportDryRunResult>;
+export function importPrices(rows: Record<string, unknown>[], opts?: { dryRun?: false }): Promise<PriceImportCommitResult>;
+export function importPrices(rows: Record<string, unknown>[], opts?: boolean | { dryRun?: boolean }): Promise<PriceImportDryRunResult | PriceImportCommitResult>;
+export function importPrices(rows: Record<string, unknown>[], opts?: boolean | { dryRun?: boolean }) {
+  const dryRun = typeof opts === "boolean" ? opts : Boolean(opts?.dryRun);
+  return call<PriceImportDryRunResult | PriceImportCommitResult>("POST", "/api/inventory/prices/import", { rows, dryRun });
+}
 export const fetchEvidenceCodes = () => call<Record<string, string>>("GET", "/api/evidence-codes");
 export const saveEvidenceCodes = (codes: Record<string, string>) => call<Record<string, string>>("PUT", "/api/evidence-codes", { codes });
 

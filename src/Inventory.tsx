@@ -10,10 +10,12 @@ import {
   fetchInventory, createEquipment, updateEquipment, deleteEquipment, fetchPurchases, createPurchase,
   fetchMyPoints, fetchAllPoints, fetchTeacherPoints, adjustPoints, unlockTeacher, returnRecord, updateRecordStatus, fold, fetchCapabilities, importPrices,
   type Equipment, type Purchase, type Proposal, type PenaltyEntry, type PointRules, type TeacherScore, type BorrowRecord,
+  type Capabilities, type PriceImportDryRunResult, type PriceImportRow,
 } from "@/api"
 
 import { AssetLabels, LotLabels } from "./AssetLabels"
-import { printQrLabels, exportExcel, EquipmentHistoryDialog } from "./Operations"
+import { printQrLabels, EquipmentHistoryDialog } from "./Operations"
+import { exportExcel, formulaCell, numCell, colLetter, readExcelTable, type ExcelValue } from "./excel"
 
 export type Subject = { id: string; name: string; color: string }
 
@@ -465,10 +467,21 @@ export function InventoryTab({ subjects }: { subjects: Subject[] }) {
   const [pageNo, setPageNo] = useState(1)
   const priceFile = useRef<HTMLInputElement>(null)
   const [priceMsg, setPriceMsg] = useState("")
+  const [caps, setCaps] = useState<Capabilities | null>(null)
+  const [pricePreview, setPricePreview] = useState<{
+    fileName: string
+    rows: PriceImportRow[]
+    skippedSummary: number
+    result: PriceImportDryRunResult
+  } | null>(null)
+  const [priceBusy, setPriceBusy] = useState(false)
+  const [priceModalErr, setPriceModalErr] = useState("")
+  const canEditPrices = caps !== null && !caps.viewOnlyAdmin
   const PAGE = 20
   const load = useCallback(() => { fetchInventory().then(setList).catch((e) => setError(e.message)) }, [])
   useEffect(() => { setPageNo(1) }, [q, subject, catFilter, onlyIssue])
   useEffect(() => { load() }, [load])
+  useEffect(() => { fetchCapabilities().then(setCaps).catch(() => {}) }, [])
 
   const shown = (list || []).filter((e) =>
     (catFilter === "all" || (catFilter === "shared" ? e.subjectId === "dung-chung" : e.subjectId !== "dung-chung")) &&
@@ -477,24 +490,118 @@ export function InventoryTab({ subjects }: { subjects: Subject[] }) {
     (!q || fold([e.name, e.location, e.id, e.topic, ...(e.assets || []).flatMap(a => [a.id, a.serialNo, a.location]), ...(e.lots || []).flatMap(l => [l.code, l.supplier || ""]), ...(e.keywords || [])].join(" ")).includes(fold(q))))
   const pages = Math.max(1, Math.ceil(shown.length / PAGE))
   const pageItems = shown.slice((pageNo - 1) * PAGE, pageNo * PAGE)
-  const exportList = () => exportExcel("Danh-muc-thiet-bi.xlsx", [{ name: "Danh mục thiết bị", rows: shown.map((e, i) => ({
-    "STT": i + 1, "Mã thiết bị": e.id, "Tên thiết bị": e.name, "Môn": subjects.find((s) => s.id === e.subjectId)?.name, "Khối": (e.grades || []).join(", "), "ĐVT": e.unit || "",
-    "Nước SX": e.origin || "", "Năm SD": e.yearInUse || "", "Nguồn KP": e.fundSource || "", "Tốt": e.qtyGood, "Hỏng": e.qtyBroken, "Đang sửa": e.qtyRepair, "Mất": e.qtyLost,
-    "Đơn giá (đ)": e.unitPrice || 0, "Thành tiền (đ)": (e.qtyGood + e.qtyBroken + e.qtyRepair) * (e.unitPrice || 0), "Vị trí": e.location })) }])
+  const exportList = () => {
+    const head = [
+      "STT", "Mã thiết bị", "Tên thiết bị", "Môn", "Khối", "ĐVT",
+      "Nước sản xuất", "Năm sử dụng", "Nguồn KP", "Tốt", "Hỏng", "Đang sửa", "Mất",
+      "Đơn giá (đ)", "Thành tiền (đ)", "Vị trí",
+    ]
+    const cGood = colLetter(9)
+    const cBroken = colLetter(10)
+    const cRepair = colLetter(11)
+    const cLost = colLetter(12)
+    const cPrice = colLetter(13)
+    const cAmt = colLetter(14)
+    const rows: Record<string, ExcelValue>[] = shown.map((e, i) => {
+      const r = i + 2
+      const amt = (e.qtyGood + e.qtyBroken + e.qtyRepair) * (e.unitPrice || 0)
+      return {
+        "STT": i + 1,
+        "Mã thiết bị": e.id,
+        "Tên thiết bị": e.name,
+        "Môn": subjects.find((s) => s.id === e.subjectId)?.name || "",
+        "Khối": (e.grades || []).join(", "),
+        "ĐVT": e.unit || "",
+        "Nước sản xuất": e.origin || "",
+        "Năm sử dụng": typeof e.yearInUse === "number" ? numCell(e.yearInUse, "0") : (e.yearInUse || ""),
+        "Nguồn KP": e.fundSource || "",
+        "Tốt": numCell(e.qtyGood, "#,##0"),
+        "Hỏng": numCell(e.qtyBroken, "#,##0"),
+        "Đang sửa": numCell(e.qtyRepair, "#,##0"),
+        "Mất": numCell(e.qtyLost, "#,##0"),
+        "Đơn giá (đ)": numCell(e.unitPrice || 0, "#,##0"),
+        "Thành tiền (đ)": formulaCell(`(${cGood}${r}+${cBroken}${r}+${cRepair}${r})*${cPrice}${r}`, amt, "#,##0"),
+        "Vị trí": e.location || "",
+      }
+    })
+    if (shown.length > 0) {
+      const n = shown.length + 1
+      rows.push({
+        "STT": "",
+        "Mã thiết bị": "",
+        "Tên thiết bị": "Tổng cộng",
+        "Môn": "",
+        "Khối": "",
+        "ĐVT": "",
+        "Nước sản xuất": "",
+        "Năm sử dụng": "",
+        "Nguồn KP": "",
+        "Tốt": formulaCell(`SUM(${cGood}2:${cGood}${n})`, shown.reduce((s, e) => s + e.qtyGood, 0), "#,##0"),
+        "Hỏng": formulaCell(`SUM(${cBroken}2:${cBroken}${n})`, shown.reduce((s, e) => s + e.qtyBroken, 0), "#,##0"),
+        "Đang sửa": formulaCell(`SUM(${cRepair}2:${cRepair}${n})`, shown.reduce((s, e) => s + e.qtyRepair, 0), "#,##0"),
+        "Mất": formulaCell(`SUM(${cLost}2:${cLost}${n})`, shown.reduce((s, e) => s + e.qtyLost, 0), "#,##0"),
+        "Đơn giá (đ)": "",
+        "Thành tiền (đ)": formulaCell(`SUM(${cAmt}2:${cAmt}${n})`, shown.reduce((s, e) => s + (e.qtyGood + e.qtyBroken + e.qtyRepair) * (e.unitPrice || 0), 0), "#,##0"),
+        "Vị trí": "",
+      })
+    }
+    return exportExcel("Danh-muc-thiet-bi.xlsx", [{ name: "Danh mục thiết bị", rows, columns: head }])
+  }
   const sum = (k: "qtyGood" | "qtyBroken" | "qtyLost" | "qtyRepair") => shown.reduce((s, e) => s + e[k], 0)
   const value = shown.reduce((s, e) => s + (e.qtyGood + e.qtyBroken + e.qtyRepair) * e.unitPrice, 0)
   const noPrice = shown.filter((e) => !e.unitPrice).length
-  // Nhập đơn giá hàng loạt: tải danh sách có sẵn mã, điền cột "Đơn giá", nhập lại; khớp theo mã (hoặc tên)
-  const priceTemplate = () => exportExcel("Don-gia-thiet-bi-can-nhap.xlsx", [{ name: "Đơn giá", rows: (list || []).filter((e) => !e.unitPrice).map((e) => ({ "Mã thiết bị": e.id, "Tên thiết bị": e.name, "Môn": subjects.find((s) => s.id === e.subjectId)?.name || "", "Đơn giá (đ)": "", "Năm sử dụng": e.yearInUse || "", "Nước sản xuất": e.origin || "" })) }])
+  // Nhập đơn giá hàng loạt: tải danh sách có sẵn mã, điền cột "Đơn giá (đ)", nhập lại; khớp theo mã (hoặc tên)
+  const priceTemplate = () => exportExcel("Don-gia-thiet-bi-can-nhap.xlsx", [{
+    name: "Đơn giá",
+    columns: ["Mã thiết bị", "Tên thiết bị", "Môn", "Đơn giá (đ)", "Năm sử dụng", "Nước sản xuất"],
+    rows: (list || []).filter((e) => !e.unitPrice).map((e) => ({
+      "Mã thiết bị": e.id,
+      "Tên thiết bị": e.name,
+      "Môn": subjects.find((s) => s.id === e.subjectId)?.name || "",
+      "Đơn giá (đ)": "",
+      "Năm sử dụng": typeof e.yearInUse === "number" ? numCell(e.yearInUse, "0") : (e.yearInUse || ""),
+      "Nước sản xuất": e.origin || "",
+    })),
+  }])
   const importPriceFile = async (f: File) => {
-    setPriceMsg("Đang nhập…"); setError("")
+    setPriceMsg("Đang đọc và kiểm tra file…"); setError("")
     try {
-      const XLSX = await import("xlsx"); const wb = XLSX.read(await f.arrayBuffer())
-      const raw = XLSX.utils.sheet_to_json<Record<string, unknown>>(wb.Sheets[wb.SheetNames[0]], { defval: "" })
-      const rows = raw.map((r) => ({ id: r["Mã thiết bị"], name: r["Tên thiết bị"], unitPrice: r["Đơn giá (đ)"] ?? r["Đơn giá"], yearInUse: r["Năm sử dụng"], origin: r["Nước sản xuất"] }))
-      const r = await importPrices(rows)
-      setPriceMsg(`Đã cập nhật ${r.updated} thiết bị.${r.notFound.length ? ` Không tìm thấy ${r.notFound.length} dòng (${r.notFound.slice(0, 2).join("; ")}…).` : ""}${r.invalid.length ? ` Không hợp lệ ${r.invalid.length} dòng (${r.invalid.slice(0, 2).join("; ")}…).` : ""}`); load()
-    } catch (e) { setPriceMsg(""); setError(e instanceof Error ? e.message : "Lỗi") }
+      const parsed = await readExcelTable(f, {
+        preferredSheets: ["Đơn giá", "Danh mục thiết bị", "Sổ quản lý thiết bị"],
+        requiredHeaders: [
+          ["Mã thiết bị", "Mã", "Kí hiệu / mã", "Tên thiết bị", "Thiết bị"],
+          ["Đơn giá (đ)", "Đơn giá", "Năm sử dụng", "Năm SD", "Nước sản xuất", "Nước SX"],
+        ],
+        headerAliases: {
+          id: ["Mã thiết bị", "Mã", "Kí hiệu / mã"],
+          name: ["Tên thiết bị", "Thiết bị"],
+          unitPrice: ["Đơn giá (đ)", "Đơn giá"],
+          yearInUse: ["Năm sử dụng", "Năm SD"],
+          origin: ["Nước sản xuất", "Nước SX"],
+        },
+      })
+      const rows: PriceImportRow[] = parsed.rows.map((r) => ({ _row: r._row, ...r.data }))
+      if (rows.length > 2000) {
+        setPriceMsg("")
+        setError(`Tệp Excel có ${rows.length.toLocaleString("vi-VN")} dòng dữ liệu, vượt quá giới hạn tối đa 2.000 dòng mỗi lần nhập.`)
+        return
+      }
+      const preview = await importPrices(rows, true)
+      setPriceMsg(""); setPriceModalErr("")
+      setPricePreview({ fileName: f.name, rows, skippedSummary: parsed.skippedSummary, result: preview })
+    } catch (e) { setPriceMsg(""); setError(e instanceof Error ? e.message : "Lỗi đọc file Excel") }
+  }
+  const commitPriceImport = async () => {
+    if (!pricePreview || priceBusy || !pricePreview.result.canCommit) return
+    setPriceBusy(true); setPriceModalErr("")
+    try {
+      const r = await importPrices(pricePreview.rows, false)
+      const totalSkipped = pricePreview.skippedSummary + r.skippedSummary
+      setPricePreview(null)
+      setPriceMsg(`Đã cập nhật ${r.updated} thiết bị${r.unchangedCount ? ` (${r.unchangedCount} dòng không đổi)` : ""}${totalSkipped ? `, bỏ qua ${totalSkipped} dòng tổng kết` : ""}.`)
+      load()
+    } catch (e) { setPriceModalErr(e instanceof Error ? e.message : "Không thể cập nhật đơn giá") }
+    finally { setPriceBusy(false) }
   }
 
   const [dlg, setDlg] = useState<ConfirmDialogState | null>(null)
@@ -519,7 +626,88 @@ export function InventoryTab({ subjects }: { subjects: Subject[] }) {
           ["Giá trị tài sản", money(value), "bg-blue-50 border-blue-200 text-blue-800"],
         ].map(([l, v, c]) => <div key={l} className={`border rounded-md px-4 py-3 ${c}`}><div className="text-xl font-bold truncate">{v}</div><div className="text-xs">{l}</div></div>)}
       </div>
-      {noPrice > 0 && <p className="text-xs text-gray-500 mb-3">{noPrice} thiết bị chưa có đơn giá, nên giá trị tài sản và tiền bồi thường chưa đầy đủ. Bấm “Sửa” từng dòng, hoặc <button onClick={priceTemplate} className="font-semibold text-[#14264b] hover:underline">tải danh sách (Excel)</button>, điền cột đơn giá rồi <button onClick={() => priceFile.current?.click()} className="font-semibold text-[#14264b] hover:underline">nhập lại</button>.{priceMsg && <span className="block mt-1 text-gray-700">{priceMsg}</span>}</p>}
+      {noPrice > 0 && <p className="text-xs text-gray-500 mb-3">{noPrice} thiết bị chưa có đơn giá, nên giá trị tài sản và tiền bồi thường chưa đầy đủ. Bấm “Sửa” từng dòng, hoặc <button onClick={priceTemplate} className="font-semibold text-[#14264b] hover:underline">tải danh sách (Excel)</button>{canEditPrices && <>, điền cột đơn giá rồi <button onClick={() => priceFile.current?.click()} className="font-semibold text-[#14264b] hover:underline">nhập lại</button></>}.{priceMsg && <span className="block mt-1 text-emerald-700" role="status">{priceMsg}</span>}</p>}
+      {noPrice === 0 && priceMsg && <p className="text-xs text-emerald-700 mb-3" role="status">{priceMsg}</p>}
+      {pricePreview && (() => {
+        const res = pricePreview.result
+        const errList = [...res.invalid, ...res.duplicates, ...res.notFound]
+        const totalSkipped = pricePreview.skippedSummary + res.skippedSummary
+        return (
+          <Modal title="Xem trước nhập đơn giá (Excel)" onClose={() => { if (!priceBusy) { setPriceModalErr(""); setPricePreview(null) } }} wide>
+            <div className="flex flex-col max-h-[75vh] space-y-3 text-sm">
+              <p className="text-xs text-gray-500 truncate">Tệp: <span className="font-medium text-gray-700">{pricePreview.fileName}</span></p>
+              {priceModalErr && <div role="alert" className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">{priceModalErr}</div>}
+              <div className="overflow-y-auto space-y-4 pr-1 min-h-0 flex-1">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  <div className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2">
+                    <div className="text-lg font-bold text-emerald-800 tabular-nums">{res.validCount}</div>
+                    <div className="text-xs text-emerald-700">Sẽ cập nhật</div>
+                  </div>
+                  <div className="rounded-md border border-gray-200 bg-gray-50 px-3 py-2">
+                    <div className="text-lg font-bold text-gray-800 tabular-nums">{res.unchangedCount}</div>
+                    <div className="text-xs text-gray-600">Không đổi</div>
+                  </div>
+                  <div className="rounded-md border border-gray-200 bg-gray-50 px-3 py-2">
+                    <div className="text-lg font-bold text-gray-800 tabular-nums">{totalSkipped}</div>
+                    <div className="text-xs text-gray-600">Bỏ qua dòng tổng</div>
+                  </div>
+                  <div className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2">
+                    <div className="text-lg font-bold text-rose-800 tabular-nums">{errList.length}</div>
+                    <div className="text-xs text-rose-700">Lỗi / không khớp</div>
+                  </div>
+                </div>
+                {errList.length > 0 && (
+                  <div role="alert" className="rounded-md border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800 space-y-1 max-h-40 overflow-y-auto">
+                    <div className="font-semibold">Phát hiện lỗi — cần sửa trong file Excel trước khi ghi (không ghi dở dang):</div>
+                    {errList.map((err, idx) => <div key={idx}>• {err}</div>)}
+                  </div>
+                )}
+                {res.preview.length > 0 ? (
+                  <div className="overflow-x-auto max-h-64 border border-gray-200 rounded-md">
+                    <table className="w-full text-xs">
+                      <thead>
+                        <tr className="bg-gray-50">
+                          <th className="px-3 py-2 text-left whitespace-nowrap">Dòng</th>
+                          <th className="px-3 py-2 text-left">Thiết bị</th>
+                          <th className="px-3 py-2 text-right whitespace-nowrap">Đơn giá (cũ → mới)</th>
+                          <th className="px-3 py-2 text-left whitespace-nowrap">Năm SD (cũ → mới)</th>
+                          <th className="px-3 py-2 text-left whitespace-nowrap">Nước SX (cũ → mới)</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-gray-100">
+                        {res.preview.map((row) => (
+                          <tr key={`${row.rowNo}-${row.id}`}>
+                            <td className="px-3 py-1.5 tabular-nums">{row.rowNo}</td>
+                            <td className="px-3 py-1.5 min-w-[140px]">
+                              <div className="font-medium text-gray-900">{row.name}</div>
+                              <div className="text-gray-500 font-mono">{row.id}</div>
+                            </td>
+                            <td className="px-3 py-1.5 text-right tabular-nums whitespace-nowrap">
+                              {row.oldPrice.toLocaleString("vi-VN")} → <strong className="text-gray-900">{row.newPrice.toLocaleString("vi-VN")}</strong>
+                            </td>
+                            <td className="px-3 py-1.5 tabular-nums whitespace-nowrap">{row.oldYear || "—"} → {row.newYear || "—"}</td>
+                            <td className="px-3 py-1.5 whitespace-nowrap">{row.oldOrigin || "—"} → {row.newOrigin || "—"}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : errList.length === 0 && (
+                  <p className="text-xs text-gray-600 bg-gray-50 border border-gray-200 rounded-md px-3 py-2">
+                    Không có thay đổi nào cần cập nhật (tất cả các dòng hợp lệ đều giữ nguyên giá trị hiện tại).
+                  </p>
+                )}
+              </div>
+              <div className="flex flex-wrap justify-end gap-2 pt-3 border-t border-gray-100 shrink-0">
+                <button type="button" disabled={priceBusy} onClick={() => setPricePreview(null)} className={`${btnGhost} min-h-[44px]`}>Hủy</button>
+                <button type="button" disabled={priceBusy || !res.canCommit} onClick={commitPriceImport} className={`${btnPrimary} min-h-[44px]`}>
+                  {priceBusy ? "Đang lưu…" : `Xác nhận cập nhật (${res.validCount})`}
+                </button>
+              </div>
+            </div>
+          </Modal>
+        )
+      })()}
       <input ref={priceFile} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) importPriceFile(f); e.target.value = "" }} />
       <ErrorBox msg={error} />
       <div className="bg-white rounded-lg border border-[#e5e2da] overflow-hidden">
@@ -545,6 +733,9 @@ export function InventoryTab({ subjects }: { subjects: Subject[] }) {
             {([["list", "Danh sách"], ["tree", "Thư mục"]] as const).map(([k, l]) => <button key={k} onClick={() => setView(k)} aria-pressed={view === k} className={`px-3 py-1.5 rounded-md text-sm font-medium ${view === k ? "bg-white shadow-sm text-[#14264b]" : "text-gray-600"}`}>{l}</button>)}
           </div>
           <button onClick={exportList} disabled={!shown.length} className={btnGhost}>Xuất Excel</button>
+          {canEditPrices && (
+            <button type="button" onClick={() => priceFile.current?.click()} className={btnGhost}>Nhập đơn giá (Excel)</button>
+          )}
           <button onClick={() => printQrLabels(shown, subjects)} disabled={!shown.length} className={btnGhost} title="In nhãn mã QR cho các thiết bị đang hiển thị">In nhãn QR theo loại ({shown.length})</button>
           <AssetLabels rows={shown} onPrint={items => printQrLabels(items, subjects)}
             onUpdate={asset => setList(prev => prev?.map(e => e.id !== asset.equipmentId ? e : {

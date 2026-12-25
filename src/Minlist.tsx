@@ -3,8 +3,9 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { ConfirmDialog, type ConfirmDialogState } from "./ConfirmDialog"
 import { GenericStatusBadge } from "./StatusBadge"
 import { EqImg } from "@/EqImage"
-import { fetchMinlist, saveMinSettings, linkMinItem, deleteMinItem, importMinlist, reseedMinlist, fetchInventory, fold, setMinSiteState, bulkMinlist, autoLinkMinlist, type MinItem, type MinSettings, type Equipment } from "@/api"
-import { exportExcel, printDoc } from "./Operations"
+import { fetchMinlist, saveMinSettings, linkMinItem, deleteMinItem, importMinlist, reseedMinlist, fetchInventory, fold, setMinSiteState, bulkMinlist, autoLinkMinlist, type MinItem, type MinSettings, type Equipment, type MinlistImportDryRunResult } from "@/api"
+import { printDoc } from "./Operations"
+import { exportExcel, formulaCell, numCell, colLetter, readExcelTable, type ExcelValue } from "./excel"
 
 const card = "bg-white rounded-lg shadow-sm border border-gray-100"
 const field = "w-full border border-[#e5e2da] rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#14264b]/50 focus:border-[#14264b] bg-white"
@@ -30,7 +31,16 @@ export function MinlistTab({ subjects: siteSubjects }: { subjects: { id: string;
   const [msg, setMsg] = useState("")
   const [dlg, setDlg] = useState<ConfirmDialogState | null>(null)
   const [error, setError] = useState("")
+  const [importPreview, setImportPreview] = useState<{ fileName: string; rows: Record<string, unknown>[]; skippedSummary: number; replace: boolean; result: MinlistImportDryRunResult } | null>(null)
+  const [importBusy, setImportBusy] = useState(false)
+  const [importModalErr, setImportModalErr] = useState("")
   const fileRef = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    if (!importPreview) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !importBusy) { setImportModalErr(""); setImportPreview(null) } }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [importPreview, importBusy])
   const load = useCallback(() => { fetchMinlist().then((x) => { setD(x); setSt(x.settings) }).catch((e) => setError(e.message)); fetchInventory().then(setInv).catch(() => {}) }, [])
   useEffect(() => { load() }, [load])
 
@@ -76,35 +86,156 @@ export function MinlistTab({ subjects: siteSubjects }: { subjects: { id: string;
   const downloadTemplate = () => exportExcel("Mau-nhap-danh-muc-toi-thieu-TT38.xlsx", [{ name: "Danh mục", rows: [
     Object.fromEntries(COLS.map(([h, k]) => [h, ({ mon: "Khoa học tự nhiên", stt: "1", group: "I. Tranh ảnh", topic: "Chủ đề …", name: "Tên thiết bị theo Thông tư", purpose: "…", target: "GV, HS", unit: "Bộ", norm: "08/GV", grades: "6", note: "" } as Record<string, string>)[k]])),
   ] }])
-  const onFile = async (f: File) => {
-    setError(""); setMsg("")
+  const runMinlistDryRun = async (fileName: string, rows: Record<string, unknown>[], skippedSummary: number, replace: boolean) => {
+    setImportBusy(true); setError(""); setImportModalErr("")
     try {
-      const XLSX = await import("xlsx")
-      const wb = XLSX.read(await f.arrayBuffer())
-      const raw = XLSX.utils.sheet_to_json<Record<string, unknown>>(wb.Sheets[wb.SheetNames[0]], { defval: "" })
-      const rows = raw.map((r) => Object.fromEntries(COLS.map(([h, k]) => [k, String(r[h] ?? "").trim()]))).filter((r) => r.name)
-      if (!rows.length) { setError("Không đọc được dòng nào. Hãy dùng đúng file mẫu (giữ nguyên dòng tiêu đề)."); return }
-      const mons = [...new Set(rows.map((r) => r.mon))].join(", ")
-      const doImport = async (replace: boolean) => {
-        const r = await importMinlist(rows, replace)
-        setMsg(`Đã nhập ${r.imported} dòng.${r.errors.length ? ` Bỏ qua ${r.errors.length} dòng lỗi: ${r.errors.slice(0, 3).join("; ")}` : ""}`)
-        load()
-      }
-      setDlg({
-        title: `Nhập ${rows.length} dòng TT38`,
-        message: `Đọc được ${rows.length} dòng của môn: ${mons}.\nChọn cách nhập vào danh mục hiện có:`,
-        danger: true,
-        confirmText: "Thay thế danh mục",
-        onConfirm: () => doImport(true),
-        altText: "Thêm vào",
-        onAlt: () => doImport(false),
+      const result = await importMinlist(rows, replace, true)
+      setImportPreview({ fileName, rows, skippedSummary, replace, result })
+    } catch (e) {
+      const m = e instanceof Error ? e.message : "Lỗi kiểm tra file TT38"
+      if (importPreview) setImportModalErr(m)
+      else setError(m)
+    } finally {
+      setImportBusy(false)
+    }
+  }
+
+  const onFile = async (f: File) => {
+    setError(""); setMsg(""); setImportModalErr("")
+    try {
+      const parsed = await readExcelTable(f, {
+        preferredSheets: ["Chi tiết", "Danh mục"],
+        requiredHeaders: [["Tên thiết bị"], ["Môn"]],
+        headerAliases: {
+          mon: ["Môn"],
+          stt: ["STT"],
+          group: ["Nhóm"],
+          topic: ["Chủ đề dạy học", "Chủ đề"],
+          name: ["Tên thiết bị"],
+          purpose: ["Mục đích sử dụng"],
+          target: ["Đối tượng sử dụng (GV/HS)", "Đối tượng"],
+          unit: ["Đơn vị", "ĐVT"],
+          norm: ["Số lượng (VD: 01/GV)", "Định mức", "Số lượng"],
+          grades: ["Dùng cho lớp", "Lớp", "Khối"],
+          note: ["Ghi chú"],
+        },
       })
+      const rows = parsed.rows.map((r) => ({ _row: r._row, ...r.data }))
+      if (!rows.length) { setError("Không đọc được dòng dữ liệu nào từ file Excel."); return }
+      if (rows.length > 2000) { setError(`File vượt quá giới hạn 2.000 dòng (${rows.length} dòng). Hãy chia nhỏ tệp.`); return }
+      await runMinlistDryRun(f.name, rows, parsed.skippedSummary, false)
     } catch (e) { setError(e instanceof Error ? e.message : "Lỗi đọc file") }
   }
-  const exportReport = () => exportExcel("Muc-dap-ung-danh-muc-toi-thieu.xlsx", [
-    { name: "Tổng hợp theo môn", rows: d.subjects.filter((m) => summary[m]).map((m) => ({ "Môn": m, "Số dòng danh mục": summary[m].total, "Đủ": summary[m].ok, "Thiếu": summary[m].short, "Chưa có": summary[m].none, "Chưa liên kết / khai báo": summary[m].unlinked, "Tỉ lệ đủ (%)": Math.round((summary[m].ok / summary[m].total) * 100) })) },
-    { name: "Chi tiết", rows: d.items.map((i) => ({ "Môn": i.mon, "STT": i.stt, "Chủ đề": i.topic, "Tên thiết bị": i.name, "Đối tượng": target(i), "ĐVT": i.unit, "Định mức": normText(i), "Cần có": i.required, "Đang có (tốt)": i.have, "Còn thiếu": i.missing, "Trạng thái": i.status, "Thiết bị liên kết": i.linkedEquipmentIds.map((id) => inv.find((e) => e.id === id)?.name || id).join("; "), "Ghi chú": i.note })) },
-  ])
+
+  const commitMinlistImport = async () => {
+    if (!importPreview || importBusy || !importPreview.result.canCommit) return
+    setImportBusy(true); setImportModalErr("")
+    try {
+      const r = await importMinlist(importPreview.rows, importPreview.replace, false)
+      const totalSkipped = importPreview.skippedSummary + r.skippedSummary
+      setImportPreview(null)
+      setMsg(`Đã nhập ${r.imported} dòng TT38${totalSkipped ? ` (bỏ qua ${totalSkipped} dòng tổng kết)` : ""}.`)
+      load()
+    } catch (e) { setImportModalErr(e instanceof Error ? e.message : "Lỗi nhập danh mục TT38") }
+    finally { setImportBusy(false) }
+  }
+
+  const exportReport = () => {
+    const activeSubjects = d.subjects.filter((m) => summary[m] && summary[m].total > 0)
+    const sumSheetRows: Record<string, ExcelValue>[] = activeSubjects.map((m, idx) => {
+      const r = idx + 2
+      const s = summary[m]
+      return {
+        "Môn": m,
+        "Số dòng danh mục": numCell(s.total, "#,##0"),
+        "Đủ": numCell(s.ok, "#,##0"),
+        "Thiếu": numCell(s.short, "#,##0"),
+        "Chưa có": numCell(s.none, "#,##0"),
+        "Chưa liên kết / khai báo": numCell(s.unlinked, "#,##0"),
+        "Tỉ lệ đủ (%)": formulaCell(`IFERROR(${colLetter(2)}${r}/${colLetter(1)}${r},0)`, s.total ? s.ok / s.total : 0, "0%"),
+      }
+    })
+    if (activeSubjects.length > 0) {
+      const n = activeSubjects.length + 1
+      const totRow = n + 1
+      const totTotal = activeSubjects.reduce((a, m) => a + summary[m].total, 0)
+      const totOk = activeSubjects.reduce((a, m) => a + summary[m].ok, 0)
+      const totShort = activeSubjects.reduce((a, m) => a + summary[m].short, 0)
+      const totNone = activeSubjects.reduce((a, m) => a + summary[m].none, 0)
+      const totUnlinked = activeSubjects.reduce((a, m) => a + summary[m].unlinked, 0)
+      sumSheetRows.push({
+        "Môn": "Tổng cộng",
+        "Số dòng danh mục": formulaCell(`SUM(${colLetter(1)}2:${colLetter(1)}${n})`, totTotal, "#,##0"),
+        "Đủ": formulaCell(`SUM(${colLetter(2)}2:${colLetter(2)}${n})`, totOk, "#,##0"),
+        "Thiếu": formulaCell(`SUM(${colLetter(3)}2:${colLetter(3)}${n})`, totShort, "#,##0"),
+        "Chưa có": formulaCell(`SUM(${colLetter(4)}2:${colLetter(4)}${n})`, totNone, "#,##0"),
+        "Chưa liên kết / khai báo": formulaCell(`SUM(${colLetter(5)}2:${colLetter(5)}${n})`, totUnlinked, "#,##0"),
+        "Tỉ lệ đủ (%)": formulaCell(`IFERROR(${colLetter(2)}${totRow}/${colLetter(1)}${totRow},0)`, totTotal ? totOk / totTotal : 0, "0%"),
+      })
+    }
+
+    const detailCols = [
+      "Môn", "STT", "Nhóm", "Chủ đề dạy học", "Tên thiết bị", "Mục đích sử dụng",
+      "Đối tượng sử dụng (GV/HS)", "Đơn vị", "Số lượng (VD: 01/GV)", "Dùng cho lớp",
+      "Cần có", "Đang có (tốt)", "Còn thiếu", "Trạng thái", "Thiết bị liên kết", "Ghi chú",
+    ]
+    const reqCol = colLetter(10) // K: Cần có
+    const haveCol = colLetter(11) // L: Đang có (tốt)
+    const missCol = colLetter(12) // M: Còn thiếu
+    const statusCol = colLetter(13) // N: Trạng thái
+    let totRequired = 0, totHave = 0, totMissing = 0
+    const detailRows: Record<string, ExcelValue>[] = d.items.map((i, idx) => {
+      const r = idx + 2
+      const missingVal = i.status === "Không áp dụng" ? 0 : Math.max(0, i.required - i.have)
+      totRequired += i.required
+      totHave += i.have
+      totMissing += missingVal
+      return {
+        "Môn": i.mon,
+        "STT": i.stt,
+        "Nhóm": i.group || "",
+        "Chủ đề dạy học": i.topic || "",
+        "Tên thiết bị": i.name,
+        "Mục đích sử dụng": i.purpose || "",
+        "Đối tượng sử dụng (GV/HS)": target(i),
+        "Đơn vị": i.unit || "",
+        "Số lượng (VD: 01/GV)": normText(i),
+        "Dùng cho lớp": (i.grades || []).join(", "),
+        "Cần có": numCell(i.required, "#,##0.##"),
+        "Đang có (tốt)": numCell(i.have, "#,##0.##"),
+        "Còn thiếu": formulaCell(`IF(${statusCol}${r}="Không áp dụng",0,MAX(0,${reqCol}${r}-${haveCol}${r}))`, missingVal, "#,##0.##"),
+        "Trạng thái": i.status,
+        "Thiết bị liên kết": i.linkedEquipmentIds.map((id) => inv.find((e) => e.id === id)?.name || id).join("; "),
+        "Ghi chú": i.note || "",
+      }
+    })
+    if (d.items.length > 0) {
+      const n = d.items.length + 1
+      detailRows.push({
+        "Môn": "Tổng cộng",
+        "STT": "",
+        "Nhóm": "",
+        "Chủ đề dạy học": "",
+        "Tên thiết bị": "",
+        "Mục đích sử dụng": "",
+        "Đối tượng sử dụng (GV/HS)": "",
+        "Đơn vị": "",
+        "Số lượng (VD: 01/GV)": "",
+        "Dùng cho lớp": "",
+        "Cần có": formulaCell(`SUM(${reqCol}2:${reqCol}${n})`, totRequired, "#,##0.##"),
+        "Đang có (tốt)": formulaCell(`SUM(${haveCol}2:${haveCol}${n})`, totHave, "#,##0.##"),
+        "Còn thiếu": formulaCell(`SUM(${missCol}2:${missCol}${n})`, totMissing, "#,##0.##"),
+        "Trạng thái": "",
+        "Thiết bị liên kết": "",
+        "Ghi chú": "",
+      })
+    }
+
+    exportExcel("Muc-dap-ung-danh-muc-toi-thieu.xlsx", [
+      { name: "Tổng hợp theo môn", rows: sumSheetRows },
+      { name: "Chi tiết", rows: detailRows, columns: detailCols },
+    ])
+  }
   const printBook = () => printDoc(`SỔ PHÂN ĐỊNH THIẾT BỊ DẠY HỌC TỐI THIỂU – MÔN ${mon.toUpperCase()}`, `Theo Thông tư 38/2021/TT-BGDĐT (sửa đổi bởi Thông tư 26/2023/TT-BGDĐT) · năm học ${new Date().getMonth() >= 8 ? new Date().getFullYear() : new Date().getFullYear() - 1}–${new Date().getMonth() >= 8 ? new Date().getFullYear() + 1 : new Date().getFullYear()}`,
     ["STT", "Chủ đề / bài dạy", "Tên thiết bị", "Đối tượng", "ĐVT", "Định mức", "Cần có", "Hiện có", "Ghi chú"],
     items.map((i) => [i.stt, i.topic, i.name, target(i), i.unit, normText(i), i.required, i.have, [i.grades.length ? `Lớp ${i.grades.join(", ")}` : "", i.note].filter(Boolean).join(". ")]), true, { cover: true })
@@ -216,6 +347,70 @@ export function MinlistTab({ subjects: siteSubjects }: { subjects: { id: string;
         )}
       </div>
       {linking && <LinkDialog item={linking} inv={inv} siteSubjects={siteSubjects} onClose={() => setLinking(null)} onSaved={() => { setLinking(null); load() }} />}
+      {importPreview && (
+        <div className="fixed inset-0 z-[60] bg-black/40 flex items-start sm:items-center justify-center p-3 overflow-y-auto" onMouseDown={(e) => { if (e.target === e.currentTarget && !importBusy) { setImportModalErr(""); setImportPreview(null) } }}>
+          <div role="dialog" aria-modal="true" aria-label="Xem trước nhập TT38" className="bg-white rounded-lg shadow-2xl w-full max-w-3xl my-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between gap-2 px-5 py-4 border-b border-gray-100">
+              <h2 className="font-bold text-gray-900 break-words">Xem trước nhập TT38 — {importPreview.fileName}</h2>
+              <button type="button" disabled={importBusy} onClick={() => { setImportModalErr(""); setImportPreview(null) }} className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg hover:bg-gray-100 text-gray-500 shrink-0" aria-label="Đóng">✕</button>
+            </div>
+            <div className="p-5 space-y-4 text-sm">
+              {importModalErr && <div role="alert" className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">{importModalErr}</div>}
+              <div className="flex flex-wrap gap-3 items-center">
+                <span className="font-semibold text-gray-700">Chế độ nhập:</span>
+                <label className="inline-flex items-center gap-2 min-h-[44px] cursor-pointer"><input type="radio" name="ml-mode" checked={!importPreview.replace} disabled={importBusy} onChange={() => runMinlistDryRun(importPreview.fileName, importPreview.rows, importPreview.skippedSummary, false)} />Thêm vào danh mục hiện có</label>
+                <label className="inline-flex items-center gap-2 min-h-[44px] cursor-pointer"><input type="radio" name="ml-mode" checked={importPreview.replace} disabled={importBusy} onChange={() => runMinlistDryRun(importPreview.fileName, importPreview.rows, importPreview.skippedSummary, true)} />Thay thế danh mục của các môn trong file</label>
+              </div>
+              {importPreview.result.subjects.length > 0 && (
+                <div className="text-xs text-gray-600">
+                  Môn trong file ({importPreview.result.subjects.length}): <strong className="text-gray-800">{importPreview.result.subjects.join(", ")}</strong>
+                </div>
+              )}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <div className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2"><div className="text-lg font-bold text-emerald-800">{importPreview.result.validCount}</div><div className="text-xs text-emerald-700">Dòng hợp lệ</div></div>
+                <div className="rounded-md border border-gray-200 bg-gray-50 px-3 py-2"><div className="text-lg font-bold text-gray-800">{importPreview.skippedSummary + importPreview.result.skippedSummary}</div><div className="text-xs text-gray-600">Dòng tổng bỏ qua</div></div>
+                <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2"><div className="text-lg font-bold text-amber-800">{importPreview.result.willReplaceCount}</div><div className="text-xs text-amber-700">Dòng sẽ thay thế</div></div>
+                <div className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2"><div className="text-lg font-bold text-rose-800">{importPreview.result.errors.length + importPreview.result.duplicates.length}</div><div className="text-xs text-rose-700">Lỗi / trùng lặp</div></div>
+              </div>
+              {importPreview.replace && importPreview.result.willLoseLinksCount > 0 && (
+                <div role="alert" className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                  Cảnh báo: Chế độ <strong>Thay thế danh mục của các môn trong file</strong> sẽ làm mất liên kết kho của <strong>{importPreview.result.willLoseLinksCount}</strong> dòng đang có thiết bị liên kết.
+                </div>
+              )}
+              {(importPreview.result.errors.length > 0 || importPreview.result.duplicates.length > 0) && (
+                <div role="alert" className="rounded-md border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800 space-y-1 max-h-40 overflow-y-auto">
+                  <div className="font-semibold">Phát hiện lỗi / trùng lặp — chưa thể nhập:</div>
+                  {[...importPreview.result.errors, ...importPreview.result.duplicates].map((err, idx) => <div key={idx}>• {err}</div>)}
+                </div>
+              )}
+              {importPreview.result.preview.length > 0 && (
+                <div className="overflow-x-auto max-h-56 border border-gray-200 rounded-md">
+                  <table className="w-full text-xs">
+                    <thead><tr className="bg-gray-50"><th className="px-3 py-2 text-left">Dòng</th><th className="px-3 py-2 text-left">Môn</th><th className="px-3 py-2 text-left">STT</th><th className="px-3 py-2 text-left">Tên thiết bị</th><th className="px-3 py-2 text-left">Định mức</th></tr></thead>
+                    <tbody className="divide-y divide-gray-100">
+                      {importPreview.result.preview.map((row) => (
+                        <tr key={`${row.rowNo}-${row.mon}-${row.stt}`}>
+                          <td className="px-3 py-1.5 tabular-nums">{row.rowNo}</td>
+                          <td className="px-3 py-1.5">{row.mon}</td>
+                          <td className="px-3 py-1.5">{row.stt}</td>
+                          <td className="px-3 py-1.5">{row.name}</td>
+                          <td className="px-3 py-1.5">{row.norm}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              <div className="flex flex-wrap justify-end gap-2 pt-2">
+                <button type="button" disabled={importBusy} onClick={() => setImportPreview(null)} className={`${btnGhost} min-h-[44px]`}>Hủy</button>
+                <button type="button" disabled={importBusy || !importPreview.result.canCommit} onClick={commitMinlistImport} className={`${btnPrimary} min-h-[44px]`}>
+                  {importBusy ? "Đang xử lý…" : `Xác nhận nhập (${importPreview.result.validCount} dòng)`}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

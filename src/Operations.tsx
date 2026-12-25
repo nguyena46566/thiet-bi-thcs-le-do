@@ -15,6 +15,8 @@ import {
 import type { Subject } from "./Inventory"
 import { printHtml, esc, table, dots } from "./printing"
 import { printSummaryReport } from "./Planning"
+import { exportExcel, formulaCell, numCell, colLetter, type ExcelSheet, type ExcelValue } from "./excel"
+export { exportExcel } from "./excel"
 
 const money = (n: number) => `${(n || 0).toLocaleString("vi-VN")} đ`
 const fieldBase = "border border-[#e5e2da] rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#14264b]/50 focus:border-[#14264b] bg-white"
@@ -28,19 +30,6 @@ const todayIso = () => new Date().toLocaleDateString("sv-SE")
 const isoToVn = (d: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d); return m ? `${m[3]}/${m[2]}/${m[1]}` : "" }
 const fmtTime = (iso?: string) => (iso ? new Date(iso).toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" }) : "")
 const Err = ({ msg }: { msg: string }) => (msg ? <div role="alert" className="bg-red-50 border border-red-200 text-red-700 rounded-lg px-4 py-3 text-sm mb-3">{msg}</div> : null)
-
-/** Xuất nhiều bảng ra một file Excel (thư viện chỉ tải khi bấm nút) */
-export async function exportExcel(filename: string, sheets: { name: string; rows: Record<string, unknown>[] }[]) {
-  const XLSX = await import("xlsx")
-  const wb = XLSX.utils.book_new()
-  for (const s of sheets) {
-    const ws = XLSX.utils.json_to_sheet(s.rows.length ? s.rows : [{ "": "Không có dữ liệu" }])
-    const keys = Object.keys(s.rows[0] || { "": "" })
-    ws["!cols"] = keys.map((k) => ({ wch: Math.min(60, Math.max(k.length, ...s.rows.map((r) => String(r[k] ?? "").length)) + 2) }))
-    XLSX.utils.book_append_sheet(wb, ws, s.name.slice(0, 31))
-  }
-  XLSX.writeFile(wb, filename)
-}
 
 // ===================================================================
 // KIỂM KÊ
@@ -128,12 +117,58 @@ export function AuditTab({ subjects }: { subjects: Subject[] }) {
     setScanMsg(`${it.name}: đã đếm ${n}`)
   }
   const fillBook = () => current && setCurrent({ ...current, items: current.items.map((i) => (i.countGood === null ? { ...i, countGood: Math.max(0, i.sysGood - i.out), countBroken: i.sysBroken } : i)) })
-  const exportAudit = (a: Audit) => exportExcel(`Bien-ban-kiem-ke-${(a.finishedAt || a.createdAt).slice(0, 10)}.xlsx`, [{
-    name: "Biên bản kiểm kê",
-    rows: a.items.map((i, n) => ({ "STT": n + 1, "Thiết bị": i.name, "Môn": subjects.find((s) => s.id === i.subjectId)?.name, "Vị trí": i.location,
-      "Tốt (sổ)": i.sysGood, "Hỏng (sổ)": i.sysBroken, "Đang cho mượn": i.out, "Đang gửi sửa": i.sysRepair ?? 0, "Phải có trong phòng": i.expected ?? expected(i),
-      "Đếm được – tốt": i.countGood ?? "", "Đếm được – hỏng": i.countBroken ?? (i.countGood === null ? "" : i.sysBroken), "Chênh lệch": i.diff ?? diffOf(i) ?? "", "Ghi chú": i.note })),
-  }])
+  const exportAudit = (a: Audit) => {
+    const cGood = colLetter(4), cBroken = colLetter(5), cOut = colLetter(6), cRepair = colLetter(7)
+    const cExp = colLetter(8), cCntGood = colLetter(9), cCntBroken = colLetter(10), cDiff = colLetter(11)
+    const dataRows: Record<string, ExcelValue>[] = a.items.map((i, n) => {
+      const r = n + 2
+      const expVal = expected(i)
+      const cntBroken = i.countBroken ?? (i.countGood === null ? null : i.sysBroken)
+      const diffVal = diffOf(i)
+      return {
+        "STT": n + 1,
+        "Thiết bị": i.name,
+        "Môn": subjects.find((s) => s.id === i.subjectId)?.name || "",
+        "Vị trí": i.location || "",
+        "Tốt (sổ)": numCell(i.sysGood, "#,##0"),
+        "Hỏng (sổ)": numCell(i.sysBroken, "#,##0"),
+        "Đang cho mượn": numCell(i.out, "#,##0"),
+        "Đang gửi sửa": numCell(i.sysRepair ?? 0, "#,##0"),
+        "Phải có trong phòng": formulaCell(`MAX(0,${cGood}${r}-${cOut}${r})+${cBroken}${r}`, expVal, "#,##0"),
+        "Đếm được – tốt": i.countGood === null ? "" : numCell(i.countGood, "#,##0"),
+        "Đếm được – hỏng": cntBroken === null ? "" : numCell(cntBroken, "#,##0"),
+        "Chênh lệch": i.countGood !== null ? formulaCell(`${cCntGood}${r}+${cCntBroken}${r}-${cExp}${r}`, diffVal ?? 0, "#,##0") : "",
+        "Ghi chú": i.note || "",
+      }
+    })
+    if (a.items.length > 0) {
+      const rEnd = a.items.length + 1
+      const sumSysGood = a.items.reduce((s, i) => s + i.sysGood, 0)
+      const sumSysBroken = a.items.reduce((s, i) => s + i.sysBroken, 0)
+      const sumOut = a.items.reduce((s, i) => s + i.out, 0)
+      const sumRepair = a.items.reduce((s, i) => s + (i.sysRepair ?? 0), 0)
+      const sumExp = a.items.reduce((s, i) => s + expected(i), 0)
+      const sumCntGood = a.items.reduce((s, i) => s + (i.countGood ?? 0), 0)
+      const sumCntBroken = a.items.reduce((s, i) => s + (i.countBroken ?? (i.countGood === null ? 0 : i.sysBroken)), 0)
+      const sumDiff = a.items.reduce((s, i) => s + (i.countGood !== null ? (diffOf(i) ?? 0) : 0), 0)
+      dataRows.push({
+        "STT": "",
+        "Thiết bị": "Tổng cộng",
+        "Môn": "",
+        "Vị trí": "",
+        "Tốt (sổ)": formulaCell(`SUM(${cGood}2:${cGood}${rEnd})`, sumSysGood, "#,##0"),
+        "Hỏng (sổ)": formulaCell(`SUM(${cBroken}2:${cBroken}${rEnd})`, sumSysBroken, "#,##0"),
+        "Đang cho mượn": formulaCell(`SUM(${cOut}2:${cOut}${rEnd})`, sumOut, "#,##0"),
+        "Đang gửi sửa": formulaCell(`SUM(${cRepair}2:${cRepair}${rEnd})`, sumRepair, "#,##0"),
+        "Phải có trong phòng": formulaCell(`SUM(${cExp}2:${cExp}${rEnd})`, sumExp, "#,##0"),
+        "Đếm được – tốt": formulaCell(`SUM(${cCntGood}2:${cCntGood}${rEnd})`, sumCntGood, "#,##0"),
+        "Đếm được – hỏng": formulaCell(`SUM(${cCntBroken}2:${cCntBroken}${rEnd})`, sumCntBroken, "#,##0"),
+        "Chênh lệch": formulaCell(`SUM(${cDiff}2:${cDiff}${rEnd})`, sumDiff, "#,##0"),
+        "Ghi chú": "",
+      })
+    }
+    exportExcel(`Bien-ban-kiem-ke-${(a.finishedAt || a.createdAt).slice(0, 10)}.xlsx`, [{ name: "Biên bản kiểm kê", rows: dataRows }])
+  }
 
   if (current) {
     const done = current.status === "Hoàn tất"
@@ -619,39 +654,207 @@ export function ReportsTab() {
 
   const doExport = () => {
     if (!canExport || !r) return
-    const summaryRows = [
+    const summaryRows: Record<string, ExcelValue>[] = [
       { "Chỉ tiêu": "Kỳ báo cáo", "Giá trị": `${r.from} – ${r.to}` },
-      { "Chỉ tiêu": "Tổng số phiếu mượn", "Giá trị": r.summary.records },
+      { "Chỉ tiêu": "Tổng số phiếu mượn", "Giá trị": numCell(r.summary.records || 0, "#,##0") },
       { "Chỉ tiêu": "Chờ duyệt / Đang mượn / Đã trả / Từ chối", "Giá trị": `${r.summary.pending} / ${r.summary.borrowing} / ${r.summary.returned} / ${r.summary.rejected}` },
-      { "Chỉ tiêu": "Số giáo viên mượn", "Giá trị": r.summary.teachers },
-      { "Chỉ tiêu": "Số lần trả trễ", "Giá trị": r.summary.lateReturns },
-      { "Chỉ tiêu": "Đang quá hạn (thời điểm xuất)", "Giá trị": r.summary.overdueNow },
+      { "Chỉ tiêu": "Số giáo viên mượn", "Giá trị": numCell(r.summary.teachers || 0, "#,##0") },
+      { "Chỉ tiêu": "Số lần trả trễ", "Giá trị": numCell(r.summary.lateReturns || 0, "#,##0") },
+      { "Chỉ tiêu": "Đang quá hạn (thời điểm xuất)", "Giá trị": numCell(r.summary.overdueNow || 0, "#,##0") },
       { "Chỉ tiêu": "Thiết bị hỏng / mất khi trả", "Giá trị": `${r.summary.damaged} / ${r.summary.lost}` },
-      { "Chỉ tiêu": "Giá trị bồi thường (đ)", "Giá trị": r.summary.compensation },
-      { "Chỉ tiêu": "Chi mua mới (đ)", "Giá trị": r.summary.purchaseTotal },
-      { "Chỉ tiêu": "Chi bảo trì (đ)", "Giá trị": r.summary.maintenanceCost },
-      { "Chỉ tiêu": "Giá trị tài sản hiện tại (đ)", "Giá trị": r.summary.inventoryValue },
+      { "Chỉ tiêu": "Giá trị bồi thường (đ)", "Giá trị": numCell(r.summary.compensation || 0, "#,##0") },
+      { "Chỉ tiêu": "Chi mua mới (đ)", "Giá trị": numCell(r.summary.purchaseTotal || 0, "#,##0") },
+      { "Chỉ tiêu": "Chi bảo trì (đ)", "Giá trị": numCell(r.summary.maintenanceCost || 0, "#,##0") },
+      { "Chỉ tiêu": "Giá trị ghi giảm (đ)", "Giá trị": numCell(r.summary.disposedValue || 0, "#,##0") },
+      { "Chỉ tiêu": "Giá trị tài sản hiện tại (đ)", "Giá trị": numCell(r.summary.inventoryValue || 0, "#,##0") },
     ]
     if (qs) {
       summaryRows.push(
-        { "Chỉ tiêu": "Số lần gia hạn", "Giá trị": qs.extensionCount ?? 0 },
-        { "Chỉ tiêu": "Số phiếu báo trả sớm", "Giá trị": qs.earlyReturnCount ?? 0 },
+        { "Chỉ tiêu": "Số lần gia hạn", "Giá trị": numCell(qs.extensionCount ?? 0, "#,##0") },
+        { "Chỉ tiêu": "Số phiếu báo trả sớm", "Giá trị": numCell(qs.earlyReturnCount ?? 0, "#,##0") },
         { "Chỉ tiêu": "Đánh giá sau sử dụng (Tốt / Cần kiểm tra / Hỏng nhẹ)", "Giá trị": `${qs.feedbackByCondition?.["Tốt"] ?? 0} / ${qs.feedbackByCondition?.["Cần kiểm tra"] ?? 0} / ${qs.feedbackByCondition?.["Hỏng nhẹ"] ?? 0}` },
       )
     }
+
+    const bySubjList = (r.bySubject || []) as Report[]
+    const bySubjectRows: Record<string, ExcelValue>[] = bySubjList.map((s) => ({
+      "Môn": s.name,
+      "Số phiếu": numCell(s.count || 0, "#,##0"),
+      "Tổng số lượng": numCell(s.quantity || 0, "#,##0"),
+      "Bị từ chối": numCell(s.rejected || 0, "#,##0"),
+    }))
+    if (bySubjectRows.length) {
+      const n = bySubjectRows.length + 1
+      const cCnt = colLetter(1), cQty = colLetter(2), cRej = colLetter(3)
+      bySubjectRows.push({
+        "Môn": "Tổng cộng",
+        "Số phiếu": formulaCell(`SUM(${cCnt}2:${cCnt}${n})`, bySubjList.reduce((a, s) => a + (s.count || 0), 0), "#,##0"),
+        "Tổng số lượng": formulaCell(`SUM(${cQty}2:${cQty}${n})`, bySubjList.reduce((a, s) => a + (s.quantity || 0), 0), "#,##0"),
+        "Bị từ chối": formulaCell(`SUM(${cRej}2:${cRej}${n})`, bySubjList.reduce((a, s) => a + (s.rejected || 0), 0), "#,##0"),
+      })
+    }
+
+    const byGroupList = (r.byGroup || []) as Report[]
+    const byGroupRows: Record<string, ExcelValue>[] = byGroupList.map((g) => ({
+      "Tổ chuyên môn": g.group,
+      "Lượt mượn": numCell(g.records || 0, "#,##0"),
+      "Số giáo viên": numCell(g.teachers || 0, "#,##0"),
+      "Tiết thực hành": numCell(g.practice || 0, "#,##0"),
+      "Tiết biểu diễn": numCell(g.demo || 0, "#,##0"),
+      "Trả trễ": numCell(g.late || 0, "#,##0"),
+      "Hỏng": numCell(g.damaged || 0, "#,##0"),
+      "Mất": numCell(g.lost || 0, "#,##0"),
+    }))
+    if (byGroupRows.length) {
+      const n = byGroupRows.length + 1
+      const cRec = colLetter(1), cPrac = colLetter(3), cDemo = colLetter(4), cLate = colLetter(5), cDmg = colLetter(6), cLost = colLetter(7)
+      byGroupRows.push({
+        "Tổ chuyên môn": "Tổng cộng",
+        "Lượt mượn": formulaCell(`SUM(${cRec}2:${cRec}${n})`, byGroupList.reduce((a, g) => a + (g.records || 0), 0), "#,##0"),
+        "Số giáo viên": "",
+        "Tiết thực hành": formulaCell(`SUM(${cPrac}2:${cPrac}${n})`, byGroupList.reduce((a, g) => a + (g.practice || 0), 0), "#,##0"),
+        "Tiết biểu diễn": formulaCell(`SUM(${cDemo}2:${cDemo}${n})`, byGroupList.reduce((a, g) => a + (g.demo || 0), 0), "#,##0"),
+        "Trả trễ": formulaCell(`SUM(${cLate}2:${cLate}${n})`, byGroupList.reduce((a, g) => a + (g.late || 0), 0), "#,##0"),
+        "Hỏng": formulaCell(`SUM(${cDmg}2:${cDmg}${n})`, byGroupList.reduce((a, g) => a + (g.damaged || 0), 0), "#,##0"),
+        "Mất": formulaCell(`SUM(${cLost}2:${cLost}${n})`, byGroupList.reduce((a, g) => a + (g.lost || 0), 0), "#,##0"),
+      })
+    }
+
+    const usageList = (r.usageBySubject || []) as Report[]
+    const cUsageP = colLetter(2), cUsageD = colLetter(3), cUsageTot = colLetter(4)
+    const usageRows: Record<string, ExcelValue>[] = usageList.map((u, idx) => {
+      const row = idx + 2
+      return {
+        "Tổ bộ môn": u.group,
+        "Môn": u.name,
+        "Số tiết thực hành": numCell(u.practice || 0, "#,##0"),
+        "Số tiết biểu diễn": numCell(u.demo || 0, "#,##0"),
+        "Tổng": formulaCell(`${cUsageP}${row}+${cUsageD}${row}`, (u.practice || 0) + (u.demo || 0), "#,##0"),
+      }
+    })
+    if (usageRows.length) {
+      const n = usageRows.length + 1
+      const sumP = usageList.reduce((a, u) => a + (u.practice || 0), 0)
+      const sumD = usageList.reduce((a, u) => a + (u.demo || 0), 0)
+      usageRows.push({
+        "Tổ bộ môn": "Tổng cộng",
+        "Môn": "",
+        "Số tiết thực hành": formulaCell(`SUM(${cUsageP}2:${cUsageP}${n})`, sumP, "#,##0"),
+        "Số tiết biểu diễn": formulaCell(`SUM(${cUsageD}2:${cUsageD}${n})`, sumD, "#,##0"),
+        "Tổng": formulaCell(`SUM(${cUsageTot}2:${cUsageTot}${n})`, sumP + sumD, "#,##0"),
+      })
+    }
+
+    const invList = (r.inventory || []) as Report[]
+    const cInvG = colLetter(2), cInvB = colLetter(3), cInvR = colLetter(4), cInvL = colLetter(5), cInvD = colLetter(6), cInvP = colLetter(7), cInvA = colLetter(8)
+    const invRows: Record<string, ExcelValue>[] = invList.map((e, idx) => {
+      const row = idx + 2
+      const val = ((e.good || 0) + (e.broken || 0) + (e.repair || 0)) * (e.unitPrice || 0)
+      return {
+        "Thiết bị": e.name,
+        "Môn": e.subject,
+        "Tốt": numCell(e.good || 0, "#,##0"),
+        "Hỏng": numCell(e.broken || 0, "#,##0"),
+        "Đang sửa": numCell(e.repair || 0, "#,##0"),
+        "Mất": numCell(e.lost || 0, "#,##0"),
+        "Đã thanh lý": numCell(e.disposed || 0, "#,##0"),
+        "Đơn giá (đ)": numCell(e.unitPrice || 0, "#,##0"),
+        "Thành tiền (đ)": formulaCell(`(${cInvG}${row}+${cInvB}${row}+${cInvR}${row})*${cInvP}${row}`, val, "#,##0"),
+        "Vị trí": e.location || "",
+      }
+    })
+    if (invRows.length) {
+      const n = invRows.length + 1
+      invRows.push({
+        "Thiết bị": "Tổng cộng",
+        "Môn": "",
+        "Tốt": formulaCell(`SUM(${cInvG}2:${cInvG}${n})`, invList.reduce((a, e) => a + (e.good || 0), 0), "#,##0"),
+        "Hỏng": formulaCell(`SUM(${cInvB}2:${cInvB}${n})`, invList.reduce((a, e) => a + (e.broken || 0), 0), "#,##0"),
+        "Đang sửa": formulaCell(`SUM(${cInvR}2:${cInvR}${n})`, invList.reduce((a, e) => a + (e.repair || 0), 0), "#,##0"),
+        "Mất": formulaCell(`SUM(${cInvL}2:${cInvL}${n})`, invList.reduce((a, e) => a + (e.lost || 0), 0), "#,##0"),
+        "Đã thanh lý": formulaCell(`SUM(${cInvD}2:${cInvD}${n})`, invList.reduce((a, e) => a + (e.disposed || 0), 0), "#,##0"),
+        "Đơn giá (đ)": "",
+        "Thành tiền (đ)": formulaCell(`SUM(${cInvA}2:${cInvA}${n})`, invList.reduce((a, e) => a + ((e.good || 0) + (e.broken || 0) + (e.repair || 0)) * (e.unitPrice || 0), 0), "#,##0"),
+        "Vị trí": "",
+      })
+    }
+
+    const purchFlat = ((r.purchases || []) as Report[]).flatMap((p) => (p.items || []).map((it: Report) => ({ p, it })))
+    const cPurQ = colLetter(3), cPurP = colLetter(4), cPurA = colLetter(5)
+    const purchRows: Record<string, ExcelValue>[] = purchFlat.map(({ p, it }, idx) => {
+      const row = idx + 2
+      const qty = it.quantity || 0
+      const price = it.unitPrice || 0
+      const computed = qty * price
+      const amt = it.amount ?? computed
+      return {
+        "Ngày": p.date,
+        "Nhà cung cấp": p.supplier,
+        "Thiết bị": it.name,
+        "Số lượng": numCell(qty, "#,##0"),
+        "Đơn giá (đ)": numCell(price, "#,##0"),
+        "Thành tiền (đ)": amt === computed ? formulaCell(`${cPurQ}${row}*${cPurP}${row}`, computed, "#,##0") : numCell(amt, "#,##0"),
+        "Người lập": p.createdBy || "",
+      }
+    })
+    if (purchRows.length) {
+      const n = purchRows.length + 1
+      purchRows.push({
+        "Ngày": "",
+        "Nhà cung cấp": "",
+        "Thiết bị": "Tổng cộng",
+        "Số lượng": formulaCell(`SUM(${cPurQ}2:${cPurQ}${n})`, purchFlat.reduce((a, { it }) => a + (it.quantity || 0), 0), "#,##0"),
+        "Đơn giá (đ)": "",
+        "Thành tiền (đ)": formulaCell(`SUM(${cPurA}2:${cPurA}${n})`, purchFlat.reduce((a, { it }) => a + (it.amount ?? (it.quantity || 0) * (it.unitPrice || 0)), 0), "#,##0"),
+        "Người lập": "",
+      })
+    }
+
+    const maintList = (r.maintenance || []) as Report[]
+    const maintRows: Record<string, ExcelValue>[] = maintList.map((m) => ({
+      "Ngày gửi": m.date,
+      "Thiết bị": m.name,
+      "Số lượng": numCell(m.quantity || 0, "#,##0"),
+      "Loại": m.kind,
+      "Nội dung": m.content || "",
+      "Đơn vị": m.vendor || "",
+      "Trạng thái": m.status,
+      "Sửa được": m.repaired == null ? "" : numCell(m.repaired, "#,##0"),
+      "Đề nghị thanh lý": m.proposedDisposal == null ? "" : numCell(m.proposedDisposal, "#,##0"),
+      "Đã thanh lý trực tiếp": m.disposed == null ? "" : numCell(m.disposed, "#,##0"),
+      "Chi phí (đ)": numCell(m.cost || 0, "#,##0"),
+    }))
+    if (maintRows.length) {
+      const n = maintRows.length + 1
+      const cMQ = colLetter(2), cMRep = colLetter(7), cMProp = colLetter(8), cMDisp = colLetter(9), cMCost = colLetter(10)
+      maintRows.push({
+        "Ngày gửi": "",
+        "Thiết bị": "Tổng cộng",
+        "Số lượng": formulaCell(`SUM(${cMQ}2:${cMQ}${n})`, maintList.reduce((a, m) => a + (m.quantity || 0), 0), "#,##0"),
+        "Loại": "",
+        "Nội dung": "",
+        "Đơn vị": "",
+        "Trạng thái": "",
+        "Sửa được": formulaCell(`SUM(${cMRep}2:${cMRep}${n})`, maintList.reduce((a, m) => a + (m.repaired || 0), 0), "#,##0"),
+        "Đề nghị thanh lý": formulaCell(`SUM(${cMProp}2:${cMProp}${n})`, maintList.reduce((a, m) => a + (m.proposedDisposal || 0), 0), "#,##0"),
+        "Đã thanh lý trực tiếp": formulaCell(`SUM(${cMDisp}2:${cMDisp}${n})`, maintList.reduce((a, m) => a + (m.disposed || 0), 0), "#,##0"),
+        "Chi phí (đ)": formulaCell(`SUM(${cMCost}2:${cMCost}${n})`, maintList.reduce((a, m) => a + (m.cost || 0), 0), "#,##0"),
+      })
+    }
+
     exportExcel(`Bao-cao-thiet-bi_${r.from.replace(/\//g, "-")}_${r.to.replace(/\//g, "-")}.xlsx`, [
       { name: "Tổng hợp", rows: summaryRows },
-    { name: "Theo môn", rows: r.bySubject.map((s: Report) => ({ "Môn": s.name, "Số phiếu": s.count, "Tổng số lượng": s.quantity, "Bị từ chối": s.rejected })) },
-    { name: "Theo tổ chuyên môn", rows: (r.byGroup || []).map((g: Report) => ({ "Tổ chuyên môn": g.group, "Lượt mượn": g.records, "Số giáo viên": g.teachers, "Tiết thực hành": g.practice, "Tiết biểu diễn": g.demo, "Trả trễ": g.late, "Hỏng": g.damaged, "Mất": g.lost })) },
-    { name: "Theo thiết bị", rows: r.byEquipment.map((e: Report, i: number) => ({ "Hạng": i + 1, "Thiết bị": e.name, "Số lượt mượn": e.times, "Tổng số lượng": e.quantity })) },
-    { name: "Chưa được mượn", rows: r.unusedEquipment.map((e: Report) => ({ "Thiết bị": e.name, "Môn": e.subject })) },
-    { name: "Tiết thực hành – biểu diễn", rows: r.usageBySubject.map((u: Report) => ({ "Tổ bộ môn": u.group, "Môn": u.name, "Số tiết thực hành": u.practice, "Số tiết biểu diễn": u.demo, "Tổng": u.practice + u.demo })) },
-    { name: "Theo giáo viên", rows: r.byTeacher.map((t: Report) => ({ "Giáo viên": t.teacherName, "Số phiếu": t.count, "Trả trễ": t.late, "Làm hỏng": t.damaged, "Làm mất": t.lost })) },
-    { name: "Danh sách phiếu", rows: r.records.map((x: Report) => ({ "Ngày mượn": x.borrowDate, "Ngày trả": x.returnDate, "Giáo viên": x.teacherName, "Lớp": x.className, "Môn": x.subject, "Tiết": x.period, "Thiết bị": x.equipment, "Số lượng": x.quantity, "Trạng thái": x.status, "Trễ (ngày)": x.lateDays, "Hỏng": x.damaged, "Mất": x.lost })) },
-    { name: "Kho hiện tại", rows: r.inventory.map((e: Report) => ({ "Thiết bị": e.name, "Môn": e.subject, "Tốt": e.good, "Hỏng": e.broken, "Đang sửa": e.repair, "Mất": e.lost, "Đã thanh lý": e.disposed, "Đơn giá (đ)": e.unitPrice, "Thành tiền (đ)": (e.good + e.broken + e.repair) * e.unitPrice, "Vị trí": e.location })) },
-    { name: "Nhập kho", rows: r.purchases.flatMap((p: Report) => p.items.map((it: Report) => ({ "Ngày": p.date, "Nhà cung cấp": p.supplier, "Thiết bị": it.name, "Số lượng": it.quantity, "Đơn giá (đ)": it.unitPrice, "Thành tiền (đ)": it.amount, "Người lập": p.createdBy }))) },
-    { name: "Bảo trì", rows: r.maintenance.map((m: Report) => ({ "Ngày gửi": m.date, "Thiết bị": m.name, "Số lượng": m.quantity, "Loại": m.kind, "Nội dung": m.content, "Đơn vị": m.vendor, "Trạng thái": m.status, "Sửa được": m.repaired ?? "", "Đề nghị thanh lý": m.proposedDisposal ?? "", "Đã thanh lý trực tiếp": m.disposed ?? "", "Chi phí (đ)": m.cost })) },
-  ])
+      { name: "Theo môn", rows: bySubjectRows },
+      { name: "Theo tổ chuyên môn", rows: byGroupRows },
+      { name: "Theo thiết bị", rows: r.byEquipment.map((e: Report, i: number) => ({ "Hạng": i + 1, "Thiết bị": e.name, "Số lượt mượn": numCell(e.times || 0, "#,##0"), "Tổng số lượng": numCell(e.quantity || 0, "#,##0") })) },
+      { name: "Chưa được mượn", rows: r.unusedEquipment.map((e: Report) => ({ "Thiết bị": e.name, "Môn": e.subject })) },
+      { name: "Tiết thực hành – biểu diễn", rows: usageRows },
+      { name: "Theo giáo viên", rows: r.byTeacher.map((t: Report) => ({ "Giáo viên": t.teacherName, "Số phiếu": numCell(t.count || 0, "#,##0"), "Trả trễ": numCell(t.late || 0, "#,##0"), "Làm hỏng": numCell(t.damaged || 0, "#,##0"), "Làm mất": numCell(t.lost || 0, "#,##0") })) },
+      { name: "Danh sách phiếu", rows: r.records.map((x: Report) => ({ "Ngày mượn": x.borrowDate, "Ngày trả": x.returnDate, "Giáo viên": x.teacherName, "Lớp": x.className, "Môn": x.subject, "Tiết": x.period, "Thiết bị": x.equipment, "Số lượng": numCell(x.quantity || 0, "#,##0"), "Trạng thái": x.status, "Trễ (ngày)": numCell(x.lateDays || 0, "#,##0"), "Hỏng": numCell(x.damaged || 0, "#,##0"), "Mất": numCell(x.lost || 0, "#,##0") })) },
+      { name: "Kho hiện tại", rows: invRows },
+      { name: "Nhập kho", rows: purchRows },
+      { name: "Bảo trì", rows: maintRows },
+    ])
   }
 
   const maxSubj = r ? Math.max(1, ...r.bySubject.map((s: Report) => s.count)) : 1
@@ -838,48 +1041,74 @@ export function YearEndReportTab() {
 
   const exportAll = () => {
     if (!d) return
-    const sheets: { name: string; rows: Record<string, unknown>[] }[] = []
+    const sheets: ExcelSheet[] = []
     if (d.equipment) {
-      sheets.push({
-        name: "Thiết bị theo môn",
-        rows: [
-          ...d.equipment.bySubject.map((x) => ({
-            "Môn": x.name, "Số loại": x.types, "Tốt": x.good, "Hỏng": x.broken, "Đang sửa": x.repair,
-            "Đang cho mượn": x.lent, "Mất (đã XN)": x.lostConfirmed, "Chờ XN mất": x.lostPending,
-            "Đã thanh lý": x.disposed, "Giá trị còn lại": x.remainingValue,
-          })),
-          {
-            "Môn": "Tổng cộng", "Số loại": d.equipment.totals.types, "Tốt": d.equipment.totals.good, "Hỏng": d.equipment.totals.broken,
-            "Đang sửa": d.equipment.totals.repair, "Đang cho mượn": d.equipment.totals.lent, "Mất (đã XN)": d.equipment.totals.lostConfirmed,
-            "Chờ XN mất": d.equipment.totals.lostPending, "Đã thanh lý": d.equipment.totals.disposed, "Giá trị còn lại": d.equipment.totals.remainingValue,
-          },
-        ],
-      })
+      const eqBySubj = d.equipment.bySubject
+      const eqRows: Record<string, ExcelValue>[] = eqBySubj.map((x) => ({
+        "Môn": x.name, "Số loại": numCell(x.types, "#,##0"), "Tốt": numCell(x.good, "#,##0"), "Hỏng": numCell(x.broken, "#,##0"),
+        "Đang sửa": numCell(x.repair, "#,##0"), "Đang cho mượn": numCell(x.lent, "#,##0"), "Mất (đã XN)": numCell(x.lostConfirmed, "#,##0"),
+        "Chờ XN mất": numCell(x.lostPending, "#,##0"), "Đã thanh lý": numCell(x.disposed, "#,##0"), "Giá trị còn lại": numCell(x.remainingValue, "#,##0"),
+      }))
+      if (eqBySubj.length > 0) {
+        const n = eqBySubj.length + 1
+        const c1 = colLetter(1), c2 = colLetter(2), c3 = colLetter(3), c4 = colLetter(4), c5 = colLetter(5)
+        const c6 = colLetter(6), c7 = colLetter(7), c8 = colLetter(8), c9 = colLetter(9)
+        eqRows.push({
+          "Môn": "Tổng cộng",
+          "Số loại": formulaCell(`SUM(${c1}2:${c1}${n})`, eqBySubj.reduce((s, x) => s + x.types, 0), "#,##0"),
+          "Tốt": formulaCell(`SUM(${c2}2:${c2}${n})`, eqBySubj.reduce((s, x) => s + x.good, 0), "#,##0"),
+          "Hỏng": formulaCell(`SUM(${c3}2:${c3}${n})`, eqBySubj.reduce((s, x) => s + x.broken, 0), "#,##0"),
+          "Đang sửa": formulaCell(`SUM(${c4}2:${c4}${n})`, eqBySubj.reduce((s, x) => s + x.repair, 0), "#,##0"),
+          "Đang cho mượn": formulaCell(`SUM(${c5}2:${c5}${n})`, eqBySubj.reduce((s, x) => s + x.lent, 0), "#,##0"),
+          "Mất (đã XN)": formulaCell(`SUM(${c6}2:${c6}${n})`, eqBySubj.reduce((s, x) => s + x.lostConfirmed, 0), "#,##0"),
+          "Chờ XN mất": formulaCell(`SUM(${c7}2:${c7}${n})`, eqBySubj.reduce((s, x) => s + x.lostPending, 0), "#,##0"),
+          "Đã thanh lý": formulaCell(`SUM(${c8}2:${c8}${n})`, eqBySubj.reduce((s, x) => s + x.disposed, 0), "#,##0"),
+          "Giá trị còn lại": formulaCell(`SUM(${c9}2:${c9}${n})`, eqBySubj.reduce((s, x) => s + x.remainingValue, 0), "#,##0"),
+        })
+      }
+      sheets.push({ name: "Thiết bị theo môn", rows: eqRows })
     }
     if (d.books) {
-      sheets.push({
-        name: "Sách thư viện",
-        rows: [
-          ...d.books.byKind.map((x) => ({
-            "Loại": `${x.kind} – ${x.name}`, "Đầu sách": x.titles, "Trên giá": x.onShelf, "Chưa xếp giá": x.unshelved,
-            "Đang mượn": x.onLoan, "Hỏng": x.damaged, "Mất": x.lost, "Thanh lý": x.weeded, "Còn lưu hành": x.live,
-          })),
-          {
-            "Loại": "Tổng cộng", "Đầu sách": d.books.totals.titles, "Trên giá": d.books.totals.onShelf, "Chưa xếp giá": d.books.totals.unshelved,
-            "Đang mượn": d.books.totals.onLoan, "Hỏng": d.books.totals.damaged, "Mất": d.books.totals.lost, "Thanh lý": d.books.totals.weeded, "Còn lưu hành": d.books.totals.live,
-          },
-        ],
-      })
+      const bkByKind = d.books.byKind
+      const bkRows: Record<string, ExcelValue>[] = bkByKind.map((x) => ({
+        "Loại": `${x.kind} – ${x.name}`, "Đầu sách": numCell(x.titles, "#,##0"), "Trên giá": numCell(x.onShelf, "#,##0"),
+        "Chưa xếp giá": numCell(x.unshelved, "#,##0"), "Đang mượn": numCell(x.onLoan, "#,##0"), "Hỏng": numCell(x.damaged, "#,##0"),
+        "Mất": numCell(x.lost, "#,##0"), "Thanh lý": numCell(x.weeded, "#,##0"), "Còn lưu hành": numCell(x.live, "#,##0"),
+      }))
+      if (bkByKind.length > 0) {
+        const n = bkByKind.length + 1
+        const c1 = colLetter(1), c2 = colLetter(2), c3 = colLetter(3), c4 = colLetter(4)
+        const c5 = colLetter(5), c6 = colLetter(6), c7 = colLetter(7), c8 = colLetter(8)
+        bkRows.push({
+          "Loại": "Tổng cộng",
+          "Đầu sách": formulaCell(`SUM(${c1}2:${c1}${n})`, bkByKind.reduce((s, x) => s + x.titles, 0), "#,##0"),
+          "Trên giá": formulaCell(`SUM(${c2}2:${c2}${n})`, bkByKind.reduce((s, x) => s + x.onShelf, 0), "#,##0"),
+          "Chưa xếp giá": formulaCell(`SUM(${c3}2:${c3}${n})`, bkByKind.reduce((s, x) => s + x.unshelved, 0), "#,##0"),
+          "Đang mượn": formulaCell(`SUM(${c4}2:${c4}${n})`, bkByKind.reduce((s, x) => s + x.onLoan, 0), "#,##0"),
+          "Hỏng": formulaCell(`SUM(${c5}2:${c5}${n})`, bkByKind.reduce((s, x) => s + x.damaged, 0), "#,##0"),
+          "Mất": formulaCell(`SUM(${c6}2:${c6}${n})`, bkByKind.reduce((s, x) => s + x.lost, 0), "#,##0"),
+          "Thanh lý": formulaCell(`SUM(${c7}2:${c7}${n})`, bkByKind.reduce((s, x) => s + x.weeded, 0), "#,##0"),
+          "Còn lưu hành": formulaCell(`SUM(${c8}2:${c8}${n})`, bkByKind.reduce((s, x) => s + x.live, 0), "#,##0"),
+        })
+      }
+      sheets.push({ name: "Sách thư viện", rows: bkRows })
     }
     if (!d.librarianOnly) {
       sheets.push({
         name: "Kiểm kê",
-        rows: d.latestAudit ? [{ "Đợt kiểm kê": d.latestAudit.title, "Ngày": d.latestAudit.finishedAt.slice(0, 10), "Phạm vi": d.latestAudit.scope, "Thiếu": d.latestAudit.missing, "Thừa": d.latestAudit.surplus }] : [{ "Trạng thái": "Chưa kiểm kê trong năm học này" }],
+        rows: d.latestAudit ? [{ "Đợt kiểm kê": d.latestAudit.title, "Ngày": d.latestAudit.finishedAt.slice(0, 10), "Phạm vi": d.latestAudit.scope, "Thiếu": numCell(d.latestAudit.missing, "#,##0"), "Thừa": numCell(d.latestAudit.surplus, "#,##0") }] : [{ "Trạng thái": "Chưa kiểm kê trong năm học này" }],
       })
       if (d.minlist) {
+        const mlTotal = d.minlist.enough + d.minlist.shortage + d.minlist.none + d.minlist.other
         sheets.push({
           name: "TT38",
-          rows: [{ "Đủ": d.minlist.enough, "Thiếu": d.minlist.shortage, "Chưa có": d.minlist.none, "Khác": d.minlist.other, "Tổng": d.minlist.total }],
+          rows: [{
+            "Đủ": numCell(d.minlist.enough, "#,##0"),
+            "Thiếu": numCell(d.minlist.shortage, "#,##0"),
+            "Chưa có": numCell(d.minlist.none, "#,##0"),
+            "Khác": numCell(d.minlist.other, "#,##0"),
+            "Tổng": formulaCell(`SUM(${colLetter(0)}2:${colLetter(3)}2)`, mlTotal, "#,##0"),
+          }],
         })
       }
     }
@@ -1290,6 +1519,40 @@ export function DisposalTab({ subjects, lossReport, onClearLossReport, focusDisp
     catch (e) { setError(e instanceof Error ? e.message : "Lỗi") } finally { setBusy(false) }
   }
   const total = (list || []).reduce((s, d) => s + d.value, 0)
+  const exportDisposals = () => {
+    const items = list || []
+    const cQty = colLetter(2), cPrice = colLetter(5), cVal = colLetter(6)
+    const rows: Record<string, ExcelValue>[] = items.map((d, idx) => {
+      const r = idx + 2
+      const price = d.unitPrice || 0
+      return {
+        "Ngày": d.date,
+        "Thiết bị": d.name,
+        "Số lượng": numCell(d.quantity, "#,##0"),
+        "Lý do": d.reason,
+        "Số QĐ/BB": d.decisionNo || "",
+        "Đơn giá (đ)": numCell(price, "#,##0"),
+        "Giá trị (đ)": d.value === d.quantity * price ? formulaCell(`${cQty}${r}*${cPrice}${r}`, d.value, "#,##0") : numCell(d.value ?? 0, "#,##0"),
+        "Ghi chú": d.note || "",
+        "Người lập": d.createdBy || "",
+      }
+    })
+    if (items.length > 0) {
+      const n = items.length + 1
+      rows.push({
+        "Ngày": "",
+        "Thiết bị": "Tổng cộng",
+        "Số lượng": formulaCell(`SUM(${cQty}2:${cQty}${n})`, items.reduce((s, d) => s + d.quantity, 0), "#,##0"),
+        "Lý do": "",
+        "Số QĐ/BB": "",
+        "Đơn giá (đ)": "",
+        "Giá trị (đ)": formulaCell(`SUM(${cVal}2:${cVal}${n})`, items.reduce((s, d) => s + (d.value ?? 0), 0), "#,##0"),
+        "Ghi chú": "",
+        "Người lập": "",
+      })
+    }
+    exportExcel("Ghi-giam-thiet-bi.xlsx", [{ name: "Ghi giảm", rows }])
+  }
   return (
     <div className="grid lg:grid-cols-5 gap-5 items-start">
       <div className={`min-w-0 lg:col-span-2 ${card} p-5`}>
@@ -1326,7 +1589,7 @@ export function DisposalTab({ subjects, lossReport, onClearLossReport, focusDisp
       <div className={`min-w-0 lg:col-span-3 ${card} overflow-hidden`}>
         <div className="px-5 py-4 border-b border-gray-100 flex justify-between gap-2 flex-wrap"><h2 className="font-bold text-gray-900">Lịch sử ghi giảm</h2>
           <div className="flex items-center gap-3"><span className="text-sm text-gray-500">Giá trị: <strong className="text-gray-800">{money(total)}</strong></span>
-            <button disabled={!list?.length} onClick={() => exportExcel("Ghi-giam-thiet-bi.xlsx", [{ name: "Ghi giảm", rows: (list || []).map((d) => ({ "Ngày": d.date, "Thiết bị": d.name, "Số lượng": d.quantity, "Lý do": d.reason, "Số QĐ/BB": d.decisionNo, "Đơn giá (đ)": d.unitPrice, "Giá trị (đ)": d.value, "Ghi chú": d.note, "Người lập": d.createdBy })) }])} className={btnGhost}>Xuất Excel</button></div>
+            <button disabled={!list?.length} onClick={exportDisposals} className={btnGhost}>Xuất Excel</button></div>
         </div>
         {list === null ? <p className="p-6 text-sm text-gray-500">Đang tải…</p> : list.length === 0 ? <p className="p-8 text-center text-sm text-gray-500">Chưa có chứng từ ghi giảm</p> : (
           <div className="relative overflow-x-auto"><table className="w-full text-sm">
@@ -1427,10 +1690,60 @@ export function BooksTab({ subjects }: { subjects: Subject[] }) {
     setError("")
     try {
       const inv = (await fetchInventory()).filter((e) => !subjectId || e.subjectId === subjectId)
-      const head = ["STT", "Mã thiết bị", "Tên thiết bị", "Môn", "ĐVT", "Nước SX", "Năm SD", "Nguồn KP", "Tốt", "Hỏng", "Đang sửa", "Mất", "Đơn giá (đ)", "Thành tiền (đ)", "Vị trí"]
-      const rows = inv.map((e, i) => [i + 1, e.id, e.name, sName(e.subjectId), e.unit || "", e.origin || "", e.yearInUse || "", e.fundSource || "", e.qtyGood, e.qtyBroken, e.qtyRepair, e.qtyLost, (e.unitPrice || 0).toLocaleString("vi-VN"), ((e.qtyGood + e.qtyBroken + e.qtyRepair) * (e.unitPrice || 0)).toLocaleString("vi-VN"), e.location])
-      if (excel) await exportExcel("So-quan-ly-thiet-bi.xlsx", [{ name: "Sổ quản lý thiết bị", rows: rows.map((row) => Object.fromEntries(head.map((h, i) => [h, row[i]]))) }])
-      else printDoc("SỔ QUẢN LÝ THIẾT BỊ DẠY HỌC", `Tính đến ngày ${new Date().toLocaleDateString("vi-VN")}${scope}`, head, rows)
+      const head = ["STT", "Mã thiết bị", "Tên thiết bị", "Môn", "ĐVT", "Nước sản xuất", "Năm sử dụng", "Nguồn KP", "Tốt", "Hỏng", "Đang sửa", "Mất", "Đơn giá (đ)", "Thành tiền (đ)", "Vị trí"]
+      const cGood = colLetter(8), cBroken = colLetter(9), cRepair = colLetter(10), cLost = colLetter(11), cPrice = colLetter(12), cAmt = colLetter(13)
+      const sumGood = inv.reduce((s, e) => s + (e.qtyGood || 0), 0)
+      const sumBroken = inv.reduce((s, e) => s + (e.qtyBroken || 0), 0)
+      const sumRepair = inv.reduce((s, e) => s + (e.qtyRepair || 0), 0)
+      const sumLost = inv.reduce((s, e) => s + (e.qtyLost || 0), 0)
+      const sumAmt = inv.reduce((s, e) => s + ((e.qtyGood || 0) + (e.qtyBroken || 0) + (e.qtyRepair || 0)) * (e.unitPrice || 0), 0)
+      if (excel) {
+        const rows: Record<string, ExcelValue>[] = inv.map((e, i) => {
+          const r = i + 2
+          const good = e.qtyGood || 0, broken = e.qtyBroken || 0, repair = e.qtyRepair || 0, lost = e.qtyLost || 0
+          const amt = (good + broken + repair) * (e.unitPrice || 0)
+          return {
+            "STT": i + 1,
+            "Mã thiết bị": e.id,
+            "Tên thiết bị": e.name,
+            "Môn": sName(e.subjectId),
+            "ĐVT": e.unit || "",
+            "Nước sản xuất": e.origin || "",
+            "Năm sử dụng": typeof e.yearInUse === "number" ? numCell(e.yearInUse, "0") : (e.yearInUse || ""),
+            "Nguồn KP": e.fundSource || "",
+            "Tốt": numCell(good, "#,##0"),
+            "Hỏng": numCell(broken, "#,##0"),
+            "Đang sửa": numCell(repair, "#,##0"),
+            "Mất": numCell(lost, "#,##0"),
+            "Đơn giá (đ)": numCell(e.unitPrice || 0, "#,##0"),
+            "Thành tiền (đ)": formulaCell(`(${cGood}${r}+${cBroken}${r}+${cRepair}${r})*${cPrice}${r}`, amt, "#,##0"),
+            "Vị trí": e.location || "",
+          }
+        })
+        if (inv.length > 0) {
+          const n = inv.length + 1
+          rows.push({
+            "STT": "", "Mã thiết bị": "", "Tên thiết bị": "Tổng cộng", "Môn": "", "ĐVT": "", "Nước sản xuất": "", "Năm sử dụng": "", "Nguồn KP": "",
+            "Tốt": formulaCell(`SUM(${cGood}2:${cGood}${n})`, sumGood, "#,##0"),
+            "Hỏng": formulaCell(`SUM(${cBroken}2:${cBroken}${n})`, sumBroken, "#,##0"),
+            "Đang sửa": formulaCell(`SUM(${cRepair}2:${cRepair}${n})`, sumRepair, "#,##0"),
+            "Mất": formulaCell(`SUM(${cLost}2:${cLost}${n})`, sumLost, "#,##0"),
+            "Đơn giá (đ)": "",
+            "Thành tiền (đ)": formulaCell(`SUM(${cAmt}2:${cAmt}${n})`, sumAmt, "#,##0"),
+            "Vị trí": "",
+          })
+        }
+        await exportExcel("So-quan-ly-thiet-bi.xlsx", [{ name: "Sổ quản lý thiết bị", rows, columns: head }])
+      } else {
+        const rows: (string | number)[][] = inv.map((e, i) => {
+          const good = e.qtyGood || 0, broken = e.qtyBroken || 0, repair = e.qtyRepair || 0, lost = e.qtyLost || 0
+          return [i + 1, e.id, e.name, sName(e.subjectId), e.unit || "", e.origin || "", e.yearInUse || "", e.fundSource || "", good, broken, repair, lost, (e.unitPrice || 0).toLocaleString("vi-VN"), ((good + broken + repair) * (e.unitPrice || 0)).toLocaleString("vi-VN"), e.location]
+        })
+        if (inv.length > 0) {
+          rows.push(["", "", "Tổng cộng", "", "", "", "", "", sumGood, sumBroken, sumRepair, sumLost, "", sumAmt.toLocaleString("vi-VN"), ""])
+        }
+        printDoc("SỔ QUẢN LÝ THIẾT BỊ DẠY HỌC", `Tính đến ngày ${new Date().toLocaleDateString("vi-VN")}${scope}`, head, rows)
+      }
     } catch (e) { setError(e instanceof Error ? e.message : "Lỗi") }
   }
   const damageBook = async (excel: boolean) => {
@@ -1438,13 +1751,82 @@ export function BooksTab({ subjects }: { subjects: Subject[] }) {
     try {
       const [m, d] = await Promise.all([fetchMaintenance(), fetchDisposals()])
       const inRange = (x: string) => { const t = parseVnDate(x); return !!t && t >= new Date(from) && t <= new Date(to + "T23:59:59") }
-      const rows: (string | number)[][] = [
-        ...m.filter((x) => inRange(x.date) && (!subjectId || x.subjectId === subjectId)).map((x) => [x.date, x.name, x.quantity, `${x.kind}: ${x.content || ""}`, x.status === "Hoàn thành" ? `Sửa được ${x.repaired}, ${x.proposedDisposal ? "đề nghị thanh lý " + x.proposedDisposal : "thanh lý " + (x.disposed || 0)}` : "Đang thực hiện", (x.cost || 0).toLocaleString("vi-VN")]),
-        ...d.filter(x => !x.status || x.status === "Đã duyệt").map(x => ({ ...x, date: x.effectiveDate || x.date })).filter((x) => inRange(x.date) && (!subjectId || x.subjectId === subjectId)).map((x) => [x.date, x.name, x.quantity, `Ghi giảm: ${x.reason}${x.decisionNo ? ` (${x.decisionNo})` : ""}`, x.note || "", (x.value || 0).toLocaleString("vi-VN")]),
-      ].sort((a, b) => (parseVnDate(String(a[0]))?.getTime() || 0) - (parseVnDate(String(b[0]))?.getTime() || 0)).map((r, i) => [i + 1, ...r])
-      const head = ["STT", "Ngày", "Thiết bị", "Số lượng", "Nội dung", "Kết quả / ghi chú", "Chi phí / giá trị (đ)"]
-      if (excel) await exportExcel("So-sua-chua-thanh-ly.xlsx", [{ name: "Sửa chữa – thanh lý", rows: rows.map((row) => Object.fromEntries(head.map((h, i) => [h, row[i]]))) }])
-      else printDoc("SỔ THEO DÕI SỬA CHỮA, THANH LÝ THIẾT BỊ", `Từ ngày ${isoToVn(from)} đến ngày ${isoToVn(to)}${scope}`, head, rows)
+      const entries = [
+        ...m
+          .filter((x) => inRange(x.date) && (!subjectId || x.subjectId === subjectId))
+          .map((x) => ({
+            date: x.date,
+            name: x.name,
+            qty: x.quantity || 0,
+            content: `${x.kind}: ${x.content || ""}`,
+            result: x.status === "Hoàn thành"
+              ? `Sửa được ${x.repaired}, ${x.proposedDisposal ? "đề nghị thanh lý " + x.proposedDisposal : "thanh lý " + (x.disposed || 0)}`
+              : "Đang thực hiện",
+            repairCost: x.cost || 0,
+            disposalValue: null as number | null,
+          })),
+        ...d
+          .filter((x) => !x.status || x.status === "Đã duyệt")
+          .map((x) => ({ ...x, date: x.effectiveDate || x.date }))
+          .filter((x) => inRange(x.date) && (!subjectId || x.subjectId === subjectId))
+          .map((x) => ({
+            date: x.date,
+            name: x.name,
+            qty: x.quantity || 0,
+            content: `Ghi giảm: ${x.reason}${x.decisionNo ? ` (${x.decisionNo})` : ""}`,
+            result: x.note || "",
+            repairCost: null as number | null,
+            disposalValue: x.value || 0,
+          })),
+      ].sort((a, b) => (parseVnDate(a.date)?.getTime() || 0) - (parseVnDate(b.date)?.getTime() || 0))
+
+      const head = ["STT", "Ngày", "Thiết bị", "Số lượng", "Nội dung", "Kết quả / ghi chú", "Chi phí sửa chữa (đ)", "Giá trị ghi giảm (đ)"]
+      const totalQty = entries.reduce((s, x) => s + x.qty, 0)
+      const totalRepair = entries.reduce((s, x) => s + (x.repairCost ?? 0), 0)
+      const totalDisposal = entries.reduce((s, x) => s + (x.disposalValue ?? 0), 0)
+
+      if (excel) {
+        const cQty = colLetter(3), cRepair = colLetter(6), cDisposal = colLetter(7)
+        const rows: Record<string, ExcelValue>[] = entries.map((x, i) => ({
+          "STT": i + 1,
+          "Ngày": x.date,
+          "Thiết bị": x.name,
+          "Số lượng": numCell(x.qty, "#,##0"),
+          "Nội dung": x.content,
+          "Kết quả / ghi chú": x.result,
+          "Chi phí sửa chữa (đ)": x.repairCost === null ? "" : numCell(x.repairCost, "#,##0"),
+          "Giá trị ghi giảm (đ)": x.disposalValue === null ? "" : numCell(x.disposalValue, "#,##0"),
+        }))
+        if (entries.length > 0) {
+          const rEnd = entries.length + 1
+          rows.push({
+            "STT": "",
+            "Ngày": "",
+            "Thiết bị": "Tổng cộng",
+            "Số lượng": formulaCell(`SUM(${cQty}2:${cQty}${rEnd})`, totalQty, "#,##0"),
+            "Nội dung": "",
+            "Kết quả / ghi chú": "",
+            "Chi phí sửa chữa (đ)": formulaCell(`SUM(${cRepair}2:${cRepair}${rEnd})`, totalRepair, "#,##0"),
+            "Giá trị ghi giảm (đ)": formulaCell(`SUM(${cDisposal}2:${cDisposal}${rEnd})`, totalDisposal, "#,##0"),
+          })
+        }
+        await exportExcel("So-sua-chua-thanh-ly.xlsx", [{ name: "Sửa chữa – thanh lý", rows, columns: head }])
+      } else {
+        const printRows: (string | number)[][] = entries.map((x, i) => [
+          i + 1,
+          x.date,
+          x.name,
+          x.qty,
+          x.content,
+          x.result,
+          x.repairCost === null ? "" : x.repairCost.toLocaleString("vi-VN"),
+          x.disposalValue === null ? "" : x.disposalValue.toLocaleString("vi-VN"),
+        ])
+        if (entries.length > 0) {
+          printRows.push(["", "", "Tổng cộng", totalQty, "", "", totalRepair.toLocaleString("vi-VN"), totalDisposal.toLocaleString("vi-VN")])
+        }
+        printDoc("SỔ THEO DÕI SỬA CHỮA, THANH LÝ THIẾT BỊ", `Từ ngày ${isoToVn(from)} đến ngày ${isoToVn(to)}${scope}`, head, printRows)
+      }
     } catch (e) { setError(e instanceof Error ? e.message : "Lỗi") }
   }
   const conditionBook = async (excel: boolean) => {

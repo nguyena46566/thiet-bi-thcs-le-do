@@ -212,37 +212,71 @@ async function createPgDriver(databaseUrl) {
   };
 
   /** Bảng dạng tài liệu đơn giản (id, created_at, data JSONB) */
-  function collection(t) {
+  function makeCollection(queryFn, t) {
     if (!DOC_TABLES.includes(t)) throw new Error("Bảng không hợp lệ: " + t);
     return {
       async all() {
-        const { rows } = await q(`SELECT data FROM ${t} ORDER BY created_at DESC`);
+        const { rows } = await queryFn(`SELECT data FROM ${t} ORDER BY created_at DESC`);
         return rows.map((r) => r.data);
       },
       async get(id) {
-        const { rows } = await q(`SELECT data FROM ${t} WHERE id = $1`, [id]);
+        const { rows } = await queryFn(`SELECT data FROM ${t} WHERE id = $1`, [id]);
         return rows[0]?.data || null;
       },
       async insert(doc) {
-        await q(`INSERT INTO ${t} (id, created_at, data) VALUES ($1, $2, $3)`, [doc.id, doc.createdAt || new Date().toISOString(), doc]);
+        await queryFn(`INSERT INTO ${t} (id, created_at, data) VALUES ($1, $2, $3)`, [doc.id, doc.createdAt || new Date().toISOString(), doc]);
         return doc;
       },
       async update(id, patch) {
-        const { rows } = await q(`UPDATE ${t} SET data = data || $2::jsonb WHERE id = $1 RETURNING data`, [id, JSON.stringify(patch)]);
+        const { rows } = await queryFn(`UPDATE ${t} SET data = data || $2::jsonb WHERE id = $1 RETURNING data`, [id, JSON.stringify(patch)]);
         return rows[0]?.data || null;
       },
       async remove(id) {
-        const { rowCount } = await q(`DELETE FROM ${t} WHERE id = $1`, [id]);
+        const { rowCount } = await queryFn(`DELETE FROM ${t} WHERE id = $1`, [id]);
         return rowCount > 0;
       },
       async count() {
-        const { rows } = await q(`SELECT COUNT(*)::int AS n FROM ${t}`);
+        const { rows } = await queryFn(`SELECT COUNT(*)::int AS n FROM ${t}`);
         return rows[0].n;
       },
     };
   }
+  const collection = (t) => makeCollection(q, t);
 
-  return { kind: "postgres", pool, init, records, notifications, collection };
+  async function withTransaction(tables, fn) {
+    if (!Array.isArray(tables) || tables.length === 0) {
+      throw new Error("Danh sách bảng giao dịch không hợp lệ");
+    }
+    const allowed = new Set(tables);
+    for (const t of allowed) {
+      if (!DOC_TABLES.includes(t)) throw new Error("Bảng không hợp lệ: " + t);
+    }
+    const client = await pool.connect();
+    let releaseErr;
+    try {
+      await client.query("BEGIN");
+      const cq = (text, params) => client.query(text, params);
+      const txDb = {
+        collection(t) {
+          if (!allowed.has(t)) throw new Error("Bảng ngoài phạm vi giao dịch: " + t);
+          return makeCollection(cq, t);
+        },
+        async advisoryLock(lockKey) {
+          await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [String(lockKey)]);
+        },
+      };
+      const result = await fn(txDb);
+      await client.query("COMMIT");
+      return result;
+    } catch (err) {
+      try { await client.query("ROLLBACK"); } catch (rbErr) { releaseErr = rbErr; }
+      throw err;
+    } finally {
+      client.release(releaseErr);
+    }
+  }
+
+  return { kind: "postgres", pool, init, records, notifications, collection, withTransaction };
 }
 
 // =====================================================================
@@ -377,27 +411,114 @@ function createFileDriver() {
     },
   };
 
+  let writeChain = Promise.resolve();
+  function enqueueWrite(task) {
+    const next = writeChain.then(task, task);
+    writeChain = next.catch(() => {});
+    return next;
+  }
+
   function collection(t) {
     if (!DOC_TABLES.includes(t)) throw new Error("Bảng không hợp lệ: " + t);
     return {
       async all() { return [...load(t)].sort(byNewest); },
       async get(id) { return load(t).find((x) => x.id === id) || null; },
-      async insert(doc) { load(t).push(doc); save(t); return doc; },
-      async update(id, patch) {
-        const list = load(t); const i = list.findIndex((x) => x.id === id);
-        if (i === -1) return null;
-        list[i] = { ...list[i], ...patch }; save(t); return list[i];
+      insert(doc) {
+        return enqueueWrite(() => {
+          load(t).push(doc);
+          save(t);
+          return doc;
+        });
       },
-      async remove(id) {
-        const list = load(t); const i = list.findIndex((x) => x.id === id);
-        if (i === -1) return false;
-        list.splice(i, 1); save(t); return true;
+      update(id, patch) {
+        return enqueueWrite(() => {
+          const list = load(t);
+          const i = list.findIndex((x) => x.id === id);
+          if (i === -1) return null;
+          list[i] = { ...list[i], ...patch };
+          save(t);
+          return list[i];
+        });
+      },
+      remove(id) {
+        return enqueueWrite(() => {
+          const list = load(t);
+          const i = list.findIndex((x) => x.id === id);
+          if (i === -1) return false;
+          list.splice(i, 1);
+          save(t);
+          return true;
+        });
       },
       async count() { return load(t).length; },
     };
   }
 
-  return { kind: "file", pool: null, init: async () => {}, records, notifications, collection };
+  async function withTransaction(tables, fn) {
+    if (!Array.isArray(tables) || tables.length === 0) {
+      throw new Error("Danh sách bảng giao dịch không hợp lệ");
+    }
+    const tableList = [...new Set(tables)];
+    for (const t of tableList) {
+      if (!DOC_TABLES.includes(t)) throw new Error("Bảng không hợp lệ: " + t);
+    }
+    return enqueueWrite(async () => {
+      const snapshots = new Map();
+      const working = new Map();
+      const dirty = new Set();
+      for (const t of tableList) {
+        const snap = structuredClone(load(t));
+        snapshots.set(t, snap);
+        working.set(t, structuredClone(snap));
+      }
+      const txDb = {
+        collection(t) {
+          if (!working.has(t)) throw new Error("Bảng ngoài phạm vi giao dịch: " + t);
+          const list = working.get(t);
+          return {
+            async all() { return [...list].sort(byNewest); },
+            async get(id) { return list.find((x) => x.id === id) || null; },
+            async insert(doc) { list.push(doc); dirty.add(t); return doc; },
+            async update(id, patch) {
+              const i = list.findIndex((x) => x.id === id);
+              if (i === -1) return null;
+              list[i] = { ...list[i], ...patch };
+              dirty.add(t);
+              return list[i];
+            },
+            async remove(id) {
+              const i = list.findIndex((x) => x.id === id);
+              if (i === -1) return false;
+              list.splice(i, 1);
+              dirty.add(t);
+              return true;
+            },
+            async count() { return list.length; },
+          };
+        },
+        async advisoryLock(_lockKey) {},
+      };
+
+      const result = await fn(txDb);
+      const flushedTables = [];
+      try {
+        for (const t of dirty) {
+          flushedTables.push(t);
+          cache.set(t, working.get(t));
+          save(t);
+        }
+        return result;
+      } catch (diskErr) {
+        for (const t of tableList) cache.set(t, snapshots.get(t));
+        for (const t of flushedTables) {
+          try { save(t); } catch { /* best-effort restore */ }
+        }
+        throw diskErr;
+      }
+    });
+  }
+
+  return { kind: "file", pool: null, init: async () => {}, records, notifications, collection, withTransaction };
 }
 
 // =====================================================================
