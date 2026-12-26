@@ -79,7 +79,14 @@ app.use((req, res, next) => {
   if (isProd) res.setHeader("Strict-Transport-Security", "max-age=15552000");
   next();
 });
-app.use(cors({ origin: FRONTEND_URL || true, credentials: true }));
+const corsOrigins = [...new Set(
+  [FRONTEND_URL, process.env.APP_URL || ""]
+    .flatMap((v) => String(v).split(","))
+    .map((u) => u.trim().replace(/\/$/, ""))
+    .filter(Boolean)
+)];
+const corsOrigin = isProd ? (corsOrigins.length ? corsOrigins : false) : (FRONTEND_URL || true);
+app.use(cors({ origin: corsOrigin, credentials: true }));
 // Khi CSDL chưa sẵn sàng: API trả 503 thay vì treo; trang giao diện vẫn tải bình thường
 app.use("/api", (req, res, next) => {
   if (dbReady) return next();
@@ -87,6 +94,9 @@ app.use("/api", (req, res, next) => {
   if (req.path.startsWith("/auth/google")) return res.redirect("/?error=server_starting");
   res.status(503).json({ error: "Máy chủ đang kết nối cơ sở dữ liệu, vui lòng thử lại sau ít giây." });
 });
+const largeJson = express.json({ limit: "2mb" });
+const LARGE_JSON_PATHS = new Set(["/api/minlist/import", "/api/inventory/prices/import"]);
+app.use((req, res, next) => (req.method === "POST" && LARGE_JSON_PATHS.has(req.path) ? largeJson(req, res, next) : next()));
 app.use(express.json({ limit: "100kb" }));
 // Đường dẫn chứa ký tự rỗng (%00) làm PostgreSQL báo lỗi mã hóa: từ chối sớm bằng 400 thay vì lỗi máy chủ 500
 app.use("/api", (req, res, next) => {
@@ -727,26 +737,36 @@ app.post("/api/records/reject-stale", requireAuth, wrap((req, res) => serial(asy
   res.json({ rejected, skipped });
 })));
 
-// Admin xóa bất kỳ phiếu nào; giáo viên chỉ hủy được phiếu "Chờ duyệt" của chính mình
-app.delete("/api/records/:id", requireAuth, wrap(async (req, res) => {
+// Nhân viên thiết bị xóa phiếu (trừ đang Mượn / đã Trả); giáo viên/BGH thuần chỉ hủy được phiếu "Chờ duyệt" của chính mình
+app.delete("/api/records/:id", requireAuth, wrap(async (req, res) => serial(async () => {
   const user = req.session.user;
   const existing = await db.records.findById(req.params.id);
   if (!existing) return res.status(404).json({ error: "Không tìm thấy" });
-  if (!user.isAdmin) {
+  if (!user.isEquipment) {
     if (existing.userId !== user.id) return res.status(403).json({ error: "Không có quyền" });
     if (existing.status !== "Chờ duyệt") return res.status(409).json({ error: "Chỉ hủy được yêu cầu đang chờ duyệt" });
+  } else if (existing.status === "Mượn" || existing.status === "Trả") {
+    return res.status(400).json({ error: "Không thể xóa phiếu đang mượn hoặc đã trả" });
   }
   await db.records.remove(req.params.id);
-  if (!user.isAdmin) {
-    await notifications.createNotification({ event: "borrow.cancel",
-      type: "system",
-      title: "Giáo viên hủy yêu cầu",
-      message: `${existing.teacherName} đã hủy yêu cầu mượn "${existing.equipment}" (${existing.subjectName})`,
-      recordId: existing.id, userId: user.id, userName: user.name,
-    });
+  let notificationFailed = false;
+  if (!user.isEquipment) {
+    try {
+      await notifications.createNotification({ event: "borrow.cancel",
+        type: "system",
+        title: "Giáo viên hủy yêu cầu",
+        message: `${existing.teacherName} đã hủy yêu cầu mượn "${existing.equipment}" (${existing.subjectName})`,
+        recordId: existing.id, userId: user.id, userName: user.name,
+      });
+    } catch (err) {
+      notificationFailed = true;
+      console.error("borrow.cancel notification failed:", err);
+    }
   }
-  res.json({ message: user.isAdmin ? "Đã xóa" : "Đã hủy yêu cầu" });
-}));
+  const body = { message: user.isEquipment ? "Đã xóa" : "Đã hủy yêu cầu" };
+  if (notificationFailed) body.notificationFailed = true;
+  res.json(body);
+})));
 
 // Phân tích thiết bị thiếu / hỏng cần bổ sung (bàn ghế, thiết bị dùng chung và thiết bị dạy học)
 app.get("/api/equipment/shortages", requireAuth, wrap(async (req, res) => {

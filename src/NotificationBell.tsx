@@ -56,9 +56,18 @@ function ownFeed(records: BorrowRecord[], issues: { id: string; name: string; st
   const since = Date.now() - 21 * DAY, out: Item[] = []
   const recent = (iso?: string) => !!iso && new Date(iso).getTime() >= since
   for (const r of records) {
-    const x = r as BorrowRecord & { approvedAt?: string }
     const code = r.code ? `Phiếu ${r.code}` : "Phiếu mượn"
-    if (r.status === "Mượn" && recent(x.approvedAt)) out.push({ id: `ok-${r.id}`, title: `${code} đã được duyệt`, message: `${r.equipment} · ${r.borrowDate}`, at: x.approvedAt!, read: false, go: "home", tone: "ok" })
+    const approvedAt = r.approvedAt || (r.status === "Đã duyệt" ? r.updatedAt : undefined)
+    if ((r.status === "Đã duyệt" || r.status === "Sẵn sàng" || r.status === "Mượn") && recent(approvedAt)) {
+      out.push({ id: `ok-${r.id}`, title: `${code} đã được duyệt`, message: `${r.equipment} · ${r.borrowDate}`, at: approvedAt!, read: false, go: "home", tone: "ok" })
+    }
+    const readyAt = r.readyAt || (r.status === "Sẵn sàng" ? r.updatedAt : undefined)
+    if ((r.status === "Sẵn sàng" || r.status === "Mượn") && recent(readyAt)) {
+      out.push({ id: `ready-${r.id}`, title: `${code} đã sẵn sàng nhận`, message: `${r.equipment} · ${r.borrowDate}. Thầy/cô có thể nhận thiết bị hoặc xác nhận đã nhận.`, at: readyAt!, read: false, go: "home", tone: "ok" })
+    }
+    if (r.status === "Mượn" && recent(r.handedOverAt)) {
+      out.push({ id: `handover-${r.id}`, title: `${code} đã bàn giao`, message: `${r.equipment} · ${r.borrowDate}`, at: r.handedOverAt!, read: false, go: "home", tone: "info" })
+    }
     if (r.status === "Từ chối" && recent(r.updatedAt)) out.push({ id: `no-${r.id}`, title: `${code} bị từ chối`, message: r.adminNote ? `Lý do: ${r.adminNote}` : r.equipment, at: r.updatedAt!, read: false, go: "mine", tone: "bad" })
     const due = vnToIso(r.returnDate, true)
     if (r.status === "Mượn" && due && new Date(due).getTime() < Date.now()) out.push({ id: `late-${r.id}`, title: `${code} đã quá hạn trả`, message: `Hạn trả ${r.returnDate} · ${r.equipment}. Thầy/cô mang trả phòng thiết bị.`, at: due, read: false, go: "home", tone: "bad" })

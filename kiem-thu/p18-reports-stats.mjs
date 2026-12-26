@@ -70,7 +70,8 @@ try {
   await api(staff, `records/${r2.id}/status`, "PATCH", { status: "Đã duyệt" });
   await api(staff, `records/${r2.id}/status`, "PATCH", { status: "Sẵn sàng" });
 
-  const from = `01/${mm}/${yyyy}`, to = `28/${mm}/${yyyy}`;
+  const lastDay = String(new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()).padStart(2, "0");
+  const from = `01/${mm}/${yyyy}`, to = `${lastDay}/${mm}/${yyyy}`;
   const rep = await api(staff, `reports?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`);
   assert.equal(rep.summary.approved, 1, "Expected 1 approved record");
   assert.equal(rep.summary.ready, 1, "Expected 1 ready record");

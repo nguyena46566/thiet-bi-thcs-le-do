@@ -1523,9 +1523,10 @@ export function DisposalTab({ subjects, lossReport, onClearLossReport, focusDisp
     }
     catch (e) { setError(e instanceof Error ? e.message : "Lỗi") } finally { setBusy(false) }
   }
-  const total = (list || []).reduce((s, d) => s + d.value, 0)
+  const approvedDisposals = (list || []).filter((d) => d.status !== "Chờ duyệt" && d.status !== "Từ chối")
+  const total = approvedDisposals.reduce((s, d) => s + d.value, 0)
   const exportDisposals = () => {
-    const items = list || []
+    const items = approvedDisposals
     const cQty = colLetter(2), cPrice = colLetter(5), cVal = colLetter(6)
     const rows: Record<string, ExcelValue>[] = items.map((d, idx) => {
       const r = idx + 2
@@ -1594,7 +1595,7 @@ export function DisposalTab({ subjects, lossReport, onClearLossReport, focusDisp
       <div className={`min-w-0 lg:col-span-3 ${card} overflow-hidden`}>
         <div className="px-5 py-4 border-b border-gray-100 flex justify-between gap-2 flex-wrap"><h2 className="font-bold text-gray-900">Lịch sử ghi giảm</h2>
           <div className="flex items-center gap-3"><span className="text-sm text-gray-500">Giá trị: <strong className="text-gray-800">{money(total)}</strong></span>
-            <button disabled={!list?.length} onClick={exportDisposals} className={btnGhost}>Xuất Excel</button></div>
+            <button disabled={!approvedDisposals.length} onClick={exportDisposals} className={btnGhost}>Xuất Excel</button></div>
         </div>
         {list === null ? <p className="p-6 text-sm text-gray-500">Đang tải…</p> : list.length === 0 ? <p className="p-8 text-center text-sm text-gray-500">Chưa có chứng từ ghi giảm</p> : (
           <div className="relative overflow-x-auto"><table className="w-full text-sm">

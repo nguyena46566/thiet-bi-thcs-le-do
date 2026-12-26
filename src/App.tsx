@@ -812,6 +812,11 @@ function AdminPage({ section = "tong-quan", initialFilter = "", go }: { section?
                 if (r.status !== "Chờ duyệt" || !user || r.userId === user.id) return false
                 return r.needsSpecialApproval && principalConfigured ? !!user.isPrincipal : !!user.isEquipment
               }
+              const canDelete = (r: (typeof records)[number]) => {
+                if (!user) return false
+                if (user.isEquipment) return r.status !== "Mượn" && r.status !== "Trả"
+                return r.userId === user.id && r.status === "Chờ duyệt"
+              }
               const renderActions = (r: (typeof records)[number], stacked = false) => {
                 const primary = [
                   r.status === "Chờ duyệt" && canDecide(r) && <button key="approve" onClick={() => handleStatusChange(r.id, "Đã duyệt")} className={`${btn} bg-green-700 hover:bg-green-800 text-white`}>Duyệt</button>,
@@ -830,7 +835,7 @@ function AdminPage({ section = "tong-quan", initialFilter = "", go }: { section?
                   return (
                     <>
                       <button type="button" onClick={() => setDetails(r)} className={`${btn} bg-blue-50 text-[#14264b] hover:bg-blue-100`}>Xem chi tiết</button>
-                      {user?.isAdmin && <button onClick={() => handleDelete(r.id)} className={`${btn} text-gray-500 hover:text-red-600 hover:bg-red-50`} aria-label="Xóa phiếu" title="Xóa phiếu">Xóa</button>}
+                      {canDelete(r) && <button onClick={() => handleDelete(r.id)} className={`${btn} text-gray-500 hover:text-red-600 hover:bg-red-50`} aria-label="Xóa phiếu" title="Xóa phiếu">Xóa</button>}
                       {primary}
                     </>
                   )
@@ -840,7 +845,7 @@ function AdminPage({ section = "tong-quan", initialFilter = "", go }: { section?
                     {primary.length > 0 && <div className="flex flex-wrap items-center gap-1.5">{primary}</div>}
                     <div className="flex flex-nowrap items-center gap-2">
                       <button type="button" onClick={() => setDetails(r)} className="text-xs font-medium text-[#14264b] hover:underline whitespace-nowrap">Xem chi tiết</button>
-                      {user?.isAdmin && (
+                      {canDelete(r) && (
                         <>
                           <span aria-hidden="true" className="text-gray-300">·</span>
                           <button onClick={() => handleDelete(r.id)} className="text-xs font-medium text-gray-500 hover:text-red-600 hover:underline whitespace-nowrap" aria-label="Xóa phiếu" title="Xóa phiếu">Xóa</button>
