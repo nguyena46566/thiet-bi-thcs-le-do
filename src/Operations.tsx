@@ -13,7 +13,8 @@ import {
   type Audit, type AuditItem, type Equipment, type Maintenance, type Report, type BorrowDraft, type Disposal, type BorrowRecord, type Notification, type LossReport, type Room,
 } from "@/api"
 import type { Subject } from "./Inventory"
-import { printHtml, esc, table, dots } from "./printing"
+import { printHtml, printDoc, preparePrintWindow, openPrintHtml, esc, table, dots } from "./printing"
+export { printDoc } from "./printing"
 import { printSummaryReport } from "./Planning"
 import { exportExcel, formulaCell, numCell, colLetter, type ExcelSheet, type ExcelValue } from "./excel"
 export { exportExcel } from "./excel"
@@ -241,13 +242,13 @@ export function AuditTab({ subjects }: { subjects: Subject[] }) {
         <label className="flex items-center gap-1.5 text-sm text-gray-600 mb-2"><input type="checkbox" checked={onlyTodo} onChange={(e) => setOnlyTodo(e.target.checked)} />{done ? "Chỉ hiện dòng có chênh lệch" : "Chỉ hiện dòng chưa đếm hoặc có chênh lệch"}</label>
         <div className={`${card} overflow-x-auto`}>
           <table className="w-full text-sm">
-            <thead><tr className="bg-gray-50 border-b border-gray-100">{["Thiết bị", "Tốt (sổ)", "Mượn", "Đang sửa", "Hỏng (sổ)", "Phải có", "Đếm: tốt", "Đếm: hỏng", "Lệch", "Ghi chú"].map((h) => <th key={h} className={`px-2.5 py-2.5 text-sm font-semibold text-gray-600 bg-[#faf9f5] whitespace-nowrap ${["Tốt (sổ)", "Mượn", "Đang sửa", "Hỏng (sổ)", "Phải có", "Đếm: tốt", "Đếm: hỏng", "Lệch"].includes(h) ? "text-right tabular-nums" : "text-left"}`}>{h || <span className="sr-only">Thao tác</span>}</th>)}</tr></thead>
+            <thead><tr className="bg-gray-50 border-b border-gray-100">{["Thiết bị", "Tốt (sổ)", "Mượn", "Đang sửa", "Hỏng (sổ)", "Phải có", "Đếm: tốt", "Đếm: hỏng", "Lệch", "Ghi chú"].map((h) => <th key={h} className={`px-2 py-2 text-xs font-semibold text-gray-600 bg-[#faf9f5] ${["Tốt (sổ)", "Mượn", "Đang sửa", "Hỏng (sổ)", "Phải có", "Đếm: tốt", "Đếm: hỏng", "Lệch"].includes(h) ? "text-right tabular-nums" : "text-left"}`}>{h || <span className="sr-only">Thao tác</span>}</th>)}</tr></thead>
             <tbody className="divide-y divide-gray-50">
               {items.map((i) => {
                 const d = done && !rechecking ? i.diff ?? null : diffOf(i)
                 return (
                   <tr key={i.equipmentId} className={d ? (d < 0 ? "bg-rose-50/60" : "bg-amber-50/60") : ""}>
-                    <td className="px-2.5 py-2.5 min-w-[190px]">
+                    <td className="px-2 py-2 min-w-[135px] max-w-[180px]">
                       <div className="font-medium text-gray-900">{i.name}</div>
                       <div className="text-xs text-gray-500">{i.location}</div>
                       {d !== null && d < 0 && i.lastTrace && (
@@ -263,15 +264,15 @@ export function AuditTab({ subjects }: { subjects: Subject[] }) {
                         </div>
                       )}
                     </td>
-                    <td className="px-2.5 py-2.5 text-right tabular-nums text-gray-600">{i.sysGood}</td>
-                    <td className="px-2.5 py-2.5 text-right tabular-nums text-gray-600">{i.out}</td>
-                    <td className="px-2.5 py-2.5 text-right tabular-nums text-amber-700">{i.sysRepair ?? 0}</td>
-                    <td className="px-2.5 py-2.5 text-right tabular-nums text-gray-600">{i.sysBroken}</td>
-                    <td className="px-2.5 py-2.5 text-right tabular-nums font-semibold">{i.expected ?? expected(i)}</td>
-                    <td className={`px-2.5 py-2.5 w-20 ${editable ? "" : "text-right tabular-nums"}`}>{editable ? <input type="number" min={0} aria-label={`Đếm tốt: ${i.name}`} className={`${field} px-2 text-right tabular-nums`} value={i.countGood ?? ""} onChange={(e) => setItem(i.equipmentId, { countGood: numOrNull(e.target.value), ...(e.target.value === "" && { scanned: [] }) })} /> : (i.countGood ?? "–")}</td>
-                    <td className={`px-2.5 py-2.5 w-20 ${editable ? "" : "text-right tabular-nums"}`}>{editable ? <input type="number" min={0} aria-label={`Đếm hỏng: ${i.name}`} placeholder={String(i.sysBroken)} className={`${field} px-2 text-right tabular-nums`} value={i.countBroken ?? ""} onChange={(e) => setItem(i.equipmentId, { countBroken: numOrNull(e.target.value) })} /> : (i.countBroken ?? "–")}</td>
-                    <td className={`px-2.5 py-2.5 text-right tabular-nums font-bold ${d === null ? "text-gray-300" : d < 0 ? "text-rose-600" : d > 0 ? "text-amber-600" : "text-green-600"}`}>{d === null ? "–" : d > 0 ? `+${d}` : d}</td>
-                    <td className="px-2.5 py-2.5 min-w-[130px]">{editable ? <input aria-label={`Ghi chú: ${i.name}`} className={`${field} px-2`} value={i.note} onChange={(e) => setItem(i.equipmentId, { note: e.target.value })} /> : <span className="text-xs text-gray-500">{i.note}</span>}</td>
+                    <td className="px-2 py-2 text-right tabular-nums text-gray-600">{i.sysGood}</td>
+                    <td className="px-2 py-2 text-right tabular-nums text-gray-600">{i.out}</td>
+                    <td className="px-2 py-2 text-right tabular-nums text-amber-700">{i.sysRepair ?? 0}</td>
+                    <td className="px-2 py-2 text-right tabular-nums text-gray-600">{i.sysBroken}</td>
+                    <td className="px-2 py-2 text-right tabular-nums font-semibold">{i.expected ?? expected(i)}</td>
+                    <td className={`px-1.5 py-2 w-[76px] ${editable ? "" : "text-right tabular-nums"}`}>{editable ? <input type="number" min={0} aria-label={`Đếm tốt: ${i.name}`} className={`${field} !px-1.5 text-center tabular-nums`} value={i.countGood ?? ""} onChange={(e) => setItem(i.equipmentId, { countGood: numOrNull(e.target.value), ...(e.target.value === "" && { scanned: [] }) })} /> : (i.countGood ?? "–")}</td>
+                    <td className={`px-1.5 py-2 w-[76px] ${editable ? "" : "text-right tabular-nums"}`}>{editable ? <input type="number" min={0} aria-label={`Đếm hỏng: ${i.name}`} placeholder={String(i.sysBroken)} className={`${field} !px-1.5 text-center tabular-nums`} value={i.countBroken ?? ""} onChange={(e) => setItem(i.equipmentId, { countBroken: numOrNull(e.target.value) })} /> : (i.countBroken ?? "–")}</td>
+                    <td className={`px-2 py-2 text-right tabular-nums font-bold ${d === null ? "text-gray-300" : d < 0 ? "text-rose-600" : d > 0 ? "text-amber-600" : "text-green-600"}`}>{d === null ? "–" : d > 0 ? `+${d}` : d}</td>
+                    <td className="px-2 py-2 min-w-[100px]">{editable ? <input aria-label={`Ghi chú: ${i.name}`} className={`${field} px-2`} value={i.note} onChange={(e) => setItem(i.equipmentId, { note: e.target.value })} /> : <span className="text-xs text-gray-500">{i.note}</span>}</td>
                   </tr>
                 )
               })}
@@ -1001,24 +1002,31 @@ export function ReportsTab() {
 // NHÃN QR
 // ===================================================================
 export async function printQrLabels(items: (Equipment & { assetCode?: string })[], subjects: Subject[]) {
-  const w = window.open("", "_blank")
-  if (!w) { alert("Hãy cho phép cửa sổ mới để in nhãn."); return }
-  const QR = await import("qrcode")
-  const base = `${window.location.origin}${window.location.pathname}#thiet-bi/`
-  const cells = await Promise.all(items.map(async (e) => {
-    const img = await QR.toDataURL(base + encodeURIComponent(e.id) + (e.assetCode ? "/" + e.assetCode : ""), { margin: 4, width: 360, errorCorrectionLevel: "M" })
-    const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!)
-    return `<div class="l"><img src="${img}" alt=""><div><b>${esc(e.name)}</b><span>${esc(subjects.find((s) => s.id === e.subjectId)?.name || "")}${e.location ? " · " + esc(e.location) : ""}</span><code>${esc(e.assetCode || "Loại: " + e.id)}</code></div></div>`
-  }))
+  const w = preparePrintWindow("Đang tạo nhãn QR…")
+  try {
+    const QR = await import("qrcode")
+    const base = `${window.location.origin}${window.location.pathname}#thiet-bi/`
+    const cells = await Promise.all(items.map(async (e) => {
+      const img = await QR.toDataURL(base + encodeURIComponent(e.id) + (e.assetCode ? "/" + e.assetCode : ""), { margin: 4, width: 360, errorCorrectionLevel: "M" })
+      return `<div class="l"><img src="${img}" alt=""><div><b>${esc(e.name)}</b><span>${esc(subjects.find((s) => s.id === e.subjectId)?.name || "")}${e.location ? " · " + esc(e.location) : ""}</span><code>${esc(e.assetCode || "Loại: " + e.id)}</code></div></div>`
+    }))
 
-  w.document.write(`<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>Nhãn QR thiết bị</title><style>
-    body{font-family:'Be Vietnam Pro',system-ui,sans-serif;margin:12mm}h1{font-size:14px;margin:0 0 8px}p{font-size:11px;color:#555;margin:0 0 12px}
-    .g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4mm}.l{display:flex;gap:3mm;align-items:center;border:1px dashed #999;border-radius:2mm;padding:2.5mm;break-inside:avoid}
-    .l>div{min-width:0;overflow-wrap:anywhere}.l img{width:30mm;height:30mm;flex:none}.l b{display:block;font-size:10.5px;line-height:1.25}.l span{display:block;font-size:9px;color:#444;margin-top:1mm}.l code{display:block;font-size:11px;color:#111;margin-top:1mm}
-    @media print{h1,p,button{display:none}body{margin:8mm}}</style></head><body>
-    <h1>Nhãn QR thiết bị – Trường THCS Lê Độ (${items.length} nhãn)</h1><p>In ra giấy, cắt theo đường nét đứt và dán lên thiết bị/tủ. Quét bằng camera điện thoại để mở thông tin thiết bị.</p>
-    <button onclick="window.print()">In nhãn</button><div class="g">${cells.join("")}</div></body></html>`)
-  w.document.close()
+    const html = `<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>Nhãn QR thiết bị</title><style>
+      @page{size:A4 portrait;margin:10mm}
+      body{font-family:"Be Vietnam Pro","Segoe UI",Arial,sans-serif;margin:10mm;color:#111}
+      .bar{margin:0 0 10px}.bar h1{font-size:14px;margin:0 0 6px}.bar p{font-size:11px;color:#555;margin:0 0 8px}
+      .g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4mm}
+      .l{display:flex;gap:3mm;align-items:center;border:1px dashed #999;border-radius:2mm;padding:2.5mm;break-inside:avoid;page-break-inside:avoid}
+      .l>div{min-width:0;overflow-wrap:anywhere}.l img{width:30mm;height:30mm;flex:none}.l b{display:block;font-size:10.5px;line-height:1.25}.l span{display:block;font-size:9px;color:#444;margin-top:1mm}.l code{display:block;font-size:11px;color:#111;margin-top:1mm}
+      @media print{.bar{display:none}body{margin:0}}</style></head><body>
+      <div class="bar"><h1>Nhãn QR thiết bị – Trường THCS Lê Độ (${items.length} nhãn)</h1><p>In ra giấy, cắt theo đường nét đứt và dán lên thiết bị/tủ. Quét bằng camera điện thoại để mở thông tin thiết bị.</p><button onclick="window.print()">In nhãn</button></div>
+      <div class="g">${cells.join("")}</div></body></html>`
+    openPrintHtml(html, { targetWindow: w, title: "Nhãn QR thiết bị" })
+  } catch (e) {
+    if (w && !w.closed) w.close()
+    showToast(e instanceof Error ? e.message : "Không thể tạo nhãn QR.")
+    throw e
+  }
 }
 
 // ===================================================================
@@ -1122,11 +1130,8 @@ export function YearEndReportTab() {
     const bkHtml = d.books ? `<h3>${d.equipment ? "2. " : "1. "}Thư viện theo loại sách</h3><table><thead><tr><th>Loại</th><th>Đầu sách</th><th>Trên giá</th><th>Chưa xếp</th><th>Đang mượn</th><th>Hỏng</th><th>Mất</th><th>Thanh lý</th><th>Còn lưu hành</th></tr></thead><tbody>${d.books.byKind.map((x) => `<tr><td>${esc(x.kind)} – ${esc(x.name)}</td><td class="r">${x.titles}</td><td class="r">${x.onShelf}</td><td class="r">${x.unshelved}</td><td class="r">${x.onLoan}</td><td class="r">${x.damaged}</td><td class="r">${x.lost}</td><td class="r">${x.weeded}</td><td class="r">${x.live}</td></tr>`).join("")}<tr class="tot"><td>Tổng cộng</td><td class="r">${d.books.totals.titles}</td><td class="r">${d.books.totals.onShelf}</td><td class="r">${d.books.totals.unshelved}</td><td class="r">${d.books.totals.onLoan}</td><td class="r">${d.books.totals.damaged}</td><td class="r">${d.books.totals.lost}</td><td class="r">${d.books.totals.weeded}</td><td class="r">${d.books.totals.live}</td></tr></tbody></table><p>Bạn đọc: <strong>${d.books.readers.students}</strong> học sinh, <strong>${d.books.readers.teachers}</strong> giáo viên · Lượt mượn trong năm: <strong>${d.books.loansInYear}</strong></p>` : ""
     const audHtml = d.librarianOnly ? "" : `<h3>${d.books ? "3" : "2"}. Kiểm kê cuối năm</h3>${d.latestAudit ? `<p>${esc(d.latestAudit.title)} · Ngày ${esc(d.latestAudit.finishedAt.slice(0, 10))} · Phạm vi: ${esc(d.latestAudit.scope)} · Thiếu: <strong>${d.latestAudit.missing}</strong> · Thừa: <strong>${d.latestAudit.surplus}</strong></p>` : `<p>Chưa kiểm kê trong năm học này</p>`}`
     const mlHtml = !d.librarianOnly && d.minlist ? `<h3>${d.books ? "4" : "3"}. Danh mục tối thiểu TT38</h3><p>Đủ: <strong>${d.minlist.enough}</strong> · Thiếu: <strong>${d.minlist.shortage}</strong> · Chưa có: <strong>${d.minlist.none}</strong> · Khác: <strong>${d.minlist.other}</strong></p>` : ""
-    const w = window.open("", "_blank")
-    if (!w) return
-    w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Báo cáo cuối năm ${esc(d.schoolYear)}</title><style>@page{size:A4 portrait;margin:14mm}body{font-family:'Times New Roman',serif;font-size:12px;color:#111}h2{text-align:center;margin:4px 0}h3{margin:14px 0 6px}table{width:100%;border-collapse:collapse;margin-bottom:8px}thead{display:table-header-group}tr{break-inside:avoid;page-break-inside:avoid}th,td{border:1px solid #888;padding:4px 6px;text-align:left}th{background:#f3f4f6}.r{text-align:right;font-variant-numeric:tabular-nums}.tot td{font-weight:bold;background:#f9fafb}.sig{display:flex;justify-content:space-between;margin-top:28px;text-align:center;break-inside:avoid;page-break-inside:avoid}.sig div{width:42%}</style></head><body><div><strong>TRƯỜNG THCS LÊ ĐỘ</strong></div><h2>BÁO CÁO TỔNG KẾT THIẾT BỊ${d.books ? " &amp; THƯ VIỆN" : ""} NĂM HỌC ${esc(d.schoolYear)}</h2><p style="text-align:center;margin:0 0 12px">Ngày lập: ${esc(todayStr)}</p>${eqHtml}${bkHtml}${audHtml}${mlHtml}<div class="sig"><div><strong>Người lập biểu</strong><br><br><br><br>(Ký, ghi rõ họ tên)</div><div><strong>Hiệu trưởng</strong><br><br><br><br>(Ký, đóng dấu)</div></div></body></html>`)
-    w.document.close()
-    w.print()
+    const html = `<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>Báo cáo cuối năm ${esc(d.schoolYear)}</title><style>@page{size:A4 portrait;margin:14mm}body{font-family:"Times New Roman",serif;font-size:12px;color:#111}h2{text-align:center;margin:4px 0}h3{margin:14px 0 6px}table{width:100%;border-collapse:collapse;margin-bottom:8px}thead{display:table-header-group}tr{break-inside:avoid;page-break-inside:avoid}th,td{border:1px solid #888;padding:4px 6px;text-align:left}th{background:#f3f4f6}.r{text-align:right;font-variant-numeric:tabular-nums}.tot td{font-weight:bold;background:#f9fafb}.sig{display:flex;justify-content:space-between;margin-top:28px;text-align:center;break-inside:avoid;page-break-inside:avoid}.sig div{width:42%}.bar{margin:8px 0}@media print{.bar{display:none}}</style></head><body><div class="bar"><button onclick="window.print()">In</button></div><div><strong>TRƯỜNG THCS LÊ ĐỘ</strong></div><h2>BÁO CÁO TỔNG KẾT THIẾT BỊ${d.books ? " &amp; THƯ VIỆN" : ""} NĂM HỌC ${esc(d.schoolYear)}</h2><p style="text-align:center;margin:0 0 12px">Ngày lập: ${esc(todayStr)}</p>${eqHtml}${bkHtml}${audHtml}${mlHtml}<div class="sig"><div><strong>Người lập biểu</strong><br><br><br><br>(Ký, ghi rõ họ tên)</div><div><strong>Hiệu trưởng</strong><br><br><br><br>(Ký, đóng dấu)</div></div></body></html>`
+    openPrintHtml(html, { autoPrint: true, title: `Báo cáo cuối năm ${d.schoolYear}` })
   }
 
   return (
@@ -1593,8 +1598,8 @@ export function DisposalTab({ subjects, lossReport, onClearLossReport, focusDisp
         </div>
         {list === null ? <p className="p-6 text-sm text-gray-500">Đang tải…</p> : list.length === 0 ? <p className="p-8 text-center text-sm text-gray-500">Chưa có chứng từ ghi giảm</p> : (
           <div className="relative overflow-x-auto"><table className="w-full text-sm">
-            <thead><tr className="bg-gray-50">{["Ngày", "Thiết bị", "SL", "Lý do · trạng thái", "Số QĐ · giá trị", ""].map((h) => <th key={h} className={`px-2.5 py-2.5 text-sm font-semibold text-gray-600 bg-[#faf9f5] whitespace-nowrap ${["SL", "Số QĐ · giá trị"].includes(h) ? "text-right tabular-nums" : "text-left"}`}>{h || <span className="sr-only">Thao tác</span>}</th>)}</tr></thead>
-            <tbody className="divide-y divide-gray-50">{list.map((d) => <tr key={d.id} className={highlightId === d.id ? "bg-amber-50/70" : undefined}><td className="px-2.5 py-2.5 text-xs whitespace-nowrap tabular-nums">{d.date}</td><td className="px-2.5 py-2.5 min-w-[140px]">{d.name}{d.lossReportId && <span className="inline-block ml-1.5 px-1.5 py-0.5 text-[11px] font-medium rounded bg-rose-50 text-rose-700 border border-rose-200">Từ báo mất</span>}{d.note && <div className="text-xs text-gray-500">{d.note}</div>}</td><td className="px-2.5 py-2.5 text-right tabular-nums font-semibold">{d.quantity}</td><td className="px-2.5 py-2.5 min-w-[130px]"><div>{d.reason}</div><div className="text-xs mt-1">{d.status === "Chờ duyệt" ? (caps?.canDecide ? <span className="flex gap-1.5"><button onClick={() => setDlg({ title: "Duyệt đề nghị ghi giảm", inputLabel: "Số quyết định ghi giảm của Hiệu trưởng", required: true, onConfirm: async (no) => { await decideDisposal(d.id, true, no, ""); load() } })} className="px-2 py-1 rounded-md bg-[#14264b] text-white font-semibold">Duyệt</button><button onClick={() => setDlg({ title: "Không duyệt đề nghị ghi giảm", inputLabel: "Lý do không duyệt", required: true, onConfirm: async (n) => { await decideDisposal(d.id, false, "", n); load() } })} className="px-2 py-1 rounded-md bg-gray-100 font-semibold">Từ chối</button></span> : <span className="text-amber-700 font-semibold">Chờ Ban giám hiệu duyệt</span>) : d.status === "Từ chối" ? <span className="text-red-700 font-semibold" title={d.decisionNote}>Không duyệt</span> : <span className="text-green-700 font-semibold">Đã ghi giảm</span>}</div></td><td className="px-2.5 py-2.5 text-right tabular-nums text-xs whitespace-nowrap"><div>{d.decisionNo || <span className="text-gray-400">—</span>}</div><div className="font-semibold text-gray-800 mt-0.5">{money(d.value)}</div></td><td className="px-2.5 py-2"><button disabled={d.status === "Chờ duyệt" || d.status === "Từ chối"} onClick={() => printDisposalMinutes(d, inventory.find((e) => e.id === d.equipmentId))} className="text-xs font-semibold text-[#14264b] hover:underline whitespace-nowrap">In biên bản</button></td></tr>)}</tbody>
+            <thead><tr className="bg-gray-50">{["Ngày", "Thiết bị", "SL", "Lý do · trạng thái", "Số QĐ · giá trị", ""].map((h) => <th key={h} className={`px-2 py-2 text-xs font-semibold text-gray-600 bg-[#faf9f5] ${["SL", "Số QĐ · giá trị"].includes(h) ? "text-right tabular-nums" : "text-left"}`}>{h || <span className="sr-only">Thao tác</span>}</th>)}</tr></thead>
+            <tbody className="divide-y divide-gray-50">{list.map((d) => <tr key={d.id} className={highlightId === d.id ? "bg-amber-50/70" : undefined}><td className="px-2 py-2 text-xs whitespace-nowrap tabular-nums">{d.date}</td><td className="px-2 py-2 max-w-[140px]">{d.name}{d.lossReportId && <span className="inline-block ml-1.5 px-1.5 py-0.5 text-[11px] font-medium rounded bg-rose-50 text-rose-700 border border-rose-200">Từ báo mất</span>}{d.note && <div className="text-xs text-gray-500">{d.note}</div>}</td><td className="px-1.5 py-2 text-right tabular-nums font-semibold">{d.quantity}</td><td className="px-2 py-2 max-w-[140px]"><div>{d.reason}</div><div className="text-xs mt-1">{d.status === "Chờ duyệt" ? (caps?.canDecide ? <span className="flex flex-wrap gap-1"><button onClick={() => setDlg({ title: "Duyệt đề nghị ghi giảm", inputLabel: "Số quyết định ghi giảm của Hiệu trưởng", required: true, onConfirm: async (no) => { await decideDisposal(d.id, true, no, ""); load() } })} className="px-2 py-1 rounded-md bg-[#14264b] text-white font-semibold">Duyệt</button><button onClick={() => setDlg({ title: "Không duyệt đề nghị ghi giảm", inputLabel: "Lý do không duyệt", required: true, onConfirm: async (n) => { await decideDisposal(d.id, false, "", n); load() } })} className="px-2 py-1 rounded-md bg-gray-100 font-semibold">Từ chối</button></span> : <span className="text-amber-700 font-semibold">Chờ Ban giám hiệu duyệt</span>) : d.status === "Từ chối" ? <span className="text-red-700 font-semibold" title={d.decisionNote}>Không duyệt</span> : <span className="text-green-700 font-semibold">Đã ghi giảm</span>}</div></td><td className="px-2 py-2 text-right tabular-nums text-xs"><div>{d.decisionNo || <span className="text-gray-400">—</span>}</div><div className="font-semibold text-gray-800 mt-0.5">{money(d.value)}</div></td><td className="px-2 py-2"><button disabled={d.status === "Chờ duyệt" || d.status === "Từ chối"} onClick={() => printDisposalMinutes(d, inventory.find((e) => e.id === d.equipmentId))} className="text-xs font-semibold text-[#14264b] hover:underline">In biên bản</button></td></tr>)}</tbody>
           </table></div>
         )}
         <ConfirmDialog state={dlg} onClose={() => setDlg(null)} />
@@ -1606,39 +1611,6 @@ export function DisposalTab({ subjects, lossReport, onClearLossReport, focusDisp
 // ===================================================================
 // SỔ SÁCH, BIỂU MẪU IN
 // ===================================================================
-const escH = (s: unknown) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!)
-
-export function printDoc(title: string, subtitle: string, head: string[], rows: (string | number)[][], landscape = true, opts: { cover?: boolean; comments?: boolean; groupCol?: number } = {}) {
-  const w = window.open("", "_blank")
-  if (!w) { alert("Trình duyệt chặn cửa sổ mới. Hãy cho phép pop-up để in."); return }
-  const today = new Date()
-  w.document.write(`<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>${escH(title)}</title><style>
-    @page{size:A4 ${landscape ? "landscape" : "portrait"};margin:12mm}
-    body{font-family:"Times New Roman",serif;font-size:12px;color:#000;margin:0}
-    .hd{display:flex;justify-content:space-between;text-align:center;margin-bottom:10px}.hd div{width:48%}.hd b{display:block}
-    h1{text-align:center;font-size:16px;margin:12px 0 2px}.sub{text-align:center;font-style:italic;margin-bottom:10px}
-    table{width:100%;border-collapse:collapse}th,td{border:1px solid #000;padding:3px 4px;vertical-align:top}th{background:#eee}
-    td.c{text-align:center}.sign{display:flex;justify-content:space-around;margin-top:18px;text-align:center}.sign div{width:30%}.sign i{display:block}
-    .bar{margin:8px 0}@media print{.bar{display:none}}.pb{page-break-after:always}
-    .cover{height:170mm;display:flex;flex-direction:column;justify-content:space-between;text-align:center;border:3px double #000;padding:12mm}
-    .cover h1{font-size:26px;margin:30mm 0 8mm}.lines div{border-bottom:1px dotted #000;height:9mm}tr.g td{background:#f3f3f3;font-weight:bold}</style></head><body>
-    <div class="bar"><button onclick="window.print()">In</button></div>
-    ${opts.cover ? `<div class="cover pb"><div>PHÒNG GIÁO DỤC VÀ ĐÀO TẠO<br><b>TRƯỜNG THCS LÊ ĐỘ</b></div><div><h1>${escH(title)}</h1><div class="sub">${escH(subtitle)}</div></div><div>Năm học ${today.getMonth() >= 8 ? today.getFullYear() : today.getFullYear() - 1}–${today.getMonth() >= 8 ? today.getFullYear() + 1 : today.getFullYear()}</div></div>` : ""}
-    <div class="hd"><div>PHÒNG GIÁO DỤC VÀ ĐÀO TẠO<b>TRƯỜNG THCS LÊ ĐỘ</b></div><div><b>CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</b><b>Độc lập – Tự do – Hạnh phúc</b></div></div>
-    <h1>${escH(title)}</h1><div class="sub">${escH(subtitle)}</div>
-    <table><thead><tr>${head.filter((_, i) => i !== opts.groupCol).map((h) => `<th>${escH(h)}</th>`).join("")}</tr></thead><tbody>
-    ${rows.length ? rows.map((r, k) => {
-      const gc = opts.groupCol
-      const g = gc !== undefined && (k === 0 || rows[k - 1][gc] !== r[gc]) ? `<tr class="g"><td colspan="${head.length - 1}">${escH(r[gc])}</td></tr>` : ""
-      return g + `<tr>${r.filter((_, i) => i !== gc).map((c, i) => `<td${i === 0 || typeof c === "number" ? ' class="c"' : ""}>${escH(c)}</td>`).join("")}</tr>`
-    }).join("") : `<tr><td colspan="${head.length}" class="c">Không có dữ liệu</td></tr>`}
-    </tbody></table>
-    ${opts.comments ? `<div class="pb"></div><h1>NHẬN XÉT, Ý KIẾN CỦA HIỆU TRƯỞNG</h1><div class="sub">về việc sử dụng thiết bị dạy học của giáo viên</div><div class="lines">${"<div></div>".repeat(14)}</div>` : ""}
-    <div class="sign"><div><b>Người lập</b><i>(Ký, ghi rõ họ tên)</i></div><div><b>Tổ trưởng chuyên môn</b><i>(Ký, ghi rõ họ tên)</i></div><div><i>Ngày ${today.getDate()} tháng ${today.getMonth() + 1} năm ${today.getFullYear()}</i><b>Hiệu trưởng</b><i>(Ký, đóng dấu)</i></div></div>
-    </body></html>`)
-  w.document.close()
-}
-
 export function BooksTab({ subjects }: { subjects: Subject[] }) {
   const ps = useMemo(() => presets(), [])
   const [from, setFrom] = useState(ps[3].from)
@@ -1656,6 +1628,7 @@ export function BooksTab({ subjects }: { subjects: Subject[] }) {
 
   const borrowBook = async (excel: boolean) => {
     setError("")
+    const w = !excel ? preparePrintWindow("Đang chuẩn bị sổ in…") : null
     try {
       const r = await fetchReport(isoToVn(from), isoToVn(to))
       const byKey = (x: Report) => (printBy === "teacher" ? x.teacherName : printBy === "group" ? x.group || "(chưa có tổ)" : x.subject)
@@ -1671,23 +1644,31 @@ export function BooksTab({ subjects }: { subjects: Subject[] }) {
       const title = "SỔ MƯỢN TRẢ THIẾT BỊ DẠY HỌC"
       const sub = `Từ ngày ${r.from} đến ngày ${r.to}${scope}${usage ? ` – tiết ${usage.toLowerCase()}` : ""}`
       if (excel) await exportExcel(`So-muon-tra-thiet-bi_${r.from.replace(/\//g, "-")}_${r.to.replace(/\//g, "-")}.xlsx`, [{ name: "Sổ mượn trả", rows: rows.map((row) => Object.fromEntries(head.map((h, i) => [h, row[i]]))) }])
-      else printDoc(title, sub, head, rows, true, { cover: withCover, comments: withCover, groupCol: 0 })
-    } catch (e) { setError(e instanceof Error ? e.message : "Lỗi") }
+      else printDoc(title, sub, head, rows, true, { cover: withCover, comments: withCover, groupCol: 0, targetWindow: w })
+    } catch (e) {
+      if (w && !w.closed) w.close()
+      setError(e instanceof Error ? e.message : "Lỗi")
+    }
   }
   const roomBook = async (excel: boolean) => {
     setError("")
     if (!roomId) { setError("Chọn phòng bộ môn để in sổ nhật ký"); return }
+    const w = !excel ? preparePrintWindow("Đang chuẩn bị sổ in…") : null
     try {
       const r = await fetchRoomLog(roomId, isoToVn(from), isoToVn(to))
       const head = ["STT", "Ngày", "Tiết", "Lớp", "Giáo viên", "Môn", "Tên bài dạy", "Thiết bị sử dụng", "Tình trạng phòng/thiết bị sau tiết", "Ký"]
       const rows = r.entries.map((x, i) => [i + 1, x.date, x.period, x.className, x.teacherName, x.subject, x.lessonName, x.equipment, x.condition || (x.status === "Mượn" ? "Đang sử dụng" : ""), ""])
       if (excel) await exportExcel(`So-nhat-ky-${r.room.name.replace(/\s+/g, "-")}.xlsx`, [{ name: "Nhật ký phòng", rows: rows.map((row) => Object.fromEntries(head.map((h, i) => [h, row[i]]))) }])
       const shareText = r.share && Object.keys(r.share).length > 1 ? ` · Phòng ghép – số tiết theo môn: ${Object.entries(r.share).map(([k, v]) => `${k} ${v}`).join(", ")}` : ""
-      if (!excel) printDoc(`SỔ NHẬT KÝ SỬ DỤNG ${r.room.name.toUpperCase()}`, `Từ ngày ${isoToVn(from)} đến ngày ${isoToVn(to)}${shareText}`, head, rows, true, { cover: withCover })
-    } catch (e) { setError(e instanceof Error ? e.message : "Lỗi") }
+      if (!excel) printDoc(`SỔ NHẬT KÝ SỬ DỤNG ${r.room.name.toUpperCase()}`, `Từ ngày ${isoToVn(from)} đến ngày ${isoToVn(to)}${shareText}`, head, rows, true, { cover: withCover, targetWindow: w })
+    } catch (e) {
+      if (w && !w.closed) w.close()
+      setError(e instanceof Error ? e.message : "Lỗi")
+    }
   }
   const assetBook = async (excel: boolean) => {
     setError("")
+    const w = !excel ? preparePrintWindow("Đang chuẩn bị sổ in…") : null
     try {
       const inv = (await fetchInventory()).filter((e) => !subjectId || e.subjectId === subjectId)
       const head = ["STT", "Mã thiết bị", "Tên thiết bị", "Môn", "ĐVT", "Nước sản xuất", "Năm sử dụng", "Nguồn KP", "Tốt", "Hỏng", "Đang sửa", "Mất", "Đơn giá (đ)", "Thành tiền (đ)", "Vị trí"]
@@ -1742,12 +1723,16 @@ export function BooksTab({ subjects }: { subjects: Subject[] }) {
         if (inv.length > 0) {
           rows.push(["", "", "Tổng cộng", "", "", "", "", "", sumGood, sumBroken, sumRepair, sumLost, "", sumAmt.toLocaleString("vi-VN"), ""])
         }
-        printDoc("SỔ QUẢN LÝ THIẾT BỊ DẠY HỌC", `Tính đến ngày ${new Date().toLocaleDateString("vi-VN")}${scope}`, head, rows)
+        printDoc("SỔ QUẢN LÝ THIẾT BỊ DẠY HỌC", `Tính đến ngày ${new Date().toLocaleDateString("vi-VN")}${scope}`, head, rows, true, { targetWindow: w })
       }
-    } catch (e) { setError(e instanceof Error ? e.message : "Lỗi") }
+    } catch (e) {
+      if (w && !w.closed) w.close()
+      setError(e instanceof Error ? e.message : "Lỗi")
+    }
   }
   const damageBook = async (excel: boolean) => {
     setError("")
+    const w = !excel ? preparePrintWindow("Đang chuẩn bị sổ in…") : null
     try {
       const [m, d] = await Promise.all([fetchMaintenance(), fetchDisposals()])
       const inRange = (x: string) => { const t = parseVnDate(x); return !!t && t >= new Date(from) && t <= new Date(to + "T23:59:59") }
@@ -1825,12 +1810,16 @@ export function BooksTab({ subjects }: { subjects: Subject[] }) {
         if (entries.length > 0) {
           printRows.push(["", "", "Tổng cộng", totalQty, "", "", totalRepair.toLocaleString("vi-VN"), totalDisposal.toLocaleString("vi-VN")])
         }
-        printDoc("SỔ THEO DÕI SỬA CHỮA, THANH LÝ THIẾT BỊ", `Từ ngày ${isoToVn(from)} đến ngày ${isoToVn(to)}${scope}`, head, printRows)
+        printDoc("SỔ THEO DÕI SỬA CHỮA, THANH LÝ THIẾT BỊ", `Từ ngày ${isoToVn(from)} đến ngày ${isoToVn(to)}${scope}`, head, printRows, true, { targetWindow: w })
       }
-    } catch (e) { setError(e instanceof Error ? e.message : "Lỗi") }
+    } catch (e) {
+      if (w && !w.closed) w.close()
+      setError(e instanceof Error ? e.message : "Lỗi")
+    }
   }
   const conditionBook = async (excel: boolean) => {
     setError("")
+    const w = !excel ? preparePrintWindow("Đang chuẩn bị sổ in…") : null
     try {
       const t = new Date(), sy = t.getMonth() >= 8 ? t.getFullYear() : t.getFullYear() - 1
       const [inv, ch] = await Promise.all([fetchInventory(), fetchChanges(`${sy}-09-01`, `${sy + 1}-08-31T23:59:59`)])
@@ -1844,8 +1833,11 @@ export function BooksTab({ subjects }: { subjects: Subject[] }) {
           total, total ? Math.round((e.qtyGood / total) * 100) : 0, total, newIn, sum(e.id, ["qtyBroken", "qtyLostPending", "qtyLost"])]
       })
       if (excel) await exportExcel("So-theo-doi-tinh-trang-thiet-bi-Mau1.xlsx", [{ name: "Mẫu 1", rows: rows.map((r) => Object.fromEntries(head.map((h, i) => [h, r[i]]))) }])
-      else printDoc("SỔ THEO DÕI TÌNH TRẠNG THIẾT BỊ DẠY HỌC", `Năm học ${sy} – ${sy + 1}${scope} · Chất lượng (%) = số tốt / tổng số`, head, rows, true, { cover: withCover })
-    } catch (e) { setError(e instanceof Error ? e.message : "Lỗi") }
+      else printDoc("SỔ THEO DÕI TÌNH TRẠNG THIẾT BỊ DẠY HỌC", `Năm học ${sy} – ${sy + 1}${scope} · Chất lượng (%) = số tốt / tổng số`, head, rows, true, { cover: withCover, targetWindow: w })
+    } catch (e) {
+      if (w && !w.closed) w.close()
+      setError(e instanceof Error ? e.message : "Lỗi")
+    }
   }
   const books: [string, string, (excel: boolean) => void][] = [
     ["Sổ mượn trả thiết bị", "Nhóm theo giáo viên / môn / tổ: ngày mượn – trả, số phiếu, ngày lập phiếu, thiết bị, tiết dạy, tên bài dạy, lớp, loại tiết, tình trạng khi trả (BT/Hỏng/Mất), cột ký. Có trang bìa và trang nhận xét của Hiệu trưởng.", borrowBook],
@@ -2161,21 +2153,17 @@ export function EquipmentHistoryDialog({ id, onClose }: { id: string; onClose: (
 
 /** In biên bản xác minh thiết bị thất thoát (theo bố cục biên bản hư hỏng, thất thoát – Mẫu 7) */
 export async function printLossMinutes(r: LossReport) {
-  const w = window.open("", "_blank")
-  if (!w) { alert("Trình duyệt chặn cửa sổ mới. Hãy cho phép pop-up để in."); return }
-  w.document.write("<p style='font-family:'Be Vietnam Pro',system-ui,sans-serif;padding:20px'>Đang chuẩn bị biên bản…</p>")
+  const w = preparePrintWindow("Đang chuẩn bị biên bản…")
   let h: EquipmentHistory | null = null
   try { h = await fetchEquipmentHistory(r.equipmentId) } catch { /* vẫn in phần đã có */ }
   const e = h?.equipment, v = r.verification
-  const dots = (n: number) => `<div class="lines">${"<div></div>".repeat(n)}</div>`
   const t = new Date()
   const cand = h?.trace.candidates || []
-  w.document.open()
-  w.document.write(`<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>Biên bản xác minh thiết bị thất thoát</title><style>
-    @page{size:A4;margin:16mm}body{font-family:"Times New Roman",serif;font-size:13px;color:#000;margin:0;line-height:1.45}
+  const html = `<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>Biên bản xác minh thiết bị thất thoát</title><style>
+    @page{size:A4 portrait;margin:16mm}body{font-family:"Times New Roman",serif;font-size:13px;color:#000;margin:0;line-height:1.45}
     .hd{display:flex;justify-content:space-between;text-align:center}.hd div{width:48%}.hd b{display:block}h1{text-align:center;font-size:17px;margin:16px 0 4px}
-    h2{font-size:13px;margin:12px 0 4px}table{width:100%;border-collapse:collapse;margin:4px 0}tr{break-inside:avoid;page-break-inside:avoid}th,td{border:1px solid #000;padding:3px 5px;vertical-align:top}th{background:#eee}
-    .lines div{border-bottom:1px dotted #000;height:7mm}.sign{display:flex;justify-content:space-between;margin-top:22px;text-align:center;break-inside:avoid;page-break-inside:avoid}.sign div{width:32%}.sign i{display:block;font-size:12px}
+    h2{font-size:13px;margin:12px 0 4px}table{width:100%;border-collapse:collapse;margin:4px 0}thead{display:table-header-group}tr,.sign{break-inside:avoid;page-break-inside:avoid}th,td{border:1px solid #000;padding:3px 5px;vertical-align:top}th{background:#eee}
+    .lines div{border-bottom:1px dotted #000;height:7mm}.sign{display:flex;justify-content:space-between;margin-top:22px;text-align:center}.sign div{width:32%}.sign i{display:block;font-size:12px}
     .bar{margin:8px 0}@media print{.bar{display:none}}</style></head><body>
     <div class="bar"><button onclick="window.print()">In</button></div>
     <div class="hd"><div>PHÒNG GIÁO DỤC VÀ ĐÀO TẠO<b>TRƯỜNG THCS LÊ ĐỘ</b></div><div><b>CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</b><b>Độc lập – Tự do – Hạnh phúc</b></div></div>
@@ -2183,22 +2171,22 @@ export async function printLossMinutes(r: LossReport) {
     <p style="text-align:center;font-style:italic;margin:0">Hôm nay, ngày ${t.getDate()} tháng ${t.getMonth() + 1} năm ${t.getFullYear()}, tại phòng thiết bị Trường THCS Lê Độ</p>
     <h2>I. Thành phần</h2>${dots(3)}
     <h2>II. Thiết bị thất thoát</h2>
-    <table><tr><th>Mã thiết bị</th><th>Tên thiết bị</th><th>ĐVT</th><th>Số lượng</th><th>Đơn giá (đ)</th><th>Thành tiền (đ)</th></tr>
-    <tr><td>${escH(r.equipmentId)}</td><td>${escH(r.name)}</td><td>${escH(e?.unit || "")}</td><td style="text-align:center">${r.quantity}</td><td style="text-align:right">${(r.unitPrice || 0).toLocaleString("vi-VN")}</td><td style="text-align:right">${((r.unitPrice || 0) * r.quantity).toLocaleString("vi-VN")}</td></tr></table>
+    <table><thead><tr><th>Mã thiết bị</th><th>Tên thiết bị</th><th>ĐVT</th><th>Số lượng</th><th>Đơn giá (đ)</th><th>Thành tiền (đ)</th></tr></thead><tbody>
+    <tr><td>${esc(r.equipmentId)}</td><td>${esc(r.name)}</td><td>${esc(e?.unit || "")}</td><td style="text-align:center">${r.quantity}</td><td style="text-align:right">${(r.unitPrice || 0).toLocaleString("vi-VN")}</td><td style="text-align:right">${((r.unitPrice || 0) * r.quantity).toLocaleString("vi-VN")}</td></tr></tbody></table>
     <h2>III. Phát hiện</h2>
-    <p>Phát hiện khi: ${r.source === "audit" ? `kiểm kê (${escH(r.auditTitle || "")})` : `nhận lại thiết bị theo phiếu mượn của ${escH(r.teacherName || "")}`}; người báo: ${escH(r.reportedBy)}; thời điểm: ${escH(vnTime(r.createdAt))}.${r.note ? ` Ghi chú: ${escH(r.note)}.` : ""}</p>
+    <p>Phát hiện khi: ${r.source === "audit" ? `kiểm kê (${esc(r.auditTitle || "")})` : `nhận lại thiết bị theo phiếu mượn của ${esc(r.teacherName || "")}`}; người báo: ${esc(r.reportedBy)}; thời điểm: ${esc(vnTime(r.createdAt))}.${r.note ? ` Ghi chú: ${esc(r.note)}.` : ""}</p>
     <h2>IV. Truy vết theo hệ thống</h2>
-    <p>Lần kiểm kê gần nhất còn đủ: ${h?.trace.lastAuditOk ? escH(`${h.trace.lastAuditOk.title} (${vnTime(h.trace.lastAuditOk.at)})`) : "chưa có"}. Lần trả gần nhất không thiếu: ${h?.trace.lastReturnOk ? escH(`${vnTime(h.trace.lastReturnOk.at)}, ${h.trace.lastReturnOk.teacherName}`) : "chưa có"}.</p>
-    ${cand.length ? `<table><tr><th>Số phiếu</th><th>Giáo viên</th><th>Lớp</th><th>Mượn – trả</th><th>Tiết</th><th>SL</th><th>Tình trạng khi trả</th></tr>${cand.map((l) => `<tr><td>${escH(l.code)}</td><td>${escH(l.teacherName)}</td><td>${escH(l.className)}</td><td>${escH(l.borrowDate)} – ${escH(l.returnDate)}</td><td>${escH(l.period)}</td><td style="text-align:center">${l.quantity}</td><td>${l.status === "Trả" ? escH([l.damaged ? `hỏng ${l.damaged}` : "", l.lost ? `mất ${l.lost}` : ""].filter(Boolean).join(", ") || "đủ") : "đang giữ"}</td></tr>`).join("")}</table>` : "<p>Không có lượt mượn trong phạm vi xác minh.</p>"}
+    <p>Lần kiểm kê gần nhất còn đủ: ${h?.trace.lastAuditOk ? esc(`${h.trace.lastAuditOk.title} (${vnTime(h.trace.lastAuditOk.at)})`) : "chưa có"}. Lần trả gần nhất không thiếu: ${h?.trace.lastReturnOk ? esc(`${vnTime(h.trace.lastReturnOk.at)}, ${h.trace.lastReturnOk.teacherName}`) : "chưa có"}.</p>
+    ${cand.length ? `<table><thead><tr><th>Số phiếu</th><th>Giáo viên</th><th>Lớp</th><th>Mượn – trả</th><th>Tiết</th><th>SL</th><th>Tình trạng khi trả</th></tr></thead><tbody>${cand.map((l) => `<tr><td>${esc(l.code)}</td><td>${esc(l.teacherName)}</td><td>${esc(l.className)}</td><td>${esc(l.borrowDate)} – ${esc(l.returnDate)}</td><td>${esc(l.period)}</td><td style="text-align:center">${l.quantity}</td><td>${l.status === "Trả" ? esc([l.damaged ? `hỏng ${l.damaged}` : "", l.lost ? `mất ${l.lost}` : ""].filter(Boolean).join(", ") || "đủ") : "đang giữ"}</td></tr>`).join("")}</tbody></table>` : "<p>Không có lượt mượn trong phạm vi xác minh.</p>"}
     <h2>V. Kết quả xác minh</h2>
-    <p><b>Phạm vi đã tìm:</b> ${v?.searchScope ? escH(v.searchScope) : ""}</p>${v?.searchScope ? "" : dots(2)}
-    <p><b>Người liên quan đã làm việc:</b> ${v?.involved ? escH(v.involved) : ""}</p>${v?.involved ? "" : dots(2)}
-    <p><b>Kết quả:</b> ${v?.findings ? escH(v.findings) : ""}</p>${v?.findings ? "" : dots(3)}
+    <p><b>Phạm vi đã tìm:</b> ${v?.searchScope ? esc(v.searchScope) : ""}</p>${v?.searchScope ? "" : dots(2)}
+    <p><b>Người liên quan đã làm việc:</b> ${v?.involved ? esc(v.involved) : ""}</p>${v?.involved ? "" : dots(2)}
+    <p><b>Kết quả:</b> ${v?.findings ? esc(v.findings) : ""}</p>${v?.findings ? "" : dots(3)}
     <h2>VI. Kết luận và đề xuất xử lý</h2>
-    <p>Trạng thái trên hệ thống: <b>${escH(r.status)}</b>${r.decidedBy ? ` (${escH(r.decidedBy)}, ${escH(vnTime(r.decidedAt))})` : ""}.</p>${dots(3)}
+    <p>Trạng thái trên hệ thống: <b>${esc(r.status)}</b>${r.decidedBy ? ` (${esc(r.decidedBy)}, ${esc(vnTime(r.decidedAt))})` : ""}.</p>${dots(3)}
     <div class="sign"><div><b>Người lập biên bản</b><i>(Ký, ghi rõ họ tên)</i></div><div><b>Người liên quan</b><i>(Ký, ghi rõ họ tên)</i></div><div><b>Hiệu trưởng</b><i>(Ký, đóng dấu)</i></div></div>
-    </body></html>`)
-  w.document.close()
+    </body></html>`
+  openPrintHtml(html, { targetWindow: w, title: "Biên bản xác minh thiết bị thất thoát" })
 }
 
 // ===================================================================
@@ -2218,7 +2206,7 @@ export function printAuditMinutes(a: Audit, subjects: Subject[]) {
       <p>– Tổng số loại thiết bị không còn sử dụng được cần thanh lý: ……………</p>
       <h2>III. NHẬN XÉT</h2><p>– Công tác bảo quản: …………………………………………</p><p>– Hiệu quả sử dụng: …………………………………………</p>${dots(1)}
       <h2>IV. CÁC ĐỀ XUẤT, KIẾN NGHỊ</h2>${dots(3)}
-      <h2 style="page-break-before:always">PHỤ LỤC KÈM THEO BIÊN BẢN</h2>
+      <h2 style="break-before:page;page-break-before:always">PHỤ LỤC KÈM THEO BIÊN BẢN</h2>
       ${table(["STT", "Tên thiết bị", "Sổ sách: số lượng", "Sổ sách: chất lượng", "Kiểm kê: số lượng", "Kiểm kê: chất lượng", "Chênh lệch", "Ghi chú"], rows)}`,
     signs: [["Hiệu trưởng", "(Ký, đóng dấu)"], ["Tổ kiểm kê", "(Ký, ghi rõ họ tên)"], ["Người phụ trách kho", "(Ký, ghi rõ họ tên)"]],
   })

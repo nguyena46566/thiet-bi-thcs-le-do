@@ -108,3 +108,13 @@ aside :focus-visible { outline-color: #d99b26 !important; }
     gap: 0.375rem;
   }
 }
+
+@media print {
+  aside, header, [data-print-hide], nav, .no-print, [role="status"].fixed, [role="alert"].fixed { display: none !important; }
+  body { background: #fff !important; color: #000 !important; }
+  .workspace { padding-left: 0 !important; padding-top: 0 !important; margin: 0 !important; background: #fff !important; }
+  main { padding: 0 !important; }
+  .workspace :is(div, section, article):has(> table) { overflow: visible !important; }
+  thead { display: table-header-group; }
+  tr { break-inside: avoid; page-break-inside: avoid; }
+}

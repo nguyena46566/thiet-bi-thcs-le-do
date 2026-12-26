@@ -13,6 +13,7 @@ import {
 import { useAuth } from "./AuthContext"
 import { ChangePassword } from "./Roles"
 import { exportExcel } from "./Operations"
+import { preparePrintWindow, openPrintHtml, esc } from "./printing"
 
 const card = "bg-white rounded-lg border border-[#e5e2da]"
 const field = "w-full border border-[#e5e2da] rounded-md px-3.5 py-2.5 text-[15px] focus:outline-none focus:ring-2 focus:ring-[#14264b]/50 focus:border-[#14264b] bg-white"
@@ -278,6 +279,21 @@ export function GuestSlipPage({ code }: { code: string }) {
   return <Main narrow><Head kicker="Trường THCS Lê Độ" title="Phiếu khách" />{s ? <SlipCard s={s} /> : <p className="text-sm text-gray-500">{error || "Đang tải…"}</p>}</Main>
 }
 
+// Export thuần bên ngoài GuestsTab để kiểm thử PDF độc lập (GuestsTab không mount trên route #admin/khach)
+export function buildGuestPosterHtml(imgDataUrl: string) {
+  const safeImg = /^data:image\//i.test(imgDataUrl) ? esc(imgDataUrl) : ""
+  return `<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>Đăng ký khách</title><style>
+    @page{size:A4 portrait;margin:16mm}
+    body{font-family:"Be Vietnam Pro","Segoe UI",Arial,sans-serif;text-align:center;margin:16mm;color:#111}
+    h1{font-size:30px;margin:0}p{font-size:18px;line-height:1.5}img{width:110mm;height:110mm}
+    .bar{margin-bottom:14px}@media print{.bar{display:none}body{margin:0}}</style></head><body>
+    <div class="bar"><button onclick="window.print()">In</button></div>
+    <h1>TRƯỜNG THCS LÊ ĐỘ</h1>
+    <p>Khách đến trường (phụ huynh, khách công tác, bạn đọc vãng lai)<br><b>quét mã để đăng ký</b></p>
+    <img src="${safeImg}" alt="Mã QR đăng ký khách">
+    <p>Đưa mã phiếu trên điện thoại cho nhân viên nhà trường</p></body></html>`
+}
+
 // ===================================================================
 // SỔ KHÁCH VÃNG LAI (NHÂN VIÊN)
 // ===================================================================
@@ -295,12 +311,16 @@ export function GuestsTab() {
   const inside = d.guests.filter((g) => !g.checkOutAt).length
   const act = async (fn: () => Promise<unknown>, msg: string) => { setError(""); setOk(""); try { await fn(); setOk(msg); load() } catch (e) { setError(e instanceof Error ? e.message : "Lỗi") } }
   const printPoster = async () => {
-    const QR = await import("qrcode")
-    const url = `${window.location.origin}${window.location.pathname}#khach`
-    const img = await QR.toDataURL(url, { width: 600, margin: 1 })
-    const w = window.open("", "_blank"); if (!w) return
-    w.document.write(`<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>Đăng ký khách</title><style>body{font-family:'Be Vietnam Pro',system-ui,sans-serif;text-align:center;margin:20mm}h1{font-size:30px;margin:0}p{font-size:18px}img{width:110mm;height:110mm}@media print{button{display:none}}</style></head><body><button onclick="window.print()">In</button><h1>TRƯỜNG THCS LÊ ĐỘ</h1><p>Khách đến trường (phụ huynh, khách công tác, bạn đọc vãng lai)<br><b>quét mã để đăng ký</b></p><img src="${img}" alt=""><p>Đưa mã phiếu trên điện thoại cho nhân viên nhà trường</p></body></html>`)
-    w.document.close()
+    const w = preparePrintWindow("Đang tạo mã QR đăng ký khách…")
+    try {
+      const QR = await import("qrcode")
+      const url = `${window.location.origin}${window.location.pathname}#khach`
+      const img = await QR.toDataURL(url, { width: 600, margin: 1 })
+      openPrintHtml(buildGuestPosterHtml(img), { targetWindow: w, title: "Đăng ký khách" })
+    } catch (e) {
+      if (w && !w.closed) w.close()
+      setError(e instanceof Error ? e.message : "Không thể tạo mã QR in áp phích")
+    }
   }
   return (
     <div className="space-y-6">

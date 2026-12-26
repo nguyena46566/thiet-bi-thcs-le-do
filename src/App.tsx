@@ -812,23 +812,44 @@ function AdminPage({ section = "tong-quan", initialFilter = "", go }: { section?
                 if (r.status !== "Chờ duyệt" || !user || r.userId === user.id) return false
                 return r.needsSpecialApproval && principalConfigured ? !!user.isPrincipal : !!user.isEquipment
               }
-              const renderActions = (r: (typeof records)[number]) => (
-                <>
-                  <button type="button" onClick={() => setDetails(r)} className={`${btn} bg-blue-50 text-[#14264b] hover:bg-blue-100`}>Xem chi tiết</button>
-                  {r.status === "Chờ duyệt" && canDecide(r) && <button onClick={() => handleStatusChange(r.id, "Đã duyệt")} className={`${btn} bg-green-700 hover:bg-green-800 text-white`}>Duyệt</button>}
-                  {r.status === "Chờ duyệt" && canDecide(r) && <button onClick={() => handleStatusChange(r.id, "Từ chối")} className={`${btn} bg-red-50 hover:bg-red-100 text-red-700`}>Từ chối</button>}
-                  {r.status === "Chờ duyệt" && r.userId === user?.id && <span className="px-2 py-1 text-xs text-gray-500 whitespace-nowrap">Phiếu của bạn</span>}
-                  {r.status === "Chờ duyệt" && r.needsSpecialApproval && principalConfigured && !user?.isPrincipal && user?.isEquipment && r.userId !== user?.id && <span className="px-2 py-1 text-xs text-violet-700 font-medium whitespace-nowrap">Chờ BGH duyệt</span>}
-                  {r.status === "Đã duyệt" && user?.isEquipment && <button onClick={() => handleStatusChange(r.id, "Sẵn sàng")} className={`${btn} bg-teal-700 hover:bg-teal-800 text-white`}>Chuẩn bị xong</button>}
-                  {r.status === "Sẵn sàng" && user?.isEquipment && <button onClick={() => handleStatusChange(r.id, "Mượn")} className={`${btn} bg-blue-700 hover:bg-blue-800 text-white`}>Bàn giao</button>}
-                  {r.status === "Mượn" && user?.isEquipment && r.extensionRequest?.status === "Chờ duyệt" && r.userId !== user?.id && (
-                    <button onClick={async () => { try { await decideExtension(r.id, true); showToast("Đã duyệt gia hạn"); loadData() } catch (e) { setRecDlg({ kind: "error", title: "Không duyệt được gia hạn", msg: e instanceof Error ? e.message : "Lỗi" }) } }} className={`${btn} bg-indigo-700 hover:bg-indigo-800 text-white`}>Duyệt gia hạn</button>
-                  )}
-                  {r.status === "Mượn" && user?.isEquipment && <button onClick={() => setReturning(r)} className={`${btn} bg-[#14264b] hover:bg-[#1d3566] text-white`}>Đã trả</button>}
-                  {r.status === "Trả" && user?.isEquipment && <button onClick={() => handleStatusChange(r.id, "Mượn")} className={`${btn} bg-gray-100 hover:bg-gray-200 text-gray-700`}>Hoàn tác</button>}
-                  {user?.isAdmin && <button onClick={() => handleDelete(r.id)} className={`${btn} text-gray-500 hover:text-red-600 hover:bg-red-50`} aria-label="Xóa phiếu" title="Xóa phiếu">Xóa</button>}
-                </>
-              )
+              const renderActions = (r: (typeof records)[number], stacked = false) => {
+                const primary = [
+                  r.status === "Chờ duyệt" && canDecide(r) && <button key="approve" onClick={() => handleStatusChange(r.id, "Đã duyệt")} className={`${btn} bg-green-700 hover:bg-green-800 text-white`}>Duyệt</button>,
+                  r.status === "Chờ duyệt" && canDecide(r) && <button key="reject" onClick={() => handleStatusChange(r.id, "Từ chối")} className={`${btn} bg-red-50 hover:bg-red-100 text-red-700`}>Từ chối</button>,
+                  r.status === "Chờ duyệt" && r.userId === user?.id && <span key="own" className="px-2 py-1 text-xs text-gray-500 whitespace-nowrap">Phiếu của bạn</span>,
+                  r.status === "Chờ duyệt" && r.needsSpecialApproval && principalConfigured && !user?.isPrincipal && user?.isEquipment && r.userId !== user?.id && <span key="bgh" className="px-2 py-1 text-xs text-violet-700 font-medium whitespace-nowrap">Chờ BGH duyệt</span>,
+                  r.status === "Đã duyệt" && user?.isEquipment && <button key="ready" onClick={() => handleStatusChange(r.id, "Sẵn sàng")} className={`${btn} bg-teal-700 hover:bg-teal-800 text-white`}>Chuẩn bị xong</button>,
+                  r.status === "Sẵn sàng" && user?.isEquipment && <button key="handover" onClick={() => handleStatusChange(r.id, "Mượn")} className={`${btn} bg-blue-700 hover:bg-blue-800 text-white`}>Bàn giao</button>,
+                  r.status === "Mượn" && user?.isEquipment && r.extensionRequest?.status === "Chờ duyệt" && r.userId !== user?.id && (
+                    <button key="ext" onClick={async () => { try { await decideExtension(r.id, true); showToast("Đã duyệt gia hạn"); loadData() } catch (e) { setRecDlg({ kind: "error", title: "Không duyệt được gia hạn", msg: e instanceof Error ? e.message : "Lỗi" }) } }} className={`${btn} bg-indigo-700 hover:bg-indigo-800 text-white`}>Duyệt gia hạn</button>
+                  ),
+                  r.status === "Mượn" && user?.isEquipment && <button key="return" onClick={() => setReturning(r)} className={`${btn} bg-[#14264b] hover:bg-[#1d3566] text-white`}>Đã trả</button>,
+                  r.status === "Trả" && user?.isEquipment && <button key="undo" onClick={() => handleStatusChange(r.id, "Mượn")} className={`${btn} bg-gray-100 hover:bg-gray-200 text-gray-700`}>Hoàn tác</button>,
+                ].filter(Boolean)
+                if (!stacked) {
+                  return (
+                    <>
+                      <button type="button" onClick={() => setDetails(r)} className={`${btn} bg-blue-50 text-[#14264b] hover:bg-blue-100`}>Xem chi tiết</button>
+                      {user?.isAdmin && <button onClick={() => handleDelete(r.id)} className={`${btn} text-gray-500 hover:text-red-600 hover:bg-red-50`} aria-label="Xóa phiếu" title="Xóa phiếu">Xóa</button>}
+                      {primary}
+                    </>
+                  )
+                }
+                return (
+                  <div className="flex flex-col gap-1.5 max-w-[205px]">
+                    {primary.length > 0 && <div className="flex flex-wrap items-center gap-1.5">{primary}</div>}
+                    <div className="flex flex-nowrap items-center gap-2">
+                      <button type="button" onClick={() => setDetails(r)} className="text-xs font-medium text-[#14264b] hover:underline whitespace-nowrap">Xem chi tiết</button>
+                      {user?.isAdmin && (
+                        <>
+                          <span aria-hidden="true" className="text-gray-300">·</span>
+                          <button onClick={() => handleDelete(r.id)} className="text-xs font-medium text-gray-500 hover:text-red-600 hover:underline whitespace-nowrap" aria-label="Xóa phiếu" title="Xóa phiếu">Xóa</button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                )
+              }
               const stalePendingCount = records.filter((r) => isOverduePending(r)).length
               const groupStale = filterStatus === "" || filterStatus === "Chờ duyệt"
               const orderedRecords = groupStale ? [
@@ -866,7 +887,7 @@ function AdminPage({ section = "tong-quan", initialFilter = "", go }: { section?
                                 </tr>
                               )}
                               <tr className={isOverdue(r) ? "bg-rose-50/50" : "hover:bg-gray-50/60"}>
-                              <td className="px-2.5 py-2.5 font-medium text-gray-900 whitespace-nowrap">{r.teacherName}{(r.code || r.roomName) && <div className="text-xs text-gray-500 font-normal">{[r.code, r.roomName].filter(Boolean).join(" · ")}</div>}{r.needsSpecialApproval && <div className="text-xs font-bold text-violet-700" title={r.specialReason}>{r.specialApproval ? "Đã duyệt đặc biệt" : "Cần duyệt đặc biệt"}</div>}{r.urgentReason && <div className="text-xs text-amber-800 font-normal max-w-[200px] truncate" title={r.urgentReason}>Gấp: {r.urgentReason}</div>}{r.approvedBy && <div className="text-xs text-gray-500 font-normal">Duyệt: {r.approvedBy}</div>}</td>
+                              <td className="px-2.5 py-2.5 font-medium text-gray-900 max-w-[160px]">{r.teacherName}{(r.code || r.roomName) && <div className="text-xs text-gray-500 font-normal">{[r.code, r.roomName].filter(Boolean).join(" · ")}</div>}{r.needsSpecialApproval && <div className="text-xs font-bold text-violet-700" title={r.specialReason}>{r.specialApproval ? "Đã duyệt đặc biệt" : "Cần duyệt đặc biệt"}</div>}{r.urgentReason && <div className="text-xs text-amber-800 font-normal max-w-[200px] truncate" title={r.urgentReason}>Gấp: {r.urgentReason}</div>}{r.approvedBy && <div className="text-xs text-gray-500 font-normal">Duyệt: {r.approvedBy}</div>}</td>
                               <td className="px-2.5 py-2.5 text-gray-700 whitespace-nowrap">
                                 <div className="font-medium">{r.className}</div>
                                 <div className="text-xs text-gray-500">{r.period || "-"}</div>
@@ -880,18 +901,18 @@ function AdminPage({ section = "tong-quan", initialFilter = "", go }: { section?
                                 <div>{r.borrowDate}</div>
                                 {r.returnDate && r.returnDate !== r.borrowDate && <div className="text-gray-500">→ {r.returnDate}</div>}
                               </td>
-                              <td className="px-2.5 py-2.5"><StatusBadge r={r} small />
-                                {r.extensionRequest?.status === "Chờ duyệt" && <div className="text-xs text-indigo-700 font-medium mt-1 whitespace-nowrap" title={r.extensionRequest.reason}>Xin gia hạn → {r.extensionRequest.newReturnDate}</div>}
-                                {r.earlyReturn?.requestedAt && r.status === "Mượn" && <div className="text-xs text-emerald-700 font-medium mt-1 whitespace-nowrap" title={r.earlyReturn.note || ""}>GV báo trả sớm</div>}
-                                {r.postUseFeedback && <div className="text-xs text-slate-600 mt-1 whitespace-nowrap" title={r.postUseFeedback.note || ""}>Đánh giá: {r.postUseFeedback.condition}</div>}
+                              <td className="px-2.5 py-2.5 max-w-[155px] [&_span]:whitespace-normal"><StatusBadge r={r} small />
+                                {r.extensionRequest?.status === "Chờ duyệt" && <div className="text-xs text-indigo-700 font-medium mt-1" title={r.extensionRequest.reason}>Xin gia hạn → {r.extensionRequest.newReturnDate}</div>}
+                                {r.earlyReturn?.requestedAt && r.status === "Mượn" && <div className="text-xs text-emerald-700 font-medium mt-1" title={r.earlyReturn.note || ""}>GV báo trả sớm</div>}
+                                {r.postUseFeedback && <div className="text-xs text-slate-600 mt-1" title={r.postUseFeedback.note || ""}>Đánh giá: {r.postUseFeedback.condition}</div>}
                                 {r.returnReport && (r.returnReport.items.length > 0 || r.returnReport.lateDays > 0) && (
-                                  <div className="text-xs text-rose-600 mt-1 whitespace-nowrap" title={r.returnReport.note || undefined}>
+                                  <div className="text-xs text-rose-600 mt-1" title={r.returnReport.note || undefined}>
                                     {[r.returnReport.lateDays > 0 && `trễ ${r.returnReport.lateDays} ngày`, r.returnReport.items.some((x) => x.damaged) && `hỏng ${r.returnReport.items.reduce((a, x) => a + x.damaged, 0)}`, r.returnReport.items.some((x) => x.lost) && `mất ${r.returnReport.items.reduce((a, x) => a + x.lost, 0)}`].filter(Boolean).join(" · ")}
                                   </div>
                                 )}
                               </td>
-                              <td className="px-2.5 py-2.5 whitespace-nowrap">
-                                <div className="flex gap-1.5">{renderActions(r)}</div>
+                              <td className="px-2.5 py-2.5">
+                                {renderActions(r, true)}
                               </td>
                             </tr>
                             </Fragment>

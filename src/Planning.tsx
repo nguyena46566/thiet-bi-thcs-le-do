@@ -9,7 +9,7 @@ import {
   type Equipment, type Consumption, type ConsumeRequest, type Plan, type PlanTask, type Decision, type Report,
 } from "@/api"
 import { SUBJECTS } from "./subjects"
-import { printHtml, esc, para, table, dots } from "./printing"
+import { printHtml, preparePrintWindow, esc, para, table, dots } from "./printing"
 
 const card = "bg-white rounded-lg shadow-sm border border-gray-100"
 const field = "w-full border border-[#e5e2da] rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#14264b]/50 focus:border-[#14264b] bg-white"
@@ -448,28 +448,37 @@ export function DecisionsTab() {
 
 // BÁO CÁO TỔNG KẾT / SƠ KẾT (UC39)
 export async function printSummaryReport(kind: "year" | "hk1") {
-  const t = new Date(), sy = t.getMonth() >= 8 ? t.getFullYear() : t.getFullYear() - 1
-  const from = `01/09/${sy}`, to = kind === "year" ? `31/08/${sy + 1}` : `15/01/${sy + 1}`
-  const [r, ml, inv] = await Promise.all([fetchReport(from, to), fetchMinlist().catch(() => null), fetchInventory()])
-  const byGroup = new Map<string, number>()
-  for (const x of r.records as Report[]) if (x.status !== "Từ chối") byGroup.set(x.group || "(chưa có tổ)", (byGroup.get(x.group || "(chưa có tổ)") || 0) + 1)
-  const s = r.summary, cls = ml?.settings.classes || {}
-  const used = (r.records as Report[]).filter((x) => x.status !== "Từ chối" && x.status !== "Chờ duyệt").length
-  const okMin = ml ? ml.items.filter((i) => i.status === "Đủ").length : 0
-  printHtml({
-    title: kind === "year" ? "Báo cáo tổng kết" : "Báo cáo sơ kết", subtitle: `Công tác quản lý – sử dụng thiết bị dạy học ${kind === "year" ? "" : "học kỳ I "}năm học ${sy} – ${sy + 1}`, number: "…/BC-THCSLĐ",
-    body: `<h2>I. ĐẶC ĐIỂM TÌNH HÌNH</h2>
-      <p>Số lớp: khối 6: ${cls[6] ?? "…"}, khối 7: ${cls[7] ?? "…"}, khối 8: ${cls[8] ?? "…"}, khối 9: ${cls[9] ?? "…"}. Nhà trường quản lý ${inv.length} loại thiết bị, hóa chất, vật tư trên hệ thống quản lý thiết bị trực tuyến.</p>
-      <h2>1. Thuận lợi</h2>${dots(2)}<h2>2. Khó khăn</h2>${dots(2)}
-      <h2>II. TỔ CHỨC THỰC HIỆN QUẢN LÝ, SỬ DỤNG THIẾT BỊ</h2>
-      <p>1. Quản lý thiết bị: sổ quản lý thiết bị, sổ mượn trả, nhật ký phòng học bộ môn được cập nhật trên hệ thống; mọi thay đổi số lượng đều có nhật ký người thực hiện. ${s.purchaseCount} phiếu ghi tăng, tổng ${s.purchaseTotal.toLocaleString("vi-VN")} đồng; ${s.disposedCount || 0} thiết bị ghi giảm.</p>
-      <p>2. Sử dụng thiết bị: ${s.records} phiếu đăng ký, ${used} lượt đã giao thiết bị; ${s.lateReturns} lượt trả trễ; khi trả ghi nhận ${s.damaged} thiết bị hỏng, ${s.lost} thiết bị mất.</p>
-      <p>3. Bảo quản, sửa chữa: ${s.maintenanceCount} lượt bảo trì – sửa chữa, chi phí ${s.maintenanceCost.toLocaleString("vi-VN")} đồng.</p>
-      <h2>III. KẾT QUẢ THỰC HIỆN CỤ THỂ</h2>
-      ${table(["Tổ chuyên môn", "Số lượt mượn"], [...byGroup.entries()].map(([g, n]) => [g, n]).concat([["Toàn trường", s.records - s.rejected]]))}
-      ${table(["Môn", "Tiết thực hành", "Tiết biểu diễn"], (r.usageBySubject as Report[]).filter((u) => u.practice + u.demo > 0).map((u) => [u.name, u.practice, u.demo]))}
-      ${ml && ml.items.length ? `<p>Đối chiếu danh mục thiết bị dạy học tối thiểu (Thông tư 38/2021): ${okMin}/${ml.items.length} dòng đã đủ.</p>` : ""}
-      <h2>IV. KẾT LUẬN, KIẾN NGHỊ – ĐỀ XUẤT</h2>${dots(4)}`,
-    signs: [["Xác nhận của nhà trường", "(Ký, ghi rõ họ tên)"], ["Cán bộ thiết bị", "(Ký, ghi rõ họ tên)"]],
-  })
+  const w = preparePrintWindow("Đang tổng hợp báo cáo…")
+  try {
+    const t = new Date(), sy = t.getMonth() >= 8 ? t.getFullYear() : t.getFullYear() - 1
+    const from = `01/09/${sy}`, to = kind === "year" ? `31/08/${sy + 1}` : `15/01/${sy + 1}`
+    const [r, ml, inv] = await Promise.all([fetchReport(from, to), fetchMinlist().catch(() => null), fetchInventory()])
+    const byGroup = new Map<string, number>()
+    for (const x of r.records as Report[]) if (x.status !== "Từ chối") byGroup.set(x.group || "(chưa có tổ)", (byGroup.get(x.group || "(chưa có tổ)") || 0) + 1)
+    const s = r.summary, cls = ml?.settings.classes || {}
+    const used = (r.records as Report[]).filter((x) => x.status !== "Từ chối" && x.status !== "Chờ duyệt").length
+    const okMin = ml ? ml.items.filter((i) => i.status === "Đủ").length : 0
+    printHtml({
+      targetWindow: w,
+      title: kind === "year" ? "Báo cáo tổng kết" : "Báo cáo sơ kết",
+      subtitle: `Công tác quản lý – sử dụng thiết bị dạy học ${kind === "year" ? "" : "học kỳ I "}năm học ${sy} – ${sy + 1}`,
+      number: "…/BC-THCSLĐ",
+      body: `<h2>I. ĐẶC ĐIỂM TÌNH HÌNH</h2>
+        <p>Số lớp: khối 6: ${cls[6] ?? "…"}, khối 7: ${cls[7] ?? "…"}, khối 8: ${cls[8] ?? "…"}, khối 9: ${cls[9] ?? "…"}. Nhà trường quản lý ${inv.length} loại thiết bị, hóa chất, vật tư trên hệ thống quản lý thiết bị trực tuyến.</p>
+        <h2>1. Thuận lợi</h2>${dots(2)}<h2>2. Khó khăn</h2>${dots(2)}
+        <h2>II. TỔ CHỨC THỰC HIỆN QUẢN LÝ, SỬ DỤNG THIẾT BỊ</h2>
+        <p>1. Quản lý thiết bị: sổ quản lý thiết bị, sổ mượn trả, nhật ký phòng học bộ môn được cập nhật trên hệ thống; mọi thay đổi số lượng đều có nhật ký người thực hiện. ${s.purchaseCount} phiếu ghi tăng, tổng ${s.purchaseTotal.toLocaleString("vi-VN")} đồng; ${s.disposedCount || 0} thiết bị ghi giảm.</p>
+        <p>2. Sử dụng thiết bị: ${s.records} phiếu đăng ký, ${used} lượt đã giao thiết bị; ${s.lateReturns} lượt trả trễ; khi trả ghi nhận ${s.damaged} thiết bị hỏng, ${s.lost} thiết bị mất.</p>
+        <p>3. Bảo quản, sửa chữa: ${s.maintenanceCount} lượt bảo trì – sửa chữa, chi phí ${s.maintenanceCost.toLocaleString("vi-VN")} đồng.</p>
+        <h2>III. KẾT QUẢ THỰC HIỆN CỤ THỂ</h2>
+        ${table(["Tổ chuyên môn", "Số lượt mượn"], [...byGroup.entries()].map(([g, n]) => [g, n]).concat([["Toàn trường", s.records - s.rejected]]))}
+        ${table(["Môn", "Tiết thực hành", "Tiết biểu diễn"], (r.usageBySubject as Report[]).filter((u) => u.practice + u.demo > 0).map((u) => [u.name, u.practice, u.demo]))}
+        ${ml && ml.items.length ? `<p>Đối chiếu danh mục thiết bị dạy học tối thiểu (Thông tư 38/2021): ${okMin}/${ml.items.length} dòng đã đủ.</p>` : ""}
+        <h2>IV. KẾT LUẬN, KIẾN NGHỊ – ĐỀ XUẤT</h2>${dots(4)}`,
+      signs: [["Xác nhận của nhà trường", "(Ký, ghi rõ họ tên)"], ["Cán bộ thiết bị", "(Ký, ghi rõ họ tên)"]],
+    })
+  } catch (e) {
+    if (w && !w.closed) w.close()
+    throw e
+  }
 }

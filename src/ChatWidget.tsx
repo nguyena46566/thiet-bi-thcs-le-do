@@ -223,6 +223,7 @@ export default function ChatWidget({
     <>
       <button
         ref={toggleRef}
+        data-print-hide="1"
         onClick={() => setOpen((o) => !o)}
         aria-label={open ? "Đóng trợ lý thiết bị" : "Mở trợ lý thiết bị"}
         aria-expanded={open}
@@ -239,6 +240,7 @@ export default function ChatWidget({
       {open && (
         <div
           role="dialog"
+          data-print-hide="1"
           aria-label="Trợ lý thiết bị"
           onKeyDown={(e) => { if (e.key === "Escape") close() }}
           className={`fixed bottom-16 left-3 right-3 z-50 flex h-[min(34rem,calc(100dvh-6rem))] flex-col overflow-hidden rounded-lg border border-slate-300 bg-white shadow-lg sm:left-auto sm:right-5 sm:w-[24rem] ${collapsed ? "lg:top-16 lg:bottom-auto lg:right-5 lg:left-auto" : "lg:left-3 lg:right-auto"}`}
