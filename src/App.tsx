@@ -107,7 +107,7 @@ function Sidebar({ page, setPage, collapsed, onToggleCollapse }: { page: Page; s
     const Icon = NAV_ICON[key]
     return (
       <button key={key} onClick={onClick} aria-current={active ? "page" : undefined} hidden={hidden}
-        className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-md text-[15px] text-left transition-colors ${active ? "bg-[#233d73] text-white font-semibold" : "text-[#d4dce9] hover:bg-white/8 hover:text-white"}`}>
+        className={`relative w-full flex items-center gap-3 px-3.5 py-2.5 rounded-md text-[15px] text-left motion-safe:transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#f2c45a] ${active ? "bg-[#233d73] text-white font-semibold before:pointer-events-none before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-[#d99b26]" : "text-[#d4dce9] hover:bg-white/8 hover:text-white"}`}>
         {Icon && <Icon aria-hidden="true" className={`w-[18px] h-[18px] flex-shrink-0 ${active ? "text-[#f2c45a]" : "text-[#8ea1c4]"}`} strokeWidth={1.8} />}
         <span className="flex-1 min-w-0 break-words">{label}</span>
         {extra}
@@ -169,8 +169,8 @@ function Sidebar({ page, setPage, collapsed, onToggleCollapse }: { page: Page; s
               if (qf && !items.some((it) => match(it.label))) return null
               const defaultOpen =
                 (user?.isSysadmin && name === "Hệ thống") ||
-                (user?.isEquipment && ["Công việc hôm nay", "Mượn – trả", "Quản lý kho"].includes(name)) ||
-                (user?.isPrincipal && !user?.isEquipment && ["Công việc hôm nay", "Kế hoạch – báo cáo"].includes(name))
+                (user?.isEquipment && name === "Công việc hôm nay") ||
+                (user?.isPrincipal && name === "Công việc hôm nay")
               const isClosed = !qf && !hasActive && (closed[name] ?? !defaultOpen)
               return (
                 <div key={name}>
@@ -529,27 +529,26 @@ function SubjectPage({ subjectId, setPage, refreshKey = 0, onBorrow }: {
 }
 
 // ADMIN PAGE
-// Menu trang quản trị chia 6 nhóm nghiệp vụ chuẩn cho Nhân viên thiết bị + nhóm Hệ thống cho Quản trị
+// Nhóm hiển thị độc lập với quyền truy cập từng chức năng.
 const ADMIN_MENU: { group: string; items: { id: string; label: string; tab: string }[] }[] = [
-  { group: "Công việc hôm nay", items: [{ id: "tong-quan", label: "Tổng quan kho", tab: "dashboard" }] },
-  { group: "Mượn – trả", items: [
+  { group: "Công việc hôm nay", items: [
+    { id: "tong-quan", label: "Tổng quan kho", tab: "dashboard" },
     { id: "muon-tra", label: "Mượn – trả thiết bị", tab: "records" },
+    { id: "thong-bao", label: "Thông báo", tab: "notifications" },
   ] },
-  { group: "Quản lý kho", items: [
+  { group: "Kho thiết bị", items: [
     { id: "danh-muc", label: "Danh mục thiết bị", tab: "inventory" },
     { id: "ghi-tang", label: "Ghi tăng (nhập kho)", tab: "purchases" },
     { id: "ghi-giam", label: "Đề nghị ghi giảm", tab: "disposals" },
     { id: "phong", label: "Phòng bộ môn", tab: "rooms" },
-  ] },
-  { group: "Hóa chất – vật tư", items: [
     { id: "hoa-chat", label: "Hóa chất – vật tư tiêu hao", tab: "chemicals" },
   ] },
-  { group: "Bảo trì – kiểm kê", items: [
+  { group: "Bảo trì và kiểm kê", items: [
     { id: "bao-tri", label: "Bảo trì – sửa chữa", tab: "maintenance" },
     { id: "kiem-ke", label: "Kiểm kê – đối soát", tab: "audit" },
     { id: "xac-nhan-mat", label: "Báo mất thiết bị", tab: "loss" },
   ] },
-  { group: "Kế hoạch – báo cáo", items: [
+  { group: "Kế hoạch và báo cáo", items: [
     { id: "de-xuat", label: "Đề xuất mua sắm", tab: "proposals" },
     { id: "toi-thieu", label: "Danh mục tối thiểu (TT 38)", tab: "minlist" },
     { id: "ke-hoach", label: "Kế hoạch năm học", tab: "plans" },
@@ -561,7 +560,6 @@ const ADMIN_MENU: { group: string; items: { id: string; label: string; tab: stri
     { id: "du-lieu-nganh", label: "Xuất dữ liệu CSDL ngành", tab: "csdl" },
   ] },
   { group: "Hệ thống", items: [
-    { id: "thong-bao", label: "Thông báo", tab: "notifications" },
     { id: "nguoi-dung", label: "Người dùng và phân quyền", tab: "users" },
     { id: "du-lieu-ca-nhan", label: "Yêu cầu dữ liệu cá nhân", tab: "datareq" },
     { id: "nhat-ky-dang-nhap", label: "Nhật ký đăng nhập", tab: "loginlog" },

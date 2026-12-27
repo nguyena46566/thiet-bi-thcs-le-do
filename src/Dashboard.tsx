@@ -38,9 +38,10 @@ export function StatCard({
 }) {
   const isLoading = loading || value === undefined || value === null
   const interactive = Boolean(href || onClick)
+  const cardClass = "block w-full text-left bg-white rounded-lg border border-[#e5e2da] p-5 shadow-sm shadow-[#14264b]/5 print:shadow-none"
   const cls = interactive
-    ? "group block w-full text-left bg-white rounded-lg border border-[#e5e2da] p-5 hover:border-[#14264b]/45 hover:bg-[#faf9f5] transition-colors"
-    : "block w-full text-left bg-white rounded-lg border border-[#e5e2da] p-5"
+    ? `${cardClass} group hover:border-[#14264b]/45 hover:bg-[#faf9f5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#14264b] motion-safe:transition-colors`
+    : cardClass
   const inner = (
     <div className="flex items-start justify-between gap-3">
       <div className="min-w-0">
@@ -95,7 +96,7 @@ export function Panel({
 }) {
   const hasChildren = Array.isArray(children) ? children.length > 0 : Boolean(children)
   return (
-    <section className={`bg-white rounded-lg border border-[#e5e2da] overflow-hidden flex flex-col ${className}`}>
+    <section className={`bg-white rounded-lg border border-[#e5e2da] shadow-sm shadow-[#14264b]/5 print:shadow-none overflow-hidden flex flex-col ${className}`}>
       <div className="px-5 py-3.5 bg-[#faf9f5] border-b border-[#e5e2da] flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0">
           <h2 className="font-semibold text-[#181a1f] text-base truncate">{title}</h2>

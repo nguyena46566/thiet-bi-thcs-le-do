@@ -72,19 +72,17 @@ export function EquipmentStaffPage({ go }: { go: (p: string) => void }) {
     <Shell kicker="Công việc hôm nay · Nhân viên thiết bị" title={d ? (todo ? `${todo} việc cần xử lý hôm nay` : "Hôm nay không có việc tồn đọng") : "Đang tải…"} wide>
       <Err msg={error} />
       {!d && !error && (
-        <DashboardGrid className="!grid-cols-2 md:!grid-cols-3 xl:!grid-cols-6">
-          {[1, 2, 3, 4, 5, 6].map((i) => <div key={i} className="h-24 rounded-lg bg-gray-100 animate-pulse" />)}
+        <DashboardGrid className="!grid-cols-2 md:!grid-cols-4">
+          {[1, 2, 3, 4].map((i) => <div key={i} className="h-24 rounded-lg bg-gray-100 animate-pulse" />)}
         </DashboardGrid>
       )}
       {d && (
         <div className="space-y-6">
-          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             <StatCard label="Phiếu quá hạn" value={d.overdue.length} tone={d.overdue.length > 0 ? "danger" : "ok"} onClick={() => go("admin/muon-tra?filter=overdue")} />
             <StatCard label="Phiếu chờ duyệt" value={pendingValid} tone={pendingValid > 0 ? "warn" : "ok"} sub={pendingStale > 0 ? `+${pendingStale} quá ngày` : undefined} onClick={() => go("admin/muon-tra?filter=Chờ duyệt")} />
             <StatCard label="Cần chuẩn bị thiết bị" value={toPrepare.length} tone={toPrepare.length > 0 ? "neutral" : "ok"} sub={readyToHandover.length > 0 ? `${readyToHandover.length} sẵn sàng giao` : undefined} onClick={() => go("admin/muon-tra?filter=Đã duyệt")} />
             <StatCard label="Cần nhận trả" value={d.dueToday.length} tone={d.dueToday.length > 0 ? "neutral" : "ok"} sub={(d.earlyReturns?.length || 0) > 0 ? `${d.earlyReturns?.length} báo trả sớm` : undefined} onClick={() => go("admin/muon-tra?filter=return_queue")} />
-            <StatCard label="Hóa chất sắp hết hạn" value={chemAlerts} tone={chemAlerts > 0 ? "warn" : "ok"} sub={d.alerts.expired > 0 ? `${d.alerts.expired} đã hết hạn` : undefined} onClick={() => go("admin/hoa-chat?filter=expiry")} />
-            <StatCard label="Thiết bị đang sửa" value={d.maintenanceRunning} tone={d.maintenanceRunning > 0 ? "neutral" : "ok"} sub={d.issues.length > 0 ? `+${d.issues.length} báo hỏng mới` : undefined} onClick={() => go("admin/bao-tri?filter=running")} />
           </div>
 
           <DashboardGrid>
@@ -196,6 +194,13 @@ export function EquipmentStaffPage({ go }: { go: (p: string) => void }) {
             </Panel>
           </DashboardGrid>
 
+          <section aria-label="Theo dõi kho" className="space-y-3">
+            <h2 className="text-lg font-semibold text-[#14264b]">Theo dõi kho</h2>
+            <div className="grid grid-cols-2 gap-3">
+              <StatCard label="Hóa chất sắp hết hạn" value={chemAlerts} tone={chemAlerts > 0 ? "warn" : "ok"} sub={d.alerts.expired > 0 ? `${d.alerts.expired} đã hết hạn` : undefined} onClick={() => go("admin/hoa-chat?filter=expiry")} />
+              <StatCard label="Thiết bị đang sửa" value={d.maintenanceRunning} tone={d.maintenanceRunning > 0 ? "neutral" : "ok"} sub={d.issues.length > 0 ? `+${d.issues.length} báo hỏng mới` : undefined} onClick={() => go("admin/bao-tri?filter=running")} />
+            </div>
+          </section>
           <DashboardGrid>
             <Panel title="Lượt mượn 14 ngày" count={bars14.reduce((s, x) => s + x.ok, 0)} onMore={() => go("admin/muon-tra")} className="md:col-span-2 xl:col-span-12">
               <MiniBars data={bars14} />

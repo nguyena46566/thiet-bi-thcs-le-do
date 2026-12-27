@@ -34,14 +34,17 @@ export function LoginPage({ go }: { go: (p: string) => void }) {
     catch (e) { setError(e instanceof Error ? e.message : "Lỗi") } finally { setBusy(false) }
   }
   return (
-    <main className="min-h-screen flex items-center justify-center px-4 sm:px-6 py-4 sm:py-6">
-      <div className={`w-full rounded-2xl border border-[#e5e2da] bg-white p-5 shadow-sm sm:px-10 sm:py-8 ${tab === "login" ? "max-w-[34rem]" : "max-w-3xl"}`}>
-        <header className="mb-6 text-center text-[#14264b]">
-          <img src={logoImg} alt="" className="mx-auto mb-2 size-16 sm:size-20 object-contain" />
-          <p className="text-lg sm:text-xl font-medium">Trường THCS Lê Độ</p>
-          <h1 className="mt-2 text-3xl sm:text-4xl font-bold">{tab === "login" ? "Đăng nhập" : "Đăng ký tài khoản"}</h1>
+    <main className="min-h-screen flex items-center justify-center bg-[#f7f6f2] px-4 py-6 sm:px-6 sm:py-10">
+      <div className={`w-full overflow-hidden rounded-2xl border border-[#e5e2da] bg-white shadow-md shadow-[#14264b]/5 ${tab === "login" ? "max-w-[34rem] lg:grid lg:max-w-4xl lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]" : "max-w-3xl"}`}>
+        <header className={`flex items-center gap-4 bg-[#14264b] px-5 py-5 text-white sm:px-8 ${tab === "login" ? "lg:flex-col lg:items-start lg:justify-center lg:gap-5 lg:p-10" : ""}`}>
+          <img src={logoImg} alt="" className="size-12 shrink-0 rounded-lg bg-white object-contain lg:size-16" />
+          <div>
+            <p className="text-base font-semibold leading-tight sm:text-lg">Trường THCS Lê Độ</p>
+            <p className="mt-1 text-sm text-[#d4dce9]">Quản lý thiết bị dạy học</p>
+          </div>
         </header>
-        <section>
+        <section className="min-w-0 border-t-2 border-[#d99b26] p-5 sm:px-8 sm:py-7">
+          <h1 className="mb-5 text-2xl font-bold text-[#14264b] sm:text-3xl">{tab === "login" ? "Đăng nhập" : "Đăng ký tài khoản"}</h1>
           {tab === "register" && <p className="mb-5 text-center text-lg sm:text-xl text-[#303b4e]">Tài khoản mới cần được quản trị viên duyệt trước khi đăng nhập.</p>}
           <Err msg={error} /><Ok msg={ok} />
           {tab === "login" ? (
