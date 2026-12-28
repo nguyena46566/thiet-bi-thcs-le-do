@@ -21,7 +21,7 @@ const Shell = ({ kicker, title, wide = false, children }: { kicker: string; titl
   </div></main>
 )
 const Row = ({ main, sub, children }: { main: ReactNode; sub?: ReactNode; children?: ReactNode }) => (
-  <li className="px-5 py-3 flex flex-wrap items-center justify-between gap-2 text-sm"><div className="min-w-0"><div className="font-medium text-[#181a1f]">{main}</div>{sub && <div className="text-xs text-[#555b66]">{sub}</div>}</div>{children && <div className="flex gap-2">{children}</div>}</li>
+  <li className="px-5 py-3 flex flex-wrap items-center justify-between gap-2 text-sm"><div className="min-w-0"><div className="font-medium text-[#181a1f]">{main}</div>{sub && <div className="text-xs text-[#555b66]">{sub}</div>}</div>{children && <div className="flex flex-wrap gap-2">{children}</div>}</li>
 )
 const Err = ({ msg }: { msg: string }) => (msg ? <div role="alert" className="mb-4 rounded-md bg-rose-50 border border-rose-200 text-rose-700 px-4 py-2.5 text-sm">{msg}</div> : null)
 const slotOf = (r: StaffRecord) => (r.periods?.length ? r.periods.join(", ") : r.period || "")
@@ -67,9 +67,10 @@ export function EquipmentStaffPage({ go }: { go: (p: string) => void }) {
   const readyToHandover = d?.readyToHandover || []
   const extPending = d?.extensionRequests || []
   const chemAlerts = d ? d.alerts.expired + d.alerts.expiringSoon : 0
-  const todo = d ? pendingValid + d.overdue.length + toPrepare.length + readyToHandover.length + d.dueToday.length + extPending.length + d.issues.length : 0
+  const preparationCount = toPrepare.length + readyToHandover.length
+  const todo = d ? pendingValid + d.overdue.length + preparationCount + d.dueToday.length + extPending.length + d.issues.length : 0
   return (
-    <Shell kicker="Công việc hôm nay · Nhân viên thiết bị" title={d ? (todo ? `${todo} việc cần xử lý hôm nay` : "Hôm nay không có việc tồn đọng") : "Đang tải…"} wide>
+    <Shell title="Công việc hôm nay" kicker={d ? (todo ? `${todo} việc mượn trả và báo hỏng` : "Đã xử lý hết phiếu trong ngày") : "Đang tải…"} wide>
       <Err msg={error} />
       {!d && !error && (
         <DashboardGrid className="!grid-cols-2 md:!grid-cols-4">
@@ -81,13 +82,19 @@ export function EquipmentStaffPage({ go }: { go: (p: string) => void }) {
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             <StatCard label="Phiếu quá hạn" value={d.overdue.length} tone={d.overdue.length > 0 ? "danger" : "ok"} onClick={() => go("admin/muon-tra?filter=overdue")} />
             <StatCard label="Phiếu chờ duyệt" value={pendingValid} tone={pendingValid > 0 ? "warn" : "ok"} sub={pendingStale > 0 ? `+${pendingStale} quá ngày` : undefined} onClick={() => go("admin/muon-tra?filter=Chờ duyệt")} />
-            <StatCard label="Cần chuẩn bị thiết bị" value={toPrepare.length} tone={toPrepare.length > 0 ? "neutral" : "ok"} sub={readyToHandover.length > 0 ? `${readyToHandover.length} sẵn sàng giao` : undefined} onClick={() => go("admin/muon-tra?filter=Đã duyệt")} />
-            <StatCard label="Cần nhận trả" value={d.dueToday.length} tone={d.dueToday.length > 0 ? "neutral" : "ok"} sub={(d.earlyReturns?.length || 0) > 0 ? `${d.earlyReturns?.length} báo trả sớm` : undefined} onClick={() => go("admin/muon-tra?filter=return_queue")} />
+            <StatCard label="Chuẩn bị và giao" value={preparationCount} tone={preparationCount > 0 ? "neutral" : "ok"} sub={readyToHandover.length > 0 ? `${readyToHandover.length} sẵn sàng giao` : undefined} onClick={() => go("admin/muon-tra?filter=prepare_queue")} />
+            <StatCard label="Cần nhận trả" value={d.dueToday.length} tone={d.dueToday.length > 0 ? "neutral" : "ok"} sub={(d.earlyReturns?.length || 0) > 0 ? `Trong đó ${d.earlyReturns?.length} trả sớm` : undefined} onClick={() => go("admin/muon-tra?filter=return_queue")} />
           </div>
 
-          <DashboardGrid>
-            <Panel title="Phiếu mượn chờ duyệt" count={pendingValid} onMore={() => go("admin/muon-tra?filter=Chờ duyệt")} emptyText="Không có phiếu chờ duyệt" className="md:col-span-2 xl:col-span-8">
-              {d.pending.length > 0 && (
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Thao tác nhanh">
+            <button className={btnPrimary} onClick={() => go("admin/muon-tra")}>Sổ mượn trả</button>
+            <button className={btnGhost} onClick={() => go("admin/ghi-tang")}>Nhập kho</button>
+            <button className={btnGhost} onClick={() => go("admin/kiem-ke")}>Kiểm kê</button>
+          </div>
+
+          {(d.pending.length > 0 || d.overdue.length > 0) && (
+            <div className="grid gap-4">
+            {d.pending.length > 0 && <Panel title="Phiếu mượn chờ duyệt" count={pendingValid} onMore={() => go("admin/muon-tra?filter=Chờ duyệt")} emptyText="Không có phiếu chờ duyệt">
                 <ul className="divide-y divide-gray-50 -my-2">
                   {d.pending.slice(0, 5).map((r) => {
                     const fullRec = recs.find((x) => x.id === r.id)
@@ -113,10 +120,8 @@ export function EquipmentStaffPage({ go }: { go: (p: string) => void }) {
                     )
                   })}
                 </ul>
-              )}
-            </Panel>
-            <Panel title="Quá hạn trả" count={d.overdue.length} onMore={() => go("admin/muon-tra?filter=overdue")} emptyText="Không có phiếu quá hạn" className="md:col-span-2 xl:col-span-4">
-              {d.overdue.length > 0 && (
+            </Panel>}
+            {d.overdue.length > 0 && <Panel title="Quá hạn trả" count={d.overdue.length} onMore={() => go("admin/muon-tra?filter=overdue")} emptyText="Không có phiếu quá hạn">
                 <ul className="divide-y divide-gray-50 -my-2">
                   {d.overdue.slice(0, 5).map((r) => (
                     <Row key={r.id} main={`${r.teacherName} · lớp ${r.className}`} sub={`${r.equipment} · hạn ${r.returnDate}`}>
@@ -124,13 +129,13 @@ export function EquipmentStaffPage({ go }: { go: (p: string) => void }) {
                     </Row>
                   ))}
                 </ul>
-              )}
-            </Panel>
-          </DashboardGrid>
+            </Panel>}
+            </div>
+          )}
 
           {(toPrepare.length > 0 || readyToHandover.length > 0 || extPending.length > 0) && (
-            <DashboardGrid>
-              <Panel title="Cần chuẩn bị & Sẵn sàng bàn giao" count={toPrepare.length + readyToHandover.length} onMore={() => go("admin/muon-tra?filter=Đã duyệt")} emptyText="Không có phiếu cần chuẩn bị" className="md:col-span-2 xl:col-span-6">
+            <div className="grid gap-4">
+              {preparationCount > 0 && <Panel title="Chuẩn bị và giao" count={preparationCount} onMore={() => go("admin/muon-tra?filter=prepare_queue")} emptyText="Không có phiếu cần chuẩn bị">
                 <ul className="divide-y divide-gray-50 -my-2">
                   {[...toPrepare.slice(0, 3), ...readyToHandover.slice(0, 3)].map((r) => (
                     <Row key={r.id} main={`${r.teacherName} · lớp ${r.className}`} sub={`${r.equipment} · ${r.borrowDate} · ${r.status === "Đã duyệt" ? "Đã duyệt – chờ chuẩn bị" : "Sẵn sàng bàn giao"}`}>
@@ -140,8 +145,8 @@ export function EquipmentStaffPage({ go }: { go: (p: string) => void }) {
                     </Row>
                   ))}
                 </ul>
-              </Panel>
-              <Panel title="Yêu cầu gia hạn chờ duyệt" count={extPending.length} onMore={() => go("admin/muon-tra?filter=ext_pending")} emptyText="Không có yêu cầu gia hạn" className="md:col-span-2 xl:col-span-6">
+              </Panel>}
+              {extPending.length > 0 && <Panel title="Yêu cầu gia hạn chờ duyệt" count={extPending.length} onMore={() => go("admin/muon-tra?filter=ext_pending")} emptyText="Không có yêu cầu gia hạn">
                 <ul className="divide-y divide-gray-50 -my-2">
                   {extPending.slice(0, 5).map((r) => (
                     <Row key={r.id} main={`${r.teacherName} · ${r.equipment}`} sub={`Xin gia hạn đến ${r.extensionRequest?.newReturnDate} · ${r.extensionRequest?.reason}`}>
@@ -150,8 +155,8 @@ export function EquipmentStaffPage({ go }: { go: (p: string) => void }) {
                     </Row>
                   ))}
                 </ul>
-              </Panel>
-            </DashboardGrid>
+              </Panel>}
+            </div>
           )}
 
           {d.issues.length > 0 && (
@@ -170,20 +175,27 @@ export function EquipmentStaffPage({ go }: { go: (p: string) => void }) {
           )}
 
           <ConfirmDialog state={dlg} onClose={() => setDlg(null)} />
-          <DashboardGrid>
-            <div className="xl:col-span-5">
-              <PendingSummary
-                items={[
-                  { label: "Đề nghị xuất hóa chất chờ duyệt", count: d.consumeRequestsWaiting || 0, onClick: () => go("admin/hoa-chat") },
-                  { label: "Đến hạn trả hôm nay / báo trả sớm", count: d.dueToday.length, onClick: () => go("admin/muon-tra?filter=return_queue") },
-                  { label: "Giáo viên báo hỏng chờ xử lý", count: d.issues.length, onClick: () => go("admin/bao-tri") },
-                  { label: "Đề xuất đã duyệt, chờ mua", count: d.toBuy.length, onClick: () => go("admin/de-xuat") },
-                  { label: "Báo mất chờ Ban giám hiệu xác nhận", count: d.lossesWaiting.length, onClick: () => go("admin/xac-nhan-mat") },
-                  { label: "Đề nghị thanh lý chờ Ban giám hiệu duyệt", count: d.disposalsWaiting.length, onClick: () => go("admin/ghi-giam") },
-                ]}
-              />
+          <PendingSummary
+            title="Việc khác"
+            items={[
+              { label: "Đề nghị xuất hóa chất chờ duyệt", count: d.consumeRequestsWaiting || 0, onClick: () => go("admin/hoa-chat") },
+              { label: "Đến hạn trả hôm nay / báo trả sớm", count: d.dueToday.length, onClick: () => go("admin/muon-tra?filter=return_queue") },
+              { label: "Đề xuất đã duyệt, chờ mua", count: d.toBuy.length, onClick: () => go("admin/de-xuat") },
+              { label: "Báo mất chờ Ban giám hiệu xác nhận", count: d.lossesWaiting.length, onClick: () => go("admin/xac-nhan-mat") },
+              { label: "Đề nghị thanh lý chờ Ban giám hiệu duyệt", count: d.disposalsWaiting.length, onClick: () => go("admin/ghi-giam") },
+            ]}
+          />
+          <section aria-label="Theo dõi kho" className="space-y-3">
+            <h2 className="text-lg font-semibold text-[#14264b]">Theo dõi kho</h2>
+            <div className="grid grid-cols-2 gap-3">
+              <StatCard label="Hóa chất sắp hết hạn" value={chemAlerts} tone={chemAlerts > 0 ? "warn" : "ok"} sub={d.alerts.expired > 0 ? `${d.alerts.expired} đã hết hạn` : undefined} onClick={() => go("admin/hoa-chat?filter=expiry")} />
+              <StatCard label="Thiết bị đang sửa" value={d.maintenanceRunning} tone={d.maintenanceRunning > 0 ? "neutral" : "ok"} sub={d.issues.length > 0 ? `+${d.issues.length} báo hỏng mới` : undefined} onClick={() => go("admin/bao-tri?filter=running")} />
             </div>
-            <Panel title="Kho thiết bị" onMore={() => go("admin/danh-muc")} className="xl:col-span-7">
+          </section>
+          <details className="rounded-xl border border-[#e5e2da] bg-white p-4">
+            <summary className="font-semibold cursor-pointer text-[#14264b]">Chi tiết kho và thống kê mượn</summary>
+            <div className="mt-4 grid gap-4">
+            <Panel title="Kho thiết bị" onMore={() => go("admin/danh-muc")}>
               <ul className="text-sm space-y-2">
                 <li className="flex justify-between"><span>Hóa chất hết hạn / sắp hết hạn (30 ngày)</span><strong className={d.alerts.expired ? "text-red-700" : ""}>{d.alerts.expired} / {d.alerts.expiringSoon}</strong></li>
                 <li className="flex justify-between"><span>Dưới mức tồn tối thiểu</span><strong>{d.alerts.lowStock}</strong></li>
@@ -192,20 +204,11 @@ export function EquipmentStaffPage({ go }: { go: (p: string) => void }) {
                 <li className="flex justify-between"><span>Tốt · hỏng · đang sửa</span><strong>{d.stats.good} · {d.stats.broken} · {d.stats.repair}</strong></li>
               </ul>
             </Panel>
-          </DashboardGrid>
-
-          <section aria-label="Theo dõi kho" className="space-y-3">
-            <h2 className="text-lg font-semibold text-[#14264b]">Theo dõi kho</h2>
-            <div className="grid grid-cols-2 gap-3">
-              <StatCard label="Hóa chất sắp hết hạn" value={chemAlerts} tone={chemAlerts > 0 ? "warn" : "ok"} sub={d.alerts.expired > 0 ? `${d.alerts.expired} đã hết hạn` : undefined} onClick={() => go("admin/hoa-chat?filter=expiry")} />
-              <StatCard label="Thiết bị đang sửa" value={d.maintenanceRunning} tone={d.maintenanceRunning > 0 ? "neutral" : "ok"} sub={d.issues.length > 0 ? `+${d.issues.length} báo hỏng mới` : undefined} onClick={() => go("admin/bao-tri?filter=running")} />
+              <Panel title="Lượt mượn 14 ngày" count={bars14.reduce((s, x) => s + x.ok, 0)} onMore={() => go("admin/muon-tra")}>
+                <MiniBars data={bars14} />
+              </Panel>
             </div>
-          </section>
-          <DashboardGrid>
-            <Panel title="Lượt mượn 14 ngày" count={bars14.reduce((s, x) => s + x.ok, 0)} onMore={() => go("admin/muon-tra")} className="md:col-span-2 xl:col-span-12">
-              <MiniBars data={bars14} />
-            </Panel>
-          </DashboardGrid>
+          </details>
         </div>
       )}
     </Shell>
@@ -334,29 +337,6 @@ export function SysadminPage({ go }: { go: (p: string) => void }) {
             </div>
           </DashboardGrid>
 
-          {/* Hàng 2: Đăng nhập 7 ngày (8 cột) + Người dùng theo vai trò (4 cột) */}
-          <DashboardGrid>
-            <Panel title="Đăng nhập 7 ngày" count={login7Total} onMore={() => go("admin/nhat-ky-dang-nhap")} className="md:col-span-2 xl:col-span-8">
-              <MiniBars data={login7Days} />
-            </Panel>
-            <Panel title="Người dùng theo vai trò" count={users.length} onMore={() => go("admin/nguoi-dung")} className="md:col-span-2 xl:col-span-4">
-              <ul className="space-y-2.5">
-                {roleCounts.map((r) => (
-                  <li key={r.key} className="space-y-1">
-                    <div className="flex justify-between text-xs">
-                      <span className="text-gray-700 font-medium">{r.name}</span>
-                      <span className="text-gray-600 font-semibold">{r.count}</span>
-                    </div>
-                    <div className="h-1.5 rounded-full bg-gray-100 overflow-hidden">
-                      <div className="h-full rounded-full bg-[#14264b]" style={{ width: `${r.pct}%` }} />
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </Panel>
-          </DashboardGrid>
-
-          {/* Hàng 3: Việc cần xử lý (gộp) + Đăng nhập gần đây (5 dòng) */}
           <DashboardGrid>
             <div className="xl:col-span-5">
               <PendingSummary
@@ -390,7 +370,30 @@ export function SysadminPage({ go }: { go: (p: string) => void }) {
             </Panel>
           </DashboardGrid>
 
-          {/* Hàng 4: Tình trạng hệ thống + Tải bản sao lưu + 3 lần sao lưu gần nhất */}
+          <details className="rounded-xl border border-[#e5e2da] bg-white p-4">
+            <summary className="font-semibold cursor-pointer text-[#14264b]">Thống kê đăng nhập và phân bổ vai trò</summary>
+          <DashboardGrid>
+            <Panel title="Đăng nhập 7 ngày" count={login7Total} onMore={() => go("admin/nhat-ky-dang-nhap")} className="md:col-span-2 xl:col-span-8">
+              <MiniBars data={login7Days} />
+            </Panel>
+            <Panel title="Người dùng theo vai trò" count={users.length} onMore={() => go("admin/nguoi-dung")} className="md:col-span-2 xl:col-span-4">
+              <ul className="space-y-2.5">
+                {roleCounts.map((r) => (
+                  <li key={r.key} className="space-y-1">
+                    <div className="flex justify-between text-xs">
+                      <span className="text-gray-700 font-medium">{r.name}</span>
+                      <span className="text-gray-600 font-semibold">{r.count}</span>
+                    </div>
+                    <div className="h-1.5 rounded-full bg-gray-100 overflow-hidden">
+                      <div className="h-full rounded-full bg-[#14264b]" style={{ width: `${r.pct}%` }} />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </Panel>
+          </DashboardGrid>
+
+          </details>
           <DashboardGrid>
             <section className="md:col-span-2 xl:col-span-12 bg-white rounded-lg border border-gray-100 shadow-sm p-4 space-y-6">
               <div className="flex flex-wrap items-center justify-between gap-2">

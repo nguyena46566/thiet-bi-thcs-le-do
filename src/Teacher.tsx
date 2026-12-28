@@ -471,11 +471,11 @@ export function TeacherHome({ go, onBorrow, onDraft }: { go: (p: string) => void
         </section>
 
         {/* Gợi ý thiết bị theo giáo án mẫu lớp 6–9 (phân biệt rõ dữ liệu mẫu vs hỏi Trợ lý AI trực tiếp) */}
-        <section className={`${card} overflow-hidden mt-7`} aria-labelledby="ai-lesson-title">
+        <details className={`${card} overflow-hidden mt-7`}>
+          <summary className="cursor-pointer px-5 py-4 font-semibold text-[#14264b]">Gợi ý thiết bị theo giáo án mẫu lớp 6–9</summary>
           <div className="px-5 sm:px-6 py-4 bg-[#faf9f5] border-b border-[#e5e2da] flex flex-wrap items-center justify-between gap-4">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h2 id="ai-lesson-title" className="text-base font-semibold text-[#181a1f]">Gợi ý thiết bị theo giáo án mẫu lớp 6–9</h2>
                 <span className="px-2 py-0.5 rounded border border-[#e5e2da] bg-white text-xs font-medium text-[#555b66]">Danh mục mẫu GDPT 2018</span>
               </div>
               <p className="text-sm text-[#555b66] mt-1">Chọn môn và khối lớp để xem dụng cụ cần chuẩn bị. Có thể tạo phiếu ngay từ bài dạy.</p>
@@ -617,7 +617,7 @@ export function TeacherHome({ go, onBorrow, onDraft }: { go: (p: string) => void
             </>
           )}
 
-        </section>
+        </details>
 
         <p className="text-sm text-[#555b66] mt-5"><button onClick={() => go("mine")} className="font-semibold hover:underline">Phiếu mượn và đề xuất</button> · <button onClick={() => go("thong-tin")} className="hover:underline">Nội quy và hướng dẫn</button></p>
         <ConfirmDialog state={dlg} onClose={() => setDlg(null)} />

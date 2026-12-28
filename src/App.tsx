@@ -99,7 +99,6 @@ function Sidebar({ page, setPage, collapsed, onToggleCollapse }: { page: Page; s
     window.addEventListener("notifs-changed", refresh)
     return () => { clearInterval(interval); document.removeEventListener("visibilitychange", refresh); window.removeEventListener("notifs-changed", refresh) }
   }, [user?.isAdmin])
-  useEffect(() => { setOpen(false) }, [page])
 
   const go = (p: Page) => { setPage(p); setOpen(false) }
   const badge = unreadCount > 99 ? "99+" : String(unreadCount)
@@ -107,22 +106,50 @@ function Sidebar({ page, setPage, collapsed, onToggleCollapse }: { page: Page; s
     const Icon = NAV_ICON[key]
     return (
       <button key={key} onClick={onClick} aria-current={active ? "page" : undefined} hidden={hidden}
-        className={`relative w-full flex items-center gap-3 px-3.5 py-2.5 rounded-md text-[15px] text-left motion-safe:transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#f2c45a] ${active ? "bg-[#233d73] text-white font-semibold before:pointer-events-none before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-[#d99b26]" : "text-[#d4dce9] hover:bg-white/8 hover:text-white"}`}>
+        className={`relative w-full flex items-center gap-3 px-3.5 py-2.5 rounded-md text-[15px] text-left motion-safe:transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#f2c45a] ${active ? "bg-[#284879] text-white font-semibold before:pointer-events-none before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-[#d99b26]" : "text-[#d4dce9] hover:bg-white/8 hover:text-white"}`}>
         {Icon && <Icon aria-hidden="true" className={`w-[18px] h-[18px] flex-shrink-0 ${active ? "text-[#f2c45a]" : "text-[#8ea1c4]"}`} strokeWidth={1.8} />}
         <span className="flex-1 min-w-0 break-words">{label}</span>
         {extra}
       </button>
     )
   }
-  const groupTitle = (t: string) => <div className="px-3.5 pt-6 pb-2 text-xs font-semibold uppercase tracking-wider text-[#95a8ca]">{t}</div>
-  // Khu quản lý: nhóm thu gọn được (mở sẵn nhóm đang làm việc), có ô tìm chức năng
-  const [closed, setClosed] = useState<Record<string, boolean>>(() => { try { return JSON.parse(localStorage.getItem("menu-closed") || "{}") } catch { return {} } })
-  const [personalOpen, setPersonalOpen] = useState(() => { try { return sessionStorage.getItem("menu-personal-open") === "1" } catch { return false } })
+  const groupTitle = (t: string) => <div className="px-3.5 pt-4 pb-1 text-xs font-semibold uppercase tracking-wider text-[#afc0de]">{t}</div>
+  const [advancedOpen, setAdvancedOpen] = useState(false)
+  const [personalOpen, setPersonalOpen] = useState(false)
   const [menuQ, setMenuQ] = useState("")
-  useEffect(() => { setMenuQ("") }, [user?.id])
-  const togglePersonal = () => { const next = !personalOpen; setPersonalOpen(next); try { sessionStorage.setItem("menu-personal-open", next ? "1" : "0") } catch { /* bỏ qua */ } }
-  const toggleGroup = (g: string, nowClosed: boolean) => { const next = { ...closed, [g]: !nowClosed }; setClosed(next); try { localStorage.setItem("menu-closed", JSON.stringify(next)) } catch { /* bỏ qua */ } }
-  const qf = fold(menuQ.trim())
+  useEffect(() => {
+    setOpen(false)
+    setMenuQ("")
+    setPersonalOpen(["home", "muon", "mine", "mon-hoc"].includes(page) || SUBJECTS.some(s => s.id === page))
+  }, [page, user?.id])
+
+  const primaryIds = user?.isEquipment
+    ? ["muon-tra", "danh-muc", "bao-tri", "kiem-ke", "bao-cao"]
+    : user?.isPrincipal
+      ? ["muon-tra", "tong-quan", "bao-cao", "nguoi-dung"]
+      : ["nguoi-dung", "nhat-ky-dang-nhap", "he-thong"]
+  const query = fold(menuQ.trim())
+  const groups = ADMIN_MENU.map(({ group, items }) => ({
+    group,
+    items: items.filter(it => menuAllowed(user, group, it.id)),
+  }))
+  const allowed = groups.flatMap(g => g.items)
+  const primary = allowed.filter(it => primaryIds.includes(it.id))
+  const advanced = groups.map(({ group, items }) => ({
+    group,
+    items: items.filter(it => !primaryIds.includes(it.id)),
+  })).filter(g => g.items.length)
+  const searching = query.length > 0
+  const matches = allowed.filter(it => fold(it.label).includes(query))
+  const hasAdvancedSelection = advanced.some(g => g.items.some(it => it.id === adminSection))
+  useEffect(() => { setAdvancedOpen(hasAdvancedSelection) }, [adminSection, hasAdvancedSelection])
+  const adminItem = (it: (typeof ADMIN_ITEMS)[number]) => item(
+    it.id, it.label, adminSection === it.id,
+    () => { setMenuQ(""); go(`admin/${it.id}`) }, undefined,
+    it.id === "thong-bao" && unreadCount > 0
+      ? <span className="text-xs font-semibold rounded px-1.5 py-0.5 bg-rose-600 text-white">{badge}</span>
+      : null,
+  )
 
   const content = (
     <div className="flex flex-col h-full bg-[#14264b] text-[#f3f1ea]">
@@ -130,7 +157,7 @@ function Sidebar({ page, setPage, collapsed, onToggleCollapse }: { page: Page; s
         <button onClick={() => go("home")} className="flex-1 min-w-0 flex items-center gap-2.5 pl-4 pr-12 py-4 text-left hover:bg-white/5" aria-label="Trường THCS Lê Độ – Trang chủ">
           <img src={logoImg} alt="" className="h-9 w-9 shrink-0 rounded-md object-cover bg-white" />
           <span className="leading-tight min-w-0">
-            <span className="block text-sm font-bold text-white truncate">THCS Lê Độ</span>
+            <span className="block text-sm font-bold text-white truncate">THCS Lê Độ <span className="text-[#f2c45a] text-xs">V2</span></span>
             <span className="block text-xs text-[#a8b8d4] truncate">Thiết bị dạy học</span>
           </span>
         </button>
@@ -147,12 +174,6 @@ function Sidebar({ page, setPage, collapsed, onToggleCollapse }: { page: Page; s
       <nav className="flex-1 overflow-y-auto px-2.5 pb-4 sidebar-scroll" aria-label="Điều hướng chính">
         {(user?.isSysadmin || user?.isEquipment || user?.isPrincipal) ? (
           <>
-            {groupTitle("Vai trò của tôi")}
-            {user?.isEquipment && item("nv-thiet-bi", "Nhân viên thiết bị", page === "nv-thiet-bi", () => go("nv-thiet-bi"))}
-            {user?.isPrincipal && item("bgh", "Ban giám hiệu", page === "bgh", () => go("bgh"))}
-            {user?.isHead && item("to-truong", `Tổ trưởng – ${user.group?.replace(/^Tổ /, "") || "tổ"}`, page === "to-truong", () => go("to-truong"))}
-            {user?.isSysadmin && item("quan-tri", "Quản trị hệ thống", page === "quan-tri", () => go("quan-tri"))}
-
             {user && (
               <label key={user.id} className="relative block mt-3 mx-0.5">
                 <span className="sr-only">Tìm chức năng</span>
@@ -161,43 +182,50 @@ function Sidebar({ page, setPage, collapsed, onToggleCollapse }: { page: Page; s
               </label>
             )}
 
-            {ADMIN_MENU.filter((g) => g.items.some((it) => menuAllowed(user, g.group, it.id))).map((g) => {
-              const name = g.group || "Công việc hôm nay"
-              const items = g.items.filter((it) => menuAllowed(user, g.group, it.id))
-              const hasActive = inAdmin && items.some((it) => it.id === adminSection)
-              const match = (label: string) => !qf || fold(label).includes(qf)
-              if (qf && !items.some((it) => match(it.label))) return null
-              const defaultOpen =
-                (user?.isSysadmin && name === "Hệ thống") ||
-                (user?.isEquipment && name === "Công việc hôm nay") ||
-                (user?.isPrincipal && name === "Công việc hôm nay")
-              const isClosed = !qf && !hasActive && (closed[name] ?? !defaultOpen)
-              return (
-                <div key={name}>
-                  <button onClick={() => toggleGroup(name, isClosed)} aria-expanded={!isClosed} className="w-full flex items-center justify-between px-3 pt-4 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#8ea1c4] hover:text-white">
-                    <span>{name}</span><ChevronDown aria-hidden="true" className={`w-3.5 h-3.5 transition-transform ${isClosed ? "-rotate-90" : ""}`} />
-                  </button>
-                  {items.map((it) => item(it.id, it.label, inAdmin && adminSection === it.id, () => { setMenuQ(""); go(`admin/${it.id}`) }, undefined,
-                    it.id === "thong-bao" && unreadCount > 0 ? <span className="text-[11px] font-semibold rounded px-1.5 py-0.5 bg-rose-600 text-white">{badge}</span> : null, isClosed || !match(it.label)))}
+            {searching ? (
+              <>
+                {groupTitle("Kết quả tìm kiếm")}
+                {matches.map(adminItem)}
+                {!matches.length && <p className="px-3 py-2 text-sm text-[#d4dce9]">Chưa tìm thấy chức năng.</p>}
+              </>
+            ) : (
+              <>
+                <div className="mt-4 space-y-1">
+                  {user?.isEquipment && item("nv-thiet-bi", "Công việc hôm nay", page === "nv-thiet-bi", () => go("nv-thiet-bi"))}
+                  {user?.isPrincipal && item("bgh", "Ban giám hiệu", page === "bgh", () => go("bgh"))}
+                  {user?.isHead && item("to-truong", `Tổ trưởng – ${user.group?.replace(/^Tổ /, "") || "tổ"}`, page === "to-truong", () => go("to-truong"))}
+                  {user?.isSysadmin && item("quan-tri", "Quản trị hệ thống", page === "quan-tri", () => go("quan-tri"))}
+                  {primary.map(adminItem)}
                 </div>
-              )
-            })}
+                {advanced.length > 0 && (
+                  <div className="mt-4 border-t border-white/15 pt-2">
+                    <button onClick={() => setAdvancedOpen(!advancedOpen)} aria-expanded={advancedOpen}
+                      className="w-full flex items-center justify-between px-3 py-2 font-medium text-[#d4dce9] hover:text-white">
+                      Chức năng nâng cao
+                      <ChevronDown aria-hidden="true" className={`size-4 ${advancedOpen ? "" : "-rotate-90"}`} />
+                    </button>
+                    {advancedOpen && advanced.map(g => (
+                      <div key={g.group}>
+                        {groupTitle(g.group)}
+                        {g.items.map(adminItem)}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
 
-            {(!user?.isSysadmin || (user.roles || []).some((r) => r !== "sysadmin")) && (() => {
-              const inPersonal = ["home", "muon", "mine", "mon-hoc"].includes(page) || SUBJECTS.some((s) => s.id === page)
-              const personalShown = personalOpen || inPersonal
-              return (
+            {(!user?.isSysadmin || (user.roles || []).some((r) => r !== "sysadmin")) && (
                 <div>
-                  <button onClick={togglePersonal} aria-expanded={personalShown} className="w-full flex items-center justify-between px-3 pt-4 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#8ea1c4] hover:text-white">
-                    <span>Cá nhân</span><ChevronDown aria-hidden="true" className={`w-3.5 h-3.5 transition-transform ${personalShown ? "" : "-rotate-90"}`} />
+                  <button onClick={() => setPersonalOpen(!personalOpen)} aria-expanded={personalOpen} className="w-full flex items-center justify-between px-3 pt-4 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#8ea1c4] hover:text-white">
+                    <span>Cá nhân</span><ChevronDown aria-hidden="true" className={`w-3.5 h-3.5 transition-transform ${personalOpen ? "" : "-rotate-90"}`} />
                   </button>
-                  {item("home", "Lịch mượn của tôi", page === "home", () => go("home"), "", null, !personalShown)}
-                  {item("muon", "Đăng ký mượn", page === "muon", () => go("muon"), "", null, !personalShown)}
-                  {item("mine", "Phiếu của tôi", page === "mine", () => go("mine"), "", null, !personalShown)}
-                  {item("mon-hoc", "Thiết bị theo môn", page === "mon-hoc" || SUBJECTS.some((s) => s.id === page), () => go("mon-hoc"), "", null, !personalShown)}
+                  {item("home", "Lịch mượn của tôi", page === "home", () => go("home"), "", null, !personalOpen)}
+                  {item("muon", "Đăng ký mượn", page === "muon", () => go("muon"), "", null, !personalOpen)}
+                  {item("mine", "Phiếu của tôi", page === "mine", () => go("mine"), "", null, !personalOpen)}
+                  {item("mon-hoc", "Thiết bị theo môn", page === "mon-hoc" || SUBJECTS.some((s) => s.id === page), () => go("mon-hoc"), "", null, !personalOpen)}
                 </div>
-              )
-            })()}
+            )}
             {groupTitle("Thông tin")}
             {item("thong-tin", "Nội quy & hướng dẫn", page === "thong-tin" || page === "noiquy", () => go("thong-tin"))}
           </>
@@ -243,7 +271,7 @@ function Sidebar({ page, setPage, collapsed, onToggleCollapse }: { page: Page; s
       <header className={`${collapsed ? "flex" : "lg:hidden flex"} fixed top-0 inset-x-0 z-40 h-14 bg-[#14264b] text-white items-center px-3 gap-2`}>
         <button onClick={() => go("home")} className="flex items-center gap-2 flex-1 min-w-0 mr-24" aria-label="THCS Lê Độ – Trang chủ">
           <img src={logoImg} alt="" className="h-8 w-8 rounded-md object-cover bg-white" />
-          <span className="font-bold text-sm truncate">THCS Lê Độ<span className="hidden sm:inline"> · Thiết bị</span></span>
+          <span className="font-bold text-sm truncate">THCS Lê Độ V2<span className="hidden sm:inline"> · Thiết bị</span></span>
         </button>
         {user?.isAdmin && unreadCount > 0 && <span className="absolute right-2 top-0 text-xs font-semibold rounded px-1 bg-rose-600 text-white pointer-events-none">{badge}</span>}
         <button
@@ -654,9 +682,10 @@ function AdminPage({ section = "tong-quan", initialFilter = "", go }: { section?
     latestRequest.current = ctrl
     setLoading(true)
     const status = (filterStatus === "overdue" || filterStatus === "due_today" || filterStatus === "return_queue" || filterStatus === "ext_pending" || filterStatus === "early_return") ? "Mượn" : filterStatus === "stale_pending" ? "Chờ duyệt" : filterStatus
-    fetchRecords({ subjectId: filterSubject || undefined, status: status || undefined, search: debouncedSearch || undefined }, ctrl.signal)
+    fetchRecords({ subjectId: filterSubject || undefined, status: status === "prepare_queue" ? undefined : status || undefined, search: debouncedSearch || undefined }, ctrl.signal)
       .then((list) => setRecords(
-        filterStatus === "overdue" ? list.filter(isOverdue)
+        filterStatus === "prepare_queue" ? list.filter(r => r.status === "Đã duyệt" || r.status === "Sẵn sàng")
+        : filterStatus === "overdue" ? list.filter(isOverdue)
         : filterStatus === "due_today" ? list.filter((r) => isDueToday(r))
         : filterStatus === "return_queue" ? list.filter((r) => isDueToday(r) || !!r.earlyReturn?.requestedAt)
         : filterStatus === "ext_pending" ? list.filter((r) => r.extensionRequest?.status === "Chờ duyệt")
@@ -719,7 +748,19 @@ function AdminPage({ section = "tong-quan", initialFilter = "", go }: { section?
       setRecDlg({ kind: "reject", id, title: "Từ chối phiếu mượn", label: "Lý do từ chối (sẽ gửi cho giáo viên, có thể để trống):" })
       return
     }
-    try { await updateRecordStatus(id, newStatus); loadData(); loadNotifs() }
+    try {
+      await updateRecordStatus(id, newStatus)
+      const followApproval = newStatus === "Đã duyệt" && filterStatus === "Chờ duyệt"
+      const followPreparation = newStatus === "Sẵn sàng" && filterStatus === "Đã duyệt"
+      if (user?.isEquipment && (followApproval || followPreparation)) {
+        setFilterStatus("prepare_queue")
+        go("muon-tra?filter=prepare_queue")
+        showToast("Đã chuyển sang danh sách chuẩn bị và bàn giao")
+      } else {
+        loadData()
+      }
+      loadNotifs()
+    }
     catch (err) { setRecErr(""); setRecDlg({ kind: "error", title: "Không thể cập nhật phiếu", msg: err instanceof Error ? err.message : "Lỗi" }) }
   }
   const handleDelete = (id: string) => {
@@ -766,12 +807,13 @@ function AdminPage({ section = "tong-quan", initialFilter = "", go }: { section?
         {tab === "proposals" && <ProposalsTab subjects={SUBJECTS} onCreatePurchase={(p) => { setFocusPurchaseId(null); setDraftPurchaseProposal(p); go("ghi-tang") }} onOpenPurchase={(id) => { setDraftPurchaseProposal(null); setFocusPurchaseId(id); go("ghi-tang") }} />}
         {tab === "records" && <AdminSummary onPick={(st) => { setFilterStatus(st); setFilterSubject(""); setSearch("") }} active={filterStatus} refreshKey={records} />}
         {tab === "records" && (
-          <div className="flex justify-end -mt-2 mb-3">
+          <details className="text-right mb-3 text-sm">
+            <summary className="cursor-pointer text-gray-600">Nhắc trả qua email</summary>
             <button onClick={async () => {
               try { const r = await sendRemindersNow(); setRecDlg({ kind: "info", title: "Kết quả gửi email nhắc hạn", msg: `Đã kiểm tra: ${r.due} phiếu sắp đến hạn, ${r.overdue} phiếu quá hạn. Đã gửi ${r.sent} email nhắc.${r.sent < r.due + r.overdue ? "\nMột số phiếu không gửi được (chưa cấu hình email hoặc phiếu cũ không có email giáo viên)." : ""}` }) }
               catch (e) { setRecDlg({ kind: "error", title: "Lỗi gửi email nhắc hạn", msg: e instanceof Error ? e.message : "Lỗi" }) }
             }} className="text-xs font-semibold text-[#14264b] hover:underline">Gửi email nhắc hạn trả ngay</button>
-          </div>
+          </details>
         )}
 
         {tab === "records" && (
@@ -785,6 +827,7 @@ function AdminPage({ section = "tong-quan", initialFilter = "", go }: { section?
               <select aria-label="Lọc theo trạng thái" className={selectCls} value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)}>
                 <option value="">Tất cả</option>
                 <option value="Chờ duyệt">Chờ duyệt</option>
+                <option value="prepare_queue">Chuẩn bị và bàn giao</option>
                 <option value="Đã duyệt">Đã duyệt</option>
                 <option value="Sẵn sàng">Sẵn sàng nhận</option>
                 <option value="Mượn">Đang mượn</option>
