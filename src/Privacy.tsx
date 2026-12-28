@@ -28,9 +28,7 @@ const Main = ({ children, narrow }: { children: React.ReactNode; narrow?: boolea
 const Head = ({ kicker, title }: { kicker: string; title: string }) => <div className="mb-6 bg-white rounded-lg border border-[#e5e2da] px-5 sm:px-6 py-4 sm:py-5"><div className="text-xs font-semibold text-[#14264b]/80 mb-1">{kicker}</div><h1 className="text-2xl sm:text-[28px] font-bold text-[#181a1f] tracking-tight">{title}</h1></div>
 const useMeta = () => { const [m, setM] = useState<PrivacyMeta | null>(null); useEffect(() => { fetchPrivacyMeta().then(setM).catch(() => {}) }, []); return m }
 
-// ===================================================================
 // THÔNG BÁO XỬ LÝ DỮ LIỆU CÁ NHÂN
-// ===================================================================
 function NoticeBody({ retention }: { retention: number }) {
   const S = ({ t, children }: { t: string; children: React.ReactNode }) => <section className="mb-5"><h2 className="font-semibold text-gray-900 mb-1.5">{t}</h2><div className="text-[15px] text-gray-700 space-y-1.5">{children}</div></section>
   return (
@@ -104,9 +102,7 @@ export function ConsentGate() {
   )
 }
 
-// ===================================================================
 // HỒ SƠ CỦA TÔI
-// ===================================================================
 export function ProfilePage({ go }: { go: (p: string) => void }) {
   const { setLoggedIn } = useAuth()
   const { user, login } = useAuth()
@@ -217,9 +213,7 @@ export function ProfilePage({ go }: { go: (p: string) => void }) {
   )
 }
 
-// ===================================================================
 // KHÁCH VÃNG LAI: TỰ ĐĂNG KÝ (KHÔNG CẦN TÀI KHOẢN)
-// ===================================================================
 const emptyGuest = () => ({ name: "", kind: "", org: "", phone: "", purpose: "", place: "", note: "", consent: false })
 function GuestForm({ meta, onSubmit, submitLabel }: { meta: PrivacyMeta; onSubmit: (g: ReturnType<typeof emptyGuest>) => Promise<void>; submitLabel: string }) {
   const [g, setG] = useState(emptyGuest())
@@ -294,9 +288,7 @@ export function buildGuestPosterHtml(imgDataUrl: string) {
     <p>Đưa mã phiếu trên điện thoại cho nhân viên nhà trường</p></body></html>`
 }
 
-// ===================================================================
 // SỔ KHÁCH VÃNG LAI (NHÂN VIÊN)
-// ===================================================================
 const todayIso = () => new Date().toLocaleDateString("sv-SE")
 export function GuestsTab() {
   const meta = useMeta()
@@ -367,9 +359,7 @@ export function GuestsTab() {
   )
 }
 
-// ===================================================================
 // YÊU CẦU VỀ DỮ LIỆU CÁ NHÂN (QUẢN TRỊ HỆ THỐNG)
-// ===================================================================
 export function DataRequestsTab() {
   const [list, setList] = useState<DataRequest[] | null>(null)
   const [error, setError] = useState("")

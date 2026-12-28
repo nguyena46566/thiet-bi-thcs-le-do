@@ -23,3 +23,6 @@ PRODUCT.md
 design-system/
 CLAUDE.md
 AGENTS.md
+.company/
+.superpowers/
+skills-lock.json

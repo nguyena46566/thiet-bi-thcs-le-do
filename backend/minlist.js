@@ -58,7 +58,7 @@ function validItem(b) {
   } };
 }
 
-// ---------------- Dữ liệu khởi tạo (chép từ danh mục Thông tư 38/2021) ----------------
+// Dữ liệu khởi tạo (chép từ danh mục Thông tư 38/2021)
 const V = (stt, group, topic, name, purpose, target, unit, norm, grades, note = "") => ({ stt, group, topic, name, purpose, target, unit, norm, grades, note });
 const SEED = {
   "Ngữ văn": [

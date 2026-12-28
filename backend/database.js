@@ -30,9 +30,7 @@ function countStats(list) {
 
 const byNewest = (a, b) => new Date(b.createdAt) - new Date(a.createdAt);
 
-// =====================================================================
 // Chế độ 1: PostgreSQL
-// =====================================================================
 async function createPgDriver(databaseUrl) {
   const { default: pg } = await import("pg");
 
@@ -279,9 +277,7 @@ async function createPgDriver(databaseUrl) {
   return { kind: "postgres", pool, init, records, notifications, collection, withTransaction };
 }
 
-// =====================================================================
 // Chế độ 2: file JSON (chạy thử trên máy)
-// =====================================================================
 function createFileDriver() {
   const cache = new Map(); // đọc file một lần, sau đó dùng bộ nhớ
 
@@ -521,7 +517,6 @@ function createFileDriver() {
   return { kind: "file", pool: null, init: async () => {}, records, notifications, collection, withTransaction };
 }
 
-// =====================================================================
 const db = process.env.DATABASE_URL
   ? await createPgDriver(process.env.DATABASE_URL)
   : createFileDriver();

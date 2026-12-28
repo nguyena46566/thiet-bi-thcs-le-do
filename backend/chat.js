@@ -49,13 +49,13 @@ const RETRYABLE = new Set([429, 500, 503, 504]);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const getApiKey = () => process.env.GEMINI_API_KEY || "";
 
-// ---------- Claude (Anthropic Messages API) ----------
+// Claude (Anthropic Messages API)
 const getClaudeKey = () => process.env.ANTHROPIC_API_KEY || "";
 const getClaudeModel = () => (process.env.CLAUDE_MODEL || "").trim() || "claude-haiku-5-5";
 const CLAUDE_URL = () => (process.env.ANTHROPIC_BASE_URL || "https://api.anthropic.com").replace(/\/$/, "") + "/v1/messages";
 const CLAUDE_RETRYABLE = new Set([429, 500, 502, 503, 504, 529]);
 
-// ---------- DeepSeek (API dạng OpenAI: /chat/completions) ----------
+// DeepSeek (API dạng OpenAI: /chat/completions)
 // Ưu tiên DeepSeek khi có khóa: Google chặn Gemini theo vị trí IP máy chủ (VD Render vùng Singapore)
 const getDeepSeekKey = () => process.env.DEEPSEEK_API_KEY || "";
 const getDeepSeekModel = () => (process.env.DEEPSEEK_MODEL || "").trim().toLowerCase() || "deepseek-flash";
@@ -222,7 +222,7 @@ function dailyLimited(userId) {
   return false;
 }
 
-// ---------- Rate limit ----------
+// Rate limit
 const hits = new Map();
 function rateLimited(userId) {
   const now = Date.now();
@@ -237,7 +237,7 @@ setInterval(() => {
   for (const [id, arr] of hits) if (!arr.some((t) => now - t < 60_000)) hits.delete(id);
 }, 5 * 60_000).unref();
 
-// ---------- Chuyển đổi tools sang định dạng Gemini ----------
+// Chuyển đổi tools sang định dạng Gemini
 function toGeminiTools(tools) {
   return [{
     functionDeclarations: tools.map((t) => ({
@@ -248,7 +248,7 @@ function toGeminiTools(tools) {
   }];
 }
 
-// ---------- Phạm vi trả lời ----------
+// Phạm vi trả lời
 // Model đánh dấu câu hỏi ngoài phạm vi bằng mã này; server thay bằng câu thông báo cố định
 // để mọi lần từ chối đều giống nhau và không lọt nội dung ngoài lề.
 export const OUT_OF_SCOPE_TOKEN = "[NGOAI_PHAM_VI]";
@@ -256,7 +256,7 @@ export const OUT_OF_SCOPE_MESSAGE =
   "Câu hỏi này nằm ngoài khả năng của Trợ lý thiết bị. Mình chỉ hỗ trợ các việc về quản lý thiết bị dạy học của trường: " +
   "tìm thiết bị, gợi ý thiết bị theo bài dạy, kiểm tra thiết bị còn hay hết, nội quy mượn/trả và soạn phiếu mượn.";
 
-// ---------- System prompt ----------
+// System prompt
 export function buildSystem(_user, subjectId) {
   const now = todayVN();
   const weekday = ["Chủ nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"][now.getUTCDay()];
@@ -301,7 +301,7 @@ NGUYÊN TẮC KHI TRẢ LỜI:
 Ngữ cảnh: người dùng đã đăng nhập.${subject ? ` Giáo viên đang xem trang môn ${subject.name}; ưu tiên môn này.` : ""}`;
 }
 
-// ---------- Gọi Gemini generateContent API ----------
+// Gọi Gemini generateContent API
 /**
  * Gọi Gemini với cơ chế chống quá tải:
  *  - 503/500: thử lại model đó 1 lần sau 1 giây, rồi chuyển model dự phòng.
@@ -368,7 +368,7 @@ async function callGeminiOnce({ apiKey, model, systemInstruction, contents, tool
   return data;
 }
 
-// ---------- Vòng lặp tool use ----------
+// Vòng lặp tool use
 export async function runConversation({ apiKey, model, system, messages, ctx }) {
   const geminiTools = toGeminiTools(TOOLS);
 
@@ -426,7 +426,7 @@ export async function runConversation({ apiKey, model, system, messages, ctx }) 
   return "Mình xử lý chưa xong. Bạn thử hỏi cụ thể hơn nhé.";
 }
 
-// ---------- Router ----------
+// Router
 export function createChatRouter({ requireAuth } = {}) {
   const router = Router();
 

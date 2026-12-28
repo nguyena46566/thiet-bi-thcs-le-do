@@ -12,7 +12,7 @@ import { SUBJECTS } from "./chatTools.js";
 import { canDecide } from "./auth.js";
 import { setEquipmentCatalog, loadSeedEquipment, parseDate, todayVN, formatDate, isExpired } from "./equipment.js";
 
-// ---------- Quy chế điểm thi đua ----------
+// Quy chế điểm thi đua
 export const RULES = {
   startPoints: 100,     // điểm đầu năm học
   lockBelow: 70,        // dưới mức này: tạm khóa quyền đăng ký mượn
@@ -118,7 +118,7 @@ export async function initInventory() {
   await refreshCache();
 }
 
-// ---------- Thiết bị ----------
+// Thiết bị
 
 export async function listInventory() {
   const rows = await refreshCache();
@@ -349,7 +349,7 @@ export function deleteEquipment(id, by) {
 }
 
 /** Cộng/trừ số lượng theo tình trạng; không để số âm */
-// ---------- Nhật ký thay đổi số lượng (mọi thay đổi kho đều ghi: ai, khi nào, vì sao) ----------
+// Nhật ký thay đổi số lượng (mọi thay đổi kho đều ghi: ai, khi nào, vì sao)
 const changeCol = () => db.collection("changelog");
 const QTY_KEYS = ["qtyGood", "qtyBroken", "qtyRepair", "qtyLostPending", "qtyLost", "qtyDisposed", "qtyConsumed"];
 
@@ -431,7 +431,7 @@ export async function applyLotConsumption(allocations, user) {
   }
 }
 
-// ---------- Phiếu nhập kho (mua mới) ----------
+// Phiếu nhập kho (mua mới)
 
 export async function listPurchases() {
   return purchaseCol().all();
@@ -514,7 +514,7 @@ export function createPurchase(body, user) {
   });
 }
 
-// ---------- Điểm thi đua ----------
+// Điểm thi đua
 
 /**
  * Điểm gắn với ai: phiếu giáo viên tự gửi -> tài khoản Google của giáo viên;
@@ -642,7 +642,7 @@ export async function assignAssets(record, rows, returning = false) {
   return conflict || { value: items };
 }
 
-// ---------- Trả thiết bị: ghi hỏng / mất, tính điểm ----------
+// Trả thiết bị: ghi hỏng / mất, tính điểm
 
 /**
  * Kiểm tra báo cáo trả: [{ equipmentId, damaged, lost }]
@@ -753,7 +753,7 @@ export async function undoReturnLocked(record) {
   return { value: null };
 }
 
-// ---------- Báo mất: chờ Ban giám hiệu xác nhận ----------
+// Báo mất: chờ Ban giám hiệu xác nhận
 
 async function createLossReport(data) {
   const doc = { id: newId(), status: "Chờ xác nhận", createdAt: new Date().toISOString(), ...data };
@@ -886,7 +886,7 @@ function parseYearInUse(raw) {
 export { serial, applyDelta, refreshCache, withDerived, equipmentCol, purchaseCol, penaltyCol, int, str, createLossReport };
 export { lossCol };
 
-// ---------- Định tuyến ----------
+// Định tuyến
 
 export function registerInventoryRoutes(app, { requireAuth, requireAdmin, wrap }) {
   const send = (res, r, ok = 200) => (r.error ? res.status(r.status || 400).json({ error: r.error }) : res.status(ok).json(r.value));

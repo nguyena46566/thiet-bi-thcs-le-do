@@ -25,7 +25,7 @@ function readCatalog(file) {
   return data;
 }
 
-// ---------- Tiện ích văn bản / ngày ----------
+// Tiện ích văn bản / ngày
 
 /** Bỏ dấu tiếng Việt, về chữ thường, chỉ giữ chữ-số. "Áp suất" -> "ap suat" */
 export function normalize(str = "") {
@@ -95,7 +95,7 @@ export function formatDate(date) {
 export const MIN_NOTICE_HOURS = 24;
 
 // Giờ bắt đầu từng tiết (giờ Việt Nam). ĐÂY LÀ GIẢ ĐỊNH, hãy sửa theo thời khóa biểu thật của trường.
-// ---------- Tiết học ----------
+// Tiết học
 // Mã tiết: S1..S5 (buổi sáng), C1..C5 (buổi chiều). Giờ bắt đầu theo lịch thông dụng, trường có thể sửa.
 export const SLOT_START = {
   S1: "07:00", S2: "07:50", S3: "08:55", S4: "09:45", S5: "10:35",
@@ -158,7 +158,7 @@ export function todayVN() {
   return parseDate(new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Ho_Chi_Minh" }));
 }
 
-// ---------- Thiết bị ----------
+// Thiết bị
 
 // Danh mục thiết bị: lúc đầu đọc từ catalog/equipment.json; khi có phân hệ kho (inventory.js)
 // thì được thay bằng dữ liệu trong CSDL qua setEquipmentCatalog().
@@ -343,7 +343,7 @@ export function searchEquipment({ query = "", subjectId, grade, category, limit 
     .map((x) => brief(x.e));
 }
 
-// ---------- Phân tích thiếu hụt / đề xuất bổ sung (bàn ghế, thiết bị dùng chung & dạy học) ----------
+// Phân tích thiếu hụt / đề xuất bổ sung (bàn ghế, thiết bị dùng chung & dạy học)
 
 function approvedQuantities(equipment, proposals) {
   const key = (subject, name) => [subject || "", String(name).normalize("NFC").trim().replace(/\s+/g, " ").toLowerCase()].join("\n");
@@ -431,7 +431,7 @@ export function analyzeShortages({ category, classCount, proposals = [] } = {}) 
   };
 }
 
-// ---------- Danh sách bài học (giáo án lớp 6–9) ----------
+// Danh sách bài học (giáo án lớp 6–9)
 
 const matchesGrade = (l, g) => (Array.isArray(l.grades) && l.grades.length ? l.grades.includes(g) : l.grade === g);
 
@@ -451,7 +451,7 @@ export function listLessons({ subjectId, grade } = {}) {
   }));
 }
 
-// ---------- Gợi ý theo bài học (PPCT) ----------
+// Gợi ý theo bài học (PPCT)
 
 /**
  * Bước 1: tìm bài học khớp trong lessons.json -> lấy thiết bị khuyến nghị (luật/tri thức).
@@ -506,7 +506,7 @@ export async function suggestForLesson({ subjectId, grade, topic = "", borrowDat
   };
 }
 
-// ---------- Nội quy (tra cứu đơn giản) ----------
+// Nội quy (tra cứu đơn giản)
 
 export function searchRules(query = "", limit = 2) {
   const rules = readCatalog("rules.json");

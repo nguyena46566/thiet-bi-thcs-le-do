@@ -21,9 +21,7 @@ const TABLE_NAMES: Record<string, string> = {
   booktitles: "Đầu sách", bookcopies: "Bản sách", bookloans: "Lượt mượn sách", readers: "Bạn đọc", guests: "Khách vãng lai", __notifications: "Thông báo",
 }
 
-// ===================================================================
 // TRẠNG THÁI HỆ THỐNG, SAO LƯU, KHÔI PHỤC
-// ===================================================================
 export function SystemTab() {
   const [s, setS] = useState<SystemStatus | null>(null)
   const [cfg, setCfg] = useState<SystemConfig | null>(null)
@@ -135,9 +133,7 @@ export function SystemTab() {
   )
 }
 
-// ===================================================================
 // NHẬT KÝ ĐĂNG NHẬP
-// ===================================================================
 export function LoginLogTab() {
   const [list, setList] = useState<LoginEntry[] | null>(null)
   const [q, setQ] = useState(""), [result, setResult] = useState("")
@@ -162,9 +158,7 @@ export function LoginLogTab() {
   )
 }
 
-// ===================================================================
 // XUẤT DỮ LIỆU CSVC – TBDH (cập nhật cơ sở dữ liệu ngành)
-// ===================================================================
 export function CsdlExportTab({ subjects }: { subjects: { id: string; name: string }[] }) {
   const [error, setError] = useState(""), [ok, setOk] = useState(""), [busy, setBusy] = useState(false)
   const run = async () => {
@@ -266,9 +260,7 @@ export function CsdlExportTab({ subjects }: { subjects: { id: string; name: stri
   )
 }
 
-// ===================================================================
 // MINH CHỨNG KIỂM ĐỊNH (Tiêu chuẩn 3 – Thông tư 18/2018, sửa đổi bởi Thông tư 22/2024)
-// ===================================================================
 export function EvidenceTab({ go }: { go: (section: string) => void }) {
   const [d, setD] = useState<Record<string, { have: boolean; text: string }> | null>(null)
   const [codes, setCodes] = useState<Record<string, string>>({})

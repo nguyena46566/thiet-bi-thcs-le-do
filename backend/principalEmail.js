@@ -67,7 +67,7 @@ export async function emailProposal(p) {
   return sendHtmlEmail(to.join(","), `[Thiết bị] Đề xuất mua sắm cần duyệt – ${String(p.userName).slice(0, 40)}`, html);
 }
 
-// ---------------------------------------------------------------------------
+// -
 function page(title, body) {
   return `<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title>
   <style>body{font-family:Arial,sans-serif;background:#F6F7F9;margin:0;padding:24px;color:#1F2937}.c{max-width:560px;margin:0 auto;background:#fff;border:1px solid #e5e7eb;border-radius:16px;padding:24px}

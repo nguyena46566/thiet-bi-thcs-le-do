@@ -51,7 +51,7 @@ export function registerPrivacyRoutes(app, { requireAuth, requireAdmin, wrap }) 
 
   app.get("/api/privacy/meta", (req, res) => res.json({ version: PRIVACY_VERSION, guestRetentionDays: GUEST_RETENTION_DAYS, requestTypes: REQUEST_TYPES, guestKinds: GUEST_KINDS, guestPurposes: GUEST_PURPOSES }));
 
-  // ---------- Đồng ý xử lý dữ liệu ----------
+  // Đồng ý xử lý dữ liệu
   app.post("/api/privacy/consent", requireAuth, wrap(async (req, res) => {
     const u = getUser(req.session.user.id);
     if (!u) return res.json({ ok: true, version: PRIVACY_VERSION }); // tài khoản kiểm thử nội bộ
@@ -61,7 +61,7 @@ export function registerPrivacyRoutes(app, { requireAuth, requireAdmin, wrap }) 
     res.json({ ok: true, version: PRIVACY_VERSION });
   }));
 
-  // ---------- Hồ sơ của tôi ----------
+  // Hồ sơ của tôi
   app.get("/api/me/profile", requireAuth, wrap(async (req, res) => {
     const s = req.session.user, u = getUser(s.id);
     const records = (await db.records.findAll()).filter((r) => r.userId === s.id);
@@ -124,7 +124,7 @@ export function registerPrivacyRoutes(app, { requireAuth, requireAdmin, wrap }) 
     res.json(await reqCol().update(r.id, { status, response, handledBy: req.session.user.name, handledAt: new Date().toISOString() }));
   }));
 
-  // ---------- Khách vãng lai ----------
+  // Khách vãng lai
   const cleanGuest = (b) => {
     const name = str(b.name, 80);
     if (!name) return { error: "Nhập họ tên" };

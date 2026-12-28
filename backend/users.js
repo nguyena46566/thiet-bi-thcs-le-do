@@ -63,7 +63,7 @@ const str = (v, n) => String(v ?? "").trim().slice(0, n);
 const envList = (v) => (v || "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
 export const testAccountsEnabled = () => process.env.TEST_ACCOUNTS === "1";
 
-// ---------- mật khẩu ----------
+// mật khẩu
 const hashPassword = (pw, salt = crypto.randomBytes(16).toString("hex")) => `${salt}:${crypto.scryptSync(pw, salt, 32).toString("hex")}`;
 function verifyPassword(pw, stored) {
   const [salt, h] = String(stored || "").split(":");
@@ -246,7 +246,7 @@ export function registerUserRoutes(app, { requireAuth, requireAdmin, wrap }) {
     res.status(201).json({ ok: true });
   }));
 
-  // ----- Quản trị hệ thống -----
+  // Quản trị hệ thống
   // Ban giám hiệu chỉ xem thông tin cần cho phân công, không quản lý quyền đăng nhập.
   const requireManager = (req, res, next) => req.session?.user?.isPrincipal ? next() : requireSysadmin(req, res, next);
   app.get("/api/users", requireManager, wrap(async (req, res) => {

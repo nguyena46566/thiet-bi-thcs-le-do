@@ -562,7 +562,7 @@ export function TeacherHome({ go, onBorrow, onDraft }: { go: (p: string) => void
                           <div className="flex justify-end gap-2">
                             {!l.equipment.length && (
                               <button type="button" onClick={() => openLessonAI(l)} className="px-3 py-1.5 rounded-md border border-[#d6d2c8] bg-white hover:bg-[#faf9f5] text-[#14264b] text-sm font-medium">
-                                  Hỏi AI bài này
+                                  Tra cứu nhanh bài này
                                 </button>
                             )}
                             {l.equipment.length > 0 && (
@@ -602,7 +602,7 @@ export function TeacherHome({ go, onBorrow, onDraft }: { go: (p: string) => void
                     <div className="grid pt-1">
                       {!l.equipment.length && (
                         <button type="button" onClick={() => openLessonAI(l)} className="min-h-[40px] px-3 py-2 rounded-md border border-[#d6d2c8] bg-white text-[#14264b] text-sm font-medium">
-                            Hỏi AI bài này
+                            Tra cứu nhanh bài này
                           </button>
                       )}
                       {l.equipment.length > 0 && (

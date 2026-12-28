@@ -45,19 +45,19 @@ const PORT = process.env.PORT || process.env.BACKEND_PORT || 3001;
 const FRONTEND_URL = process.env.FRONTEND_URL || "";
 const isProd = process.env.NODE_ENV === "production";
 
-// ============ Kiểm tra cấu hình ============
+// Kiểm tra cấu hình
 if (isProd && !process.env.SESSION_SECRET) {
   console.error("Thiếu SESSION_SECRET. Không chạy production với secret mặc định.");
   process.exit(1);
 }
 if (isProd && db.kind === "file") {
-  console.warn("⚠️  Chưa có DATABASE_URL: dữ liệu đang lưu vào file và SẼ MẤT khi Render deploy lại / khởi động lại.");
+  console.warn("[WARN] Chưa có DATABASE_URL: dữ liệu đang lưu vào file và SẼ MẤT khi Render deploy lại / khởi động lại.");
 }
 // Trạng thái kết nối CSDL: server mở cổng ngay, kết nối CSDL chạy nền và tự thử lại
 let dbReady = false;
 let dbError = "";
 
-// ============ Session store ============
+// Session store
 let sessionStore; // undefined = MemoryStore (chỉ dùng khi chạy thử trên máy)
 if (db.kind === "postgres") {
   const { default: connectPgSimple } = await import("connect-pg-simple");
@@ -65,7 +65,7 @@ if (db.kind === "postgres") {
   sessionStore = new PgSession({ pool: db.pool, tableName: "user_sessions", createTableIfMissing: true });
 }
 
-// ============ Middleware ============
+// Middleware
 if (isProd) app.set("trust proxy", 1); // Render đứng sau proxy HTTPS
 app.disable("x-powered-by");
 // Nén gzip cho giao diện và API (gói JS 659 KB còn khoảng 170 KB); bản sao lưu đã mã hóa tự được bỏ qua
@@ -128,7 +128,7 @@ const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).cat
 // Quyền lấy từ danh sách người dùng ở mỗi yêu cầu: đổi vai trò hoặc khóa tài khoản có hiệu lực ngay
 app.use("/api", refreshSessionUser);
 
-// ============ Serve frontend (production only) ============
+// Serve frontend (production only)
 const distPath = path.join(__dirname, "..", "dist");
 if (isProd) {
   // File trong /assets có hash trong tên -> cache lâu dài; index.html thì không cache
@@ -136,7 +136,7 @@ if (isProd) {
   app.use(express.static(distPath, { index: false, maxAge: "1h" }));
 }
 
-// ============ AUTH ROUTES (Google OAuth) ============
+// AUTH ROUTES (Google OAuth)
 
 app.get("/api/auth/me", (req, res) => {
   res.json({ user: req.session?.user || null, pending: req.session?.user ? null : req.session?.pending || null });
@@ -189,7 +189,7 @@ app.post("/api/auth/logout", (req, res) => {
   });
 });
 
-// ============ RECORD ROUTES ============
+// RECORD ROUTES
 
 const STATUSES = ["Chờ duyệt", "Đã duyệt", "Sẵn sàng", "Mượn", "Trả", "Từ chối"];
 const LOAN_TRANSITIONS = new Map([
@@ -775,11 +775,11 @@ app.get("/api/equipment/shortages", requireAuth, wrap(async (req, res) => {
   res.json(analyzeShortages({ category, classCount: Number.isFinite(classCount) && classCount > 0 ? classCount : undefined }));
 }));
 
-// ============ STATS ============
+// STATS
 app.get("/api/stats", requireAuth, wrap(async (req, res) => res.json(await db.records.stats())));
 app.get("/api/stats/:subjectId", requireAuth, wrap(async (req, res) => res.json(await db.records.stats(req.params.subjectId))));
 
-// ============ NOTIFICATIONS ============
+// NOTIFICATIONS
 app.get("/api/notifications", requireAuth, wrap(async (req, res) => {
   const limit = Math.min(Math.max(parseInt(req.query.limit) || 50, 1), 200);
   res.json(await notifications.listFor(req.session.user, { limit, unreadOnly: req.query.unreadOnly === "true" }));
@@ -797,30 +797,30 @@ app.post("/api/notifications/mark-all-read", requireAuth, wrap(async (req, res) 
   res.json(await notifications.markFor(req.session.user));
 }));
 
-// ============ CHAT (AI chatbot) ============
+// CHAT (AI chatbot)
 app.use("/api/chat", createChatRouter({ requireAuth }));
 
 // API không tồn tại -> 404 JSON (không trả về index.html)
-// ============ KHO THIẾT BỊ, NHẬP KHO, ĐIỂM THI ĐUA ============
+// KHO THIẾT BỊ, NHẬP KHO, ĐIỂM THI ĐUA
 registerInventoryRoutes(app, { requireAuth, requireAdmin, wrap });
-// ============ KIỂM KÊ, BẢO TRÌ, BÁO CÁO, NHẮC HẠN TRẢ ============
+// KIỂM KÊ, BẢO TRÌ, BÁO CÁO, NHẮC HẠN TRẢ
 registerOperationRoutes(app, { requireAuth, requireAdmin, wrap });
-// ============ DANH MỤC THIẾT BỊ TỐI THIỂU (TT 38/2021) ============
+// DANH MỤC THIẾT BỊ TỐI THIỂU (TT 38/2021)
 registerMinlistRoutes(app, { requireAdmin, wrap, getInventory: listInventory });
-// ============ NGƯỜI DÙNG, PHÂN QUYỀN, TRANG RIÊNG THEO VAI TRÒ ============
+// NGƯỜI DÙNG, PHÂN QUYỀN, TRANG RIÊNG THEO VAI TRÒ
 registerUserRoutes(app, { requireAuth, requireAdmin, wrap });
 registerRolePageRoutes(app, { requireAuth, wrap });
-// ============ VẬN HÀNH: SAO LƯU, KHÔI PHỤC, NHẬT KÝ ĐĂNG NHẬP, TRẠNG THÁI ============
+// VẬN HÀNH: SAO LƯU, KHÔI PHỤC, NHẬT KÝ ĐĂNG NHẬP, TRẠNG THÁI
 registerOpsRoutes(app, { requireAuth, wrap, express });
 registerDemoRoutes(app, { requireAuth, wrap });
-// ============ DỮ LIỆU CÁ NHÂN: ĐỒNG Ý, HỒ SƠ CỦA TÔI, KHÁCH VÃNG LAI ============
+// DỮ LIỆU CÁ NHÂN: ĐỒNG Ý, HỒ SƠ CỦA TÔI, KHÁCH VÃNG LAI
 registerPrivacyRoutes(app, { requireAuth, requireAdmin, wrap });
-// ============ KẾ HOẠCH NĂM HỌC, QUYẾT ĐỊNH THÀNH LẬP TỔ / HỘI ĐỒNG ============
+// KẾ HOẠCH NĂM HỌC, QUYẾT ĐỊNH THÀNH LẬP TỔ / HỘI ĐỒNG
 registerPlanningRoutes(app, { requireAuth, requireAdmin, wrap });
 
 app.use("/api", (req, res) => res.status(404).json({ error: "Không tìm thấy API" }));
 
-// ============ SPA fallback (production only) ============
+// SPA fallback (production only)
 if (isProd) {
   app.get("*", (req, res) => {
     res.set("Cache-Control", "no-cache");
@@ -828,7 +828,7 @@ if (isProd) {
   });
 }
 
-// ============ Xử lý lỗi chung ============
+// Xử lý lỗi chung
 app.use((err, req, res, next) => {
   if (res.headersSent) return next(err);
   if (err.code === "STOCK_CONFLICT") return res.status(409).json({ error: err.message });
@@ -839,13 +839,13 @@ app.use((err, req, res, next) => {
   res.status(500).json({ error: "Lỗi máy chủ, vui lòng thử lại" });
 });
 
-// ============ START ============
+// START
 // Mở cổng TRƯỚC để Render nhận ra dịch vụ đang chạy (tránh lỗi "no open ports detected")
 app.listen(PORT, () => {
   console.log(`Server: http://localhost:${PORT} | Lưu trữ: ${db.kind}`);
 }).on("error", (err) => {
   if (err.code === "EADDRINUSE") {
-    console.error(`\n❌ Cổng ${PORT} đang bị một chương trình khác chiếm (thường là một cửa sổ backend khác vẫn đang chạy).`);
+    console.error(`\n[ERR] Cổng ${PORT} đang bị một chương trình khác chiếm (thường là một cửa sổ backend khác vẫn đang chạy).`);
     console.error("   Cách xử lý: đóng terminal backend cũ, hoặc chạy trong PowerShell:");
     console.error(`   Get-NetTCPConnection -LocalPort ${PORT} | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force }\n`);
     process.exit(1);

@@ -32,9 +32,7 @@ async function lentOut() {
   return out;
 }
 
-// =====================================================================
 // KIỂM KÊ
-// =====================================================================
 export const listAudits = async () =>
   (await auditCol().all()).map(({ items, ...a }) => ({ ...a, itemCount: items.length, countedCount: items.filter((i) => i.countGood !== null).length }));
 
@@ -196,9 +194,7 @@ export async function cancelAudit(id) {
   return { value: true };
 }
 
-// =====================================================================
 // BẢO TRÌ / BẢO DƯỠNG
-// =====================================================================
 export const listMaintenance = () => maintCol().all();
 
 async function reservedForDisposal(id, source) {
@@ -280,9 +276,7 @@ export function completeMaintenance(id, body, user) {
   });
 }
 
-// =====================================================================
 // GHI GIẢM THIẾT BỊ (thanh lý, mất, điều chuyển)
-// =====================================================================
 const DISPOSAL_REASONS = ["Thanh lý", "Mất", "Điều chuyển", "Hư hỏng không sửa được", "Tiêu hủy (hóa chất hết hạn)", "Khác"];
 const BUCKETS = { good: "qtyGood", broken: "qtyBroken", lost: "qtyLost" };
 
@@ -391,9 +385,7 @@ export function decideDisposal(id, approve, decisionNo, note, user) {
   });
 }
 
-// =====================================================================
 // BÁO CÁO TỔNG HỢP
-// =====================================================================
 const inRange = (d, from, to) => { const x = parseDate(d); return !!x && x >= from && x <= to; };
 const isoIn = (iso, from, to) => { const x = parseDate(new Date(iso).toLocaleDateString("sv-SE", { timeZone: "Asia/Ho_Chi_Minh" })); return !!x && x >= from && x <= to; };
 
@@ -554,9 +546,7 @@ export async function buildReport(q = {}) {
   } };
 }
 
-// =====================================================================
 // NHẮC HẠN TRẢ
-// =====================================================================
 let lastAutoRun = "";
 
 export async function runReminders() {
@@ -598,9 +588,7 @@ export function startReminderScheduler(isReady) {
   setTimeout(tick, 60 * 1000).unref();
 }
 
-// =====================================================================
 // CHI TIẾT THIẾT BỊ (quét mã QR)
-// =====================================================================
 export async function equipmentDetail(id, user, assetId, lotCode) {
   const eq = getEquipment(id);
   if (!eq) return { error: "Không tìm thấy thiết bị", status: 404 };
@@ -640,15 +628,13 @@ export async function equipmentDetail(id, user, assetId, lotCode) {
   return { value: out };
 }
 
-// =====================================================================
 // ĐỊNH TUYẾN
-// =====================================================================
 export function registerOperationRoutes(app, { requireAuth, requireAdmin, wrap }) {
   const send = (res, r, ok = 200) => (r.error ? res.status(r.status || 400).json({ error: r.error, ...(r.id ? { id: r.id } : {}) }) : res.status(ok).json(r.value));
 
   app.get("/api/inventory/equipment/:id/detail", requireAuth, wrap(async (req, res) => send(res, await equipmentDetail(req.params.id, req.session.user, req.query.asset, req.query.lot))));
 
-  // ---------- Hóa chất, vật tư tiêu hao (UC33, R10) ----------
+  // Hóa chất, vật tư tiêu hao (UC33, R10)
   app.get("/api/inventory/alerts", requireAdmin, wrap(async (req, res) => {
     const list = await refreshCache();
     const today = todayVN(), soon = new Date(today.getTime() + 30 * DAY);
@@ -772,7 +758,7 @@ export function registerOperationRoutes(app, { requireAuth, requireAdmin, wrap }
     res.json((await listChanges()).filter((c) => c.createdAt >= from && c.createdAt <= to));
   }));
 
-  // ---------- Truy vết lịch sử một thiết bị (UC31) ----------
+  // Truy vết lịch sử một thiết bị (UC31)
   app.get("/api/inventory/equipment/:id/history", requireAdmin, wrap(async (req, res) => {
     const id = req.params.id;
     const eq = await equipmentCol().get(id);
@@ -801,7 +787,7 @@ export function registerOperationRoutes(app, { requireAuth, requireAdmin, wrap }
       trace: { lastAuditOk: okAudit ? { at: okAudit.at, title: okAudit.title } : null, lastReturnOk: okReturn ? { at: okReturn.returnedAt, teacherName: okReturn.teacherName, code: okReturn.code } : null, since, candidates } });
   }));
 
-  // ---------- Ghi kết quả xác minh báo mất (UC32) ----------
+  // Ghi kết quả xác minh báo mất (UC32)
   app.patch("/api/loss-reports/:id/verify", requireAdmin, wrap(async (req, res) => {
     if (!req.session.user?.isEquipment) return res.status(403).json({ error: "Chỉ nhân viên thiết bị được ghi xác minh báo mất" });
     const lr = await lossCol().get(req.params.id);
@@ -984,7 +970,7 @@ export function registerOperationRoutes(app, { requireAuth, requireAdmin, wrap }
   })));
   app.delete("/api/audits/:id", requireAdmin, wrap(async (req, res) => send(res, await cancelAudit(req.params.id))));
 
-  // ---------- Báo hỏng thiết bị: giáo viên (hoặc người có quyền mượn) báo, nhân viên thiết bị xác nhận ----------
+  // Báo hỏng thiết bị: giáo viên (hoặc người có quyền mượn) báo, nhân viên thiết bị xác nhận
   const issueCol = () => db.collection("issues");
   app.post("/api/inventory/equipment/:id/issues", requireAuth, wrap((req, res) => serial(async () => {
     const u = req.session.user;
@@ -1200,7 +1186,7 @@ export function registerOperationRoutes(app, { requireAuth, requireAdmin, wrap }
     res.json(list);
   }));
 
-  // ---------- Phòng bộ môn ----------
+  // Phòng bộ môn
   const roomCol = () => db.collection("rooms");
   const validRoom = (b) => {
     const name = str(b?.name, 80);
@@ -1251,7 +1237,7 @@ export function registerOperationRoutes(app, { requireAuth, requireAdmin, wrap }
       condition: r.returnReport ? ((r.returnReport.items || []).map((x) => [x.damaged && `hỏng ${x.damaged}`, x.lost && `mất ${x.lost}`].filter(Boolean).join(", ")).filter(Boolean).join("; ") || "Bình thường") : "" })) });
   }));
 
-  // ---------- Đề xuất mua sắm ----------
+  // Đề xuất mua sắm
   const propCol = () => db.collection("proposals");
   app.get("/api/inventory/shortages", requireAuth, wrap(async (req, res) => {
     const category = ["teaching", "shared"].includes(req.query.category) ? req.query.category : undefined;

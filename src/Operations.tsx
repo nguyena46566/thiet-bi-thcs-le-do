@@ -32,9 +32,7 @@ const isoToVn = (d: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d); 
 const fmtTime = (iso?: string) => (iso ? new Date(iso).toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" }) : "")
 const Err = ({ msg }: { msg: string }) => (msg ? <div role="alert" className="bg-red-50 border border-red-200 text-red-700 rounded-lg px-4 py-3 text-sm mb-3">{msg}</div> : null)
 
-// ===================================================================
 // KIỂM KÊ
-// ===================================================================
 export function AuditTab({ subjects }: { subjects: Subject[] }) {
   const { user } = useAuth()
   const [list, setList] = useState<Audit[] | null>(null)
@@ -332,9 +330,7 @@ export function AuditTab({ subjects }: { subjects: Subject[] }) {
   )
 }
 
-// ===================================================================
 // BẢO TRÌ / BẢO DƯỠNG
-// ===================================================================
 export function MaintenanceTab({ subjects, runningOnly = false }: { subjects: Subject[]; runningOnly?: boolean }) {
   const [inventory, setInventory] = useState<Equipment[]>([])
   const [list, setList] = useState<Maintenance[] | null>(null)
@@ -590,9 +586,7 @@ export function MaintenanceTab({ subjects, runningOnly = false }: { subjects: Su
   )
 }
 
-// ===================================================================
 // BÁO CÁO TỔNG HỢP
-// ===================================================================
 function presets(schoolYear?: string) {
   const t = new Date(), y = t.getFullYear(), m = t.getMonth()
   const iso = (d: Date) => d.toLocaleDateString("sv-SE")
@@ -998,9 +992,7 @@ export function ReportsTab() {
   )
 }
 
-// ===================================================================
 // NHÃN QR
-// ===================================================================
 export async function printQrLabels(items: (Equipment & { assetCode?: string })[], subjects: Subject[]) {
   const w = preparePrintWindow("Đang tạo nhãn QR…")
   try {
@@ -1029,9 +1021,7 @@ export async function printQrLabels(items: (Equipment & { assetCode?: string })[
   }
 }
 
-// ===================================================================
 // TRANG CHI TIẾT THIẾT BỊ (mở khi quét QR)
-// ===================================================================
 type Detail = Awaited<ReturnType<typeof fetchEquipmentDetail>>
 export function YearEndReportTab() {
   const [sy, setSy] = useState("")
@@ -1308,9 +1298,7 @@ export function EquipmentPage({ id, asset, lot, isAdmin, loggedIn, login, onBorr
   )
 }
 
-// ===================================================================
 // TỔNG QUAN (bảng điều khiển)
-// ===================================================================
 const moneyShort = (v: number) => {
   const tr = Math.round(v / 100_000) / 10
   if (v >= 1_000_000_000 || tr >= 1000) {
@@ -1469,9 +1457,7 @@ export function Dashboard({ go, onOpenRecords }: { go: (section: string) => void
   )
 }
 
-// ===================================================================
 // GHI GIẢM THIẾT BỊ
-// ===================================================================
 export function DisposalTab({ subjects, lossReport, onClearLossReport, focusDisposalId, onClearFocus }: { subjects: Subject[]; lossReport?: LossReport | null; onClearLossReport?: () => void; focusDisposalId?: string | null; onClearFocus?: () => void }) {
   const [dlg, setDlg] = useState<ConfirmDialogState | null>(null)
   const [inventory, setInventory] = useState<Equipment[]>([])
@@ -1609,9 +1595,7 @@ export function DisposalTab({ subjects, lossReport, onClearLossReport, focusDisp
   )
 }
 
-// ===================================================================
 // SỔ SÁCH, BIỂU MẪU IN
-// ===================================================================
 export function BooksTab({ subjects }: { subjects: Subject[] }) {
   const ps = useMemo(() => presets(), [])
   const [from, setFrom] = useState(ps[3].from)
@@ -1876,9 +1860,7 @@ export function BooksTab({ subjects }: { subjects: Subject[] }) {
   )
 }
 
-// ===================================================================
 // XÁC NHẬN THIẾT BỊ BỊ MẤT (Ban giám hiệu)
-// ===================================================================
 export function LossTab({ onRequestDisposal, onOpenDisposal }: { onRequestDisposal?: (r: LossReport) => void; onOpenDisposal?: (disposalId: string) => void }) {
   const { user } = useAuth()
   const [d, setD] = useState<{ reports: LossReport[]; canConfirm: boolean; principalConfigured: boolean } | null>(null)
@@ -2059,9 +2041,7 @@ export function LossTab({ onRequestDisposal, onOpenDisposal }: { onRequestDispos
   )
 }
 
-// ===================================================================
 // TRUY VẾT LỊCH SỬ THIẾT BỊ (UC31) VÀ BIÊN BẢN XÁC MINH MẤT (UC32)
-// ===================================================================
 const QTY_LABEL: Record<string, string> = { qtyGood: "Tốt", qtyBroken: "Hỏng", qtyRepair: "Đang sửa", qtyLostPending: "Chờ xác nhận mất", qtyLost: "Mất", qtyDisposed: "Đã ghi giảm" }
 const diffText = (d: Record<string, number>) => Object.entries(d).map(([k, v]) => `${QTY_LABEL[k] || k} ${v > 0 ? "+" : "−"}${Math.abs(v)}`).join(", ")
 const vnTime = (iso?: string | null) => (iso ? new Date(iso).toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" }) : "")
@@ -2190,9 +2170,7 @@ export async function printLossMinutes(r: LossReport) {
   openPrintHtml(html, { targetWindow: w, title: "Biên bản xác minh thiết bị thất thoát" })
 }
 
-// ===================================================================
 // BIÊN BẢN IN THEO MẪU
-// ===================================================================
 /** Biên bản kiểm kê vật tư thiết bị dạy học (Mẫu 6) kèm phụ lục đầu kỳ – kết quả kiểm kê */
 export function printAuditMinutes(a: Audit, subjects: Subject[]) {
   const q = (good: number, broken: number) => { const t = good + broken; return t ? `${Math.round((good / t) * 100)}%` : "" }

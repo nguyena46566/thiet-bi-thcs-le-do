@@ -19,7 +19,7 @@ const backupLog = () => db.collection("backuplog");
 const keyOf = () => (process.env.BACKUP_KEY ? crypto.createHash("sha256").update(process.env.BACKUP_KEY).digest() : null);
 const safeEq = (a, b) => { const x = Buffer.from(String(a || "")), y = Buffer.from(String(b || "")); return x.length === y.length && crypto.timingSafeEqual(x, y); };
 
-// ---------- Nhật ký đăng nhập ----------
+// Nhật ký đăng nhập
 export async function logLogin(req, entry) {
   try {
     await loginCol().insert({ id: newId(), at: new Date().toISOString(), ip: req.ip, ua: String(req.get?.("user-agent") || "").slice(0, 120), ...entry });
@@ -32,7 +32,7 @@ export async function pruneLoginLog() {
   return n;
 }
 
-// ---------- Sao lưu ----------
+// Sao lưu
 export async function collect() {
   const data = {};
   for (const t of DOC_TABLES) if (t !== "loginlog" && t !== "backuplog") data[t] = await db.collection(t).all();
@@ -71,7 +71,7 @@ async function sendBackup(res, by, kind) {
   res.send(buf);
 }
 
-// ---------- Khôi phục ----------
+// Khôi phục
 export async function writeAll(data) {
   for (const t of DOC_TABLES) {
     if (t === "loginlog" || t === "backuplog" || !Array.isArray(data[t])) continue;
@@ -126,7 +126,7 @@ export function registerOpsRoutes(app, { requireAuth, wrap, express }) {
     res.json(out.value);
   }));
 
-  // ---------- Nhật ký đăng nhập ----------
+  // Nhật ký đăng nhập
   app.get("/api/admin/login-log", requireAuth, requireSysadmin, wrap(async (req, res) => {
     const q = String(req.query.q || "").toLowerCase(), result = String(req.query.result || "");
     res.json((await loginCol().all()).filter((x) => (!result || x.result === result) && (!q || `${x.name || ""} ${x.username || ""} ${x.email || ""} ${x.ip}`.toLowerCase().includes(q)))
@@ -136,7 +136,7 @@ export function registerOpsRoutes(app, { requireAuth, wrap, express }) {
     res.json((await loginCol().all()).filter((x) => x.userId === req.session.user.id).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 10).map(({ ua, ...x }) => ({ ...x, device: /mobile|android|iphone/i.test(ua) ? "Điện thoại" : "Máy tính" })));
   }));
 
-  // ---------- Mã minh chứng kiểm định (Hội đồng tự đánh giá đánh số) ----------
+  // Mã minh chứng kiểm định (Hội đồng tự đánh giá đánh số)
   const evCol = () => db.collection("settings");
   app.get("/api/evidence-codes", requireAuth, wrap(async (req, res) => {
     const u = req.session.user; if (!u.isAdmin) return res.status(403).json({ error: "Bạn không có quyền truy cập" });
@@ -150,7 +150,7 @@ export function registerOpsRoutes(app, { requireAuth, wrap, express }) {
     res.json(codes);
   }));
 
-  // ---------- Cấu hình hệ thống (năm học, lớp, tổ chuyên môn, thông báo/email/AI) ----------
+  // Cấu hình hệ thống (năm học, lớp, tổ chuyên môn, thông báo/email/AI)
   const DEFAULT_CLASSES = [
     "6/1", "6/2", "6/3", "6/4", "6/5",
     "7/1", "7/2", "7/3", "7/4", "7/5",
@@ -201,7 +201,7 @@ export function registerOpsRoutes(app, { requireAuth, wrap, express }) {
     res.json(next);
   }));
 
-  // ---------- Trạng thái hệ thống ----------
+  // Trạng thái hệ thống
   const buildStatus = async () => {
     const day = new Date(Date.now() - 864e5).toISOString();
     const logs = await loginCol().all();

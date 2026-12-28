@@ -33,7 +33,7 @@ const Head = ({ kicker, title, right }: { kicker: string; title: string; right?:
 )
 
 
-// ---- Tạo tài khoản: chuẩn hóa tên đăng nhập, kiểm tra ngay trên form ----
+// Tạo tài khoản: chuẩn hóa tên đăng nhập, kiểm tra ngay trên form
 const noMark = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D")
 /** Gõ "Trần Mai" -> "tranmai": bỏ dấu, chữ thường, bỏ khoảng trắng và ký tự lạ */
 export const toUsername = (x: string) => noMark(x).toLowerCase().replace(/\s+/g, "").replace(/[^a-z0-9._]/g, "").slice(0, 30)

@@ -22,9 +22,7 @@ const card = "bg-white rounded-lg shadow-sm border border-gray-100"
 const fmt = (iso?: string) => (iso ? new Date(iso).toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" }) : "")
 const Err = ({ msg }: { msg: string }) => (msg ? <div role="alert" className="bg-red-50 border border-red-200 text-red-700 rounded-lg px-4 py-3 text-sm mb-3">{msg}</div> : null)
 
-// ===================================================================
 // PHÒNG BỘ MÔN (danh mục)
-// ===================================================================
 export function RoomsTab({ subjects }: { subjects: Subject[] }) {
   const [list, setList] = useState<Room[] | null>(null)
   const [f, setF] = useState<Partial<Room> & { id?: string }>({ name: "", kind: "Phòng học bộ môn", subjectIds: [], note: "" })
@@ -101,9 +99,7 @@ export function RoomsTab({ subjects }: { subjects: Subject[] }) {
   )
 }
 
-// ===================================================================
 // ĐỀ XUẤT MUA SẮM
-// ===================================================================
 const emptyItem = (subjectId = ""): ProposalItem => ({ name: "", subjectId, quantity: 1, estPrice: 0, reason: "" })
 
 /** Form giáo viên / tổ trưởng gửi đề xuất + danh sách đề xuất của mình */

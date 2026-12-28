@@ -61,7 +61,7 @@ function cleanPlan(b, cur = {}) {
 
 export function registerPlanningRoutes(app, { requireAuth, requireAdmin, wrap }) {
   const authOrAdmin = requireAuth || requireAdmin;
-  // ----- Kế hoạch năm học & kế hoạch học kỳ theo tổ -----
+  // Kế hoạch năm học & kế hoạch học kỳ theo tổ
   app.get("/api/plans", authOrAdmin, wrap(async (req, res) => {
     const u = req.session.user;
     if (!u.isAdmin && !u.isHead) return res.status(403).json({ error: "Bạn không có quyền xem kế hoạch" });
@@ -145,7 +145,7 @@ export function registerPlanningRoutes(app, { requireAuth, requireAdmin, wrap })
     res.json(await planCol().remove(cur.id));
   }));
 
-  // ----- Quyết định thành lập tổ kiểm kê, hội đồng -----
+  // Quyết định thành lập tổ kiểm kê, hội đồng
   const TYPES = ["Tổ kiểm kê", "Hội đồng thanh lý", "Hội đồng tiếp nhận, bàn giao"];
   const cleanDec = (b) => {
     const type = TYPES.includes(b.type) ? b.type : null;
