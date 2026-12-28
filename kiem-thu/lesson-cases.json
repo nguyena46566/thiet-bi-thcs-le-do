@@ -1,0 +1,1457 @@
+[
+  [
+    "vl6-do-luc-khoi-luong",
+    0,
+    "Đo lực và khối lượng bằng lực kế, cân lò xo"
+  ],
+  [
+    "vl6-do-luc-khoi-luong",
+    1,
+    "Do luc va khoi luong bang luc ke, can lo xo"
+  ],
+  [
+    "vl6-do-luc-khoi-luong",
+    2,
+    "Đo lực và"
+  ],
+  [
+    "vl6-do-luc-khoi-luong",
+    3,
+    "Tôi cần chuẩn bị thiết bị gì cho bài Đo lực và khối lượng bằng lực kế, cân lò xo?"
+  ],
+  [
+    "vl6-do-luc-khoi-luong",
+    4,
+    "Cần dụng cụ nào để so sánh sức kéo và cân vật?"
+  ],
+  [
+    "vl6-do-nhiet-do",
+    0,
+    "Đo nhiệt độ và sự chuyển thể của chất"
+  ],
+  [
+    "vl6-do-nhiet-do",
+    1,
+    "Do nhiet do va su chuyen the cua chat"
+  ],
+  [
+    "vl6-do-nhiet-do",
+    2,
+    "Đo nhiệt độ"
+  ],
+  [
+    "vl6-do-nhiet-do",
+    3,
+    "Tôi cần chuẩn bị thiết bị gì cho bài Đo nhiệt độ và sự chuyển thể của chất?"
+  ],
+  [
+    "vl8-mach-dien",
+    0,
+    "Mạch điện đơn giản – Dòng điện và nguồn điện"
+  ],
+  [
+    "vl8-mach-dien",
+    1,
+    "Mach dien don gian – Dong dien va nguon dien"
+  ],
+  [
+    "vl8-mach-dien",
+    2,
+    "Mạch điện đơn"
+  ],
+  [
+    "vl8-mach-dien",
+    3,
+    "Tôi cần chuẩn bị thiết bị gì cho bài Mạch điện đơn giản – Dòng điện và nguồn điện?"
+  ],
+  [
+    "vl7-nam-cham-tu-truong",
+    0,
+    "Nam châm và từ trường – Đường sức từ"
+  ],
+  [
+    "vl7-nam-cham-tu-truong",
+    1,
+    "Nam cham va tu truong – Duong suc tu"
+  ],
+  [
+    "vl7-nam-cham-tu-truong",
+    2,
+    "Nam châm và"
+  ],
+  [
+    "vl7-nam-cham-tu-truong",
+    3,
+    "Tôi cần chuẩn bị thiết bị gì cho bài Nam châm và từ trường – Đường sức từ?"
+  ],
+  [
+    "vl7-nam-cham-tu-truong",
+    4,
+    "Làm thế nào cho cả lớp nhìn thấy hình dạng từ phổ?"
+  ],
+  [
+    "vl8-ap-suat-chat-long",
+    0,
+    "Áp suất chất lỏng – Bình thông nhau"
+  ],
+  [
+    "vl8-ap-suat-chat-long",
+    1,
+    "Ap suat chat long – Binh thong nhau"
+  ],
+  [
+    "vl8-ap-suat-chat-long",
+    2,
+    "Áp suất chất"
+  ],
+  [
+    "vl8-ap-suat-chat-long",
+    3,
+    "Tôi cần chuẩn bị thiết bị gì cho bài Áp suất chất lỏng – Bình thông nhau?"
+  ],
+  [
+    "vl8-luc-day-ac-si-met",
+    0,
+    "Lực đẩy Ác-si-mét và điều kiện vật nổi/chìm"
+  ],
+  [
+    "vl8-luc-day-ac-si-met",
+    1,
+    "Luc day Ac-si-met va dieu kien vat noi/chim"
+  ],
+  [
+    "vl8-luc-day-ac-si-met",
+    2,
+    "Lực đẩy Ác-si-mét"
+  ],
+  [
+    "vl8-luc-day-ac-si-met",
+    3,
+    "Tôi cần chuẩn bị thiết bị gì cho bài Lực đẩy Ác-si-mét và điều kiện vật nổi/chìm?"
+  ],
+  [
+    "vl9-dinh-luat-om",
+    0,
+    "Định luật Ôm – Đo cường độ dòng điện và hiệu điện thế"
+  ],
+  [
+    "vl9-dinh-luat-om",
+    1,
+    "Dinh luat Om – Do cuong do dong dien va hieu dien the"
+  ],
+  [
+    "vl9-dinh-luat-om",
+    2,
+    "Định luật Ôm"
+  ],
+  [
+    "vl9-dinh-luat-om",
+    3,
+    "Tôi cần chuẩn bị thiết bị gì cho bài Định luật Ôm – Đo cường độ dòng điện và hiệu điện thế?"
+  ],
+  [
+    "vl9-dinh-luat-om",
+    4,
+    "Tôi muốn học sinh khảo sát quan hệ giữa U và I."
+  ],
+  [
+    "vl9-cam-ung-dien-tu",
+    0,
+    "Hiện tượng cảm ứng điện từ"
+  ],
+  [
+    "vl9-cam-ung-dien-tu",
+    1,
+    "Hien tuong cam ung dien tu"
+  ],
+  [
+    "vl9-cam-ung-dien-tu",
+    2,
+    "Hiện tượng cảm"
+  ],
+  [
+    "vl9-cam-ung-dien-tu",
+    3,
+    "Tôi cần chuẩn bị thiết bị gì cho bài Hiện tượng cảm ứng điện từ?"
+  ],
+  [
+    "hh6-tach-chat-hon-hop",
+    0,
+    "Tách chất ra khỏi hỗn hợp – Lọc và cô cạn"
+  ],
+  [
+    "hh6-tach-chat-hon-hop",
+    1,
+    "Tach chat ra khoi hon hop – Loc va co can"
+  ],
+  [
+    "hh6-tach-chat-hon-hop",
+    2,
+    "Tách chất ra"
+  ],
+  [
+    "hh6-tach-chat-hon-hop",
+    3,
+    "Tôi cần chuẩn bị thiết bị gì cho bài Tách chất ra khỏi hỗn hợp – Lọc và cô cạn?"
+  ],
+  [
+    "hh7-nguyen-tu-phan-tu",
+    0,
+    "Nguyên tử, phân tử và Bảng tuần hoàn các nguyên tố"
+  ],
+  [
+    "hh7-nguyen-tu-phan-tu",
+    1,
+    "Nguyen tu, phan tu va Bang tuan hoan cac nguyen to"
+  ],
+  [
+    "hh7-nguyen-tu-phan-tu",
+    2,
+    "Nguyên tử, phân"
+  ],
+  [
+    "hh7-nguyen-tu-phan-tu",
+    3,
+    "Tôi cần chuẩn bị thiết bị gì cho bài Nguyên tử, phân tử và Bảng tuần hoàn các nguyên tố?"
+  ],
+  [
+    "hh7-nguyen-tu-phan-tu",
+    4,
+    "Cho các em nhận biết vị trí những nguyên tố trong bảng hóa học."
+  ],
+  [
+    "hh8-dau-hieu-phan-ung",
+    0,
+    "Phản ứng hóa học – Dấu hiệu nhận biết"
+  ],
+  [
+    "hh8-dau-hieu-phan-ung",
+    1,
+    "Phan ung hoa hoc – Dau hieu nhan biet"
+  ],
+  [
+    "hh8-dau-hieu-phan-ung",
+    2,
+    "Phản ứng hóa"
+  ],
+  [
+    "hh8-dau-hieu-phan-ung",
+    3,
+    "Tôi cần chuẩn bị thiết bị gì cho bài Phản ứng hóa học – Dấu hiệu nhận biết?"
+  ],
+  [
+    "hh8-axit-bazo-ph",
+    0,
+    "Acid – Base – Thang đo pH"
+  ],
+  [
+    "hh8-axit-bazo-ph",
+    1,
+    "Acid – Base – Thang do pH"
+  ],
+  [
+    "hh8-axit-bazo-ph",
+    2,
+    "Acid – Base"
+  ],
+  [
+    "hh8-axit-bazo-ph",
+    3,
+    "Tôi cần chuẩn bị thiết bị gì cho bài Acid – Base – Thang đo pH?"
+  ],
+  [
+    "hh9-kim-loai-phi-kim",
+    0,
+    "Tính chất hóa học của kim loại và phi kim"
+  ],
+  [
+    "hh9-kim-loai-phi-kim",
+    1,
+    "Tinh chat hoa hoc cua kim loai va phi kim"
+  ],
+  [
+    "hh9-kim-loai-phi-kim",
+    2,
+    "Tính chất hóa"
+  ],
+  [
+    "hh9-kim-loai-phi-kim",
+    3,
+    "Tôi cần chuẩn bị thiết bị gì cho bài Tính chất hóa học của kim loại và phi kim?"
+  ],
+  [
+    "hh9-kim-loai-phi-kim",
+    4,
+    "Chuẩn bị đồ để phân biệt phản ứng của sắt và lưu huỳnh."
+  ],
+  [
+    "hh9-hop-chat-huu-co",
+    0,
+    "Cấu tạo phân tử hợp chất hữu cơ – Hydrocarbon"
+  ],
+  [
+    "hh9-hop-chat-huu-co",
+    1,
+    "Cau tao phan tu hop chat huu co – Hydrocarbon"
+  ],
+  [
+    "hh9-hop-chat-huu-co",
+    2,
+    "Cấu tạo phân"
+  ],
+  [
+    "hh9-hop-chat-huu-co",
+    3,
+    "Tôi cần chuẩn bị thiết bị gì cho bài Cấu tạo phân tử hợp chất hữu cơ – Hydrocarbon?"
+  ],
+  [
+    "sh6-te-bao-thuc-vat",
+    0,
+    "Thực hành quan sát tế bào thực vật dưới kính hiển vi"
+  ],
+  [
+    "sh6-te-bao-thuc-vat",
+    1,
+    "Thuc hanh quan sat te bao thuc vat duoi kinh hien vi"
+  ],
+  [
+    "sh6-te-bao-thuc-vat",
+    2,
+    "Thực hành quan"
+  ],
+  [
+    "sh6-te-bao-thuc-vat",
+    3,
+    "Tôi cần chuẩn bị thiết bị gì cho bài Thực hành quan sát tế bào thực vật dưới kính hiển vi?"
+  ],
+  [
+    "sh7-quang-hop-ho-hap-cay",
+    0,
+    "Trao đổi chất ở thực vật – Cấu tạo lá và thân cây"
+  ],
+  [
+    "sh7-quang-hop-ho-hap-cay",
+    1,
+    "Trao doi chat o thuc vat – Cau tao la va than cay"
+  ],
+  [
+    "sh7-quang-hop-ho-hap-cay",
+    2,
+    "Trao đổi chất"
+  ],
+  [
+    "sh7-quang-hop-ho-hap-cay",
+    3,
+    "Tôi cần chuẩn bị thiết bị gì cho bài Trao đổi chất ở thực vật – Cấu tạo lá và thân cây?"
+  ],
+  [
+    "sh7-quang-hop-ho-hap-cay",
+    4,
+    "Học sinh tìm hiểu cây hấp thụ và vận chuyển các chất qua đâu."
+  ],
+  [
+    "sh8-tuan-hoan-tim",
+    0,
+    "Hệ tuần hoàn – Cấu tạo tim và vòng tuần hoàn máu"
+  ],
+  [
+    "sh8-tuan-hoan-tim",
+    1,
+    "He tuan hoan – Cau tao tim va vong tuan hoan mau"
+  ],
+  [
+    "sh8-tuan-hoan-tim",
+    2,
+    "Hệ tuần hoàn"
+  ],
+  [
+    "sh8-tuan-hoan-tim",
+    3,
+    "Tôi cần chuẩn bị thiết bị gì cho bài Hệ tuần hoàn – Cấu tạo tim và vòng tuần hoàn máu?"
+  ],
+  [
+    "sh8-he-co-quan-giac-quan",
+    0,
+    "Hệ thần kinh và các giác quan (Mắt – Tai)"
+  ],
+  [
+    "sh8-he-co-quan-giac-quan",
+    1,
+    "He than kinh va cac giac quan (Mat – Tai)"
+  ],
+  [
+    "sh8-he-co-quan-giac-quan",
+    2,
+    "Hệ thần kinh"
+  ],
+  [
+    "sh8-he-co-quan-giac-quan",
+    3,
+    "Tôi cần chuẩn bị thiết bị gì cho bài Hệ thần kinh và các giác quan (Mắt – Tai)?"
+  ],
+  [
+    "sh9-di-truyen-te-bao",
+    0,
+    "Quan sát tiêu bản nhiễm sắc thể và tế bào máu"
+  ],
+  [
+    "sh9-di-truyen-te-bao",
+    1,
+    "Quan sat tieu ban nhiem sac the va te bao mau"
+  ],
+  [
+    "sh9-di-truyen-te-bao",
+    2,
+    "Quan sát tiêu"
+  ],
+  [
+    "sh9-di-truyen-te-bao",
+    3,
+    "Tôi cần chuẩn bị thiết bị gì cho bài Quan sát tiêu bản nhiễm sắc thể và tế bào máu?"
+  ],
+  [
+    "sh9-di-truyen-te-bao",
+    4,
+    "Muốn soi mẫu máu và vật chất di truyền dưới kính."
+  ],
+  [
+    "th6-hinh-hoc-truc-quan",
+    0,
+    "Hình học trực quan – Đo góc và vẽ hình cơ bản"
+  ],
+  [
+    "th6-hinh-hoc-truc-quan",
+    1,
+    "Hinh hoc truc quan – Do goc va ve hinh co ban"
+  ],
+  [
+    "th6-hinh-hoc-truc-quan",
+    2,
+    "Hình học trực"
+  ],
+  [
+    "th6-hinh-hoc-truc-quan",
+    3,
+    "Tôi cần chuẩn bị thiết bị gì cho bài Hình học trực quan – Đo góc và vẽ hình cơ bản?"
+  ],
+  [
+    "th7-xac-suat-thuc-nghiem",
+    0,
+    "Làm quen với biến cố và xác suất của biến cố"
+  ],
+  [
+    "th7-xac-suat-thuc-nghiem",
+    1,
+    "Lam quen voi bien co va xac suat cua bien co"
+  ],
+  [
+    "th7-xac-suat-thuc-nghiem",
+    2,
+    "Làm quen với"
+  ],
+  [
+    "th7-xac-suat-thuc-nghiem",
+    3,
+    "Tôi cần chuẩn bị thiết bị gì cho bài Làm quen với biến cố và xác suất của biến cố?"
+  ],
+  [
+    "th8-lang-tru-chop",
+    0,
+    "Hình chóp tam giác đều – Hình chóp tứ giác đều"
+  ],
+  [
+    "th8-lang-tru-chop",
+    1,
+    "Hinh chop tam giac deu – Hinh chop tu giac deu"
+  ],
+  [
+    "th8-lang-tru-chop",
+    2,
+    "Hình chóp tam"
+  ],
+  [
+    "th8-lang-tru-chop",
+    3,
+    "Tôi cần chuẩn bị thiết bị gì cho bài Hình chóp tam giác đều – Hình chóp tứ giác đều?"
+  ],
+  [
+    "th8-lang-tru-chop",
+    4,
+    "Cần mô hình khối có đỉnh chung và đáy là tam giác hoặc hình vuông."
+  ],
+  [
+    "th9-hinh-tru-non-cau",
+    0,
+    "Hình trụ – Hình nón – Hình cầu & Thực hành tính toán"
+  ],
+  [
+    "th9-hinh-tru-non-cau",
+    1,
+    "Hinh tru – Hinh non – Hinh cau & Thuc hanh tinh toan"
+  ],
+  [
+    "th9-hinh-tru-non-cau",
+    2,
+    "Hình trụ –"
+  ],
+  [
+    "th9-hinh-tru-non-cau",
+    3,
+    "Tôi cần chuẩn bị thiết bị gì cho bài Hình trụ – Hình nón – Hình cầu & Thực hành tính toán?"
+  ],
+  [
+    "cn6-do-dung-dien",
+    0,
+    "Đồ dùng điện trong gia đình và an toàn điện"
+  ],
+  [
+    "cn6-do-dung-dien",
+    1,
+    "Do dung dien trong gia dinh va an toan dien"
+  ],
+  [
+    "cn6-do-dung-dien",
+    2,
+    "Đồ dùng điện"
+  ],
+  [
+    "cn6-do-dung-dien",
+    3,
+    "Tôi cần chuẩn bị thiết bị gì cho bài Đồ dùng điện trong gia đình và an toàn điện?"
+  ],
+  [
+    "cn7-trong-trot-chan-nuoi",
+    0,
+    "Quy trình trồng trọt, chăm sóc cây trồng và chăn nuôi"
+  ],
+  [
+    "cn7-trong-trot-chan-nuoi",
+    1,
+    "Quy trinh trong trot, cham soc cay trong va chan nuoi"
+  ],
+  [
+    "cn7-trong-trot-chan-nuoi",
+    2,
+    "Quy trình trồng"
+  ],
+  [
+    "cn7-trong-trot-chan-nuoi",
+    3,
+    "Tôi cần chuẩn bị thiết bị gì cho bài Quy trình trồng trọt, chăm sóc cây trồng và chăn nuôi?"
+  ],
+  [
+    "cn7-trong-trot-chan-nuoi",
+    4,
+    "Lớp thực hành gieo hạt và tìm hiểu cách nuôi gia súc."
+  ],
+  [
+    "cn8-co-khi-lap-rap",
+    0,
+    "Thực hành gia công cơ khí cầm tay và chi tiết máy"
+  ],
+  [
+    "cn8-co-khi-lap-rap",
+    1,
+    "Thuc hanh gia cong co khi cam tay va chi tiet may"
+  ],
+  [
+    "cn8-co-khi-lap-rap",
+    2,
+    "Thực hành gia"
+  ],
+  [
+    "cn8-co-khi-lap-rap",
+    3,
+    "Tôi cần chuẩn bị thiết bị gì cho bài Thực hành gia công cơ khí cầm tay và chi tiết máy?"
+  ],
+  [
+    "cn9-mach-dien-cam-bien",
+    0,
+    "Lắp đặt mạch điện điều khiển sử dụng mô đun cảm biến"
+  ],
+  [
+    "cn9-mach-dien-cam-bien",
+    1,
+    "Lap dat mach dien dieu khien su dung mo dun cam bien"
+  ],
+  [
+    "cn9-mach-dien-cam-bien",
+    2,
+    "Lắp đặt mạch"
+  ],
+  [
+    "cn9-mach-dien-cam-bien",
+    3,
+    "Tôi cần chuẩn bị thiết bị gì cho bài Lắp đặt mạch điện điều khiển sử dụng mô đun cảm biến?"
+  ],
+  [
+    "ls6-kinh-vi-tuyen",
+    0,
+    "Hệ thống kinh, vĩ tuyến – Tọa độ địa lí & Cấu tạo Trái Đất"
+  ],
+  [
+    "ls6-kinh-vi-tuyen",
+    1,
+    "He thong kinh, vi tuyen – Toa do dia li & Cau tao Trai Dat"
+  ],
+  [
+    "ls6-kinh-vi-tuyen",
+    2,
+    "Hệ thống kinh,"
+  ],
+  [
+    "ls6-kinh-vi-tuyen",
+    3,
+    "Tôi cần chuẩn bị thiết bị gì cho bài Hệ thống kinh, vĩ tuyến – Tọa độ địa lí & Cấu tạo Trái Đất?"
+  ],
+  [
+    "ls6-kinh-vi-tuyen",
+    4,
+    "Dạy cách xác định vị trí một điểm trên quả địa cầu."
+  ],
+  [
+    "ls7-ban-do-the-gioi",
+    0,
+    "Các châu lục và tiến trình lịch sử trung đại"
+  ],
+  [
+    "ls7-ban-do-the-gioi",
+    1,
+    "Cac chau luc va tien trinh lich su trung dai"
+  ],
+  [
+    "ls7-ban-do-the-gioi",
+    2,
+    "Các châu lục"
+  ],
+  [
+    "ls7-ban-do-the-gioi",
+    3,
+    "Tôi cần chuẩn bị thiết bị gì cho bài Các châu lục và tiến trình lịch sử trung đại?"
+  ],
+  [
+    "ls8-dia-li-tu-nhien-vn",
+    0,
+    "Vị trí địa lí, phạm vi lãnh thổ và địa hình Việt Nam"
+  ],
+  [
+    "ls8-dia-li-tu-nhien-vn",
+    1,
+    "Vi tri dia li, pham vi lanh tho va dia hinh Viet Nam"
+  ],
+  [
+    "ls8-dia-li-tu-nhien-vn",
+    2,
+    "Vị trí địa"
+  ],
+  [
+    "ls8-dia-li-tu-nhien-vn",
+    3,
+    "Tôi cần chuẩn bị thiết bị gì cho bài Vị trí địa lí, phạm vi lãnh thổ và địa hình Việt Nam?"
+  ],
+  [
+    "ls9-lich-su-vn-hien-dai",
+    0,
+    "Các chiến dịch lớn trong lịch sử Việt Nam hiện đại"
+  ],
+  [
+    "ls9-lich-su-vn-hien-dai",
+    1,
+    "Cac chien dich lon trong lich su Viet Nam hien dai"
+  ],
+  [
+    "ls9-lich-su-vn-hien-dai",
+    2,
+    "Các chiến dịch"
+  ],
+  [
+    "ls9-lich-su-vn-hien-dai",
+    3,
+    "Tôi cần chuẩn bị thiết bị gì cho bài Các chiến dịch lớn trong lịch sử Việt Nam hiện đại?"
+  ],
+  [
+    "ls9-lich-su-vn-hien-dai",
+    4,
+    "Muốn dùng bản đồ để giảng về những trận đánh ở nước ta thời hiện đại."
+  ],
+  [
+    "ta6-tu-vung-giao-tiep",
+    0,
+    "Luyện từ vựng chủ đề và kỹ năng nghe cơ bản"
+  ],
+  [
+    "ta6-tu-vung-giao-tiep",
+    1,
+    "Luyen tu vung chu de va ky nang nghe co ban"
+  ],
+  [
+    "ta6-tu-vung-giao-tiep",
+    2,
+    "Luyện từ vựng"
+  ],
+  [
+    "ta6-tu-vung-giao-tiep",
+    3,
+    "Tôi cần chuẩn bị thiết bị gì cho bài Luyện từ vựng chủ đề và kỹ năng nghe cơ bản?"
+  ],
+  [
+    "ta8-doc-hieu-song-ngu",
+    0,
+    "Kỹ năng đọc hiểu, tra từ và luyện nghe chủ đề mở rộng"
+  ],
+  [
+    "ta8-doc-hieu-song-ngu",
+    1,
+    "Ky nang doc hieu, tra tu va luyen nghe chu de mo rong"
+  ],
+  [
+    "ta8-doc-hieu-song-ngu",
+    2,
+    "Kỹ năng đọc"
+  ],
+  [
+    "ta8-doc-hieu-song-ngu",
+    3,
+    "Tôi cần chuẩn bị thiết bị gì cho bài Kỹ năng đọc hiểu, tra từ và luyện nghe chủ đề mở rộng?"
+  ],
+  [
+    "nv7-doc-hieu-tac-pham",
+    0,
+    "Đọc mở rộng tác phẩm văn học và thực hành tiếng Việt"
+  ],
+  [
+    "nv7-doc-hieu-tac-pham",
+    1,
+    "Doc mo rong tac pham van hoc va thuc hanh tieng Viet"
+  ],
+  [
+    "nv7-doc-hieu-tac-pham",
+    2,
+    "Đọc mở rộng"
+  ],
+  [
+    "nv7-doc-hieu-tac-pham",
+    3,
+    "Tôi cần chuẩn bị thiết bị gì cho bài Đọc mở rộng tác phẩm văn học và thực hành tiếng Việt?"
+  ],
+  [
+    "nv7-doc-hieu-tac-pham",
+    4,
+    "Tôi định cho lớp tìm đọc thêm truyện và luyện dùng từ."
+  ],
+  [
+    "tc6-the-thao-tap-the",
+    0,
+    "Thực hành bóng đá, bóng chuyền, bóng rổ và cầu lông"
+  ],
+  [
+    "tc6-the-thao-tap-the",
+    1,
+    "Thuc hanh bong da, bong chuyen, bong ro va cau long"
+  ],
+  [
+    "tc6-the-thao-tap-the",
+    2,
+    "Thực hành bóng"
+  ],
+  [
+    "tc6-the-thao-tap-the",
+    3,
+    "Tôi cần chuẩn bị thiết bị gì cho bài Thực hành bóng đá, bóng chuyền, bóng rổ và cầu lông?"
+  ],
+  [
+    "tc8-co-vua-co-tuong",
+    0,
+    "Thể thao tự chọn – Tư duy chiến thuật Cờ vua, Cờ tướng"
+  ],
+  [
+    "tc8-co-vua-co-tuong",
+    1,
+    "The thao tu chon – Tu duy chien thuat Co vua, Co tuong"
+  ],
+  [
+    "tc8-co-vua-co-tuong",
+    2,
+    "Thể thao tự"
+  ],
+  [
+    "tc8-co-vua-co-tuong",
+    3,
+    "Tôi cần chuẩn bị thiết bị gì cho bài Thể thao tự chọn – Tư duy chiến thuật Cờ vua, Cờ tướng?"
+  ],
+  [
+    "tieng-anh-7-mau",
+    0,
+    "Hobbies – Phỏng vấn về sở thích"
+  ],
+  [
+    "tieng-anh-7-mau",
+    1,
+    "Hobbies – Phong van ve so thich"
+  ],
+  [
+    "tieng-anh-7-mau",
+    2,
+    "Hobbies – Phỏng"
+  ],
+  [
+    "tieng-anh-7-mau",
+    3,
+    "Tôi cần chuẩn bị thiết bị gì cho bài Hobbies – Phỏng vấn về sở thích?"
+  ],
+  [
+    "tieng-anh-7-mau",
+    4,
+    "Luyện hỏi bạn thường làm gì vào thời gian rảnh bằng tiếng Anh."
+  ],
+  [
+    "tieng-anh-9-mau",
+    0,
+    "Local community – Giới thiệu nghề địa phương"
+  ],
+  [
+    "tieng-anh-9-mau",
+    1,
+    "Local community – Gioi thieu nghe dia phuong"
+  ],
+  [
+    "tieng-anh-9-mau",
+    2,
+    "Local community –"
+  ],
+  [
+    "tieng-anh-9-mau",
+    3,
+    "Tôi cần chuẩn bị thiết bị gì cho bài Local community – Giới thiệu nghề địa phương?"
+  ],
+  [
+    "ngu-van-gdcd-6-mau",
+    0,
+    "Đọc truyện đồng thoại"
+  ],
+  [
+    "ngu-van-gdcd-6-mau",
+    1,
+    "Doc truyen dong thoai"
+  ],
+  [
+    "ngu-van-gdcd-6-mau",
+    2,
+    "Đọc truyện đồng"
+  ],
+  [
+    "ngu-van-gdcd-6-mau",
+    3,
+    "Tôi cần chuẩn bị thiết bị gì cho bài Đọc truyện đồng thoại?"
+  ],
+  [
+    "ngu-van-gdcd-8-mau",
+    0,
+    "Đọc thơ thất ngôn bát cú"
+  ],
+  [
+    "ngu-van-gdcd-8-mau",
+    1,
+    "Doc tho that ngon bat cu"
+  ],
+  [
+    "ngu-van-gdcd-8-mau",
+    2,
+    "Đọc thơ thất"
+  ],
+  [
+    "ngu-van-gdcd-8-mau",
+    3,
+    "Tôi cần chuẩn bị thiết bị gì cho bài Đọc thơ thất ngôn bát cú?"
+  ],
+  [
+    "ngu-van-gdcd-8-mau",
+    4,
+    "Tìm hiểu thể thơ Đường luật tám câu mỗi câu bảy chữ."
+  ],
+  [
+    "ngu-van-gdcd-9-mau",
+    0,
+    "Yếu tố kì ảo trong truyện truyền kì"
+  ],
+  [
+    "ngu-van-gdcd-9-mau",
+    1,
+    "Yeu to ki ao trong truyen truyen ki"
+  ],
+  [
+    "ngu-van-gdcd-9-mau",
+    2,
+    "Yếu tố kì"
+  ],
+  [
+    "ngu-van-gdcd-9-mau",
+    3,
+    "Tôi cần chuẩn bị thiết bị gì cho bài Yếu tố kì ảo trong truyện truyền kì?"
+  ],
+  [
+    "gdtc-7-mau",
+    0,
+    "Cầu lông – Phối hợp di chuyển và đánh cầu"
+  ],
+  [
+    "gdtc-7-mau",
+    1,
+    "Cau long – Phoi hop di chuyen va danh cau"
+  ],
+  [
+    "gdtc-7-mau",
+    2,
+    "Cầu lông –"
+  ],
+  [
+    "gdtc-7-mau",
+    3,
+    "Tôi cần chuẩn bị thiết bị gì cho bài Cầu lông – Phối hợp di chuyển và đánh cầu?"
+  ],
+  [
+    "gdtc-9-mau",
+    0,
+    "Bóng rổ – Dẫn bóng đổi hướng"
+  ],
+  [
+    "gdtc-9-mau",
+    1,
+    "Bong ro – Dan bong doi huong"
+  ],
+  [
+    "gdtc-9-mau",
+    2,
+    "Bóng rổ –"
+  ],
+  [
+    "gdtc-9-mau",
+    3,
+    "Tôi cần chuẩn bị thiết bị gì cho bài Bóng rổ – Dẫn bóng đổi hướng?"
+  ],
+  [
+    "gdtc-9-mau",
+    4,
+    "Tổ chức cho học sinh tập nhồi bóng, chuyển hướng trên sân rổ."
+  ],
+  [
+    "tin-hoc-6-mau",
+    0,
+    "Thuật toán – Sơ đồ khối"
+  ],
+  [
+    "tin-hoc-6-mau",
+    1,
+    "Thuat toan – So do khoi"
+  ],
+  [
+    "tin-hoc-6-mau",
+    2,
+    "Thuật toán –"
+  ],
+  [
+    "tin-hoc-6-mau",
+    3,
+    "Tôi cần chuẩn bị thiết bị gì cho bài Thuật toán – Sơ đồ khối?"
+  ],
+  [
+    "tin-hoc-7-mau",
+    0,
+    "Bảng tính – Tính tổng bằng hàm SUM"
+  ],
+  [
+    "tin-hoc-7-mau",
+    1,
+    "Bang tinh – Tinh tong bang ham SUM"
+  ],
+  [
+    "tin-hoc-7-mau",
+    2,
+    "Bảng tính –"
+  ],
+  [
+    "tin-hoc-7-mau",
+    3,
+    "Tôi cần chuẩn bị thiết bị gì cho bài Bảng tính – Tính tổng bằng hàm SUM?"
+  ],
+  [
+    "tin-hoc-8-mau",
+    0,
+    "Trực quan hóa dữ liệu bằng biểu đồ"
+  ],
+  [
+    "tin-hoc-8-mau",
+    1,
+    "Truc quan hoa du lieu bang bieu do"
+  ],
+  [
+    "tin-hoc-8-mau",
+    2,
+    "Trực quan hóa"
+  ],
+  [
+    "tin-hoc-8-mau",
+    3,
+    "Tôi cần chuẩn bị thiết bị gì cho bài Trực quan hóa dữ liệu bằng biểu đồ?"
+  ],
+  [
+    "tin-hoc-8-mau",
+    4,
+    "Hướng dẫn chuyển bảng số liệu sang đồ thị để dễ so sánh."
+  ],
+  [
+    "tin-hoc-9-mau",
+    0,
+    "Mô phỏng và giải quyết vấn đề"
+  ],
+  [
+    "tin-hoc-9-mau",
+    1,
+    "Mo phong va giai quyet van de"
+  ],
+  [
+    "tin-hoc-9-mau",
+    2,
+    "Mô phỏng và"
+  ],
+  [
+    "tin-hoc-9-mau",
+    3,
+    "Tôi cần chuẩn bị thiết bị gì cho bài Mô phỏng và giải quyết vấn đề?"
+  ],
+  [
+    "am-nhac-6-mau",
+    0,
+    "Gõ đệm theo phách"
+  ],
+  [
+    "am-nhac-6-mau",
+    1,
+    "Go dem theo phach"
+  ],
+  [
+    "am-nhac-6-mau",
+    2,
+    "Gõ đệm theo"
+  ],
+  [
+    "am-nhac-6-mau",
+    3,
+    "Tôi cần chuẩn bị thiết bị gì cho bài Gõ đệm theo phách?"
+  ],
+  [
+    "am-nhac-7-mau",
+    0,
+    "Đọc nhạc và giữ nhịp"
+  ],
+  [
+    "am-nhac-7-mau",
+    1,
+    "Doc nhac va giu nhip"
+  ],
+  [
+    "am-nhac-7-mau",
+    2,
+    "Đọc nhạc và"
+  ],
+  [
+    "am-nhac-7-mau",
+    3,
+    "Tôi cần chuẩn bị thiết bị gì cho bài Đọc nhạc và giữ nhịp?"
+  ],
+  [
+    "am-nhac-7-mau",
+    4,
+    "Cần dụng cụ để các em xướng âm đúng phách."
+  ],
+  [
+    "am-nhac-8-mau",
+    0,
+    "Hòa tấu tiết tấu hai bè"
+  ],
+  [
+    "am-nhac-8-mau",
+    1,
+    "Hoa tau tiet tau hai be"
+  ],
+  [
+    "am-nhac-8-mau",
+    2,
+    "Hòa tấu tiết"
+  ],
+  [
+    "am-nhac-8-mau",
+    3,
+    "Tôi cần chuẩn bị thiết bị gì cho bài Hòa tấu tiết tấu hai bè?"
+  ],
+  [
+    "am-nhac-9-mau",
+    0,
+    "Biểu diễn và nhận xét phần đệm"
+  ],
+  [
+    "am-nhac-9-mau",
+    1,
+    "Bieu dien va nhan xet phan dem"
+  ],
+  [
+    "am-nhac-9-mau",
+    2,
+    "Biểu diễn và"
+  ],
+  [
+    "am-nhac-9-mau",
+    3,
+    "Tôi cần chuẩn bị thiết bị gì cho bài Biểu diễn và nhận xét phần đệm?"
+  ],
+  [
+    "mi-thuat-6-mau",
+    0,
+    "Tranh in từ lá cây"
+  ],
+  [
+    "mi-thuat-6-mau",
+    1,
+    "Tranh in tu la cay"
+  ],
+  [
+    "mi-thuat-6-mau",
+    2,
+    "Tranh in từ"
+  ],
+  [
+    "mi-thuat-6-mau",
+    3,
+    "Tôi cần chuẩn bị thiết bị gì cho bài Tranh in từ lá cây?"
+  ],
+  [
+    "mi-thuat-6-mau",
+    4,
+    "Dùng lá thật tạo hình trên giấy bằng màu."
+  ],
+  [
+    "mi-thuat-7-mau",
+    0,
+    "Nhịp điệu trong trang trí"
+  ],
+  [
+    "mi-thuat-7-mau",
+    1,
+    "Nhip dieu trong trang tri"
+  ],
+  [
+    "mi-thuat-7-mau",
+    2,
+    "Nhịp điệu trong"
+  ],
+  [
+    "mi-thuat-7-mau",
+    3,
+    "Tôi cần chuẩn bị thiết bị gì cho bài Nhịp điệu trong trang trí?"
+  ],
+  [
+    "mi-thuat-8-mau",
+    0,
+    "Thiết kế áp phích bảo vệ môi trường"
+  ],
+  [
+    "mi-thuat-8-mau",
+    1,
+    "Thiet ke ap phich bao ve moi truong"
+  ],
+  [
+    "mi-thuat-8-mau",
+    2,
+    "Thiết kế áp"
+  ],
+  [
+    "mi-thuat-8-mau",
+    3,
+    "Tôi cần chuẩn bị thiết bị gì cho bài Thiết kế áp phích bảo vệ môi trường?"
+  ],
+  [
+    "mi-thuat-9-mau",
+    0,
+    "Thiết kế bộ nhận diện câu lạc bộ"
+  ],
+  [
+    "mi-thuat-9-mau",
+    1,
+    "Thiet ke bo nhan dien cau lac bo"
+  ],
+  [
+    "mi-thuat-9-mau",
+    2,
+    "Thiết kế bộ"
+  ],
+  [
+    "mi-thuat-9-mau",
+    3,
+    "Tôi cần chuẩn bị thiết bị gì cho bài Thiết kế bộ nhận diện câu lạc bộ?"
+  ],
+  [
+    "mi-thuat-9-mau",
+    4,
+    "Lớp làm logo và các ấn phẩm đồng bộ cho nhóm ngoại khóa."
+  ],
+  [
+    "vl6-do-nhiet-do",
+    5,
+    "Lớp cần xem nước đá nóng chảy ở bao nhiêu độ"
+  ],
+  [
+    "vl8-mach-dien",
+    5,
+    "Hướng dẫn nối pin với bóng đèn thành mạch kín"
+  ],
+  [
+    "vl8-ap-suat-chat-long",
+    5,
+    "Vì sao lặn càng sâu áp lực nước càng lớn"
+  ],
+  [
+    "vl8-luc-day-ac-si-met",
+    5,
+    "Thả vật vào nước để xem khi nào nó chìm hay nổi"
+  ],
+  [
+    "vl9-cam-ung-dien-tu",
+    5,
+    "Làm sao tạo dòng điện nhờ di chuyển nam châm qua cuộn dây"
+  ],
+  [
+    "hh6-tach-chat-hon-hop",
+    5,
+    "Muốn lấy muối ra từ nước biển bằng cách làm bay hơi nước"
+  ],
+  [
+    "hh8-axit-bazo-ph",
+    5,
+    "Kiểm tra độ chua của giấm bằng giấy thử"
+  ],
+  [
+    "sh6-te-bao-thuc-vat",
+    5,
+    "Soi lớp biểu bì củ hành trong giờ sinh"
+  ],
+  [
+    "sh8-tuan-hoan-tim",
+    5,
+    "Giảng đường đi của máu qua tim và phổi"
+  ],
+  [
+    "th6-hinh-hoc-truc-quan",
+    5,
+    "Các em dùng thước đo độ để xác định góc"
+  ],
+  [
+    "th7-xac-suat-thuc-nghiem",
+    5,
+    "Cho lớp tung đồng xu xem khả năng xuất hiện mặt sấp"
+  ],
+  [
+    "cn6-do-dung-dien",
+    5,
+    "Dạy cách tránh bị điện giật trong nhà"
+  ],
+  [
+    "cn8-co-khi-lap-rap",
+    5,
+    "Học sinh tập cưa và giũa kim loại"
+  ],
+  [
+    "ls8-dia-li-tu-nhien-vn",
+    5,
+    "Giới thiệu các vùng đồi núi nước ta"
+  ],
+  [
+    "tc8-co-vua-co-tuong",
+    5,
+    "Tôi cần cho lớp tập chiếu hết trên bàn cờ"
+  ],
+  [
+    "tieng-anh-9-mau",
+    5,
+    "Nói bằng tiếng Anh về nghề truyền thống ở quê em"
+  ],
+  [
+    "ngu-van-gdcd-6-mau",
+    5,
+    "Truyện có loài vật nói năng như người"
+  ],
+  [
+    "gdtc-7-mau",
+    5,
+    "Tập vung vợt đỡ quả cầu qua lưới"
+  ],
+  [
+    "tin-hoc-6-mau",
+    5,
+    "Học sinh vẽ lưu đồ giải một bài toán"
+  ],
+  [
+    "tin-hoc-7-mau",
+    5,
+    "Cộng các ô trên Excel thì cần gì"
+  ],
+  [
+    "am-nhac-6-mau",
+    5,
+    "Tập vỗ tay theo phách khi hát"
+  ],
+  [
+    "am-nhac-8-mau",
+    5,
+    "Chia lớp thành hai nhóm gõ hai bè cùng lúc"
+  ],
+  [
+    "mi-thuat-7-mau",
+    5,
+    "Sắp xếp họa tiết lặp lại trên đường diềm"
+  ],
+  [
+    "mi-thuat-8-mau",
+    5,
+    "Làm poster kêu gọi bảo vệ thiên nhiên"
+  ],
+  [
+    "vl6-do-luc-khoi-luong",
+    6,
+    "lực"
+  ],
+  [
+    "vl6-do-luc-khoi-luong",
+    6,
+    "Cho tôi dụng cụ"
+  ],
+  [
+    "vl7-nam-cham-tu-truong",
+    6,
+    "Thời tiết ngày mai"
+  ],
+  [
+    "hh7-nguyen-tu-phan-tu",
+    6,
+    "Bài học"
+  ],
+  [
+    "hh9-kim-loai-phi-kim",
+    6,
+    "Giúp em với"
+  ],
+  [
+    "cn7-trong-trot-chan-nuoi",
+    6,
+    "Cần chuẩn bị gì cho lớp"
+  ],
+  [
+    "tieng-anh-7-mau",
+    6,
+    "Xin chào"
+  ],
+  [
+    "gdtc-9-mau",
+    6,
+    "bóng"
+  ],
+  [
+    "tin-hoc-8-mau",
+    6,
+    "Tôi cần máy tính"
+  ],
+  [
+    "mi-thuat-9-mau",
+    6,
+    "Làm bánh kem"
+  ],
+  [
+    "vl6-do-luc-khoi-luong",
+    6,
+    "đo lực hay đo nhiệt độ"
+  ],
+  [
+    "gdtc-9-mau",
+    6,
+    ""
+  ],
+  [
+    "vl8-mach-dien",
+    7,
+    "Các em ráp một mạch có nguồn điện và đèn nhỏ"
+  ],
+  [
+    "vl7-nam-cham-tu-truong",
+    7,
+    "Dùng mạt sắt rắc trên bìa để xem có hình gì"
+  ],
+  [
+    "hh6-tach-chat-hon-hop",
+    7,
+    "Đun dung dịch đến cô cạn thì phải có dụng cụ nào"
+  ],
+  [
+    "hh7-nguyen-tu-phan-tu",
+    7,
+    "Xếp các nguyên tử theo số proton tăng dần"
+  ],
+  [
+    "sh6-te-bao-thuc-vat",
+    7,
+    "Muốn phóng to hình ảnh vảy hành tím"
+  ],
+  [
+    "sh8-he-co-quan-giac-quan",
+    7,
+    "Lớp nghiên cứu cách tai tiếp thu âm thanh"
+  ],
+  [
+    "th7-xac-suat-thuc-nghiem",
+    7,
+    "Gieo xúc xắc nhiều lần rồi ghi số chấm"
+  ],
+  [
+    "th9-hinh-tru-non-cau",
+    7,
+    "Cần vật mẫu để minh họa khối tròn xoay"
+  ],
+  [
+    "ls6-kinh-vi-tuyen",
+    7,
+    "Làm sao xác định giao điểm của kinh tuyến với vĩ tuyến"
+  ],
+  [
+    "tc8-co-vua-co-tuong",
+    7,
+    "Tôi muốn dạy khai cuộc cờ vua"
+  ],
+  [
+    "ngu-van-gdcd-6-mau",
+    7,
+    "Tìm truyện về con vật cư xử như con người"
+  ],
+  [
+    "tin-hoc-6-mau",
+    7,
+    "Dùng các kí hiệu hình thoi và chữ nhật để mô tả thuật toán"
+  ],
+  [
+    "tin-hoc-9-mau",
+    7,
+    "Cần phần mềm mô phỏng thí nghiệm"
+  ],
+  [
+    "am-nhac-8-mau",
+    7,
+    "tap hoa tau voi cac nhom trong lop"
+  ],
+  [
+    "mi-thuat-6-mau",
+    7,
+    "làm bản in bằng lá bàng"
+  ],
+  [
+    "mi-thuat-9-mau",
+    7,
+    "Vẽ biểu trưng cho đội văn nghệ"
+  ]
+]

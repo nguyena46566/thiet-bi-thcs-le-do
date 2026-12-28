@@ -327,7 +327,7 @@ export default function ChatWidget({
                     onKeyDown={(e) => {
                       if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); submit(input) }
                     }}
-                    placeholder="Hỏi thiết bị theo bài dạy, tồn kho, nội quy..."
+                    placeholder="Nhập môn, khối và bài dạy hoặc hỏi tồn kho, nội quy…"
                     aria-label="Tin nhắn"
                     className="min-h-[2.5rem] flex-1 resize-none rounded-md border border-slate-300 px-4 py-3 text-sm focus:border-[#14264b] focus:outline-none"
                   />

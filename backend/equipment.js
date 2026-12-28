@@ -464,12 +464,25 @@ export async function suggestForLesson({ subjectId, grade, topic = "", borrowDat
   if (subjectId) lessons = lessons.filter((l) => l.subjectId === subjectId);
   if (grade) lessons = lessons.filter((l) => matchesGrade(l, Number(grade)));
 
-  // Chỉ coi là "có trong PPCT" khi điểm đủ cao VÀ khớp ít nhất nửa số từ trong câu hỏi
-  // (tránh việc một từ chung như "lực" kéo nhầm sang bài khác).
-  const best = lessons
-    .map((l) => ({ l, ...scoreDetail(qt, { name: l.title, keywords: (l.keywords || []).join(" ") }) }))
-    .filter((x) => x.score >= 3 && x.hits / Math.max(qt.length, 1) >= 0.5)
-    .sort((a, b) => b.score - a.score)[0];
+  // Ưu tiên tên bài đầy đủ. Chỉ dùng cụm từ trong phạm vi môn và khối đã lọc.
+  const query = normalize(topic);
+  const aliases = readCatalog("lesson-aliases.json");
+  const contains = phrase => (" " + query + " ").includes(" " + normalize(phrase) + " ");
+  const titles = lessons.filter(l => contains(l.title));
+  // Không ghép từ qua dấu câu, ví dụ "bóng, chuyển hướng" khác "bóng chuyền".
+  const parts = String(topic).split(/[,;.!?]+/).map(part => " " + normalize(part) + " ");
+  const concepts = lessons.filter(l => aliases[l.id]?.some(phrase => {
+    const key = " " + normalize(phrase) + " ";
+    return parts.some(part => part.includes(key));
+  }));
+  const matches = titles.length ? titles : concepts;
+  // Giữ cách tìm tên rút gọn khi không nhận được cụm khái niệm.
+  const ranked = matches.length || qt.length < 2 ? [] : lessons
+    .map(l => ({ l, ...scoreDetail(qt, { name: l.title, keywords: (l.keywords || []).join(" ") }) }))
+    .filter(x => x.hits >= 2 && x.score >= 3 && x.hits / qt.length >= 0.5)
+    .sort((a, b) => b.score - a.score);
+  const ambiguous = matches.length > 1 || (ranked.length > 1 && ranked[0].score === ranked[1].score);
+  const best = ambiguous ? null : matches.length ? { l: matches[0] } : ranked[0];
 
   let source, lesson = null, equipment;
   if (best) {
@@ -478,7 +491,7 @@ export async function suggestForLesson({ subjectId, grade, topic = "", borrowDat
     equipment = best.l.equipmentIds.map(getEquipment).filter(Boolean);
   } else {
     source = "keyword_fallback";
-    equipment = searchEquipment({ query: topic, subjectId, grade, limit: 5 });
+    equipment = ambiguous || !query ? [] : searchEquipment({ query: topic, subjectId, grade, limit: 5 });
   }
 
   const from = parseDate(borrowDate);
@@ -488,7 +501,8 @@ export async function suggestForLesson({ subjectId, grade, topic = "", borrowDat
     source, // "lesson_plan" = có trong PPCT; "keyword_fallback" = chỉ đoán theo từ khóa
     lesson,
     equipment: equipment.map((eq) => ({ ...brief(eq), ...(records ? availabilityOf(eq, from, to, records) : {}) })),
-    note: equipment.length ? undefined : "Không tìm thấy bài học hoặc thiết bị phù hợp trong danh mục.",
+    note: !lesson ? "Chưa xác định được một bài duy nhất. Hãy hỏi lại tên bài, môn và khối trước khi đề xuất."
+      : equipment.length ? undefined : "Bài học chưa có thiết bị tương ứng trong kho.",
   };
 }
 

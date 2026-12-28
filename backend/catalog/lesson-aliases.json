@@ -1,0 +1,314 @@
+{
+  "vl6-do-luc-khoi-luong": [
+    "đo lực",
+    "sức kéo",
+    "cân vật",
+    "lực kế",
+    "cân lò xo"
+  ],
+  "vl6-do-nhiet-do": [
+    "đo nhiệt độ",
+    "nhiệt kế",
+    "nóng chảy",
+    "đông đặc",
+    "chuyển thể"
+  ],
+  "vl8-mach-dien": [
+    "mạch kín",
+    "nguồn điện",
+    "mạch điện đơn giản",
+    "lắp mạch",
+    "nối pin"
+  ],
+  "vl7-nam-cham-tu-truong": [
+    "từ phổ",
+    "từ trường",
+    "đường sức từ",
+    "mạt sắt"
+  ],
+  "vl8-ap-suat-chat-long": [
+    "áp suất chất lỏng",
+    "áp lực nước",
+    "bình thông nhau"
+  ],
+  "vl8-luc-day-ac-si-met": [
+    "lực đẩy",
+    "ác si mét",
+    "archimedes",
+    "chìm hay nổi",
+    "nổi hay chìm",
+    "vật nổi"
+  ],
+  "vl9-dinh-luat-om": [
+    "định luật ôm",
+    "định luật ohm",
+    "u và i",
+    "i và u",
+    "hiệu điện thế",
+    "điện trở"
+  ],
+  "vl9-cam-ung-dien-tu": [
+    "cảm ứng điện từ",
+    "dòng điện cảm ứng",
+    "cuộn dây",
+    "từ thông"
+  ],
+  "hh6-tach-chat-hon-hop": [
+    "lọc nước",
+    "cô cạn",
+    "tách chất",
+    "tách muối",
+    "bay hơi nước"
+  ],
+  "hh7-nguyen-tu-phan-tu": [
+    "nguyên tố",
+    "bảng tuần hoàn",
+    "nguyên tử"
+  ],
+  "hh8-dau-hieu-phan-ung": [
+    "dấu hiệu phản ứng",
+    "nhận biết phản ứng",
+    "kết tủa",
+    "sinh khí"
+  ],
+  "hh8-axit-bazo-ph": [
+    "độ chua",
+    "độ ph",
+    "thang ph",
+    "quỳ tím",
+    "axit",
+    "kiềm"
+  ],
+  "hh9-kim-loai-phi-kim": [
+    "kim loại và phi kim",
+    "phi kim",
+    "lưu huỳnh",
+    "tính chất kim loại"
+  ],
+  "hh9-hop-chat-huu-co": [
+    "hữu cơ",
+    "hydrocarbon",
+    "hiđrocacbon",
+    "metan"
+  ],
+  "sh6-te-bao-thuc-vat": [
+    "biểu bì",
+    "tế bào thực vật",
+    "vảy hành",
+    "tế bào hành"
+  ],
+  "sh7-quang-hop-ho-hap-cay": [
+    "vận chuyển các chất",
+    "trao đổi chất",
+    "mạch gỗ",
+    "thân cây",
+    "cấu tạo lá"
+  ],
+  "sh8-tuan-hoan-tim": [
+    "hệ tuần hoàn",
+    "qua tim",
+    "tim người",
+    "vòng tuần hoàn"
+  ],
+  "sh8-he-co-quan-giac-quan": [
+    "hệ thần kinh",
+    "giác quan",
+    "thị giác",
+    "thính giác"
+  ],
+  "sh9-di-truyen-te-bao": [
+    "di truyền",
+    "nhiễm sắc thể",
+    "mẫu máu",
+    "tế bào máu"
+  ],
+  "th6-hinh-hoc-truc-quan": [
+    "đo góc",
+    "vẽ góc",
+    "thước đo độ"
+  ],
+  "th7-xac-suat-thuc-nghiem": [
+    "xác suất",
+    "biến cố",
+    "tung đồng xu",
+    "gieo xúc xắc"
+  ],
+  "th8-lang-tru-chop": [
+    "hình chóp",
+    "đỉnh chung",
+    "khối chóp"
+  ],
+  "th9-hinh-tru-non-cau": [
+    "hình trụ",
+    "hình nón",
+    "hình cầu",
+    "khối trụ"
+  ],
+  "cn6-do-dung-dien": [
+    "an toàn điện",
+    "điện giật",
+    "đồ điện gia dụng",
+    "đồ dùng điện"
+  ],
+  "cn7-trong-trot-chan-nuoi": [
+    "gieo hạt",
+    "gia súc",
+    "chăn nuôi",
+    "trồng trọt"
+  ],
+  "cn8-co-khi-lap-rap": [
+    "gia công cơ khí",
+    "giũa kim loại",
+    "cưa kim loại",
+    "chi tiết máy"
+  ],
+  "cn9-mach-dien-cam-bien": [
+    "cảm biến",
+    "mạch điều khiển"
+  ],
+  "ls6-kinh-vi-tuyen": [
+    "quả địa cầu",
+    "kinh tuyến",
+    "vĩ tuyến",
+    "tọa độ địa lí"
+  ],
+  "ls7-ban-do-the-gioi": [
+    "trung đại",
+    "châu lục"
+  ],
+  "ls8-dia-li-tu-nhien-vn": [
+    "địa hình",
+    "đồi núi",
+    "lãnh thổ"
+  ],
+  "ls9-lich-su-vn-hien-dai": [
+    "trận đánh",
+    "chiến dịch",
+    "kháng chiến"
+  ],
+  "ta6-tu-vung-giao-tiep": [
+    "từ vựng",
+    "nghe cơ bản"
+  ],
+  "ta8-doc-hieu-song-ngu": [
+    "đọc hiểu",
+    "tra từ",
+    "nghe mở rộng"
+  ],
+  "nv7-doc-hieu-tac-pham": [
+    "đọc thêm",
+    "luyện dùng từ",
+    "đọc mở rộng"
+  ],
+  "tc6-the-thao-tap-the": [
+    "bóng đá",
+    "bóng chuyền"
+  ],
+  "tc8-co-vua-co-tuong": [
+    "cờ vua",
+    "cờ tướng",
+    "chiếu hết",
+    "bàn cờ"
+  ],
+  "tieng-anh-7-mau": [
+    "thời gian rảnh",
+    "sở thích",
+    "lúc rảnh",
+    "free time"
+  ],
+  "tieng-anh-9-mau": [
+    "nghề truyền thống",
+    "nghề địa phương",
+    "làng nghề",
+    "local community"
+  ],
+  "ngu-van-gdcd-6-mau": [
+    "đồng thoại",
+    "vật nói năng",
+    "nhân hóa loài vật"
+  ],
+  "ngu-van-gdcd-8-mau": [
+    "đường luật",
+    "thất ngôn",
+    "bát cú",
+    "bảy chữ"
+  ],
+  "ngu-van-gdcd-9-mau": [
+    "truyền kì",
+    "truyền kỳ",
+    "kì ảo",
+    "kỳ ảo"
+  ],
+  "gdtc-7-mau": [
+    "đánh cầu",
+    "cầu lông",
+    "vung vợt"
+  ],
+  "gdtc-9-mau": [
+    "bóng rổ",
+    "nhồi bóng",
+    "dẫn bóng",
+    "sân rổ"
+  ],
+  "tin-hoc-6-mau": [
+    "lưu đồ",
+    "thuật toán",
+    "sơ đồ khối"
+  ],
+  "tin-hoc-7-mau": [
+    "bảng tính",
+    "hàm sum",
+    "tính tổng",
+    "excel"
+  ],
+  "tin-hoc-8-mau": [
+    "đồ thị",
+    "biểu đồ",
+    "trực quan hóa"
+  ],
+  "tin-hoc-9-mau": [
+    "mô phỏng",
+    "giải quyết vấn đề"
+  ],
+  "am-nhac-6-mau": [
+    "theo phách",
+    "gõ đệm",
+    "vỗ tay"
+  ],
+  "am-nhac-7-mau": [
+    "xướng âm",
+    "đọc nhạc",
+    "giữ nhịp"
+  ],
+  "am-nhac-8-mau": [
+    "hai bè",
+    "hòa tấu",
+    "2 bè"
+  ],
+  "am-nhac-9-mau": [
+    "phần đệm",
+    "nhận xét phần biểu diễn"
+  ],
+  "mi-thuat-6-mau": [
+    "lá thật",
+    "in lá",
+    "in từ lá",
+    "in bằng lá"
+  ],
+  "mi-thuat-7-mau": [
+    "họa tiết lặp lại",
+    "đường diềm",
+    "nhịp điệu"
+  ],
+  "mi-thuat-8-mau": [
+    "áp phích",
+    "poster",
+    "bảo vệ môi trường"
+  ],
+  "mi-thuat-9-mau": [
+    "logo",
+    "bộ nhận diện",
+    "biểu trưng",
+    "câu lạc bộ"
+  ]
+}
