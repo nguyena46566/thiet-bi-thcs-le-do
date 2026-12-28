@@ -18,10 +18,11 @@ for (const [id,j,topic] of read("./lesson-cases.json")) {
     hit:j===6?!actual:actual===id,exact:j===6?null:JSON.stringify(ids)===JSON.stringify(gold)});
 }
 if (process.argv[2]) fs.writeFileSync(process.argv[2],JSON.stringify(results,null,2));
-for (const [j,min] of [55,55,55,55,19,24,12,13].entries()) {
+for (const [j,min] of [55,55,55,55,19,24,18,16,24].entries()) {
   const rows=results.filter(r=>r.j===j);
   const correct=rows.filter(r=>r.hit).length;
   console.log(j,correct,rows.length,rows.filter(r=>r.exact).length);
+  assert.equal(rows.length, min);
   assert.ok(correct >= min, "Regression in group " + j);
   for (const row of rows) {
     if (j !== 6 && row.hit) assert.ok(row.exact, row.topic);
