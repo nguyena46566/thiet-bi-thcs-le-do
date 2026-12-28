@@ -31,3 +31,13 @@ for (const [j,min] of [55,55,55,55,19,24,18,16,24].entries()) {
 }
 const denied = await runTool("suggest_for_lesson",{topic:lessons[0].title,subjectId:lessons[0].subjectId,grade:6},{user:{subjects:["toan"]}});
 assert.ok(denied.error);
+
+// Chủ đề rút gọn không đủ căn cứ, câu gốc còn giữ đặc trưng thể loại.
+const literature = {subjectId:"ngu-van-gdcd", grade:6, topic:"tìm truyện"};
+const context = {user:{subjects:[literature.subjectId]},
+  question:"Ngữ văn 6. Tìm truyện về con vật cư xử như con người. Chỉ gợi ý tên bài và mã thiết bị, không lập phiếu."};
+const ask = (input, ctx) => runTool("suggest_for_lesson",input,ctx);
+assert.equal((await ask(literature,{user:context.user})).lesson,null);
+assert.equal((await ask(literature,context)).lesson.id,"ngu-van-gdcd-6-mau");
+assert.equal((await ask({...literature,grade:9},context)).lesson,null);
+assert.ok((await ask(literature,{...context,user:{subjects:["toan"]}})).error);

@@ -433,7 +433,7 @@ export function createChatRouter({ requireAuth } = {}) {
     const subjectId = SUBJECTS.some((s) => s.id === req.body?.context?.subjectId && chatCanAccess(user, s.id))
       ? req.body.context.subjectId : undefined;
 
-    const ctx = { user, draft: null };
+    const ctx = { user, draft: null, question: messages.at(-1)?.role === "user" ? messages.at(-1).content : "" };
     const system = buildSystem(user, subjectId);
     const LABELS = { claude: "Claude", deepseek: "DeepSeek", gemini: "Gemini" };
     try {

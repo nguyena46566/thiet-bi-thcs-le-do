@@ -223,7 +223,12 @@ export async function runTool(name, input = {}, ctx = {}) {
     }
     case "suggest_for_lesson": {
       if (scope && !input.subjectId) return { error: "Hãy chọn môn phụ trách để tra cứu bài học." };
-      const result = await suggestForLesson(input);
+      let result = await suggestForLesson(input);
+      // Mô hình có thể rút gọn mất cụm phân biệt. Chỉ thử lại trong cùng môn và khối.
+      if (!result.lesson && input.subjectId && input.grade && ctx.question && ctx.question !== input.topic) {
+        const original = await suggestForLesson({ ...input, topic: ctx.question });
+        if (original.lesson) result = original;
+      }
       return { source: result.source, lesson: result.lesson, note: result.note,
         equipment: result.equipment.filter(eq => chatCanAccess(user, eq.subjectId)).map(publicEquipment) };
     }
