@@ -41,3 +41,16 @@ assert.equal((await ask(literature,{user:context.user})).lesson,null);
 assert.equal((await ask(literature,context)).lesson.id,"ngu-van-gdcd-6-mau");
 assert.equal((await ask({...literature,grade:9},context)).lesson,null);
 assert.ok((await ask(literature,{...context,user:{subjects:["toan"]}})).error);
+
+const {lessonReply} = await import("../backend/chat.js");
+for (const [subject,question] of [["sinh-hoc","Sinh học 8. Lớp nghiên cứu cách tai tiếp thu âm thanh."],
+  ["toan-hoc","Toán 9. Cần vật mẫu để minh họa khối tròn xoay."],
+  ["ngu-van-gdcd","Ngữ văn 6. Tìm truyện về con vật cư xử như con người."]]) {
+  const q = question+" Chỉ gợi ý tên bài và mã thiết bị, không lập phiếu.";
+  const output = await lessonReply({user:{subjects:[subject]},question:q});
+  const expected = results.find(r=>r.j===7 && question.includes(r.topic));
+  assert.ok(output.includes(lessons.find(l=>l.id===expected.expected).title));
+  for (const id of expected.gold) assert.ok(output.includes("("+id+")"));
+  assert.equal(await lessonReply({user:{subjects:["hoa-hoc"]},question:q}),null);
+  assert.equal(await lessonReply({user:{subjects:[subject]},question:q+" Còn trống không?"}),null);
+}

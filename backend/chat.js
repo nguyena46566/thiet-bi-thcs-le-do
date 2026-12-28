@@ -5,7 +5,29 @@
 import { Router } from "express";
 import db from "./database.js";
 import { TOOLS, SUBJECTS, runTool, chatCanAccess } from "./chatTools.js";
-import { todayVN, formatDate } from "./equipment.js";
+import { todayVN, formatDate, normalize } from "./equipment.js";
+
+// Tra trực tiếp khi giáo viên nêu rõ môn, khối và chỉ cần danh sách thiết bị.
+export async function lessonReply(ctx) {
+  const text = normalize(ctx.question);
+  if (!/\b(goi y|can muon gi|can chuan bi|can dung cu|can thiet bi|can vat mau|hoc lieu nao|muon do dung gi)\b/.test(text)) return null;
+  if (/\b(con trong|ton kho|bao nhieu|dat lich|so luong|kiem tra lich|huy phieu|tra thiet bi)\b/.test(text)
+      || /\b(lap|tao|gui|soan) phieu\b/.test(text.replace(/\bkhong lap phieu\b/g, ""))) return null;
+  const found = SUBJECTS.flatMap(subject => {
+    const names = normalize(subject.name).split(" ");
+    const variants = [names.join(" "), ...subject.name.split(" - ").map(normalize)];
+    if (subject.id === "toan-hoc") variants.push("toan");
+    if (subject.id === "vat-li") variants.push("vat ly");
+    const pattern = new RegExp("\\b(?:" + variants.join("|") + ") (?:lop |khoi )?([6-9])\\b", "g");
+    return [...text.matchAll(pattern)].map(m => ({ subjectId: subject.id, grade: Number(m[1]) }));
+  });
+  if (found.length !== 1) return null;
+  const result = await runTool("suggest_for_lesson", { ...found[0], topic: ctx.question }, ctx);
+  if (!result.lesson) return null;
+  const items = result.equipment.map(item => "- " + item.name + " (" + item.id + ")");
+  return "Theo danh mục bài học lớp " + found[0].grade + ": " + result.lesson.title + "\n" +
+    (items.length ? items.join("\n") : "Chưa có thiết bị được gắn với bài này trong phạm vi tra cứu.");
+}
 
 const MAX_TURNS = 12;
 const MAX_CHARS = 2000;
@@ -433,7 +455,7 @@ export function createChatRouter({ requireAuth } = {}) {
     const subjectId = SUBJECTS.some((s) => s.id === req.body?.context?.subjectId && chatCanAccess(user, s.id))
       ? req.body.context.subjectId : undefined;
 
-    const ctx = { user, draft: null, question: messages.at(-1)?.role === "user" ? messages.at(-1).content : "" };
+    const ctx = { user, draft: null };
     const system = buildSystem(user, subjectId);
     const LABELS = { claude: "Claude", deepseek: "DeepSeek", gemini: "Gemini" };
     try {
@@ -450,6 +472,9 @@ export function createChatRouter({ requireAuth } = {}) {
         for (const name of names) message.content = message.content.replace(
           new RegExp(name.replace(/[.*+?^$\{\}()|[\]\\]/g, "\\$&"), "gi"), "[tên]");
       }
+      ctx.question = messages.at(-1).role === "user" ? messages.at(-1).content : "";
+      const direct = await lessonReply(ctx);
+      if (direct) return res.json({ reply: direct, draft: null });
       let reply, lastErr;
       for (const p of order) {
         ctx.draft = null;
