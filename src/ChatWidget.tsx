@@ -20,6 +20,10 @@ function chatKey(user: { id?: string; username?: string } | null) {
 function saveMessages(key: string, msgs: UiMessage[]) {
   if (!key) return
   try {
+    if (!msgs.length) {
+      sessionStorage.removeItem(key)
+      return
+    }
     // Chỉ lưu role + content, bỏ draft (không serialize được sạch)
     const slim = msgs.map(({ id, role, content }) => ({ id, role, content }))
     sessionStorage.setItem(key, JSON.stringify(slim))
@@ -147,7 +151,7 @@ export default function ChatWidget({
   const [input, setInput] = useState("")
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
-  const nextId = useRef(1)
+  const nextId = useRef(messages.reduce((id, m) => Math.max(id, m.id + 1), 1))
   const endRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const toggleRef = useRef<HTMLButtonElement>(null)
@@ -213,6 +217,19 @@ export default function ChatWidget({
 
   const close = () => { setOpen(false); toggleRef.current?.focus() }
 
+  const busy = loading || messages.some(m => m.draftState === "sending")
+  const startNewChat = () => {
+    if (busy) return
+    if ((messages.length || input.trim()) && !window.confirm(
+      "Bắt đầu cuộc trò chuyện mới? Tin nhắn, nội dung đang nhập và bản nháp trong khung này sẽ bị xóa. Phiếu đã gửi vẫn được giữ."
+    )) return
+    setMessages([])
+    setInput("")
+    setError("")
+    nextId.current = 1
+    inputRef.current?.focus()
+  }
+
   const fillForm = (draft: BorrowDraft) => {
     onFillForm?.(draft)
     // Màn hình nhỏ: khung chat che mất form nên đóng lại
@@ -245,12 +262,25 @@ export default function ChatWidget({
           onKeyDown={(e) => { if (e.key === "Escape") close() }}
           className={`fixed bottom-16 left-3 right-3 z-50 flex h-[min(34rem,calc(100dvh-6rem))] flex-col overflow-hidden rounded-lg border border-slate-300 bg-white shadow-lg sm:left-auto sm:right-5 sm:w-[24rem] ${collapsed ? "lg:top-16 lg:bottom-auto lg:right-5 lg:left-auto" : "lg:left-3 lg:right-auto"}`}
         >
-          <div className="bg-slate-50 border-b border-slate-200 px-4 py-3 flex items-center justify-between gap-2">
-            <div>
+          <div className="flex shrink-0 items-center gap-1 border-b border-slate-200 bg-slate-50 px-3 py-2">
+            <div className="min-w-0 flex-1">
               <p className="text-sm font-semibold text-slate-900">Trợ lý thiết bị dạy học</p>
-              <p className="text-xs text-slate-500">AI hỗ trợ tra cứu và soạn phiếu. Hãy kiểm tra trước khi gửi.</p>
+              <p className="text-xs text-slate-500">Tra cứu và soạn phiếu mượn</p>
             </div>
-            <button type="button" onClick={close} aria-label="Đóng khung chat" className="p-1 rounded text-slate-500 hover:bg-slate-200 hover:text-slate-900">
+            {user && (
+              <button
+                type="button"
+                aria-label="Tạo cuộc trò chuyện mới"
+                title={busy ? "Vui lòng đợi gửi xong" : "Tạo cuộc trò chuyện mới"}
+                disabled={busy}
+                onClick={startNewChat}
+                className="inline-flex h-10 shrink-0 items-center gap-1 rounded-md border border-slate-300 bg-white px-2 text-xs font-semibold text-[#14264b] hover:bg-slate-100 disabled:opacity-50"
+              >
+                <svg aria-hidden="true" className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth={2} d="M12 5v14M5 12h14" /></svg>
+                Chat mới
+              </button>
+            )}
+            <button type="button" onClick={close} aria-label="Đóng khung chat" className="grid h-10 w-10 shrink-0 place-items-center rounded text-slate-500 hover:bg-slate-200 hover:text-slate-900">
               <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
             </button>
           </div>
@@ -329,7 +359,7 @@ export default function ChatWidget({
                     }}
                     placeholder="Nhập môn, khối và bài dạy hoặc hỏi tồn kho, nội quy…"
                     aria-label="Tin nhắn"
-                    className="min-h-[2.5rem] flex-1 resize-none rounded-md border border-slate-300 px-4 py-3 text-sm focus:border-[#14264b] focus:outline-none"
+                    className="min-h-[2.5rem] min-w-0 flex-1 resize-none rounded-md border border-slate-300 px-4 py-3 text-sm focus:border-[#14264b] focus:outline-none"
                   />
                   <button
                     type="submit"
