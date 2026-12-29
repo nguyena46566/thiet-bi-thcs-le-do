@@ -4,28 +4,78 @@
  */
 import { Router } from "express";
 import db from "./database.js";
-import { TOOLS, SUBJECTS, runTool, chatCanAccess } from "./chatTools.js";
-import { todayVN, formatDate, normalize } from "./equipment.js";
+import { TOOLS, SUBJECTS, runTool, chatCanAccess, inventoryReply } from "./chatTools.js";
+import { todayVN, formatDate, normalize, suggestForLesson } from "./equipment.js";
 
-// Tra trực tiếp khi giáo viên nêu rõ môn, khối và chỉ cần danh sách thiết bị.
+// Chỉ trả lời trực tiếp khi có một bài khớp cụm từ hoặc tên bài.
+// Không suy ra quyền, tồn kho hay yêu cầu lập phiếu từ tên bài.
+const shortNames = {
+  "toan-hoc": ["toan"], "vat-li": ["vat ly", "ly", "li"],
+  "hoa-hoc": ["hoa"], "sinh-hoc": ["sinh"], "lich-su-dia-li": ["su", "dia ly"],
+};
+const clarifyTopics = [
+  [/cau long/, /giao cau|danh cau|dap cau|di chuyen/, "kỹ thuật cầu lông cần tập"],
+  [/luyen nghe|nghe tieng anh/, /hobbies|free time|chu de \w+/, "chủ đề bài nghe tiếng Anh"],
+  [/te bao/, /thuc vat|dong vat|vo hanh|cu hanh|bieu bi hanh|te bao mau|di truyen/, "loại tế bào cần quan sát"],
+  [/ve dien|day dien/, /mach|cam ung|dien tro|dong dien/, "nội dung cụ thể về điện"],
+];
+
 export async function lessonReply(ctx) {
   const text = normalize(ctx.question);
-  if (!/\b(goi y|can muon gi|can chuan bi|can dung cu|can thiet bi|can vat mau|hoc lieu nao|muon do dung gi)\b/.test(text)) return null;
-  if (/\b(con trong|ton kho|bao nhieu|dat lich|so luong|kiem tra lich|huy phieu|tra thiet bi)\b/.test(text)
+  if (/\b(?:lop|khoi) (?:[0-5]|1[0-2])\b/.test(text)) return null;
+  if (!/\b(goi y|can muon gi|can chuan bi|can dung cu|can bo nao|muon loai nao|chon do dung|chon thiet bi|danh sach do dung|danh sach thiet bi|can thiet bi|can vat mau|hoc lieu nao|muon do dung gi|can gi|can cho|can nhung|chuan bi|dung gi|dung nhung|lay nhung|co .{0,70}nao|co .{0,100}khong|nen lay|nen dung)\b/.test(text)) return null;
+  if (/\b(vi tri (?:cat|de|luu|trong kho|thiet bi|tu)|o dau|tu nao|ke nao|phong nao|con trong|ton kho|bao nhieu|dat lich|so luong|kiem tra lich|huy phieu|tra thiet bi|con lai|con du|muon vao|con san|con muon duoc|con khong|con duoc|lich muon|con thiet bi|muon ngay|muon luc|quy dinh|noi quy)\b/.test(text)
       || /\b(lap|tao|gui|soan) phieu\b/.test(text.replace(/\bkhong lap phieu\b/g, ""))) return null;
-  const found = SUBJECTS.flatMap(subject => {
-    const names = normalize(subject.name).split(" ");
-    const variants = [names.join(" "), ...subject.name.split(" - ").map(normalize)];
-    if (subject.id === "toan-hoc") variants.push("toan");
-    if (subject.id === "vat-li") variants.push("vat ly");
-    const pattern = new RegExp("\\b(?:" + variants.join("|") + ") (?:lop |khoi )?([6-9])\\b", "g");
-    return [...text.matchAll(pattern)].map(m => ({ subjectId: subject.id, grade: Number(m[1]) }));
+  const grades = new Set([...text.matchAll(/\b(?:lop|khoi) ([6-9])\b/g)].map(m => Number(m[1])));
+  const found = SUBJECTS.filter(subject => {
+    const names = subject.name.split(" - ").map(normalize);
+    const short = shortNames[subject.id] || [];
+    // “Lí” trong “Địa lí 6” không phải môn Vật lí.
+    const subjectText = subject.id === "vat-li" ? text.replace(/\bdia l[iy]\b/g, " ") : text;
+    const match = subjectText.match(new RegExp("\\b(?:" + names.concat(short).join("|") + ") (?:lop |khoi )?([6-9])\\b"));
+    if (match) grades.add(Number(match[1]));
+    return match || names.some(n => (" " + text + " ").includes(" " + n + " ")) ||
+      short.some(n => new RegExp("\\b(?:^|mon |day |tiet )" + n + "\\b").test(subjectText));
   });
-  if (found.length !== 1) return null;
-  const result = await runTool("suggest_for_lesson", { ...found[0], topic: ctx.question }, ctx);
+  if (grades.size > 1 || found.length > 1) return null;
+  const [grade] = grades;
+  const subjectId = found[0]?.id || ctx.subjectId;
+  if (subjectId && !chatCanAccess(ctx.user, subjectId)) return null;
+  for (const [topic, detail, prompt] of clarifyTopics) {
+    if (topic.test(text) && !detail.test(text)) {
+      return "Thầy/cô cho biết " + (grade ? "" : "khối lớp và ") + prompt + " để chọn thiết bị phù hợp được không?";
+    }
+  }
+  const input = { subjectId, grade, topic: ctx.question };
+  if (!grade || !subjectId) {
+    const { lesson } = await suggestForLesson(input, true);
+    if (!lesson) {
+      if (subjectId && !grade) {
+        const subject = SUBJECTS.find(s => s.id === subjectId);
+        if (subject) return "Thầy/cô dạy khối lớp nào và nội dung bài " + subject.name +
+          " cụ thể là gì để tôi chọn thiết bị phù hợp?";
+      }
+      if (!grade && !subjectId && /\bthi nghiem\b/.test(text))
+        return "Thầy/cô dạy môn nào, khối lớp mấy và chủ đề thí nghiệm là gì?";
+      if (/\bthuc hanh\b/.test(text) && !grade && !subjectId)
+        return "Thầy/cô dạy môn nào, khối lớp mấy và mục tiêu thực hành là gì?";
+      return null;
+    }
+    input.subjectId = lesson.subjectId;
+    input.grade = lesson.grade;
+  }
+  const result = await runTool("suggest_for_lesson", input, ctx);
   if (!result.lesson) return null;
-  const items = result.equipment.map(item => "- " + item.name + " (" + item.id + ")");
-  return "Theo danh mục bài học lớp " + found[0].grade + ": " + result.lesson.title + "\n" +
+  const items = [], unavailable = [];
+  for (const item of result.equipment) {
+    const label = "- " + item.name + " (" + item.id + ")";
+    if (Number.isFinite(item.stock) && item.stock > 0) items.push(label);
+    else unavailable.push(label + (item.stock === 0 ? " — hết kho" : " — chưa xác nhận tồn kho"));
+  }
+  if (unavailable.length) items.push("Thiết bị chưa thể đề xuất mượn:", ...unavailable);
+  const subject = SUBJECTS.find(s => s.id === result.lesson.subjectId);
+  return "Theo danh mục bài học lớp " + result.lesson.grade + ": " + result.lesson.title +
+    " (" + subject.name + ")\n" +
     (items.length ? items.join("\n") : "Chưa có thiết bị được gắn với bài này trong phạm vi tra cứu.");
 }
 
@@ -38,10 +88,10 @@ const DAILY_LIMIT = 50;
 const REQUEST_TIMEOUT_MS = 15_000; // tối đa cho một lần gọi Gemini
 const TOTAL_BUDGET_MS = 45_000;    // tối đa cho cả một câu hỏi (kể cả thử lại, gọi công cụ)
 
-const getModel = () => process.env.GEMINI_MODEL || "gemini-2.5-flash";
+const getModel = () => process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 // Model dự phòng khi model chính quá tải (phân cách bằng dấu phẩy)
 const getFallbackModels = () =>
-  (process.env.GEMINI_FALLBACK_MODELS ?? "gemini-2.5-flash-lite")
+  (process.env.GEMINI_FALLBACK_MODELS ?? "gemini-3.1-flash-lite")
     .split(",").map((m) => m.trim()).filter(Boolean);
 
 // Lỗi tạm thời phía Google: thử lại được
@@ -290,6 +340,7 @@ Không giải thích thêm, không trả lời một phần, không gọi công 
 NGUYÊN TẮC KHI TRẢ LỜI:
 - Nếu suggest_for_lesson trả về keyword_fallback, hỏi lại tên bài, môn và khối còn thiếu. Không coi kết quả từ khóa là thiết bị chính thức của bài và không tự lập phiếu.
 - Mọi thông tin về thiết bị, tồn kho, lịch mượn và nội quy phải lấy từ kết quả công cụ. Không bịa tên thiết bị, số lượng, bài học hay quy định. Công cụ không có dữ liệu thì nói là không tìm thấy.
+- Không tự nêu vị trí lưu trữ. Máy chủ tự hiển thị vị trí đã xác nhận. Thiết bị tồn bằng 0 không thể mượn.
 - Muốn nói thiết bị còn hay hết, phải gọi check_availability. Không đoán.
 - Chỉ soạn bản nháp phiếu mượn bằng draft_borrow_request. Bạn không gửi được phiếu - giáo viên bấm "Gửi yêu cầu" và quản trị viên duyệt.
 - Giúp giáo viên điền phiếu mượn: ngay khi biết môn, thiết bị (kèm số lượng) và ngày mượn, hãy gọi draft_borrow_request để tạo bản nháp, không cần chờ đủ mọi thông tin. Bản nháp hiện nút "Điền vào form" để đưa thông tin vào form đăng ký. Sau đó nhắc ngắn các mục còn thiếu (lớp, tiết trong ngày Tiết 1-Tiết 5, tiết PPCT, ngày trả); giáo viên trả lời thì soạn lại bản nháp đầy đủ.
@@ -473,11 +524,12 @@ export function createChatRouter({ requireAuth } = {}) {
           new RegExp(name.replace(/[.*+?^$\{\}()|[\]\\]/g, "\\$&"), "gi"), "[tên]");
       }
       ctx.question = messages.at(-1).role === "user" ? messages.at(-1).content : "";
-      const direct = await lessonReply(ctx);
+      const direct = messages.length === 1 ? await lessonReply({ ...ctx, subjectId }) : null;
       if (direct) return res.json({ reply: direct, draft: null });
       let reply, lastErr;
       for (const p of order) {
         ctx.draft = null;
+        ctx.evidence = {};
         try {
           if (p === "claude") reply = await runConversationClaude({ apiKey: getClaudeKey(), model: getClaudeModel(), system, messages, ctx });
           else if (p === "deepseek") reply = await runConversationDeepSeek({ apiKey: getDeepSeekKey(), model: getDeepSeekModel(), system, messages, ctx });
@@ -490,6 +542,7 @@ export function createChatRouter({ requireAuth } = {}) {
         }
       }
       if (lastErr) throw lastErr;
+      if (reply !== OUT_OF_SCOPE_MESSAGE) reply = inventoryReply(reply, ctx);
       res.json({ reply, draft: ctx.draft });
     } catch (err) {
       console.warn("Chat provider unavailable:", err?.status || err?.name);

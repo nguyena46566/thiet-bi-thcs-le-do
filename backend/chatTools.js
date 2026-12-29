@@ -4,7 +4,7 @@
  */
 import {
   searchEquipment, suggestForLesson, searchRules, analyzeShortages,
-  getEquipment, availabilityOf, parseDate, formatDate, hoursUntilBorrow, MIN_NOTICE_HOURS,
+  getEquipment, availabilityOf, parseDate, formatDate, hoursUntilBorrow, MIN_NOTICE_HOURS, todayVN, normalize,
 } from "./equipment.js";
 import db from "./database.js";
 
@@ -32,7 +32,7 @@ export const TOOLS = [
     name: "search_equipment",
     description:
       "Tìm thiết bị trong danh mục theo từ khóa, môn và khối. Dùng khi giáo viên hỏi 'có ... không', 'tìm ...'. " +
-      "Kết quả có mã (id), tên, tồn kho tổng và vị trí; KHÔNG cho biết còn trống theo ngày (dùng check_availability).",
+      "Kết quả có mã (id), tên, số lượng hoạt động. Máy chủ tự hiển thị vị trí cho người dùng; KHÔNG cho biết còn trống theo ngày (dùng check_availability).",
     input_schema: {
       type: "object",
       properties: {
@@ -206,7 +206,74 @@ export function chatCanAccess(user, subjectId) {
 const publicEquipment = ({ id, equipmentId, name, subjectId, stock, booked, available, error }) =>
   ({ id, equipmentId, name, subjectId, stock, booked, available, error });
 
+// Tồn kho sử dụng được có thể khác kho sổ sách (hỏng, hết hạn).
+function catalogItem(item) {
+  const eq = getEquipment(item.id);
+  const today = todayVN();
+  const stock = availabilityOf(eq, today, today, []).stock;
+  return publicEquipment({ ...item, stock });
+}
+
+// Chỉ giữ chứng cứ đã lọc quyền trong lượt hiện tại. Không gửi vị trí nội bộ
+// hoặc thông tin người đang mượn cho nhà cung cấp mô hình.
 export async function runTool(name, input = {}, ctx = {}) {
+  const result = await executeTool(name, input, ctx);
+  if (ctx.evidence && name === "draft_borrow_request" && result.conflicts) {
+    ctx.evidence.conflicts = result.conflicts;
+  }
+  if (ctx.evidence && !result.error) {
+    if (name === "check_availability") ctx.evidence.schedule = result;
+    if (name === "suggest_for_lesson") ctx.evidence.lesson = result;
+    if (name === "search_equipment") ctx.evidence.search = result;
+    if (name === "draft_borrow_request" && result.ok) ctx.evidence.draftNote = result.message;
+  }
+  return result;
+}
+
+export function inventoryReply(text, ctx) {
+  const { schedule, lesson, search, draftNote, conflicts } = ctx.evidence || {};
+  if (ctx.draft && draftNote) return draftNote;
+  if (conflicts) return ["Không đủ thiết bị cho lịch đã chọn.", ...conflicts.map(item =>
+    "- " + item.name + ": cần " + item.requested + ", còn trống " + item.available)].join("\n");
+  const records = schedule?.items || (lesson?.lesson ? lesson.equipment : search?.results || lesson?.equipment);
+  if (!records?.length) {
+    // Không có nguồn để xác nhận một khẳng định về tồn hoặc vị trí.
+    const claim = /\b(ton kho|trong kho|con san|het hang|het kho|con trong|vi tri cat|nam o|ke so|kho con|co san|(?:co|con|het|duoc) \d+ (?:cai|bo|chiec|quyen))\b/;
+    const lookup = /\b(vi tri (?:cat|de|luu|trong kho|thiet bi|tu)|o dau|tu nao|ke nao|phong nao|con trong|ton kho|con bao nhieu|so luong|con lai|con du|con san|con khong|con duoc|con thiet bi|kiem tra kho|tra kho)\b/;
+    if (lookup.test(normalize(ctx.question)) || claim.test(normalize(text)) || /(?:^|\s)(?:tủ|kệ|ngăn)\s*[\p{L}\d]/iu.test(text)) {
+      return "Chưa có dữ liệu xác nhận số lượng hoặc vị trí. Thầy/cô cho biết tên hoặc mã thiết bị cần tra cứu nhé.";
+    }
+    return text;
+  }
+
+  // Dựng câu trả lời từ dữ liệu công cụ cho cả ba nhà cung cấp.
+  // Chỉ chấp nhận câu đếm đơn giản nếu đúng bằng kết quả kiểm tra lịch.
+  const countOnly = /^(?:có|còn|còn trống)\s+(\d+)\s+(?:chiếc|bộ|cái|quyển|thiết bị)[.!]?$/iu.exec(text);
+  if (schedule && records.length === 1 && countOnly && Number(countOnly[1]) === records[0].available &&
+      chatCanAccess(ctx.user, getEquipment(records[0].equipmentId)?.subjectId) &&
+      !/\b(vi tri|o dau|tu nao|ke nao)\b/.test(normalize(ctx.question))) return text;
+  const lines = [];
+  for (const item of records) {
+    const eq = getEquipment(item.id || item.equipmentId);
+    if (!eq || !chatCanAccess(ctx.user, eq.subjectId)) continue;
+    const location = String(eq.location || "").trim();
+    const count = schedule ? item.available : item.stock;
+    const label = schedule ? "còn trống theo lịch" : "tồn sử dụng được";
+    const status = count === 0 ? " (không thể mượn)" : "";
+    lines.push("- " + eq.name + " (" + eq.id + ") · " + label + ": " + count + status +
+      " · Vị trí: " + (location || "chưa cập nhật"));
+  }
+  if (!lines.length) return "Không có dữ liệu thiết bị trong phạm vi tra cứu.";
+  const title = schedule
+    ? "Lịch từ " + schedule.borrowDate + " đến " + schedule.returnDate + (schedule.slot ? " · " + schedule.slot : "")
+    : lesson?.lesson ? "Lớp " + lesson.lesson.grade + " · " + lesson.lesson.title : "Kết quả tra cứu theo từ khóa";
+  const note = !schedule && !lesson?.lesson && lesson
+    ? "Chưa xác định được bài. Thầy/cô cho biết môn, khối và tên bài nhé."
+    : !schedule ? "Cần kiểm tra ngày và tiết trước khi mượn." : "";
+  return [title, ...lines, note].filter(Boolean).join("\n");
+}
+
+async function executeTool(name, input = {}, ctx = {}) {
   const { user } = ctx;
   if (!input || typeof input !== "object" || Array.isArray(input)) return { error: "Tham số không hợp lệ." };
   if (!user) return { error: "Cần đăng nhập." };
@@ -219,7 +286,7 @@ export async function runTool(name, input = {}, ctx = {}) {
       const subjects = input.subjectId ? [input.subjectId] : scope || [undefined];
       const limit = Math.max(1, Math.min(20, Number(input.limit) || 8));
       return { results: subjects.flatMap(subjectId => searchEquipment({ ...input, subjectId, limit }))
-        .slice(0, limit).map(publicEquipment) };
+        .slice(0, limit).map(catalogItem) };
     }
     case "suggest_for_lesson": {
       if (scope && !input.subjectId) return { error: "Hãy chọn môn phụ trách để tra cứu bài học." };
@@ -230,7 +297,7 @@ export async function runTool(name, input = {}, ctx = {}) {
         if (original.lesson) result = original;
       }
       return { source: result.source, lesson: result.lesson, note: result.note,
-        equipment: result.equipment.filter(eq => chatCanAccess(user, eq.subjectId)).map(publicEquipment) };
+        equipment: result.equipment.filter(eq => chatCanAccess(user, eq.subjectId)).map(catalogItem) };
     }
     case "suggest_shortages": {
       const { items } = analyzeShortages(input);

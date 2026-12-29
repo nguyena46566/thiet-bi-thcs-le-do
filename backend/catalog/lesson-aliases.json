@@ -11,7 +11,14 @@
     "nhiệt kế",
     "nóng chảy",
     "đông đặc",
-    "chuyển thể"
+    "chuyển thể",
+    "nước đá tan",
+    "đá tan chảy",
+    "đá đang tan",
+    "chuyển sang thể rắn",
+    "chuyển từ thể lỏng",
+    "chuyển từ thể rắn",
+    "nước đóng băng"
   ],
   "vl8-mach-dien": [
     "mạch kín",
@@ -24,7 +31,9 @@
     "từ phổ",
     "từ trường",
     "đường sức từ",
-    "mạt sắt"
+    "mạt sắt",
+    "đường sức quanh",
+    "đường sức của nam châm"
   ],
   "vl8-ap-suat-chat-long": [
     "áp suất chất lỏng",
@@ -58,7 +67,10 @@
     "cô cạn",
     "tách chất",
     "tách muối",
-    "bay hơi nước"
+    "bay hơi nước",
+    "muối từ nước biển",
+    "muối từ nước muối",
+    "thu hồi muối"
   ],
   "hh7-nguyen-tu-phan-tu": [
     "nguyên tố",
@@ -77,7 +89,11 @@
     "thang ph",
     "quỳ tím",
     "axit",
-    "kiềm"
+    "kiềm",
+    "so pH",
+    "so sánh pH",
+    "đo pH",
+    "thử pH"
   ],
   "hh9-kim-loai-phi-kim": [
     "kim loại và phi kim",
@@ -102,13 +118,16 @@
     "trao đổi chất",
     "mạch gỗ",
     "thân cây",
-    "cấu tạo lá"
+    "cấu tạo lá",
+    "mạch rây"
   ],
   "sh8-tuan-hoan-tim": [
     "hệ tuần hoàn",
     "qua tim",
     "tim người",
-    "vòng tuần hoàn"
+    "vòng tuần hoàn",
+    "ngăn tim",
+    "buồng tim"
   ],
   "sh8-he-co-quan-giac-quan": [
     "hệ thần kinh",
@@ -124,7 +143,11 @@
     "tai tiếp thu",
     "tai tiếp nhận",
     "tai nghe được",
-    "cơ quan thính giác"
+    "cơ quan thính giác",
+    "cấu tạo mắt",
+    "mắt và tai",
+    "mắt người",
+    "mắt tai"
   ],
   "sh9-di-truyen-te-bao": [
     "di truyền",
@@ -229,7 +252,8 @@
     "thời gian rảnh",
     "sở thích",
     "lúc rảnh",
-    "free time"
+    "free time",
+    "hobbies"
   ],
   "tieng-anh-9-mau": [
     "nghề truyền thống",
@@ -315,7 +339,10 @@
     "lá thật",
     "in lá",
     "in từ lá",
-    "in bằng lá"
+    "in bằng lá",
+    "in hình gân lá",
+    "in gân lá",
+    "in hình lá cây"
   ],
   "mi-thuat-7-mau": [
     "họa tiết lặp lại",

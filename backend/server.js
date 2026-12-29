@@ -139,6 +139,8 @@ if (isProd) {
 // AUTH ROUTES (Google OAuth)
 
 app.get("/api/auth/me", (req, res) => {
+  const revision = process.env.RENDER_GIT_COMMIT;
+  if (/^[a-f0-9]{40}$/i.test(revision || "")) res.setHeader("X-App-Revision", revision.slice(0, 12));
   res.json({ user: req.session?.user || null, pending: req.session?.user ? null : req.session?.pending || null });
 });
 

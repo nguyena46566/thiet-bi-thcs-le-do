@@ -54,3 +54,34 @@ for (const [subject,question] of [["sinh-hoc","Sinh học 8. Lớp nghiên cứu
   assert.equal(await lessonReply({user:{subjects:["hoa-hoc"]},question:q}),null);
   assert.equal(await lessonReply({user:{subjects:[subject]},question:q+" Còn trống không?"}),null);
 }
+
+// GV-002: phân biệt “độ lúc” và “đo lực”, không đoán khi đề cập hai bài.
+const physics6 = async topic => runTool("suggest_for_lesson",
+  {subjectId:"vat-li",grade:6,topic},{user:{subjects:["vat-li"]}});
+const wax = await physics6("Làm thí nghiệm theo dõi nhiệt độ lúc sáp nến nóng chảy thì mượn gì?");
+assert.equal(wax.lesson?.id,"vl6-do-nhiet-do");
+assert.deepEqual(wax.equipment.map(e=>e.id),["vl-nhiet-ke"]);
+assert.equal((await physics6("Đo lực bằng lực kế")).lesson?.id,"vl6-do-luc-khoi-luong");
+assert.equal((await physics6("Đo lực và theo dõi nóng chảy")).lesson,null);
+assert.equal((await physics6("do luc va theo doi nong chay")).lesson,null);
+
+// Hỏi bằng từ đồng nghĩa, thiếu môn/khối, kiểm soát quyền và ý định khác.
+const askLesson = (question, subjects = []) => lessonReply({ question, user: { subjects } });
+for (const [question, pattern] of [
+  ["Lớp 6 cần chuẩn bị gì để xem đá đang tan?", /vl-nhiet-ke/],
+  ["Hóa 6 cần gì khi thu hồi muối?", /hh-coc-thuy-tinh/],
+  ["Lý 7 cần dụng cụ quan sát đường sức của nam châm.", /vl-nam-cham/],
+  ["Cần gì khi so sánh pH hai dung dịch?", /hh-bo-ph/],
+  ["Lớp 8 cần gì để chỉ các buồng tim?", /sh-mo-hinh-tim/],
+  ["Cần chuẩn bị gì để in gân lá lên vở?", /Chưa có thiết bị/],
+  ["Cần chuẩn bị gì cho buổi cầu lông?", /khối lớp và kỹ thuật/],
+  ["Lớp 8 luyện nghe tiếng Anh nên dùng gì?", /chủ đề/],
+  ["Cần dụng cụ xem tế bào.", /loại tế bào/],
+]) assert.match(await askLesson(question), pattern);
+assert.equal(await askLesson("Cần gì khi thu hồi muối?", ["vat-li"]), null);
+for (const question of [
+  "Lớp 10 cần gì để đo pH?", "Lớp 6 và lớp 7 cần gì để đo góc?",
+  "Hóa 6 cần chuẩn bị gì để cô cạn? Soạn phiếu giúp tôi.",
+  "Lý 7 cần gì để xem từ trường? Còn trống ngày mai không?",
+  "Hóa 8 và Toán 8 cần chuẩn bị gì để đo pH?",
+]) assert.equal(await askLesson(question), null);

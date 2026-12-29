@@ -458,7 +458,7 @@ export function listLessons({ subjectId, grade } = {}) {
  * Bước 2 (dự phòng): không khớp bài nào -> tìm thiết bị theo từ khóa (content-based).
  * Sau này có thể thay bước 2 bằng embedding + cosine similarity mà không đổi giao diện hàm.
  */
-export async function suggestForLesson({ subjectId, grade, topic = "", borrowDate, returnDate }) {
+export async function suggestForLesson({ subjectId, grade, topic = "", borrowDate, returnDate }, exactOnly = false) {
   const qt = tokens(topic);
   let lessons = readCatalog("lessons.json");
   if (subjectId) lessons = lessons.filter((l) => l.subjectId === subjectId);
@@ -475,9 +475,26 @@ export async function suggestForLesson({ subjectId, grade, topic = "", borrowDat
     const key = " " + normalize(phrase) + " ";
     return parts.some(part => part.includes(key));
   }));
-  const matches = titles.length ? titles : concepts;
+  let matches = titles.length ? titles : concepts;
+  // Bỏ dấu khiến “độ lúc” trùng “đo lực”. Khi nhiều bài khớp,
+  // loại cụm sai dấu nhưng giữ các cụm người dùng gõ hoàn toàn không dấu.
+  if (!titles.length && concepts.length > 1) {
+    const words = s => s.toLowerCase().normalize("NFC").match(/[\p{L}\p{N}]+/gu) || [];
+    const clauses = String(topic).split(/[,;.!?]+/).map(words);
+    matches = concepts.filter(l => aliases[l.id].some(phrase => {
+      const target = words(phrase);
+      return clauses.some(tokens => tokens.some((_, start) =>
+        target.every((word, i) => {
+          const token = tokens[start + i];
+          return token === word || token === normalize(word);
+        })
+      ));
+    }));
+    // Không xếp hạng lại nếu tất cả ứng viên đều sai dấu.
+    if (!matches.length) matches = concepts;
+  }
   // Giữ cách tìm tên rút gọn khi không nhận được cụm khái niệm.
-  const ranked = matches.length || qt.length < 2 ? [] : lessons
+  const ranked = exactOnly || matches.length || qt.length < 2 ? [] : lessons
     .map(l => ({ l, ...scoreDetail(qt, { name: l.title, keywords: (l.keywords || []).join(" ") }) }))
     .filter(x => x.hits >= 2 && x.score >= 3 && x.hits / qt.length >= 0.5)
     .sort((a, b) => b.score - a.score);
@@ -491,7 +508,7 @@ export async function suggestForLesson({ subjectId, grade, topic = "", borrowDat
     equipment = best.l.equipmentIds.map(getEquipment).filter(Boolean);
   } else {
     source = "keyword_fallback";
-    equipment = ambiguous || !query ? [] : searchEquipment({ query: topic, subjectId, grade, limit: 5 });
+    equipment = exactOnly || ambiguous || !query ? [] : searchEquipment({ query: topic, subjectId, grade, limit: 5 });
   }
 
   const from = parseDate(borrowDate);
