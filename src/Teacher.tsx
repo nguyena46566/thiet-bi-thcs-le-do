@@ -224,7 +224,9 @@ export function TeacherRecordActions({ r, onChanged, onEdit, onCancel }: {
 }
 
 // LỊCH MƯỢN CỦA TÔI (trang đầu của thầy cô)
-export function TeacherHome({ go, onBorrow, onDraft }: { go: (p: string) => void; onBorrow: (o: { date?: string; clone?: BorrowRecord; edit?: BorrowRecord; subjectId?: string }) => void; onDraft?: (d: BorrowDraft) => void }) {
+export const cancelNotificationWarning = "Đã hủy phiếu, nhưng chưa gửi được thông báo cho nhân viên thiết bị."
+
+export function TeacherHome({ go, onBorrow, onDraft, refreshKey = 0 }: { refreshKey?: number; go: (p: string) => void; onBorrow: (o: { date?: string; clone?: BorrowRecord; edit?: BorrowRecord; subjectId?: string }) => void; onDraft?: (d: BorrowDraft) => void }) {
   const { user } = useAuth()
   const [list, setList] = useState<BorrowRecord[] | null>(null)
   const [subjectLessons, setLessons] = useState<LessonPlan[]>([])
@@ -266,7 +268,7 @@ export function TeacherHome({ go, onBorrow, onDraft }: { go: (p: string) => void
     `${toVn(iso(fromW))}|${toVn(iso(addDays(fromW, offsetWeeks * 7)))}|${[...skipIds].sort().join(",")}`
   const currentCloneKey = cloneKeyOf(week, cloneOffset, cloneSkip)
   const load = useCallback(() => { fetchMyRecords().then(setList).catch(() => setList([])) }, [])
-  useEffect(() => { load() }, [load])
+  useEffect(() => { load() }, [load, refreshKey])
   const previewClone = useCallback(async (fromW: Date, offsetWeeks: number, skipIds: string[]) => {
     const reqId = ++cloneReqId.current
     const key = cloneKeyOf(fromW, offsetWeeks, skipIds)
@@ -389,7 +391,11 @@ export function TeacherHome({ go, onBorrow, onDraft }: { go: (p: string) => void
       message: `Hủy phiếu mượn ngày ${r.borrowDate} (${r.equipment})?`,
       danger: true,
       confirmText: "Hủy phiếu",
-      onConfirm: async () => { await deleteRecord(r.id); setMsg("Đã hủy phiếu"); load() },
+      onConfirm: async () => {
+        const { notificationFailed } = await deleteRecord(r.id)
+        setMsg(notificationFailed ? cancelNotificationWarning : "Đã hủy phiếu")
+        load()
+      },
     })
   }
   return (
@@ -403,7 +409,7 @@ export function TeacherHome({ go, onBorrow, onDraft }: { go: (p: string) => void
           <button onClick={() => onBorrow({})} className={`${btnPrimary} min-h-[42px]`}>Đăng ký mượn thiết bị</button>
         </div>
         {overdue.length > 0 && <div role="alert" className="mb-4 rounded-md bg-red-50 border border-red-200 text-red-800 px-4 py-3 text-sm">Thầy/cô có <strong>{overdue.length} phiếu quá hạn trả</strong>: {overdue.map((r) => r.equipment).join("; ")}. Vui lòng mang trả phòng thiết bị.</div>}
-        {msg && <div className="mb-4 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 text-sm">{msg}</div>}
+        {msg && <div role="status" className={`mb-4 rounded-md border px-4 py-3 text-sm ${msg === cancelNotificationWarning ? "bg-amber-50 border-amber-200 text-amber-900" : "bg-emerald-50 border-emerald-200 text-emerald-800"}`}>{msg}</div>}
 
         <DashboardGrid className="!grid-cols-2 md:!grid-cols-2 xl:!grid-cols-12 mb-4">
           <div className="xl:col-span-3"><StatCard label="Đang mượn" value={borrowingCount} tone="neutral" onClick={() => go("mine")} /></div>

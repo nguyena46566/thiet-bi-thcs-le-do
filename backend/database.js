@@ -210,7 +210,7 @@ async function createPgDriver(databaseUrl) {
   };
 
   /** Bảng dạng tài liệu đơn giản (id, created_at, data JSONB) */
-  function makeCollection(queryFn, t) {
+  function makeCollection(queryFn, t, lock = false) {
     if (!DOC_TABLES.includes(t)) throw new Error("Bảng không hợp lệ: " + t);
     return {
       async all() {
@@ -218,7 +218,7 @@ async function createPgDriver(databaseUrl) {
         return rows.map((r) => r.data);
       },
       async get(id) {
-        const { rows } = await queryFn(`SELECT data FROM ${t} WHERE id = $1`, [id]);
+        const { rows } = await queryFn(`SELECT data FROM ${t} WHERE id = $1${lock ? " FOR UPDATE" : ""}`, [id]);
         return rows[0]?.data || null;
       },
       async insert(doc) {
@@ -247,7 +247,7 @@ async function createPgDriver(databaseUrl) {
     }
     const allowed = new Set(tables);
     for (const t of allowed) {
-      if (!DOC_TABLES.includes(t)) throw new Error("Bảng không hợp lệ: " + t);
+      if (t !== "records" && !DOC_TABLES.includes(t)) throw new Error("Bảng không hợp lệ: " + t);
     }
     const client = await pool.connect();
     let releaseErr;
@@ -255,9 +255,25 @@ async function createPgDriver(databaseUrl) {
       await client.query("BEGIN");
       const cq = (text, params) => client.query(text, params);
       const txDb = {
+        records: allowed.has("records") ? {
+          async findById(id) {
+            const { rows } = await cq("SELECT data FROM records WHERE id = $1 FOR UPDATE", [id]);
+            return rows[0]?.data || null;
+          },
+          async findActive() {
+            const { rows } = await cq("SELECT data FROM records WHERE status IN ('Chờ duyệt','Đã duyệt','Sẵn sàng','Mượn')");
+            return rows.map(r => r.data);
+          },
+          async update(id, patch) {
+            const { rows } = await cq(
+              "UPDATE records SET data = data || $2::jsonb, status = COALESCE($3, status) WHERE id = $1 RETURNING data",
+              [id, JSON.stringify(patch), patch.status ?? null]);
+            return rows[0]?.data || null;
+          },
+        } : undefined,
         collection(t) {
           if (!allowed.has(t)) throw new Error("Bảng ngoài phạm vi giao dịch: " + t);
-          return makeCollection(cq, t);
+          return makeCollection(cq, t, true);
         },
         async advisoryLock(lockKey) {
           await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [String(lockKey)]);
@@ -280,6 +296,24 @@ async function createPgDriver(databaseUrl) {
 // Chế độ 2: file JSON (chạy thử trên máy)
 function createFileDriver() {
   const cache = new Map(); // đọc file một lần, sau đó dùng bộ nhớ
+
+  // Chế độ file chỉ hỗ trợ một tiến trình. Nếu bị ngắt giữa hai lần ghi,
+  // phục hồi cả nhóm trước khi bất kỳ bảng nào được nạp vào cache.
+  const journal = path.join(dataDir, ".rollback.json");
+  function recover() {
+    if (!fs.existsSync(journal)) return;
+    for (const [name, content] of JSON.parse(fs.readFileSync(journal, "utf8"))) {
+      if (name !== "records" && !DOC_TABLES.includes(name)) throw new Error("Bảng phục hồi không hợp lệ");
+      const file = path.join(dataDir, name + ".json");
+      if (content === null) fs.rmSync(file, { force: true });
+      else {
+        fs.writeFileSync(file + ".restore", content, "utf8");
+        renameWithRetry(file + ".restore", file);
+      }
+    }
+    fs.unlinkSync(journal);
+  }
+  recover();
 
   function load(name) {
     if (cache.has(name)) return cache.get(name);
@@ -326,26 +360,32 @@ function createFileDriver() {
     async findById(id) {
       return load("records").find((r) => r.id === id) || null;
     },
-    async create(record) {
-      load("records").push(record);
-      save("records");
-      return record;
+    create(record) {
+      return enqueueWrite(() => {
+        load("records").push(record);
+        save("records");
+        return record;
+      });
     },
-    async update(id, updates) {
-      const list = load("records");
-      const i = list.findIndex((r) => r.id === id);
-      if (i === -1) return null;
-      list[i] = { ...list[i], ...updates };
-      save("records");
-      return list[i];
+    update(id, updates) {
+      return enqueueWrite(() => {
+        const list = load("records");
+        const i = list.findIndex((r) => r.id === id);
+        if (i === -1) return null;
+        list[i] = { ...list[i], ...updates };
+        save("records");
+        return list[i];
+      });
     },
-    async remove(id) {
-      const list = load("records");
-      const i = list.findIndex((r) => r.id === id);
-      if (i === -1) return false;
-      list.splice(i, 1);
-      save("records");
-      return true;
+    remove(id) {
+      return enqueueWrite(() => {
+        const list = load("records");
+        const i = list.findIndex((r) => r.id === id);
+        if (i === -1) return false;
+        list.splice(i, 1);
+        save("records");
+        return true;
+      });
     },
     async stats(subjectId) {
       const list = load("records");
@@ -409,7 +449,8 @@ function createFileDriver() {
 
   let writeChain = Promise.resolve();
   function enqueueWrite(task) {
-    const next = writeChain.then(task, task);
+    const run = () => { recover(); return task(); };
+    const next = writeChain.then(run, run);
     writeChain = next.catch(() => {});
     return next;
   }
@@ -456,7 +497,7 @@ function createFileDriver() {
     }
     const tableList = [...new Set(tables)];
     for (const t of tableList) {
-      if (!DOC_TABLES.includes(t)) throw new Error("Bảng không hợp lệ: " + t);
+      if (t !== "records" && !DOC_TABLES.includes(t)) throw new Error("Bảng không hợp lệ: " + t);
     }
     return enqueueWrite(async () => {
       const snapshots = new Map();
@@ -495,20 +536,34 @@ function createFileDriver() {
         async advisoryLock(_lockKey) {},
       };
 
+      if (working.has("records")) {
+        const rows = txDb.collection("records");
+        txDb.records = {
+          findById: rows.get, update: rows.update,
+          async findActive() {
+            return working.get("records").filter(r => ["Chờ duyệt", "Đã duyệt", "Sẵn sàng", "Mượn"].includes(r.status));
+          },
+        };
+      }
       const result = await fn(txDb);
-      const flushedTables = [];
+      if (!dirty.size) return result;
+      fs.mkdirSync(dataDir, { recursive: true });
+      const originals = [...dirty].map(t => {
+        const file = path.join(dataDir, t + ".json");
+        return [t, fs.existsSync(file) ? fs.readFileSync(file, "utf8") : null];
+      });
+      fs.writeFileSync(journal + ".tmp", JSON.stringify(originals), { flush: true });
+      fs.renameSync(journal + ".tmp", journal);
       try {
         for (const t of dirty) {
-          flushedTables.push(t);
           cache.set(t, working.get(t));
           save(t);
         }
+        fs.unlinkSync(journal);
         return result;
       } catch (diskErr) {
         for (const t of tableList) cache.set(t, snapshots.get(t));
-        for (const t of flushedTables) {
-          try { save(t); } catch { /* best-effort restore */ }
-        }
+        recover();
         throw diskErr;
       }
     });

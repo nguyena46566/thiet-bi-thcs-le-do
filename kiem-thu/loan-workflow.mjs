@@ -65,6 +65,22 @@ try {
   const testDevice = await api(staff, "inventory/equipment", "POST", {
     name: "Ampe kế hồi quy sự cố", subjectId: "vat-li", quantity: 1, qtyGood: 2,
   }, 201);
+  // Cùng một lịch phải cho cùng kết quả dù phiếu nhiều ngày được gửi trước hay sau.
+  const booking = (start, end, periods, status) => api(teacher, "records", "POST", {
+    subjectId: "vat-li", teacherName: "GV Kiểm thử", className: "8/2", equipment: "Ampe kế",
+    items: [{ equipmentId: testDevice.id, quantity: 2 }], borrowDate: start, returnDate: end, periods,
+  }, status);
+  for (const [month, multiFirst] of [["03", true], ["04", false]]) {
+    const first = "01/" + month + "/2090", last = "03/" + month + "/2090";
+    const multi = () => booking(first, last, ["S3", "C2"], 201);
+    if (multiFirst) await multi();
+    await booking(first, first, ["S2"], 201);
+    await booking(last, last, ["C3"], 201);
+    if (!multiFirst) await multi();
+    await booking(first, first, ["S3"], 409);
+    await booking("02/" + month + "/2090", "02/" + month + "/2090", ["C5"], 409);
+    await booking(last, last, ["C2"], 409);
+  }
   const tSlip = await api(teacher, "records", "POST", {
     subjectId: "vat-li", teacherName: "GV Kiểm thử", className: "8/2",
     equipment: "Ampe kế", items: [{ equipmentId: testDevice.id, quantity: 1 }], borrowDate: "12/01/2090", returnDate: "12/01/2090", periods: ["S2"],

@@ -218,7 +218,7 @@ export async function updateRecordStatus(
   reason?: string,
   specialApprovalNote?: string,
   items?: { equipmentId: string; assetIds: string[] }[],
-): Promise<BorrowRecord> {
+): Promise<BorrowRecord & { notificationFailed?: boolean }> {
   const res = await fetch(`${API_BASE}/api/records/${encodeURIComponent(id)}/status`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
@@ -229,7 +229,7 @@ export async function updateRecordStatus(
   return res.json();
 }
 
-export async function deleteRecord(id: string): Promise<void> {
+export async function deleteRecord(id: string): Promise<{ notificationFailed?: boolean }> {
   const res = await fetch(`${API_BASE}/api/records/${encodeURIComponent(id)}`, {
     method: "DELETE",
     credentials: "include",
@@ -238,6 +238,8 @@ export async function deleteRecord(id: string): Promise<void> {
     const err = await res.json().catch(() => ({}));
     throw new Error(err.error || "Không thể xóa bản ghi");
   }
+  const result = await res.json().catch(() => null);
+  return { notificationFailed: result?.notificationFailed === true };
 }
 
 // STATS
@@ -481,7 +483,7 @@ export const fetchAllPoints = () => call<{ teachers: TeacherScore[]; rules: Poin
 export const fetchTeacherPoints = (userId: string) => call<{ score: number; locked: boolean; history: PenaltyEntry[] }>("GET", `/api/points/${encodeURIComponent(userId)}`);
 export const adjustPoints = (b: { userId: string; teacherName: string; points: number; reason: string }) => call<PenaltyEntry>("POST", "/api/points/adjust", b);
 export const unlockTeacher = (b: { userId: string; teacherName: string }) => call<PenaltyEntry>("POST", "/api/points/unlock", b);
-export const returnRecord = (id: string, returnReport: ReturnReportInput) => call<BorrowRecord>("PATCH", `/api/records/${encodeURIComponent(id)}/status`, { status: "Trả", returnReport });
+export const returnRecord = (id: string, returnReport: ReturnReportInput) => call<BorrowRecord & { notificationFailed?: boolean }>("PATCH", `/api/records/${encodeURIComponent(id)}/status`, { status: "Trả", returnReport });
 
 // KIỂM KÊ, BẢO TRÌ, BÁO CÁO
 export interface AuditItem { scanned?: string[]; assetIds?: string[]; lastTrace?: { by?: string; kind?: string; at?: string; code?: string } | null; equipmentId: string; name: string; subjectId: string; location: string; sysGood: number; sysBroken: number; sysRepair?: number; out: number; countGood: number | null; countBroken: number | null; note: string; expected?: number; diff?: number }

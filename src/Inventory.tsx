@@ -206,7 +206,7 @@ export function HandoverDialog({
 }
 
 // TRẢ THIẾT BỊ: ghi hỏng / mất
-export function ReturnDialog({ record, subjects, onClose, onDone }: { record: BorrowRecord; subjects: Subject[]; onClose: () => void; onDone: () => void }) {
+export function ReturnDialog({ record, subjects, onClose, onDone }: { record: BorrowRecord; subjects: Subject[]; onClose: () => void; onDone: (notificationFailed: boolean) => void }) {
   const rules = useRules()
   const [inventory, setInventory] = useState<Equipment[]>([])
   const [rows, setRows] = useState<{ equipmentId: string; borrowed?: number; damaged: number; lost: number; consumed: number; handedIds: string[]; assetIds: string[]; missingAcc: Record<string, number> }[]>(
@@ -241,8 +241,8 @@ export function ReturnDialog({ record, subjects, onClose, onDone }: { record: Bo
         if (!damaged && !lost && !consumed && !assetIds.length && !missingAccessories.length) return []
         return [{ equipmentId, damaged, lost, consumed, ...(assetIds.length ? { assetIds } : {}), ...(missingAccessories.length ? { missingAccessories } : {}) }]
       })
-      await returnRecord(record.id, { items: payloadItems, note })
-      onDone()
+      const result = await returnRecord(record.id, { items: payloadItems, note })
+      onDone(!!result.notificationFailed)
     } catch (e) { setError(e instanceof Error ? e.message : "Lỗi") } finally { setBusy(false) }
   }
 

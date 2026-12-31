@@ -4,8 +4,8 @@
  */
 import { Router } from "express";
 import db from "./database.js";
-import { TOOLS, SUBJECTS, runTool, chatCanAccess, inventoryReply } from "./chatTools.js";
-import { todayVN, formatDate, normalize, suggestForLesson } from "./equipment.js";
+import { TOOLS, SUBJECTS, runTool, chatCanAccess, inventoryReply, quantityReply } from "./chatTools.js";
+import { todayVN, formatDate, normalize, suggestForLesson, parseDate } from "./equipment.js";
 
 // Chỉ trả lời trực tiếp khi có một bài khớp cụm từ hoặc tên bài.
 // Không suy ra quyền, tồn kho hay yêu cầu lập phiếu từ tên bài.
@@ -79,26 +79,73 @@ export async function lessonReply(ctx) {
     (items.length ? items.join("\n") : "Chưa có thiết bị được gắn với bài này trong phạm vi tra cứu.");
 }
 
-// Câu hỏi mới được tra như nhau ở mọi lượt. Với đại từ hồi chỉ hoặc
-// câu trả lời ngắn, giữ nguyên lịch sử cho luồng hội thoại và công cụ.
-export async function routeLessonTurn(messages, ctx, subjectId) {
-  const question = messages.at(-1)?.role === "user" ? messages.at(-1).content : "";
-  if (!question) return null;
+function isFollowUp(question) {
   const text = normalize(question);
-  const follows = messages.length > 1 && (
+  return (
     /^(?:con neu|vay thi|the con|nhu tren|nhu cu|vua roi|doi sang|thay bang|them cho|tiep tuc)\b/.test(text) ||
     /\b(?:bai|bo|thiet bi|dung cu|mon|lop|phieu|mo hinh|chu de|loai|cai) (?:ay|vua roi|luc nay|o tren|ben tren)\b/.test(text) ||
     /(?:^|\s)(?:bài|bộ|thiết bị|dụng cụ|môn|lớp|phiếu|mô hình|chủ đề|loại|cái) (?:đó|này)(?=\s|[,.?!]|$)/iu.test(question) &&
       !/\b(?:lop|khoi|toan|sinh|hoa|li|ly|gdtc|van|anh|cong nghe|mi thuat|tin hoc|am nhac) [6-9]\b/.test(text)
   );
+}
+
+function explicitDay(question) {
+  const text = normalize(question.replace(/(?:^|\s)mái(?=\s|[,.?!]|$)/giu, " "));
+  const numeric = question.match(/\b(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[./-]\d{1,2}(?:[./-]\d{2,4})?)\b/);
+  const long = text.match(/\bngay (\d{1,2}) thang (\d{1,2})(?: nam (\d{4}))?\b/);
+  if (numeric || long) {
+    const value = numeric?.[0] || long.slice(1).filter(Boolean).join("/");
+    const date = parseDate(value.split(/[./-]/).length === 2 ? value + "/" + todayVN().getUTCFullYear() : value);
+    return date ? formatDate(date) : null;
+  }
+  const relative = text.match(/\b(hom nay|ngay mai|mai|ngay kia|ngay mot|chu nhat|thu (?:hai|ba|tu|nam|sau|bay|[2-7]))(?: tuan (toi|sau|nay))?\b/);
+  if (!relative) return undefined;
+  const date = todayVN();
+  const days = ["chu nhat", "thu hai", "thu ba", "thu tu", "thu nam", "thu sau", "thu bay"];
+  let offset = { "hom nay": 0, "ngay mai": 1, mai: 1, "ngay kia": 2, "ngay mot": 2 }[relative[1]];
+  if (offset === undefined) {
+    const day = /^thu \d$/.test(relative[1]) ? Number(relative[1].at(-1)) - 1 : days.indexOf(relative[1]);
+    const diff = (day || 7) - (date.getUTCDay() || 7);
+    offset = relative[2] ? diff + (relative[2] === "nay" ? 0 : 7) : (diff + 7) % 7;
+  }
+  date.setUTCDate(date.getUTCDate() + offset);
+  return formatDate(date);
+}
+
+// Chỉ lùi qua những lượt bổ sung cùng yêu cầu. Một câu độc lập ngắt
+// chuỗi ngay cả khi ngày trước đó vẫn còn trong cửa sổ hội thoại.
+function userDate(questions) {
+  for (const question of questions.slice().reverse()) {
+    const text = normalize(question);
+    const date = explicitDay(question);
+    if (date !== undefined) return date;
+    const detail = /^(?:cho )?(?:(?:co|thay|toi|minh) )?(?:(?:chi |doi |chuyen |them )?(?:can|lay|muon|sang|so luong) )?(?:\d+|mot|hai|ba|bon|nam|sau|bay|tam|chin|muoi) (?:bo|cai|chiec|quyen)(?: thoi| nhe| a| em| nua)*$/.test(text) ||
+      /^(?:the |con |doi sang |vao |buoi )?(?:sang |chieu )?tiet [1-5](?: (?:nhe|a|em|thoi|thi sao|cung hom do|hom do|cung ngay|con trong khong))*$/.test(text) ||
+      /\b(?:cung hom do|cung ngay do|ngay do|hom ay|nhu cu|giu nguyen ngay)\b/.test(text);
+    if (!detail && !isFollowUp(question)) break;
+  }
+  return null;
+}
+
+export async function routeLessonTurn(messages, ctx, subjectId) {
+  const question = messages.at(-1)?.role === "user" ? messages.at(-1).content : "";
+  if (!question) return null;
+  const text = normalize(question);
+  const questions = messages.filter(m => m.role === "user").map(m => m.content);
+  const follows = messages.length > 1 && isFollowUp(question);
+  const quantity = quantityReply(questions);
+  if (quantity) return quantity;
+  if (follows && /\bma (?:gi|nao|tra cuu)\b/.test(text) && /\bbo (?:do|ay)\b/.test(text) &&
+      !/\b(ton kho|kho con|bao nhieu|lich|con trong|vi tri|phieu)\b/.test(text) && questions.length > 1) {
+    // Tra lại bài từ câu của giáo viên, không tin mã do trợ lý tự nêu.
+    const previous = await lessonReply({ ...ctx, question: questions.at(-2), subjectId });
+    const kits = previous?.split("\n").filter(line => line.startsWith("- Bộ "));
+    if (kits?.length === 1) return kits[0].slice(2);
+  }
+  ctx.userDate = userDate(questions);
   const schedule = /\b(?:con trong|kiem tra lich|dat lich|con muon duoc|(?:lap|tao|gui|soan) (?:ban nhap|phieu))\b/.test(text.replace(/\bkhong lap phieu\b/g, ""));
   if (schedule) {
-    // Chỉ nhận ngày do người dùng nêu, không lấy ngày trong câu trả lời
-    // của mô hình hoặc trong một chủ đề độc lập ở các lượt trước.
-    const dated = s => /\b\d{1,2}[./-]\d{1,2}(?:[./-]\d{2,4})?\b/.test(s) ||
-      /\b(?:hom nay|ngay mai|mai|ngay kia|ngay mot|chu nhat|thu (?:hai|ba|tu|nam|sau|bay|[2-7])|ngay \d{1,2} thang \d{1,2})\b/.test(normalize(s));
-    const previous = messages.slice(0, -1).findLast(m => m.role === "user");
-    if (!dated(question) && !(follows && previous && dated(previous.content))) {
+    if (!ctx.userDate) {
       return "Thầy/cô muốn mượn ngày nào và tiết nào để kiểm tra lịch?";
     }
     return null;
@@ -351,6 +398,7 @@ PHẠM VI ĐƯỢC TRẢ LỜI (chỉ những việc sau):
 5. Soạn bản nháp phiếu mượn.
 6. Cách dùng website này: gửi yêu cầu mượn, ý nghĩa các trạng thái (Chờ duyệt, Mượn, Trả, Từ chối), ai duyệt phiếu.
 7. Lưu ý chung khi sử dụng, bảo quản an toàn thiết bị dạy học (ngắn gọn, không thay cho hướng dẫn của nhà sản xuất).
+8. Tính số thiết bị cần chuẩn bị từ số nhóm, bàn hoặc người do giáo viên nêu. Đây là nhu cầu dự kiến, không xác nhận tồn kho.
 
 NGOÀI PHẠM VI (phải từ chối), ví dụ:
 - Giảng giải kiến thức môn học, giải bài tập, soạn giáo án, ra đề, chấm bài, viết văn.

@@ -91,7 +91,8 @@ try {
   try {
     process.env.DEEPSEEK_API_KEY = "test-key"
     process.env.DEEPSEEK_BASE_URL = "https://provider.invalid"
-    const body = { messages: [{ role: "user", content: "Tra kho cho 8A3, email test@example.com, số 0912345678" }] }
+    const query = "Tra kho cho 8A3, email test@example.com, số 0912345678"
+    const body = { messages: [{ role: "user", content: query + " ngày " + date }] }
     process.env.AI_PROVIDER = "off"
     const offline = await api(teacher, "chat", "POST", body)
     assert.equal(offline.mode, "manual")
@@ -106,6 +107,17 @@ try {
     }
     const tool = payloads[1].messages.find(message => message.role === "tool")
     assert.equal(JSON.parse(tool.content).items[0].available, 3)
+    // Nhà cung cấp tiếp tục chọn ngày +4 dù giáo viên không cho ngày
+    // hoặc đã nói rõ ngày khác. Không được trả số lượng theo ngày sai.
+    for (const content of [query, query + " ngày " + formatDate(new Date(todayVN().getTime() + 5 * 86400000))]) {
+      payloads.length = 0
+      const result = await api(teacher, "chat", "POST", { messages: [{ role: "user", content }] })
+      assert.doesNotMatch(result.reply, /3 chiếc/)
+      const rejected = payloads[1].messages.find(message => message.role === "tool")
+      const output = JSON.parse(rejected.content)
+      assert.match(output.error, /ngày mượn/i)
+      assert.equal(output.items, undefined)
+    }
     providerError = true
     assert.equal((await api(teacher, "chat", "POST", body)).mode, "manual")
     assert.ok(Array.isArray(await api(teacher, "lessons")))

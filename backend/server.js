@@ -248,7 +248,7 @@ async function borrowRestriction(user) {
   }
 }
 
-async function prepareBooking(user, b, active, checkedBySlot = false, existingClass = "") {
+async function prepareBooking(user, b, active, checkedBySlot = false, existingClass = "", exceptId = null) {
   const subject = SUBJECTS.find((s) => s.id === b.subjectId);
   if (!subject) return { status: 400, error: "Môn học không hợp lệ" };
 
@@ -303,7 +303,7 @@ async function prepareBooking(user, b, active, checkedBySlot = false, existingCl
       }
       items.push({ equipmentId: eq.id, quantity: qty, ...(it.assetIds !== undefined && { assetIds: it.assetIds }) });
     }
-    const conflict = await checkAssets(items);
+    const conflict = await checkAssets(items, exceptId);
     if (conflict) return { status: conflict.status || 400, error: conflict.error };
   }
 
@@ -413,7 +413,7 @@ app.patch("/api/records/:id", requireAuth, wrap((req, res) => serial(async () =>
     urgentReason: existing.urgentReason,
     ...(req.body || {}),
   };
-  const result = await borrowRestriction(user) || await prepareBooking(user, merged, active, false, existing.className);
+  const result = await borrowRestriction(user) || await prepareBooking(user, merged, active, false, existing.className, existing.id);
   if (result.error) return res.status(result.status).json({ error: result.error });
   const { id: _id, createdAt: _createdAt, status: _st, userId: _uid, userName: _un, userEmail: _ue, ...patch } = result.value;
   if (!patch.needsSpecialApproval) { patch.needsSpecialApproval = false; patch.specialReason = ""; }
@@ -500,19 +500,26 @@ app.post("/api/records/:id/extend/decide", requireAdmin, wrap((req, res) => seri
   }
   const curDue = parseDate(existing.returnDate);
   const nextDue = parseDate(existing.extensionRequest.newReturnDate);
-  const extStart = new Date(curDue.getTime() + 864e5);
+
   const active = (await db.records.findActive()).filter((r) => r.id !== existing.id);
   const slots = normalizeSlots(Array.isArray(existing.periods) && existing.periods.length ? existing.periods : [existing.period]);
-  for (const it of existing.items || []) {
+  // Gia hạn còn chiếm thêm các tiết sau tiết trả cũ ngay trong ngày đó.
+  const cells = requestCells(curDue, nextDue, slots)
+    .filter(([day, slot]) => !recordCovers(existing, day, slot));
+  const extra = new Map();
+  for (const [day, slot] of cells) {
+    if (!extra.has(day)) extra.set(day, []);
+    extra.get(day).push(slot);
+  }
+  for (const [day, periods] of extra) for (const it of existing.items || []) {
     const eq = getEquipment(it.equipmentId);
     if (!eq) continue;
-    const av = availabilityOf(eq, extStart, nextDue, active, slots);
+    const av = availabilityOf(eq, day, day, active, periods);
     if (av.available < it.quantity) {
       return res.status(409).json({ error: `Không thể gia hạn: “${eq.name}” bị trùng lịch từ ${av.at} (còn ${av.available}/${av.stock})` });
     }
   }
   if (existing.roomId) {
-    const cells = requestCells(extStart, nextDue, slots);
     const clash = active.find((r) => r.roomId === existing.roomId && cells.some(([d, sl]) => recordCovers(r, d, sl)));
     if (clash) return res.status(409).json({ error: `Không thể gia hạn: phòng bộ môn trùng lịch với ${clash.teacherName} (${clash.borrowDate})` });
   }
@@ -663,21 +670,19 @@ app.patch("/api/records/:id/status", requireAdmin, wrap((req, res) => serial(asy
     if (assigned.value.length) changes.items = assigned.value;
     if (handover) Object.assign(changes, { handedOverAt: changes.updatedAt, handedOverById: me.id });
   }
+  let committed;
   if (status === "Trả" && existing.status !== "Trả") {
     changes.returnedAt = changes.updatedAt;
     // Ghi nhận hỏng / mất, tính điểm trả trễ
-    const r = await processReturnLocked(existing, req.body?.returnReport, req.session.user);
-    if (r.error) return res.status(r.status || 400).json({ error: r.error });
-    Object.assign(changes, r.value);
-  }
-  if (existing.status === "Trả" && status !== "Trả") {
+    committed = await processReturnLocked(existing, req.body?.returnReport, req.session.user, changes);
+  } else if (existing.status === "Trả" && status !== "Trả") {
     // Hoàn tác trả: trả lại số lượng kho, xóa điểm đã trừ của phiếu này
-    const u = await undoReturnLocked(existing);
-    if (u.error) return res.status(u.status || 400).json({ error: u.error });
     changes.returnReport = null;
     changes.returnedAt = null;
+    committed = await undoReturnLocked(existing, changes);
   }
-  const updated = await db.records.update(req.params.id, changes);
+  if (committed?.error) return res.status(committed.status || 400).json({ error: committed.error });
+  const updated = committed ? committed.updated : await db.records.update(req.params.id, changes);
   // Báo kết quả cho giáo viên khi phiếu được duyệt/từ chối lần đầu (không chờ gửi xong)
   if (deciding) {
     sendStatusEmail(updated, status === "Đã duyệt" ? "Mượn" : status, reason);
@@ -688,8 +693,12 @@ app.patch("/api/records/:id/status", requireAdmin, wrap((req, res) => serial(asy
     title: actionText,
     message: `"${existing.equipment}" - ${existing.teacherName}`,
     recordId: req.params.id, userId: req.session.user.id, userName: req.session.user.name,
+  }).catch(err => {
+    if (!committed) throw err;
+    committed.notificationFailed = true;
+    console.error("borrow.status notification failed:", err);
   });
-  res.json(updated);
+  res.json(committed?.notificationFailed ? { ...updated, notificationFailed: true } : updated);
 })));
 
 app.post("/api/records/reject-stale", requireAuth, wrap((req, res) => serial(async () => {

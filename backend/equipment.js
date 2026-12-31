@@ -122,26 +122,27 @@ export function recordSlots(r) {
   const l = legacySlot(r.period);
   return l ? [l] : [];
 }
-/** Phiếu có dùng (ngày, tiết) này không. Phiếu mượn nhiều ngày giữ thiết bị suốt các ngày đó. */
-export function recordCovers(r, day, slot) {
-  const bd = parseDate(r.borrowDate), rd = parseDate(r.returnDate);
-  if (!bd || !rd || day < bd || day > rd) return false;
-  const sl = recordSlots(r);
-  if (!sl.length) return true; // không ghi tiết: giữ cả ngày
-  if (bd.getTime() === rd.getTime()) return sl.includes(slot);
-  // Mượn nhiều ngày: thiết bị ở ngoài phòng thiết bị từ tiết đầu của ngày mượn
-  // đến tiết cuối của ngày trả; các ngày ở giữa giữ cả ngày.
+// Phiếu và yêu cầu mới dùng cùng quy tắc cho hai ngày biên.
+function coversSlot(from, to, slots, day, slot) {
+  if (day < from || day > to) return false;
+  if (!slots.length) return true;
+  if (+from === +to) return slots.includes(slot);
   const i = ALL_SLOTS.indexOf(slot);
-  if (day.getTime() === bd.getTime()) return i >= ALL_SLOTS.indexOf(sl[0]);
-  if (day.getTime() === rd.getTime()) return i <= ALL_SLOTS.indexOf(sl[sl.length - 1]);
+  if (+day === +from) return i >= ALL_SLOTS.indexOf(slots[0]);
+  if (+day === +to) return i <= ALL_SLOTS.indexOf(slots.at(-1));
   return true;
 }
+export function recordCovers(r, day, slot) {
+  const from = parseDate(r.borrowDate), to = parseDate(r.returnDate);
+  return !!from && !!to && coversSlot(from, to, recordSlots(r), day, slot);
+}
 const daysBetween = (from, to) => { const out = []; for (let t = from.getTime(); t <= to.getTime() && out.length < 400; t += 864e5) out.push(new Date(t)); return out; };
-/** Các (ngày, tiết) mà một yêu cầu mượn cần: một ngày + có tiết -> đúng các tiết đó; còn lại -> mọi tiết */
+/** Một ngày giữ các tiết đã chọn. Nhiều ngày giữ liên tục từ tiết đầu đến tiết cuối. */
 export function requestCells(from, to, slots) {
-  const days = daysBetween(from, to);
-  const sl = from.getTime() === to.getTime() && normalizeSlots(slots).length ? normalizeSlots(slots) : ALL_SLOTS;
-  return days.flatMap((d) => sl.map((s) => [d, s]));
+  const periods = normalizeSlots(slots);
+  return daysBetween(from, to).flatMap(day => ALL_SLOTS
+    .filter(slot => coversSlot(from, to, periods, day, slot))
+    .map(slot => [day, slot]));
 }
 
 /** Số giờ từ `now` đến lúc bắt đầu tiết sớm nhất. `period` là "Tiết n" hoặc mảng mã tiết. */
@@ -286,7 +287,6 @@ export function weekConflicts(draft, active) {
     .map(eq => ({ equipmentId: eq.id, quantity: qtyInRecord(eq, draft, normalize(eq.name)) }))
     .filter(it => it.quantity > 0);
   for (const [day, slot] of requestCells(from, to, draft.periods)) {
-    if (!recordCovers(draft, day, slot)) continue;
     const date = formatDate(day);
     if (hoursUntilBorrow(date, [slot]) < MIN_NOTICE_HOURS)
       issues.push({ date, slot, reason: "Chưa đủ 24 giờ báo trước. Vui lòng đặt riêng nếu cần gấp." });

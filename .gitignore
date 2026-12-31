@@ -17,7 +17,7 @@ logs/
 backend/node_modules/
 backend/data/
 
-# Local agent skills & design notes
+# Tệp cá nhân và hồ sơ làm việc cục bộ
 .agents/
 PRODUCT.md
 design-system/

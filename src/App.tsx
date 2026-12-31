@@ -15,7 +15,7 @@ import { SUBJECTS, badgeColor } from "./subjects"
 import { NAV_ICON } from "./navIcons"
 import { NotificationBell } from "./NotificationBell"
 import { ChevronDown, PanelLeftClose, Search as SearchIcon } from "lucide-react"
-import { TeacherHome, TeacherRecordActions, BorrowPage, SubjectsPage, InfoPage } from "./Teacher"
+import { TeacherHome, cancelNotificationWarning, TeacherRecordActions, BorrowPage, SubjectsPage, InfoPage } from "./Teacher"
 import { PointsRulesText } from "./Inventory"
 import ChatWidget from "@/ChatWidget"
 import {
@@ -157,7 +157,7 @@ function Sidebar({ page, setPage, collapsed, onToggleCollapse }: { page: Page; s
         <button onClick={() => go("home")} className="flex-1 min-w-0 flex items-center gap-2.5 pl-4 pr-12 py-4 text-left hover:bg-white/5" aria-label="Trường THCS Lê Độ – Trang chủ">
           <img src={logoImg} alt="" className="h-9 w-9 shrink-0 rounded-md object-cover bg-white" />
           <span className="leading-tight min-w-0">
-            <span className="block text-sm font-bold text-white truncate">THCS Lê Độ <span className="text-[#f2c45a] text-xs">V2</span></span>
+            <span className="block text-sm font-bold text-white truncate">THCS Lê Độ</span>
             <span className="block text-xs text-[#a8b8d4] truncate">Thiết bị dạy học</span>
           </span>
         </button>
@@ -271,7 +271,7 @@ function Sidebar({ page, setPage, collapsed, onToggleCollapse }: { page: Page; s
       <header className={`${collapsed ? "flex" : "lg:hidden flex"} fixed top-0 inset-x-0 z-40 h-14 bg-[#14264b] text-white items-center px-3 gap-2`}>
         <button onClick={() => go("home")} className="flex items-center gap-2 flex-1 min-w-0 mr-24" aria-label="THCS Lê Độ – Trang chủ">
           <img src={logoImg} alt="" className="h-8 w-8 rounded-md object-cover bg-white" />
-          <span className="font-bold text-sm truncate">THCS Lê Độ V2<span className="hidden sm:inline"> · Thiết bị</span></span>
+          <span className="font-bold text-sm truncate">THCS Lê Độ<span className="hidden sm:inline"> · Thiết bị</span></span>
         </button>
         {user?.isAdmin && unreadCount > 0 && <span className="absolute right-2 top-0 text-xs font-semibold rounded px-1 bg-rose-600 text-white pointer-events-none">{badge}</span>}
         <button
@@ -749,7 +749,8 @@ function AdminPage({ section = "tong-quan", initialFilter = "", go }: { section?
       return
     }
     try {
-      await updateRecordStatus(id, newStatus)
+      const result = await updateRecordStatus(id, newStatus)
+      if (result.notificationFailed) showToast("Đã cập nhật phiếu, nhưng chưa gửi được thông báo.")
       const followApproval = newStatus === "Đã duyệt" && filterStatus === "Chờ duyệt"
       const followPreparation = newStatus === "Sẵn sàng" && filterStatus === "Đã duyệt"
       if (user?.isEquipment && (followApproval || followPreparation)) {
@@ -1014,7 +1015,7 @@ function AdminPage({ section = "tong-quan", initialFilter = "", go }: { section?
         {tab === "reports" && <ReportsTab />}
         {tab === "year-end" && <YearEndReportTab />}
         {details && <BorrowDetails record={details} onClose={() => setDetails(null)} />}
-        {returning && <ReturnDialog record={returning} subjects={SUBJECTS} onClose={() => setReturning(null)} onDone={() => { setReturning(null); showToast("Đã xác nhận trả thiết bị"); loadData(); loadNotifs() }} />}
+        {returning && <ReturnDialog record={returning} subjects={SUBJECTS} onClose={() => setReturning(null)} onDone={(failed) => { setReturning(null); showToast(failed ? "Đã nhận trả thiết bị, nhưng chưa gửi được đầy đủ thông báo." : "Đã xác nhận trả thiết bị"); loadData(); loadNotifs() }} />}
         {handover && <HandoverDialog record={handover.record} inventory={handover.inventory} subjects={SUBJECTS} onClose={() => setHandover(null)} onDone={() => { setHandover(null); showToast("Đã duyệt và giao thiết bị"); loadData(); loadNotifs() }} />}
 
         {tab === "notifications" && (() => {
@@ -1084,7 +1085,10 @@ function AdminPage({ section = "tong-quan", initialFilter = "", go }: { section?
                     if (!recDlg.id) return
                     setRecBusy(true); setRecErr("")
                     try {
-                      if (recDlg.kind === "delete") { await deleteRecord(recDlg.id); showToast("Đã xóa phiếu mượn") }
+                      if (recDlg.kind === "delete") {
+                        const { notificationFailed } = await deleteRecord(recDlg.id)
+                        showToast(notificationFailed ? "Đã xóa phiếu, nhưng chưa gửi được thông báo." : "Đã xóa phiếu mượn")
+                      }
                       else if (recDlg.kind === "reject") { await updateRecordStatus(recDlg.id, "Từ chối", recNote.trim()); showToast("Đã từ chối phiếu mượn") }
                       else { await updateRecordStatus(recDlg.id, "Đã duyệt", undefined, recNote.trim()); showToast("Đã duyệt phiếu mượn") }
                       setRecDlg(null); loadData(); loadNotifs()
@@ -1167,16 +1171,16 @@ function AdminSummary({ onPick, active, refreshKey }: { onPick: (status: string)
 }
 
 // PHIẾU CỦA TÔI (giáo viên)
-function MyRecordsPage({ setPage, onEdit }: { setPage: (p: Page) => void; onEdit?: (r: BorrowRecord) => void }) {
+function MyRecordsPage({ setPage, onEdit, refreshKey }: { refreshKey: number; setPage: (p: Page) => void; onEdit?: (r: BorrowRecord) => void }) {
   const { user, login } = useAuth()
   const [records, setRecords] = useState<BorrowRecord[] | null>(null)
   const [error, setError] = useState("")
 
   const load = useCallback(() => {
     if (!user) return
-    fetchMyRecords().then(setRecords).catch((e) => setError(e.message))
+    fetchMyRecords().then((items) => { setRecords(items); setError("") }).catch((e) => setError(e.message))
   }, [user])
-  useEffect(() => { load() }, [load])
+  useEffect(() => { load() }, [load, refreshKey])
 
   if (!user) {
     return (
@@ -1196,7 +1200,11 @@ function MyRecordsPage({ setPage, onEdit }: { setPage: (p: Page) => void; onEdit
       message: `Hủy yêu cầu mượn "${r.equipment}" ngày ${r.borrowDate}?`,
       danger: true,
       confirmText: "Hủy yêu cầu",
-      onConfirm: async () => { await deleteRecord(r.id); load() },
+      onConfirm: async () => {
+        const { notificationFailed } = await deleteRecord(r.id)
+        showToast(notificationFailed ? cancelNotificationWarning : "Đã hủy phiếu")
+        load()
+      },
     })
   }
 
@@ -1350,7 +1358,7 @@ export default function AppContent() {
         </div>
       )}
       <Suspense fallback={<main className="px-6 pt-24" role="status">Đang tải trang…</main>}>
-      {page === "dang-nhap" && <TeacherHome go={setPage} onBorrow={openBorrow} onDraft={fillFormFromChat} />}
+      {page === "dang-nhap" && <TeacherHome refreshKey={refreshKey} go={setPage} onBorrow={openBorrow} onDraft={fillFormFromChat} />}
       {page === "bao-mat" && <PrivacyPage />}
       {page === "ho-so" && <ProfilePage go={setPage} />}
       {page === "cho-duyet" && <PendingPage />}
@@ -1358,7 +1366,7 @@ export default function AppContent() {
       {page === "nv-thiet-bi" && (user?.isEquipment ? <EquipmentStaffPage go={setPage} /> : <main className="pt-24 px-6 text-sm text-gray-500">Trang dành cho nhân viên thiết bị.</main>)}
       {page === "quan-tri" && (user?.isSysadmin ? <SysadminPage go={setPage} /> : <main className="pt-24 px-6 text-sm text-gray-500">Trang dành cho quản trị hệ thống.</main>)}
       {page === "to-truong" && (user?.isHead ? <HeadPage WeekGrid={WeekGrid} /> : <main className="pt-24 px-6 text-sm text-gray-500">Trang dành cho tổ trưởng chuyên môn.</main>)}
-      {page === "home" && (canBorrowPersonally ? <TeacherHome go={setPage} onBorrow={openBorrow} onDraft={fillFormFromChat} /> : <SysadminPage go={setPage} />)}
+      {page === "home" && (canBorrowPersonally ? <TeacherHome refreshKey={refreshKey} go={setPage} onBorrow={openBorrow} onDraft={fillFormFromChat} /> : <SysadminPage go={setPage} />)}
       {page === "muon" && (canBorrowPersonally ? <BorrowPage key={borrowPreset?.key || 0} go={setPage} preset={borrowPreset} onDone={() => { setBorrowPreset(null); setPage("home") }} /> : <main className="pt-24 px-6 text-sm text-gray-500">Tài khoản quản trị hệ thống thuần không đăng ký mượn thiết bị.</main>)}
       {page === "mon-hoc" && <SubjectsPage go={setPage} />}
       {(page === "thong-tin" || page === "noiquy") && <InfoPage go={setPage} equipmentRules={<NoiQuyContent />} pointsRules={user ? <PointsRulesText /> : undefined} />}
@@ -1368,7 +1376,7 @@ export default function AppContent() {
         const initFilter = qs ? new URLSearchParams(qs).get("filter") || "" : ""
         return <AdminPage section={sec} initialFilter={initFilter} go={(next) => setPage(`admin/${next}`)} />
       })()}
-      {page === "mine" && <MyRecordsPage setPage={setPage} onEdit={(r) => openBorrow({ edit: r })} />}
+      {page === "mine" && <MyRecordsPage refreshKey={refreshKey} setPage={setPage} onEdit={(r) => openBorrow({ edit: r })} />}
       {page.startsWith("thiet-bi/") && (() => {
         const [, eqId, subCode] = page.split("/")
         const isLot = !!subCode && /^LO-/i.test(subCode)

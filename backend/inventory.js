@@ -53,9 +53,14 @@ function withDerived(eq) {
   return { accessories: [], ...eq, kind: eq.kind || "Thiết bị", expired, stock: expired ? 0 : eq.qtyGood, condition: parts.join(", ") };
 }
 
-async function refreshCache() {
-  const list = (await equipmentCol().all()).map(withDerived);
+async function readCatalog(store) {
+  const list = (await store.collection("equipment").all()).map(withDerived);
   list.sort((a, b) => a.subjectId.localeCompare(b.subjectId) || a.name.localeCompare(b.name, "vi"));
+  return list;
+}
+
+async function refreshCache() {
+  const list = await readCatalog(db);
   setEquipmentCatalog(list);
   return list;
 }
@@ -354,7 +359,7 @@ const changeCol = () => db.collection("changelog");
 const QTY_KEYS = ["qtyGood", "qtyBroken", "qtyRepair", "qtyLostPending", "qtyLost", "qtyDisposed", "qtyConsumed"];
 
 /** Ghi nhật ký từ trạng thái trước và sau. meta = { kind, refId, by, note } */
-export async function logChange(before, after, meta = {}) {
+export async function logChange(before, after, meta = {}, store = db) {
   if (!before && !after) return;
   const diff = {};
   for (const k of QTY_KEYS) {
@@ -363,7 +368,7 @@ export async function logChange(before, after, meta = {}) {
   }
   if (!Object.keys(diff).length && !meta.always) return;
   const eq = after || before;
-  await changeCol().insert({
+  await store.collection("changelog").insert({
     id: newId(), createdAt: new Date().toISOString(), equipmentId: eq.id, name: eq.name,
     kind: meta.kind || "khác", refId: meta.refId || null, by: meta.by || "", byId: meta.byId || null, note: str(meta.note, 300), diff,
     ...(meta.missingAccessories && { missingAccessories: meta.missingAccessories }),
@@ -373,8 +378,8 @@ export async function logChange(before, after, meta = {}) {
   });
 }
 
-async function applyDelta(id, delta, meta = {}) {
-  const eq = await equipmentCol().get(id);
+async function applyDelta(id, delta, meta = {}, store = db) {
+  const eq = await store.collection("equipment").get(id);
   if (!eq) return null;
   const patch = { updatedAt: new Date().toISOString() };
   for (const [k, d] of Object.entries(delta)) {
@@ -384,8 +389,8 @@ async function applyDelta(id, delta, meta = {}) {
     }
     patch[k] = next;
   }
-  const after = await equipmentCol().update(id, patch);
-  await logChange(eq, after, meta);
+  const after = await store.collection("equipment").update(id, patch);
+  await logChange(eq, after, meta, store);
   return after;
 }
 
@@ -533,9 +538,9 @@ export async function activeSchoolYear() {
   return validSchoolYear(config?.schoolYear) ? config.schoolYear : schoolYearOf();
 }
 
-async function penaltiesOf(userId, year) {
+async function penaltiesOf(userId, year, store = db) {
   year ??= await activeSchoolYear();
-  return (await penaltyCol().all()).filter((p) => p.userId === userId && p.schoolYear === year);
+  return (await store.collection("penalties").all()).filter((p) => p.userId === userId && p.schoolYear === year);
 }
 
 export async function scoreOf(userId) {
@@ -544,9 +549,9 @@ export async function scoreOf(userId) {
   return { score, locked: score < RULES.lockBelow, history: list };
 }
 
-async function addPenalty(p) {
-  const doc = { id: newId(), createdAt: new Date().toISOString(), schoolYear: await activeSchoolYear(), ...p };
-  await penaltyCol().insert(doc);
+async function addPenalty(p, store = db, year) {
+  const doc = { id: newId(), createdAt: new Date().toISOString(), schoolYear: year ?? await activeSchoolYear(), ...p };
+  await store.collection("penalties").insert(doc);
   return doc;
 }
 
@@ -598,7 +603,7 @@ export async function unlockTeacher({ userId, teacherName }, admin) {
 }
 
 // Chạy trong serial từ lúc kiểm tra tem đến lúc lưu phiếu.
-export async function checkAssets(items, exceptId) {
+export async function checkAssets(items, exceptId, store = db) {
   const codes = new Set();
   for (const row of items) {
     if (row.assetIds === undefined) continue;
@@ -607,23 +612,23 @@ export async function checkAssets(items, exceptId) {
     for (const id of row.assetIds) {
       if (typeof id !== "string" || !id || codes.has(id))
         return { error: "Mã tem không hợp lệ hoặc bị trùng." };
-      if ((await db.collection("assets").get(id))?.equipmentId !== row.equipmentId)
+      if ((await store.collection("assets").get(id))?.equipmentId !== row.equipmentId)
         return { error: "Tem không thuộc thiết bị đã chọn." };
       codes.add(id);
     }
   }
   if (!codes.size) return null;
   const busy = row => row.assetIds?.some(id => codes.has(id));
-  const loans = await db.records.findActive();
+  const loans = await store.records.findActive();
   if (loans.some(r => r.id !== exceptId && r.items?.some(busy)))
     return { error: "Tem đã có trên phiếu chờ duyệt hoặc đang mượn.", status: 409 };
-  const work = await db.collection("maintenance").all();
+  const work = await store.collection("maintenance").all();
   if (work.some(m => m.status === "Đang thực hiện" && busy(m)))
     return { error: "Thiết bị đang bảo trì.", status: 409 };
   return null;
 }
 
-export async function assignAssets(record, rows, returning = false) {
+export async function assignAssets(record, rows, returning = false, store = db) {
   const items = (record.items || []).map(item => ({ ...item }));
   const seen = new Set();
   if (rows != null && !Array.isArray(rows)) return { error: "Danh sách thiết bị không hợp lệ." };
@@ -638,7 +643,7 @@ export async function assignAssets(record, rows, returning = false) {
     // Trả cả phiếu: chỉ bổ sung danh tính còn thiếu, không thay thế chiếc đã giao.
     item.assetIds = returning ? [...new Set([...(item.assetIds || []), ...ids])] : ids;
   }
-  const conflict = await checkAssets(items, record.id);
+  const conflict = await checkAssets(items, record.id, store);
   return conflict || { value: items };
 }
 
@@ -648,9 +653,9 @@ export async function assignAssets(record, rows, returning = false) {
  * Kiểm tra báo cáo trả: [{ equipmentId, damaged, lost }]
  * Số hỏng + mất của mỗi thiết bị không vượt số lượng mượn (nếu phiếu có danh sách mã thiết bị).
  */
-async function validateReturnItems(record, items) {
+async function validateReturnItems(record, items, store) {
   if (Array.isArray(items) && items.length > 20 && items.some(i => i?.assetIds !== undefined || i?.missingAccessories !== undefined)) return { error: "Tối đa 20 dòng trả." };
-  const tagged = await assignAssets(record, items, true);
+  const tagged = await assignAssets(record, items, true, store);
   if (tagged.error) return tagged;
   const out = [];
   for (const it of (Array.isArray(items) ? items : []).slice(0, 20)) {
@@ -659,7 +664,7 @@ async function validateReturnItems(record, items) {
     const missing = validateAccessories(it?.missingAccessories === undefined ? [] : it.missingAccessories);
     if (missing.error) return missing;
     if (!damaged && !lost && !consumed && !it?.assetIds?.length && !missing.value.length) continue;
-    const eq = await equipmentCol().get(it.equipmentId);
+    const eq = await store.collection("equipment").get(it.equipmentId);
     if (!eq) return { error: "Thiết bị trong báo cáo trả không tồn tại" };
     if (out.some(row => row.equipmentId === eq.id) || damaged + lost + consumed > eq.qtyGood)
       return { error: "Kiểm tra mã bị trùng hoặc số lượng trả vượt tồn tốt.", status: 409 };
@@ -679,8 +684,43 @@ async function validateReturnItems(record, items) {
 }
 
 export const processReturn = (record, body, admin) => serial(() => processReturnLocked(record, body, admin));
-export async function processReturnLocked(record, body, admin) {
-  const v = await validateReturnItems(record, body?.items);
+export function processReturnLocked(record, body, admin, changes) {
+  return saveReturn(record, changes, (current, tx, pending) => applyReturn(current, body, admin, tx, pending));
+}
+
+// Phiếu, kho, điểm, báo mất và nhật ký cùng một giao dịch.
+// Dữ liệu mẫu gọi không kèm changes và tự cập nhật trạng thái riêng.
+async function saveReturn(record, changes, apply) {
+  const pending = [];
+  const tables = ["records", "equipment", "penalties", "changelog", "lossreports",
+    "assets", "maintenance", "disposals", "settings"];
+  const result = await db.withTransaction(tables, async tx => {
+    await tx.advisoryLock("inventory_returns");
+    const current = changes ? await tx.records.findById(record.id) : record;
+    if (!current || current.status !== record.status || current.updatedAt !== record.updatedAt)
+      return { error: "Phiếu đã thay đổi. Vui lòng tải lại.", status: 409 };
+    const outcome = await apply(current, tx, pending);
+    if (outcome.error) return outcome; // Chỉ các bước kiểm tra trước khi ghi mới trả lỗi.
+    if (changes) {
+      outcome.updated = await tx.records.update(current.id, { ...changes, ...outcome.value });
+      if (!outcome.updated) throw new Error("Không thể lưu trạng thái trả thiết bị");
+    }
+    return { outcome, catalog: await readCatalog(tx) };
+  });
+  if (result.error) return result;
+  setEquipmentCatalog(result.catalog);
+  for (const report of pending) {
+    try { await notifyLoss(report); }
+    catch (err) {
+      result.outcome.notificationFailed = true;
+      console.error("loss.report notification failed:", err);
+    }
+  }
+  return result.outcome;
+}
+
+async function applyReturn(record, body, admin, tx, pending) {
+  const v = await validateReturnItems(record, body?.items, tx);
   if (v.error) return v;
   const items = v.value;
   const note = str(body?.note, 300);
@@ -690,12 +730,14 @@ export async function processReturnLocked(record, body, admin) {
   const key = teacherKey(record);
   const who = { userId: key, teacherName: record.teacherName, recordId: record.id, createdBy: admin.name };
   const penalties = [];
+  const configured = (await tx.collection("settings").get("systemConfig"))?.schoolYear;
+  const year = validSchoolYear(configured) ? configured : schoolYearOf();
 
   if (key && lateDays > 0) {
-    const priorLate = (await penaltiesOf(key)).filter((p) => p.kind === "late").length;
+    const priorLate = (await penaltiesOf(key, year, tx)).filter((p) => p.kind === "late").length;
     const pts = priorLate === 0 ? 0 : -Math.min(RULES.lateMaxPerRecord, lateDays * RULES.latePerDay);
     penalties.push(await addPenalty({ ...who, kind: "late", points: pts, lateDays,
-      reason: priorLate === 0 ? `Trả trễ ${lateDays} ngày (nhắc nhở lần 1, không trừ điểm)` : `Trả trễ ${lateDays} ngày (lần ${priorLate + 1})` }));
+      reason: priorLate === 0 ? `Trả trễ ${lateDays} ngày (nhắc nhở lần 1, không trừ điểm)` : `Trả trễ ${lateDays} ngày (lần ${priorLate + 1})` }, tx, year));
   }
   const lossReportIds = [];
   for (const it of items) {
@@ -703,18 +745,17 @@ export async function processReturnLocked(record, body, admin) {
     // Thiết bị báo mất chưa tính là mất ngay: chờ Ban giám hiệu xác nhận
     await applyDelta(it.equipmentId, { qtyGood: -(it.damaged + it.lost + (it.consumed || 0)), qtyBroken: it.damaged, qtyLostPending: it.lost, qtyConsumed: it.consumed || 0 },
       { kind: "Trả thiết bị", refId: record.id, by: admin.name, byId: admin.id, always: true,
-        missingAccessories: it.missingAccessories, note: `${shortage ? `Thiếu phụ kiện: ${shortage}. ` : ""}Phiếu ${record.code || ""} của ${record.teacherName}, lớp ${record.className}${note ? ` – ${note}` : ""}` });
+        missingAccessories: it.missingAccessories, note: `${shortage ? `Thiếu phụ kiện: ${shortage}. ` : ""}Phiếu ${record.code || ""} của ${record.teacherName}, lớp ${record.className}${note ? ` – ${note}` : ""}` }, tx);
     if (it.lost) {
       it.lostStatus = "Chờ xác nhận";
       const lr = await createLossReport({ equipmentId: it.equipmentId, name: it.name, quantity: it.lost, unitPrice: it.unitPrice,
-        source: "return", recordId: record.id, teacherKey: key, teacherName: record.teacherName, note, reportedBy: admin.name });
+        source: "return", recordId: record.id, teacherKey: key, teacherName: record.teacherName, note, reportedBy: admin.name }, tx, pending);
       lossReportIds.push(lr.id);
     }
     if (!key) continue;
     if (it.damaged) penalties.push(await addPenalty({ ...who, kind: "damage", quantity: it.damaged, points: -RULES.damagePerUnit * it.damaged,
-      compensation: it.damaged * it.unitPrice, reason: `Làm hỏng ${it.damaged} ${it.name}` }));
+      compensation: it.damaged * it.unitPrice, reason: `Làm hỏng ${it.damaged} ${it.name}` }, tx, year));
   }
-  await refreshCache();
   return { value: {
     returnReport: { items, note, lateDays, receivedBy: admin.name, receivedById: admin.id, returnedOn: formatDate(today),
       pointsDeducted: penalties.reduce((s, p) => s + p.points, 0),
@@ -725,46 +766,54 @@ export async function processReturnLocked(record, body, admin) {
 
 /** Hoàn tác "Đã trả": trả lại số lượng kho và xóa các mục trừ điểm của phiếu */
 export const undoReturn = (record) => serial(() => undoReturnLocked(record));
-export async function undoReturnLocked(record) {
+export function undoReturnLocked(record, changes) {
+  return saveReturn(record, changes, revertReturn);
+}
+
+async function revertReturn(record, tx) {
   const rep = record.returnReport;
   if (!rep) return { value: null };
   // Kiểm tra toàn bộ phiếu trước khi xóa báo mất hay hoàn lại bất kỳ dòng nào.
-  const pending = (await db.collection("disposals").all()).filter(d => d.status === "Chờ duyệt" && d.source === "broken");
+  const pending = (await tx.collection("disposals").all()).filter(d => d.status === "Chờ duyệt" && d.source === "broken");
   for (const it of rep.items || []) {
-    const eq = await equipmentCol().get(it.equipmentId);
+    const eq = await tx.collection("equipment").get(it.equipmentId);
     const reserved = pending.filter(d => d.equipmentId === it.equipmentId).reduce((n, d) => n + d.quantity, 0);
     const lostKey = rep.lossReportIds ? "qtyLostPending" : "qtyLost";
     if (!eq || (eq.qtyBroken || 0) - reserved < it.damaged || (eq[lostKey] || 0) < it.lost || (eq.qtyConsumed || 0) < (it.consumed || 0))
       return { error: "Không thể hoàn tác vì thiết bị đã được xử lý sau lần trả.", status: 409 };
   }
   if (rep.lossReportIds) {
-    const reports = (await Promise.all(rep.lossReportIds.map((id) => lossCol().get(id)))).filter(Boolean);
-    if (reports.some((r) => r.status !== "Chờ xác nhận")) {
+    const reports = (await Promise.all(rep.lossReportIds.map((id) => tx.collection("lossreports").get(id)))).filter(Boolean);
+    if (reports.length !== rep.lossReportIds.length || reports.some((r) => r.status !== "Chờ xác nhận")) {
       return { error: "Báo mất của phiếu này đã được Ban giám hiệu xử lý, không hoàn tác được", status: 409 };
     }
-    for (const r of reports) await lossCol().remove(r.id);
-    for (const it of rep.items || []) await applyDelta(it.equipmentId, { qtyGood: it.damaged + it.lost + (it.consumed || 0), qtyBroken: -it.damaged, qtyLostPending: -it.lost, qtyConsumed: -(it.consumed || 0) }, { kind: "Hoàn tác trả", refId: record.id, note: `Phiếu ${record.code || ""}` });
+    for (const r of reports) await tx.collection("lossreports").remove(r.id);
+    for (const it of rep.items || []) await applyDelta(it.equipmentId, { qtyGood: it.damaged + it.lost + (it.consumed || 0), qtyBroken: -it.damaged, qtyLostPending: -it.lost, qtyConsumed: -(it.consumed || 0) }, { kind: "Hoàn tác trả", refId: record.id, note: `Phiếu ${record.code || ""}` }, tx);
   } else {
     // Phiếu trả trước khi có quy trình xác nhận mất
-    for (const it of rep.items || []) await applyDelta(it.equipmentId, { qtyGood: it.damaged + it.lost, qtyBroken: -it.damaged, qtyLost: -it.lost }, { kind: "Hoàn tác trả", refId: record.id });
+    for (const it of rep.items || []) await applyDelta(it.equipmentId, { qtyGood: it.damaged + it.lost, qtyBroken: -it.damaged, qtyLost: -it.lost }, { kind: "Hoàn tác trả", refId: record.id }, tx);
   }
-  for (const id of rep.penaltyIds || []) await penaltyCol().remove(id);
-  await refreshCache();
+  for (const id of rep.penaltyIds || []) await tx.collection("penalties").remove(id);
   return { value: null };
 }
 
 // Báo mất: chờ Ban giám hiệu xác nhận
 
-async function createLossReport(data) {
+async function createLossReport(data, store = db, pending) {
   const doc = { id: newId(), status: "Chờ xác nhận", createdAt: new Date().toISOString(), ...data };
-  await lossCol().insert(doc);
+  await store.collection("lossreports").insert(doc);
+  if (pending) pending.push(doc);
+  else await notifyLoss(doc);
+  return doc;
+}
+
+async function notifyLoss(data) {
   // Gửi email cho Ban giám hiệu để xác nhận ngay trong Gmail (không chờ gửi xong)
   await notifications.createNotification({ event: "loss.report",
     type: "system", title: "Báo mất thiết bị – chờ Ban giám hiệu xác nhận",
     message: `${data.quantity} ${data.name}${data.source === "audit" ? ` (kiểm kê: ${data.auditTitle || ""})` : ` (phiếu mượn của ${data.teacherName})`}`,
     recordId: data.recordId || null, userName: data.reportedBy,
   });
-  return doc;
 }
 
 export async function listLossReports() {

@@ -217,6 +217,20 @@ function catalogItem(item) {
 // Chỉ giữ chứng cứ đã lọc quyền trong lượt hiện tại. Không gửi vị trí nội bộ
 // hoặc thông tin người đang mượn cho nhà cung cấp mô hình.
 export async function runTool(name, input = {}, ctx = {}) {
+  // Chỉ áp dụng cho lượt chat đã được định tuyến. Không để mô hình
+  // chọn ngày cũ hoặc tự điền ngày khi người dùng chưa cung cấp.
+  if ("userDate" in ctx && (name === "check_availability" || name === "draft_borrow_request" ||
+      (name === "suggest_for_lesson" && input?.borrowDate))) {
+    const requested = parseDate(input?.borrowDate);
+    if (!ctx.userDate || !requested || formatDate(requested) !== ctx.userDate) {
+      const error = ctx.userDate
+        ? "Chưa kiểm tra được đúng ngày mượn " + ctx.userDate + ". Vui lòng kiểm tra lại ngày này."
+        : "Thầy/cô cho biết ngày mượn để kiểm tra lịch nhé.";
+      if (ctx.evidence) ctx.evidence.dateError = error;
+      return { error };
+    }
+    if (ctx.evidence) delete ctx.evidence.dateError;
+  }
   const result = await executeTool(name, input, ctx);
   if (ctx.evidence && name === "draft_borrow_request" && result.conflicts) {
     ctx.evidence.conflicts = result.conflicts;
@@ -230,7 +244,53 @@ export async function runTool(name, input = {}, ctx = {}) {
   return result;
 }
 
+// Tính nhu cầu từ dữ kiện của giáo viên, không dùng số liệu trong lời AI
+// và không diễn giải kết quả thành số lượng thực có trong kho.
+export function quantityReply(questions) {
+  const numberWords = ["khong", "mot", "hai", "ba", "bon", "nam", "sau", "bay", "tam", "chin", "muoi"];
+  const numbers = s => normalize(s.replace(/(?:^|\s)bạn(?=\s|[,.?!]|$)/giu, " nguoi ")).replace(/\b(mot|hai|ba|bon|nam|sau|bay|tam|chin|muoi)\b/g,
+    word => String(numberWords.indexOf(word)));
+  const text = numbers(questions.at(-1));
+  if (!/\b(bao nhieu|may|tinh giup|tinh so|tong cong)\b/.test(text) ||
+      /\b(kho|con trong|con du|con san|con muon|con bao nhieu|lich|vi tri|phieu|o dau|hien co|san co)\b/.test(text)) return null;
+
+  const pairs = text.match(/\b([1-9]\d{0,2}) (?:doi|cap)\b/);
+  const rackets = text.match(/\bmoi (?:ban|em|nguoi) (?:cam |dung |can )?([1-9]\d?) (?:chiec )?vot\b/);
+  if (pairs && rackets) {
+    const total = Number(pairs[1]) * 2 * Number(rackets[1]);
+    return "Cần " + total + " chiếc vợt (" + pairs[1] + " đôi × 2 người × " + rackets[1] + " vợt).";
+  }
+  const each = text.match(/\bmoi (ban|nhom|to) (?:dung |can |lay |co )?([1-9]\d?) bo\b/);
+  const shared = text.match(/\b([1-9]\d?) (ban|nhom|to) (?:cung )?dung chung ([1-9]\d?) bo\b/);
+  if (!each && !shared) return null;
+  const unit = each?.[1] || shared[2];
+  const label = { ban: "bàn", nhom: "nhóm", to: "tổ" }[unit];
+  const per = Number(each?.[2] || shared[3]);
+  const size = unit === "nhom" && text.match(/\b([1-9]\d{0,2}) (?:em|hoc sinh|ban|nguoi) (?:1|thanh 1) nhom\b/);
+  const pupils = text.match(/\b([1-9]\d{0,2}) (?:em|hoc sinh|ban|nguoi)\b/);
+  const groupCount = new RegExp("\\b([1-9]\\d{0,2}) " + unit + "\\b");
+  let count = size && pupils && pupils.index < size.index ? Math.ceil(Number(pupils[1]) / Number(size[1])) : 0;
+  if (!count && !shared && !size) count = Number(text.match(groupCount)?.[1]);
+  let baseline = 0;
+  if (!count && !size) {
+    for (const prior of questions.slice(0, -1).reverse()) {
+      const previous = numbers(prior);
+      const before = previous.match(/\bmoi (ban|nhom|to) (?:dung |can |lay |co )?([1-9]\d?) bo\b/);
+      if (before?.[1] === unit && !baseline) baseline = Number(before[2]);
+      count = Number(previous.match(groupCount)?.[1]);
+      if (count || (!before && !/\b(?:bo|thiet bi|dung cu) (?:do|ay|vua roi)\b/.test(previous))) break;
+    }
+  }
+  if (!count) return "Thầy/cô cho biết tổng số " + label + " để tính số bộ cần chuẩn bị nhé.";
+  const total = Math.ceil(count / Number(shared?.[1] || 1)) * per;
+  const change = count * baseline - total;
+  const comparison = shared && baseline ? (change === 0 ? " Số bộ không đổi." :
+    " So với " + baseline + " bộ mỗi " + label + ", " + (change > 0 ? "giảm " : "tăng ") + Math.abs(change) + " bộ.") : "";
+  return "Với " + count + " " + label + ", cần chuẩn bị " + total + " bộ." + comparison;
+}
+
 export function inventoryReply(text, ctx) {
+  if (ctx.evidence?.dateError) return ctx.evidence.dateError;
   const { schedule, lesson, search, draftNote, conflicts } = ctx.evidence || {};
   if (ctx.draft && draftNote) return draftNote;
   if (conflicts) return ["Không đủ thiết bị cho lịch đã chọn.", ...conflicts.map(item =>

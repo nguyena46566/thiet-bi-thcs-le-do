@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import { useAuth } from "@/AuthContext"
 import { sendChat, createRecord, type ChatMessage, type BorrowDraft } from "@/api"
+import { ConfirmDialog, type ConfirmDialogState } from "@/ConfirmDialog"
 
 type DraftState = "idle" | "sending" | "sent" | "dismissed"
 
@@ -151,14 +152,17 @@ export default function ChatWidget({
   const [input, setInput] = useState("")
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
+  const [confirmState, setConfirmState] = useState<ConfirmDialogState | null>(null)
   const nextId = useRef(messages.reduce((id, m) => Math.max(id, m.id + 1), 1))
   const endRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const toggleRef = useRef<HTMLButtonElement>(null)
+  const newChatRef = useRef<HTMLButtonElement>(null)
+  const confirmedResetRef = useRef(false)
 
   useEffect(() => {
     setMessages(loadMessages(userKey))
-    if (!userKey) setOpen(false)
+    if (!userKey) { setOpen(false); setConfirmState(null) }
   }, [userKey])
   useEffect(() => { endRef.current?.scrollIntoView({ block: "end" }) }, [messages, loading, error, open])
   useEffect(() => { if (open && user) inputRef.current?.focus() }, [open, user])
@@ -215,19 +219,49 @@ export default function ChatWidget({
     }
   }
 
-  const close = () => { setOpen(false); toggleRef.current?.focus() }
+  const close = () => { setConfirmState(null); setOpen(false); toggleRef.current?.focus() }
 
   const busy = loading || messages.some(m => m.draftState === "sending")
-  const startNewChat = () => {
-    if (busy) return
-    if ((messages.length || input.trim()) && !window.confirm(
-      "Bắt đầu cuộc trò chuyện mới? Tin nhắn, nội dung đang nhập và bản nháp trong khung này sẽ bị xóa. Phiếu đã gửi vẫn được giữ."
-    )) return
+  const busyRef = useRef(busy)
+  busyRef.current = busy
+
+  const resetChat = () => {
     setMessages([])
     setInput("")
     setError("")
     nextId.current = 1
-    inputRef.current?.focus()
+    if (!confirmState) inputRef.current?.focus()
+  }
+
+  const closeConfirm = () => {
+    setConfirmState(null)
+    setTimeout(() => {
+      if (confirmedResetRef.current) {
+        confirmedResetRef.current = false
+        inputRef.current?.focus()
+      } else {
+        newChatRef.current?.focus()
+      }
+    }, 0)
+  }
+
+  const startNewChat = () => {
+    if (busy) return
+    if (!messages.length && !input.trim()) {
+      resetChat()
+      return
+    }
+    setConfirmState({
+      title: "Bắt đầu cuộc trò chuyện mới?",
+      message: "Tin nhắn, nội dung đang nhập và bản nháp trong khung này sẽ bị xóa. Phiếu đã gửi vẫn được giữ.",
+      confirmText: "Bắt đầu mới",
+      danger: true,
+      onConfirm: () => {
+        if (busyRef.current) return
+        confirmedResetRef.current = true
+        resetChat()
+      },
+    })
   }
 
   const fillForm = (draft: BorrowDraft) => {
@@ -259,7 +293,7 @@ export default function ChatWidget({
           role="dialog"
           data-print-hide="1"
           aria-label="Trợ lý thiết bị"
-          onKeyDown={(e) => { if (e.key === "Escape") close() }}
+          onKeyDown={(e) => { if (e.key === "Escape") { if (confirmState) closeConfirm(); else close() } }}
           className={`fixed bottom-16 left-3 right-3 z-50 flex h-[min(34rem,calc(100dvh-6rem))] flex-col overflow-hidden rounded-lg border border-slate-300 bg-white shadow-lg sm:left-auto sm:right-5 sm:w-[24rem] ${collapsed ? "lg:top-16 lg:bottom-auto lg:right-5 lg:left-auto" : "lg:left-3 lg:right-auto"}`}
         >
           <div className="flex shrink-0 items-center gap-1 border-b border-slate-200 bg-slate-50 px-3 py-2">
@@ -269,6 +303,7 @@ export default function ChatWidget({
             </div>
             {user && (
               <button
+                ref={newChatRef}
                 type="button"
                 aria-label="Tạo cuộc trò chuyện mới"
                 title={busy ? "Vui lòng đợi gửi xong" : "Tạo cuộc trò chuyện mới"}
@@ -376,6 +411,7 @@ export default function ChatWidget({
           )}
         </div>
       )}
+      <ConfirmDialog state={confirmState} onClose={closeConfirm} />
     </>
   )
 }
