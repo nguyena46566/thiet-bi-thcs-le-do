@@ -22,7 +22,7 @@ npm ci --prefix backend
 npm run dev
 ```
 
-Mở terminal thứ hai và chạy `npm run dev --prefix backend`. Xem [hướng dẫn cấu hình và cập nhật](HUONG_DAN_CAP_NHAT.md) để thiết lập biến môi trường. Dùng dữ liệu mẫu hoặc cơ sở dữ liệu riêng khi kiểm thử.
+Mở terminal thứ hai và chạy `npm run dev --prefix backend`. Tham khảo [mẫu cấu hình backend](backend/.env.example) khi thiết lập biến môi trường. Dùng dữ liệu mẫu hoặc cơ sở dữ liệu riêng khi kiểm thử.
 
 ## Kiểm tra trước khi cập nhật
 
