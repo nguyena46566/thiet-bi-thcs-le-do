@@ -847,10 +847,12 @@ export function BorrowPage({ go, preset, onDone }: { go: (p: string) => void; pr
       el.focus({ preventScroll: true })
     }
   }
+  const minDate = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" })
   const submit = async () => {
     if (submittingRef.current) return
     setError("")
     setErrField("")
+    if (!date || date < minDate) return setError("Không thể chọn ngày dạy trong quá khứ")
     if (!subjectId) return focusErr("subject", "Chọn môn học", "b-subject")
     if (!className.trim()) return focusErr("class", "Nhập lớp", "b-class")
     if (mode === "day" && !slots.length) return focusErr("slots", "Chọn ít nhất một tiết", "b-slots")
@@ -883,16 +885,35 @@ export function BorrowPage({ go, preset, onDone }: { go: (p: string) => void; pr
           <div className="xl:col-span-3 min-w-0 space-y-5">
             <section className={`${card} p-5`}>
               <div className="flex flex-wrap gap-2 mb-4">{([["day", "Mượn theo tiết"], ["long", "Mượn dài hạn"]] as const).map(([k, l]) => <button key={k} onClick={() => setMode(k)} aria-pressed={mode === k} className={`px-4 py-2 rounded-md text-sm font-semibold ${mode === k ? "bg-[#14264b] text-white" : "bg-gray-100 text-gray-700"}`}>{l}</button>)}</div>
-              <div className="grid sm:grid-cols-2 gap-3">
-                <div><label className={label} htmlFor="b-date">{mode === "long" ? "Từ ngày" : "Ngày dạy"}</label><input id="b-date" type="date" className={field} value={date} onChange={(e) => setDate(e.target.value)} /></div>
-                {mode === "long" ? <div><label className={label} htmlFor="b-to">Đến ngày</label><input id="b-to" type="date" className={field} value={longTo} onChange={(e) => setLongTo(e.target.value)} />
-                  <div className="flex flex-wrap gap-1.5 mt-1.5">{([["week", "Hết tuần"], ["month", "Hết tháng"], ["term", "Hết học kỳ"]] as const).map(([k, l]) => <button key={k} type="button" onClick={() => preset2(k)} className="px-2 py-1 rounded-md bg-gray-100 text-xs font-medium hover:bg-gray-200">{l}</button>)}</div></div>
-                  : <div><span className={label}>Tiết</span>
-                    <div id="b-slots" tabIndex={-1} aria-invalid={errField === "slots" ? "true" : undefined} className={`space-y-1.5 rounded-md p-1 -m-1 border ${errField === "slots" ? "border-red-400" : "border-transparent"}`}><div className="grid grid-cols-5 gap-1.5"><span className="col-span-5 text-xs text-gray-600">Sáng</span>{MORNING.map((s) => <SlotBtn key={s} s={s} />)}</div>
-                      <div className="grid grid-cols-5 gap-1.5"><span className="col-span-5 text-xs text-gray-600">Chiều</span>{AFTERNOON.map((s) => <SlotBtn key={s} s={s} />)}</div></div></div>}
-                <div><label className={label} htmlFor="b-subject">Môn</label><select id="b-subject" aria-invalid={errField === "subject" ? "true" : undefined} className={`${field} ${errField === "subject" ? "border-red-400" : ""}`} value={subjectId} onChange={(e) => { subjectTouchedRef.current = true; setSubjectId(e.target.value); if (errField === "subject") setErrField("") }}><option value="">Chọn môn…</option>{SUBJECTS.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></div>
-                <div><label className={label} htmlFor="b-class">Lớp</label><input id="b-class" list="configured-classes" aria-invalid={errField === "class" ? "true" : undefined} className={`${field} ${errField === "class" ? "border-red-400" : ""}`} value={className} placeholder="VD: 8A1" onChange={(e) => { setClassName(e.target.value); if (errField === "class") setErrField("") }} /><datalist id="configured-classes">{configuredClasses.map((c) => <option key={c} value={c} />)}</datalist></div>
-              </div>
+              {mode === "long" ? (
+                <div className="space-y-3">
+                  <div className="grid sm:grid-cols-2 gap-3">
+                    <div><label className={label} htmlFor="b-date">Từ ngày</label><input id="b-date" type="date" min={minDate} className={field} value={date} onChange={(e) => setDate(e.target.value)} /></div>
+                    <div><label className={label} htmlFor="b-to">Đến ngày</label><input id="b-to" type="date" min={date && date >= minDate ? date : minDate} className={field} value={longTo} onChange={(e) => setLongTo(e.target.value)} />
+                      <div className="flex flex-wrap gap-1.5 mt-1.5">{([["week", "Hết tuần"], ["month", "Hết tháng"], ["term", "Hết học kỳ"]] as const).map(([k, l]) => <button key={k} type="button" onClick={() => preset2(k)} className="px-2 py-1 rounded-md bg-gray-100 text-xs font-medium hover:bg-gray-200">{l}</button>)}</div>
+                    </div>
+                  </div>
+                  <div className="grid sm:grid-cols-2 gap-3">
+                    <div><label className={label} htmlFor="b-subject">Môn</label><select id="b-subject" aria-invalid={errField === "subject" ? "true" : undefined} className={`${field} ${errField === "subject" ? "border-red-400" : ""}`} value={subjectId} onChange={(e) => { subjectTouchedRef.current = true; setSubjectId(e.target.value); if (errField === "subject") setErrField("") }}><option value="">Chọn môn…</option>{SUBJECTS.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></div>
+                    <div><label className={label} htmlFor="b-class">Lớp</label><input id="b-class" list="configured-classes" aria-invalid={errField === "class" ? "true" : undefined} className={`${field} ${errField === "class" ? "border-red-400" : ""}`} value={className} placeholder="VD: 8A1" onChange={(e) => { setClassName(e.target.value); if (errField === "class") setErrField("") }} /><datalist id="configured-classes">{configuredClasses.map((c) => <option key={c} value={c} />)}</datalist></div>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  <div className="grid sm:grid-cols-3 gap-3">
+                    <div><label className={label} htmlFor="b-date">Ngày dạy</label><input id="b-date" type="date" min={minDate} className={field} value={date} onChange={(e) => setDate(e.target.value)} /></div>
+                    <div><label className={label} htmlFor="b-subject">Môn</label><select id="b-subject" aria-invalid={errField === "subject" ? "true" : undefined} className={`${field} ${errField === "subject" ? "border-red-400" : ""}`} value={subjectId} onChange={(e) => { subjectTouchedRef.current = true; setSubjectId(e.target.value); if (errField === "subject") setErrField("") }}><option value="">Chọn môn…</option>{SUBJECTS.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></div>
+                    <div><label className={label} htmlFor="b-class">Lớp</label><input id="b-class" list="configured-classes" aria-invalid={errField === "class" ? "true" : undefined} className={`${field} ${errField === "class" ? "border-red-400" : ""}`} value={className} placeholder="VD: 8A1" onChange={(e) => { setClassName(e.target.value); if (errField === "class") setErrField("") }} /><datalist id="configured-classes">{configuredClasses.map((c) => <option key={c} value={c} />)}</datalist></div>
+                  </div>
+                  <div>
+                    <span className={label}>Tiết dạy</span>
+                    <div id="b-slots" tabIndex={-1} aria-invalid={errField === "slots" ? "true" : undefined} className={`grid sm:grid-cols-2 gap-4 rounded-md p-1 -m-1 border ${errField === "slots" ? "border-red-400" : "border-transparent"}`}>
+                      <div className="grid grid-cols-5 gap-1.5"><span className="col-span-5 text-xs text-gray-600">Sáng</span>{MORNING.map((s) => <SlotBtn key={s} s={s} />)}</div>
+                      <div className="grid grid-cols-5 gap-1.5"><span className="col-span-5 text-xs text-gray-600">Chiều</span>{AFTERNOON.map((s) => <SlotBtn key={s} s={s} />)}</div>
+                    </div>
+                  </div>
+                </div>
+              )}
               <details className="mt-4 pt-3 border-t border-gray-100 group">
                 <summary className="cursor-pointer select-none text-sm font-medium text-[#14264b] flex items-center justify-between gap-2 py-1 list-none [&::-webkit-details-marker]:hidden">
                   <span>
