@@ -8,9 +8,9 @@ import db from "./database.js";
 
 let transporter = null;
 
-async function getTransporter() {
+async function getTransporter({ testOnly = false } = {}) {
   try {
-    if ((await db.collection("settings").get("systemConfig"))?.emailEnabled === false) return null;
+    if (!testOnly && (await db.collection("settings").get("systemConfig"))?.emailEnabled === false) return null;
   } catch (err) {
     console.warn("[Mailer] Không đọc được cấu hình gửi email:", err.message);
     return null;
@@ -145,8 +145,8 @@ export async function sendStatusEmail(record, status, reason) {
 /**
  * Nhắc giáo viên trả thiết bị: kind = "due" (hạn trả là ngày mai) | "overdue" (đã quá hạn)
  */
-export async function sendReminderEmail(record, kind, lateDays = 0) {
-  const transport = await getTransporter();
+export async function sendReminderEmail(record, kind, lateDays = 0, options) {
+  const transport = await getTransporter(options);
   if (!transport || !record.userEmail) return false;
   const due = kind === "due";
   const subject = due

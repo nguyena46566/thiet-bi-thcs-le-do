@@ -1715,7 +1715,7 @@ export function registerOperationRoutes(app, { requireAuth, requireAdmin, wrap }
       borrowDate: formatDate(today),
       returnDate: formatDate(new Date(today.getTime() + DAY)),
     };
-    if (!await sendReminderEmail(sample, "due")) {
+    if (!await sendReminderEmail(sample, "due", 0, { testOnly: true })) {
       return res.status(502).json({ error: "SMTP chưa nhận email thử.", testId });
     }
     res.json({ testId, sent: 1 });
