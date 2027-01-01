@@ -1705,10 +1705,7 @@ export function registerOperationRoutes(app, { requireAuth, requireAdmin, wrap }
         typeof testId !== "string" || !/^TEST-[0-9]{1,24}$/.test(testId)) {
       return res.status(400).json({ error: "Cần một địa chỉ Gmail và mã phiếu thử hợp lệ." });
     }
-    const cfg = await db.collection("settings").get("systemConfig");
-    if (cfg?.emailEnabled === false) {
-      return res.status(409).json({ error: "Hệ thống đang tắt email." });
-    }
+    // Cho phép kiểm tra SMTP khi email nghiệp vụ đang tắt.
     const today = todayVN();
     const sample = {
       userEmail: recipient,
