@@ -10,7 +10,7 @@ import {
 } from "@/api"
 import { useAuth } from "./AuthContext"
 import { printDoc, exportExcel } from "./Operations"
-import { DashboardGrid, StatCard, Panel, PendingSummary } from "@/Dashboard"
+import { DashboardGrid, StatCard, Panel } from "@/Dashboard"
 
 const card = "bg-white rounded-lg border border-[#e5e2da]"
 const field = "w-full border border-[#d6d2c8] rounded-md px-4 py-3 text-sm focus:outline-none focus:border-[#14264b] focus:ring-1 focus:ring-[#14264b] bg-white"
@@ -80,6 +80,8 @@ export function PrincipalPage({ go }: { go: (p: string) => void }) {
   const { user } = useAuth()
   const [d, setD] = useState<PrincipalOverview | null>(null)
   const [error, setError] = useState("")
+  const [approvalTab, setApprovalTab] = useState<keyof PrincipalApprovalCounts>("losses")
+  const [approvalTabInit, setApprovalTabInit] = useState(false)
   const [pDlg, setPDlg] = useState<{ kind: "proposal"; id: string; approve: boolean } | { kind: "special"; id: string; approve: boolean } | null>(null)
   const [cDlg, setCDlg] = useState<ConfirmDialogState | null>(null)
   const [pNote, setPNote] = useState("")
@@ -99,26 +101,30 @@ export function PrincipalPage({ go }: { go: (p: string) => void }) {
       }
     : { losses: 0, proposals: 0, plans: 0, disposals: 0, special: 0, audits: 0 }
   const total = d ? (d.approvalTotal ?? (counts.losses + counts.proposals + counts.plans + counts.disposals + counts.special + (counts.audits || 0))) : 0
-  const quickGroups: { key: keyof PrincipalApprovalCounts; label: string; route: string; panelId: string; hasRows: boolean }[] = d
+  const approvalTabs: { key: keyof PrincipalApprovalCounts; label: string; route: string; count: number }[] = d
     ? [
-        { key: "losses", label: "Xác nhận mất", route: "admin/xac-nhan-mat", panelId: "bgh-losses", hasRows: d.losses.length > 0 },
-        { key: "proposals", label: "Đề xuất mua sắm", route: "admin/de-xuat", panelId: "bgh-proposals", hasRows: d.proposals.length > 0 },
-        { key: "special", label: "Mượn đặc biệt", route: "admin/muon-tra", panelId: "bgh-special", hasRows: d.special.length > 0 },
-        { key: "disposals", label: "Thanh lý / ghi giảm", route: "admin/ghi-giam", panelId: "bgh-disposals", hasRows: d.disposals.length > 0 },
-        { key: "plans", label: "Kế hoạch", route: "admin/ke-hoach", panelId: "bgh-plans", hasRows: d.plans.length > 0 },
-        { key: "audits", label: "Kết quả kiểm kê", route: "admin/kiem-ke", panelId: "bgh-audits", hasRows: auditRows.length > 0 },
+        { key: "losses", label: "Xác nhận mất", route: "admin/xac-nhan-mat", count: counts.losses },
+        { key: "proposals", label: "Đề xuất mua sắm", route: "admin/de-xuat", count: counts.proposals },
+        { key: "special", label: "Mượn đặc biệt", route: "admin/muon-tra?filter=Chờ duyệt", count: counts.special },
+        { key: "disposals", label: "Thanh lý / ghi giảm", route: "admin/ghi-giam", count: counts.disposals },
+        { key: "plans", label: "Kế hoạch", route: "admin/ke-hoach", count: counts.plans },
+        { key: "audits", label: "Kết quả kiểm kê", route: "admin/kiem-ke", count: counts.audits || 0 },
       ]
     : []
-  const zeroItems = d
-    ? [
-        ...(counts.losses === 0 && d.losses.length === 0 ? [{ label: "Xác nhận thiết bị bị mất", count: 0 }] : []),
-        ...(counts.proposals === 0 && d.proposals.length === 0 ? [{ label: "Đề xuất mua sắm", count: 0 }] : []),
-        ...(counts.special === 0 && d.special.length === 0 ? [{ label: "Phiếu mượn dài ngày thiết bị giá trị cao", count: 0 }] : []),
-        ...(counts.disposals === 0 && d.disposals.length === 0 ? [{ label: "Đề nghị thanh lý (ghi giảm)", count: 0 }] : []),
-        ...(counts.plans === 0 && d.plans.length === 0 ? [{ label: "Kế hoạch chờ duyệt", count: 0 }] : []),
-        ...((counts.audits || 0) === 0 && auditRows.length === 0 ? [{ label: "Kết quả kiểm kê chờ duyệt", count: 0 }] : []),
-      ]
-    : []
+  useEffect(() => {
+    if (!d || approvalTabInit) return
+    const firstNonEmpty = (["losses", "proposals", "special", "disposals", "plans", "audits"] as const).find((k) => {
+      if (k === "losses") return d.losses.length > 0
+      if (k === "proposals") return d.proposals.length > 0
+      if (k === "special") return d.special.length > 0
+      if (k === "disposals") return d.disposals.length > 0
+      if (k === "plans") return d.plans.length > 0
+      return (d.audits || []).length > 0
+    })
+    if (firstNonEmpty) setApprovalTab(firstNonEmpty)
+    setApprovalTabInit(true)
+  }, [d, approvalTabInit])
+  const activeApprovalGroup = approvalTabs.find((g) => g.key === approvalTab) || approvalTabs[0]
   return (
     <main className="pt-20 lg:pt-10 pb-24 px-4 lg:px-10"><div className="max-w-[1600px] mx-auto">
       <Head kicker="Trang Ban giám hiệu" title={d ? (total ? `${total} việc chờ thầy/cô quyết định` : "Không có việc chờ quyết định") : "Đang tải…"} />
@@ -132,28 +138,126 @@ export function PrincipalPage({ go }: { go: (p: string) => void }) {
         <div className="space-y-6">
           <DashboardGrid className="!grid-cols-2 md:!grid-cols-2 xl:!grid-cols-12">
             <div className="xl:col-span-3"><StatCard label="Lượt mượn tháng này" value={d.stats.monthRecords} tone="neutral" onClick={() => go("admin/bao-cao")} /></div>
-            <div className="xl:col-span-3"><StatCard label="Đang cho mượn" value={d.stats.borrowing} tone="neutral" onClick={() => go("admin/muon-tra")} /></div>
-            <div className="xl:col-span-3"><StatCard label="Quá hạn trả" value={d.stats.overdue} tone={d.stats.overdue > 0 ? "danger" : "ok"} onClick={() => go("admin/muon-tra")} /></div>
-            <div className="xl:col-span-3"><StatCard label="Phiếu chờ duyệt" value={d.stats.pending} tone={d.stats.pending > 0 ? "warn" : "ok"} onClick={() => go("admin/muon-tra")} /></div>
+            <div className="xl:col-span-3"><StatCard label="Đang cho mượn" value={d.stats.borrowing} tone="neutral" onClick={() => go("admin/muon-tra?filter=Mượn")} /></div>
+            <div className="xl:col-span-3"><StatCard label="Quá hạn trả" value={d.stats.overdue} tone={d.stats.overdue > 0 ? "danger" : "ok"} onClick={() => go("admin/muon-tra?filter=overdue")} /></div>
+            <div className="xl:col-span-3"><StatCard label="Phiếu chờ duyệt" value={d.stats.pending} tone={d.stats.pending > 0 ? "warn" : "ok"} onClick={() => go("admin/muon-tra?filter=Chờ duyệt")} /></div>
           </DashboardGrid>
 
-          <section aria-label="Trung tâm phê duyệt" className="bg-white rounded-lg border border-[#e5e2da] p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-              <h2 className="text-sm font-bold text-[#181a1f]">Trung tâm phê duyệt</h2>
-              <span className="text-xs text-[#555b66]">Tổng cần quyết định: <strong className="text-[#14264b] tabular-nums">{total}</strong></span>
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
-              {quickGroups.map((g) => (
-                <button
-                  key={g.key}
-                  type="button"
-                  onClick={() => (g.hasRows ? document.getElementById(g.panelId)?.scrollIntoView({ behavior: "smooth" }) : go(g.route))}
-                  className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-md border text-left text-sm transition-colors ${(counts[g.key] || 0) > 0 ? "border-[#14264b]/30 bg-amber-50/60 hover:bg-amber-50 text-[#181a1f]" : "border-[#e5e2da] bg-[#faf9f5] hover:bg-white text-[#555b66]"}`}
-                >
-                  <span className="font-medium truncate">{g.label}</span>
-                  <span className={`px-2 py-0.5 rounded-full text-xs font-bold tabular-nums ${(counts[g.key] || 0) > 0 ? "bg-[#14264b] text-white" : "bg-gray-200 text-gray-600"}`}>{counts[g.key] || 0}</span>
+          <section aria-label="Cần phê duyệt" className="bg-white rounded-lg border border-[#e5e2da] shadow-sm shadow-[#14264b]/5 overflow-hidden">
+            <div className="px-5 py-3.5 bg-[#faf9f5] border-b border-[#e5e2da] flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <h2 className="text-base font-semibold text-[#181a1f]">Cần phê duyệt</h2>
+                <span className={`px-2 py-0.5 rounded text-xs font-bold tabular-nums ${total > 0 ? "bg-[#14264b] text-white" : "border border-[#e5e2da] bg-white text-[#555b66]"}`}>{total}</span>
+              </div>
+              {activeApprovalGroup && (
+                <button type="button" onClick={() => go(activeApprovalGroup.route)} className="text-sm font-semibold text-[#14264b] hover:underline">
+                  Xem tất cả →
                 </button>
-              ))}
+              )}
+            </div>
+            <div className="px-5 pt-3.5 pb-3 border-b border-[#e5e2da]/70">
+              <div role="tablist" aria-label="Lọc mục cần phê duyệt" className="flex flex-wrap gap-1.5">
+                {approvalTabs.map((g) => {
+                  const active = approvalTab === g.key
+                  return (
+                    <button
+                      key={g.key}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => setApprovalTab(g.key)}
+                      className={`inline-flex items-center gap-2 min-h-10 px-3 py-1.5 rounded-md text-xs sm:text-sm font-semibold transition-colors ${active ? "bg-[#14264b] text-white shadow-sm" : "bg-[#f7f6f2] text-[#181a1f] hover:bg-[#efede6] border border-[#e5e2da]"}`}
+                    >
+                      <span>{g.label}</span>
+                      <span className={`px-1.5 py-0.5 rounded-full text-xs font-bold tabular-nums ${active ? "bg-white/20 text-white" : g.count > 0 ? "bg-[#14264b] text-white" : "bg-gray-200 text-gray-600"}`}>{g.count}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+            <div role="tabpanel" className="p-5">
+              {approvalTab === "losses" && (
+                d.losses.length === 0 ? <p className="text-sm text-[#555b66]">Không có đề nghị xác nhận mất nào chờ duyệt.</p> : (
+                  <ul className="divide-y divide-gray-100 -my-2">
+                    {d.losses.slice(0, 5).map((x) => (
+                      <li key={x.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2">
+                        <div className="min-w-0"><div className="font-medium text-gray-900 text-sm">{x.name} × {x.quantity}</div><div className="text-xs text-gray-500">{x.source === "audit" ? `Kiểm kê: ${x.auditTitle}` : `Phiếu mượn của ${x.teacherName}`}{x.verification ? ` · đã xác minh: ${x.verification.findings || x.verification.searchScope}` : " · chưa ghi xác minh"}</div></div>
+                        <div className="flex gap-2"><button onClick={() => setCDlg({ title: "Tìm thấy thiết bị", inputLabel: "Ghi chú (tìm thấy ở đâu…)", onConfirm: async (n) => { await rejectLoss(x.id, n); load() } })} className={`${btnGhost} min-h-[40px]`}>Tìm thấy</button><button onClick={() => setCDlg({ title: "Xác nhận mất thiết bị", inputLabel: "Ghi chú xác nhận mất (không bắt buộc)", danger: true, confirmText: "Xác nhận mất", onConfirm: async (n) => { await confirmLoss(x.id, n); load() } })} className="min-h-[40px] px-3.5 py-2 rounded-md bg-red-600 hover:bg-red-700 text-white text-xs font-semibold">Xác nhận mất</button></div>
+                      </li>
+                    ))}
+                  </ul>
+                )
+              )}
+              {approvalTab === "proposals" && (
+                d.proposals.length === 0 ? <p className="text-sm text-[#555b66]">Không có đề xuất mua sắm nào chờ duyệt.</p> : (
+                  <ul className="divide-y divide-gray-100 -my-2">
+                    {d.proposals.slice(0, 5).map((p) => (
+                      <li key={p.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2">
+                        <div className="min-w-0"><div className="font-medium text-gray-900 text-sm">{p.userName}: {p.items.map((i) => `${i.name} ×${i.quantity}`).join(", ")}</div>{(p.headReviews || []).map((h) => <div key={h.group} className="text-xs mt-0.5"><span className="text-gray-500">{h.group}:</span> <strong className={h.opinion === "Đồng ý" ? "text-green-700" : "text-red-700"}>{h.opinion}</strong>{h.note ? <span className="text-gray-600"> – {h.note}</span> : null}</div>)}<div className="text-xs text-gray-500">{p.total.toLocaleString("vi-VN")} đ{p.purpose ? ` · ${p.purpose}` : ""}</div></div>
+                        <div className="flex gap-2"><button onClick={() => { setPNote(""); setPErr(""); setPDlg({ kind: "proposal", id: p.id, approve: false }) }} className={btnGhost}>Không duyệt</button><button onClick={() => { setPNote(""); setPErr(""); setPDlg({ kind: "proposal", id: p.id, approve: true }) }} className={btnPrimary}>Duyệt</button></div>
+                      </li>
+                    ))}
+                  </ul>
+                )
+              )}
+              {approvalTab === "special" && (
+                d.special.length === 0 ? <p className="text-sm text-[#555b66]">Không có phiếu mượn dài ngày thiết bị giá trị cao nào chờ duyệt.</p> : (
+                  <ul className="divide-y divide-gray-100 -my-2">
+                    {d.special.slice(0, 5).map((r) => (
+                      <li key={r.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2">
+                        <div className="min-w-0"><div className="font-medium text-gray-900 text-sm">{r.teacherName} · lớp {r.className}</div><div className="text-xs text-gray-500">{r.equipment} · {r.borrowDate} → {r.returnDate}</div></div>
+                        {r.userId === user?.id ? (
+                          <span className="text-xs text-gray-500 px-2 py-1">Phiếu của bạn</span>
+                        ) : (
+                          <div className="flex gap-2"><button onClick={() => { setPNote(""); setPErr(""); setPDlg({ kind: "special", id: r.id, approve: false }) }} className={btnGhost}>Từ chối</button><button onClick={() => { setPNote("Ban giám hiệu đồng ý"); setPErr(""); setPDlg({ kind: "special", id: r.id, approve: true }) }} className={btnPrimary}>Duyệt</button></div>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )
+              )}
+              {approvalTab === "disposals" && (
+                d.disposals.length === 0 ? <p className="text-sm text-[#555b66]">Không có đề nghị thanh lý (ghi giảm) nào chờ duyệt.</p> : (
+                  <ul className="divide-y divide-gray-100 -my-2">
+                    {d.disposals.slice(0, 5).map((x) => (
+                      <li key={x.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2">
+                        <div className="min-w-0"><div className="font-medium text-gray-900 text-sm">{x.name} × {x.quantity}</div><div className="text-xs text-gray-500">{x.reason} · lập bởi {x.createdBy} · giá trị {x.value.toLocaleString("vi-VN")} đ{x.note ? ` · ${x.note}` : ""}</div></div>
+                        <div className="flex gap-2"><button onClick={() => setCDlg({ title: "Không duyệt đề nghị thanh lý", inputLabel: "Lý do không duyệt", required: true, onConfirm: async (n) => { await decideDisposal(x.id, false, "", n); load() } })} className={btnGhost}>Không duyệt</button><button onClick={() => setCDlg({ title: "Duyệt đề nghị thanh lý", inputLabel: "Số quyết định thanh lý của Hiệu trưởng", required: true, onConfirm: async (no) => { await decideDisposal(x.id, true, no, ""); load() } })} className={btnPrimary}>Duyệt</button></div>
+                      </li>
+                    ))}
+                  </ul>
+                )
+              )}
+              {approvalTab === "plans" && (
+                d.plans.length === 0 ? <p className="text-sm text-[#555b66]">Không có kế hoạch nào chờ duyệt.</p> : (
+                  <ul className="divide-y divide-gray-100 -my-2">
+                    {d.plans.slice(0, 5).map((p) => (
+                      <li key={p.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2">
+                        <div><div className="font-medium text-gray-900 text-sm">{p.title}</div><div className="text-xs text-gray-500">Trình bởi {p.createdBy}{p.group ? ` · ${p.group}` : ""} · {vnTime(p.submittedAt)}</div></div>
+                        <button onClick={() => go("admin/ke-hoach")} className={btnPrimary}>Mở để duyệt</button>
+                      </li>
+                    ))}
+                  </ul>
+                )
+              )}
+              {approvalTab === "audits" && (
+                auditRows.length === 0 ? <p className="text-sm text-[#555b66]">Không có kết quả kiểm kê nào chờ duyệt.</p> : (
+                  <ul className="divide-y divide-gray-100 -my-2">
+                    {auditRows.slice(0, 5).map((a) => (
+                      <li key={a.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="font-medium text-gray-900 text-sm">{a.title}</div>
+                          <div className="text-xs text-gray-500">Hoàn tất {vnTime(a.finishedAt)} bởi {a.finishedBy || "—"} · Chênh lệch: {a.summary?.discrepancies ?? 0} (thiếu {a.summary?.missing ?? 0}, thừa {a.summary?.surplus ?? 0})</div>
+                        </div>
+                        <div className="flex gap-2">
+                          <button onClick={() => setCDlg({ title: "Yêu cầu đối soát lại kiểm kê", inputLabel: "Lý do / yêu cầu đối soát", required: true, onConfirm: async (n) => { await decideAudit(a.id, false, n); load() } })} className={btnGhost}>Đối soát lại</button>
+                          <button onClick={() => setCDlg({ title: "Phê duyệt kết quả kiểm kê", inputLabel: "Ghi chú phê duyệt (không bắt buộc)", confirmText: "Phê duyệt", onConfirm: async (n) => { await decideAudit(a.id, true, n); load() } })} className={btnPrimary}>Duyệt</button>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )
+              )}
             </div>
           </section>
 
@@ -174,7 +278,6 @@ export function PrincipalPage({ go }: { go: (p: string) => void }) {
                   </div>
                   <div className="mt-3 pt-2.5 border-t border-[#e5e2da] text-xs text-[#555b66] flex flex-wrap items-center justify-between gap-2">
                     <span>Tổng nguyên giá ước tính: <strong className="text-[#14264b] tabular-nums">{d.assetSummary.totalValue.toLocaleString("vi-VN")} đ</strong></span>
-                    <button type="button" onClick={() => go("admin/nguoi-dung")} className="font-semibold text-[#14264b] hover:underline">Phân công chuyên môn →</button>
                   </div>
                 </div>
               )}
@@ -195,108 +298,6 @@ export function PrincipalPage({ go }: { go: (p: string) => void }) {
               )}
             </section>
           )}
-
-          <DashboardGrid>
-            {d.losses.length > 0 && (
-              <div id="bgh-losses" className="xl:col-span-6">
-              <Panel title="Xác nhận thiết bị bị mất" count={counts.losses} onMore={() => go("admin/xac-nhan-mat")}>
-                <ul className="divide-y divide-gray-50 -my-2">
-                  {d.losses.slice(0, 5).map((x) => (
-                    <li key={x.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2">
-                      <div className="min-w-0"><div className="font-medium text-gray-900 text-sm">{x.name} × {x.quantity}</div><div className="text-xs text-gray-500">{x.source === "audit" ? `Kiểm kê: ${x.auditTitle}` : `Phiếu mượn của ${x.teacherName}`}{x.verification ? ` · đã xác minh: ${x.verification.findings || x.verification.searchScope}` : " · chưa ghi xác minh"}</div></div>
-                      <div className="flex gap-2"><button onClick={() => setCDlg({ title: "Tìm thấy thiết bị", inputLabel: "Ghi chú (tìm thấy ở đâu…)", onConfirm: async (n) => { await rejectLoss(x.id, n); load() } })} className={`${btnGhost} min-h-[40px]`}>Tìm thấy</button><button onClick={() => setCDlg({ title: "Xác nhận mất thiết bị", inputLabel: "Ghi chú xác nhận mất (không bắt buộc)", danger: true, confirmText: "Xác nhận mất", onConfirm: async (n) => { await confirmLoss(x.id, n); load() } })} className="min-h-[40px] px-3.5 py-2 rounded-md bg-red-600 hover:bg-red-700 text-white text-xs font-semibold">Xác nhận mất</button></div>
-                    </li>
-                  ))}
-                </ul>
-              </Panel>
-              </div>
-            )}
-            {d.proposals.length > 0 && (
-              <div id="bgh-proposals" className="xl:col-span-6">
-              <Panel title="Đề xuất mua sắm" count={counts.proposals} onMore={() => go("admin/de-xuat")}>
-                <ul className="divide-y divide-gray-50 -my-2">
-                  {d.proposals.slice(0, 5).map((p) => (
-                    <li key={p.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2">
-                      <div className="min-w-0"><div className="font-medium text-gray-900 text-sm">{p.userName}: {p.items.map((i) => `${i.name} ×${i.quantity}`).join(", ")}</div>{(p.headReviews || []).map((h) => <div key={h.group} className="text-xs mt-0.5"><span className="text-gray-500">{h.group}:</span> <strong className={h.opinion === "Đồng ý" ? "text-green-700" : "text-red-700"}>{h.opinion}</strong>{h.note ? <span className="text-gray-600"> – {h.note}</span> : null}</div>)}<div className="text-xs text-gray-500">{p.total.toLocaleString("vi-VN")} đ{p.purpose ? ` · ${p.purpose}` : ""}</div></div>
-                      <div className="flex gap-2"><button onClick={() => { setPNote(""); setPErr(""); setPDlg({ kind: "proposal", id: p.id, approve: false }) }} className={btnGhost}>Không duyệt</button><button onClick={() => { setPNote(""); setPErr(""); setPDlg({ kind: "proposal", id: p.id, approve: true }) }} className={btnPrimary}>Duyệt</button></div>
-                    </li>
-                  ))}
-                </ul>
-              </Panel>
-              </div>
-            )}
-            {d.special.length > 0 && (
-              <div id="bgh-special" className="xl:col-span-6">
-              <Panel title="Phiếu mượn dài ngày thiết bị giá trị cao" count={counts.special} onMore={() => go("admin/muon-tra")}>
-                <ul className="divide-y divide-gray-50 -my-2">
-                  {d.special.slice(0, 5).map((r) => (
-                    <li key={r.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2">
-                      <div className="min-w-0"><div className="font-medium text-gray-900 text-sm">{r.teacherName} · lớp {r.className}</div><div className="text-xs text-gray-500">{r.equipment} · {r.borrowDate} → {r.returnDate}</div></div>
-                      {r.userId === user?.id ? (
-                        <span className="text-xs text-gray-500 px-2 py-1">Phiếu của bạn</span>
-                      ) : (
-                        <div className="flex gap-2"><button onClick={() => { setPNote(""); setPErr(""); setPDlg({ kind: "special", id: r.id, approve: false }) }} className={btnGhost}>Từ chối</button><button onClick={() => { setPNote("Ban giám hiệu đồng ý"); setPErr(""); setPDlg({ kind: "special", id: r.id, approve: true }) }} className={btnPrimary}>Duyệt</button></div>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              </Panel>
-              </div>
-            )}
-            {d.disposals.length > 0 && (
-              <div id="bgh-disposals" className="xl:col-span-6">
-              <Panel title="Đề nghị thanh lý (ghi giảm)" count={counts.disposals} onMore={() => go("admin/ghi-giam")}>
-                <ul className="divide-y divide-gray-50 -my-2">
-                  {d.disposals.slice(0, 5).map((x) => (
-                    <li key={x.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2">
-                      <div className="min-w-0"><div className="font-medium text-gray-900 text-sm">{x.name} × {x.quantity}</div><div className="text-xs text-gray-500">{x.reason} · lập bởi {x.createdBy} · giá trị {x.value.toLocaleString("vi-VN")} đ{x.note ? ` · ${x.note}` : ""}</div></div>
-                      <div className="flex gap-2"><button onClick={() => setCDlg({ title: "Không duyệt đề nghị thanh lý", inputLabel: "Lý do không duyệt", required: true, onConfirm: async (n) => { await decideDisposal(x.id, false, "", n); load() } })} className={btnGhost}>Không duyệt</button><button onClick={() => setCDlg({ title: "Duyệt đề nghị thanh lý", inputLabel: "Số quyết định thanh lý của Hiệu trưởng", required: true, onConfirm: async (no) => { await decideDisposal(x.id, true, no, ""); load() } })} className={btnPrimary}>Duyệt</button></div>
-                    </li>
-                  ))}
-                </ul>
-              </Panel>
-              </div>
-            )}
-            {d.plans.length > 0 && (
-              <div id="bgh-plans" className="xl:col-span-6">
-              <Panel title="Kế hoạch chờ duyệt" count={counts.plans} onMore={() => go("admin/ke-hoach")}>
-                <ul className="divide-y divide-gray-50 -my-2">
-                  {d.plans.slice(0, 5).map((p) => (
-                    <li key={p.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2">
-                      <div><div className="font-medium text-gray-900 text-sm">{p.title}</div><div className="text-xs text-gray-500">Trình bởi {p.createdBy}{p.group ? ` · ${p.group}` : ""} · {vnTime(p.submittedAt)}</div></div>
-                      <button onClick={() => go("admin/ke-hoach")} className={btnPrimary}>Mở để duyệt</button>
-                    </li>
-                  ))}
-                </ul>
-              </Panel>
-              </div>
-            )}
-            {auditRows.length > 0 && (
-              <div id="bgh-audits" className="xl:col-span-6">
-              <Panel title="Kết quả kiểm kê chờ duyệt" count={counts.audits || 0} onMore={() => go("admin/kiem-ke")}>
-                <ul className="divide-y divide-gray-50 -my-2">
-                  {auditRows.slice(0, 5).map((a) => (
-                    <li key={a.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2">
-                      <div className="min-w-0">
-                        <div className="font-medium text-gray-900 text-sm">{a.title}</div>
-                        <div className="text-xs text-gray-500">Hoàn tất {vnTime(a.finishedAt)} bởi {a.finishedBy || "—"} · Chênh lệch: {a.summary?.discrepancies ?? 0} (thiếu {a.summary?.missing ?? 0}, thừa {a.summary?.surplus ?? 0})</div>
-                      </div>
-                      <div className="flex gap-2">
-                        <button onClick={() => setCDlg({ title: "Yêu cầu đối soát lại kiểm kê", inputLabel: "Lý do / yêu cầu đối soát", required: true, onConfirm: async (n) => { await decideAudit(a.id, false, n); load() } })} className={btnGhost}>Đối soát lại</button>
-                        <button onClick={() => setCDlg({ title: "Phê duyệt kết quả kiểm kê", inputLabel: "Ghi chú phê duyệt (không bắt buộc)", confirmText: "Phê duyệt", onConfirm: async (n) => { await decideAudit(a.id, true, n); load() } })} className={btnPrimary}>Duyệt</button>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </Panel>
-              </div>
-            )}
-            {zeroItems.length > 0 && (
-              <div className="md:col-span-2 xl:col-span-6">
-                <PendingSummary title="Các mục khác" items={zeroItems} showZero />
-              </div>
-            )}
-          </DashboardGrid>
 
           {(d.byGroup?.length || 0) > 0 && (
             <DashboardGrid>
@@ -383,6 +384,7 @@ export function HeadPage({ WeekGrid }: { WeekGrid: (p: { records: BorrowRecord[]
   const { user } = useAuth()
   const [d, setD] = useState<HeadOverview | null>(null)
   const [subject, setSubject] = useState("")
+  const [tab, setTab] = useState<"overview" | "shortages" | "proposals">("overview")
   const [error, setError] = useState("")
   const [dlg, setDlg] = useState<ConfirmDialogState | null>(null)
   const [issueDlg, setIssueDlg] = useState<{ item: ShortageItem; qty: number; note: string; err: string; busy: boolean } | null>(null)
@@ -507,127 +509,185 @@ export function HeadPage({ WeekGrid }: { WeekGrid: (p: { records: BorrowRecord[]
       )}
       {d && (
         <div className="space-y-6">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div role="tablist" aria-label="Mục trang tổ trưởng" className="flex flex-wrap gap-1.5">
+              {([
+                ["overview", "Tổng quan & Lịch tuần", pending.length],
+                ["shortages", "Thiết bị thiếu & Bảo trì", filteredShortages.length],
+                ["proposals", "Đề xuất & Kế hoạch", filteredProposals.length],
+              ] as const).map(([k, lbl, cnt]) => {
+                const active = tab === k
+                return (
+                  <button
+                    key={k}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setTab(k)}
+                    className={`inline-flex items-center gap-2 min-h-10 px-3.5 py-2 rounded-md text-xs sm:text-sm font-semibold transition-colors ${active ? "bg-[#14264b] text-white shadow-sm" : "bg-white text-[#181a1f] hover:bg-[#efede6] border border-[#e5e2da]"}`}
+                  >
+                    <span>{lbl}</span>
+                    {cnt > 0 && <span className={`px-1.5 py-0.5 rounded-full text-xs font-bold tabular-nums ${active ? "bg-white/20 text-white" : "bg-[#f7f6f2] text-[#14264b] border border-[#e5e2da]"}`}>{cnt}</span>}
+                  </button>
+                )
+              })}
+            </div>
+            <div className="flex flex-wrap gap-1.5">
               <button onClick={() => setSubject("")} aria-pressed={!subject} className={`px-3 py-1.5 rounded-lg text-sm font-medium ${!subject ? "bg-[#14264b] text-white" : "bg-gray-100 text-gray-700"}`}>Cả tổ</button>
               {d.subjects.map((s) => <button key={s.id} onClick={() => setSubject(s.id)} aria-pressed={subject === s.id} className={`px-3 py-1.5 rounded-lg text-sm font-medium ${subject === s.id ? "bg-[#14264b] text-white" : "bg-gray-100 text-gray-700"}`}>{s.name}</button>)}
             </div>
-            <button type="button" onClick={() => document.getElementById("head-shortages")?.scrollIntoView({ behavior: "smooth" })} className="px-3 py-1.5 rounded-lg text-sm font-medium border border-amber-200 bg-amber-50 text-amber-900 hover:bg-amber-100">
-              Thiết bị thiếu / hỏng ({filteredShortages.length})
-            </button>
           </div>
 
-          <DashboardGrid className="!grid-cols-2 md:!grid-cols-2 xl:!grid-cols-12">
-            <div className="xl:col-span-3"><StatCard label="Lượt mượn của tổ" value={recs.filter((r) => r.status !== "Từ chối").length} tone="neutral" onClick={() => document.getElementById("head-teachers")?.scrollIntoView({ behavior: "smooth" })} /></div>
-            <div className="xl:col-span-3"><StatCard label="Chờ duyệt" value={pendingOnTime} sub={pendingOverdue > 0 ? `+${pendingOverdue} quá ngày` : undefined} tone={pending.length > 0 ? "warn" : "ok"} onClick={() => document.getElementById("head-pending")?.scrollIntoView({ behavior: "smooth" })} /></div>
-            <div className="xl:col-span-3"><StatCard label="Quá hạn" value={overdueCount} tone={overdueCount > 0 ? "danger" : "ok"} onClick={() => document.getElementById("head-week")?.scrollIntoView({ behavior: "smooth" })} /></div>
-            <div className="xl:col-span-3"><StatCard label="Số GV đã mượn" value={byTeacher.length} tone="neutral" onClick={() => document.getElementById("head-teachers")?.scrollIntoView({ behavior: "smooth" })} /></div>
-          </DashboardGrid>
+          {tab === "overview" && (
+            <div role="tabpanel" className="space-y-6">
+              <DashboardGrid className="!grid-cols-2 md:!grid-cols-2 xl:!grid-cols-12">
+                <div className="xl:col-span-3"><StatCard label="Lượt mượn của tổ" value={recs.filter((r) => r.status !== "Từ chối").length} tone="neutral" onClick={() => document.getElementById("head-teachers")?.scrollIntoView({ behavior: "smooth" })} /></div>
+                <div className="xl:col-span-3"><StatCard label="Chờ duyệt" value={pendingOnTime} sub={pendingOverdue > 0 ? `+${pendingOverdue} quá ngày` : undefined} tone={pending.length > 0 ? "warn" : "ok"} onClick={() => document.getElementById("head-pending")?.scrollIntoView({ behavior: "smooth" })} /></div>
+                <div className="xl:col-span-3"><StatCard label="Quá hạn" value={overdueCount} tone={overdueCount > 0 ? "danger" : "ok"} onClick={() => document.getElementById("head-week")?.scrollIntoView({ behavior: "smooth" })} /></div>
+                <div className="xl:col-span-3"><StatCard label="Số GV đã mượn" value={byTeacher.length} tone="neutral" onClick={() => document.getElementById("head-teachers")?.scrollIntoView({ behavior: "smooth" })} /></div>
+              </DashboardGrid>
 
-          <div id="head-week"><WeekGrid records={recs} /></div>
+              <div id="head-week"><WeekGrid records={recs} /></div>
 
-          <DashboardGrid>
-            <div id="head-teachers" className="xl:col-span-6">
-              <Panel title="Sử dụng thiết bị theo giáo viên" count={byTeacher.length} emptyText="Chưa có lượt mượn">
-                {byTeacher.length > 0 && (
-                  <table className="w-full text-sm"><thead><tr className="bg-gray-50">{["Giáo viên", "Lượt mượn", "Tiết thực hành"].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
-                    <tbody className="divide-y divide-gray-50">{byTeacher.slice(0, 5).map(([n, x]) => <tr key={n}><td className="px-3 py-2">{n}</td><td className="px-4 py-3 font-semibold">{x.n}</td><td className="px-3 py-2">{x.practice}</td></tr>)}</tbody></table>
-                )}
-              </Panel>
+              <DashboardGrid>
+                <div id="head-teachers" className="xl:col-span-6">
+                  <Panel title="Sử dụng thiết bị theo giáo viên" count={byTeacher.length} emptyText="Chưa có lượt mượn">
+                    {byTeacher.length > 0 && (
+                      <table className="w-full text-sm"><thead><tr className="bg-gray-50">{["Giáo viên", "Lượt mượn", "Tiết thực hành"].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
+                        <tbody className="divide-y divide-gray-50">{byTeacher.slice(0, 5).map(([n, x]) => <tr key={n}><td className="px-3 py-2">{n}</td><td className="px-4 py-3 font-semibold">{x.n}</td><td className="px-3 py-2">{x.practice}</td></tr>)}</tbody></table>
+                    )}
+                  </Panel>
+                </div>
+                <div id="head-pending" className="xl:col-span-6">
+                  <Panel title="Phiếu của tổ đang chờ duyệt" count={pending.length} emptyText="Không có">
+                    {pending.length > 0 && (
+                      <ul className="divide-y divide-gray-50 -my-2">{pending.slice(0, 5).map((r) => <li key={r.id} className="py-2 text-sm"><span className="font-medium">{r.teacherName}</span> · {r.className} · {r.borrowDate} {r.period}<div className="text-xs text-gray-500 truncate">{r.equipment}</div></li>)}</ul>
+                    )}
+                  </Panel>
+                </div>
+              </DashboardGrid>
             </div>
-            <div id="head-pending" className="xl:col-span-6">
-              <Panel title="Phiếu của tổ đang chờ duyệt" count={pending.length} emptyText="Không có">
-                {pending.length > 0 && (
-                  <ul className="divide-y divide-gray-50 -my-2">{pending.slice(0, 5).map((r) => <li key={r.id} className="py-2 text-sm"><span className="font-medium">{r.teacherName}</span> · {r.className} · {r.borrowDate} {r.period}<div className="text-xs text-gray-500 truncate">{r.equipment}</div></li>)}</ul>
-                )}
-              </Panel>
-            </div>
-            <div id="head-shortages" className="md:col-span-2 xl:col-span-12">
-              <Panel title="Thiết bị thiếu / hỏng của tổ" count={filteredShortages.length} emptyText="Không có thiết bị thiếu hoặc hỏng">
-                {filteredShortages.length > 0 && (<>
-                  <div className="sm:hidden divide-y divide-gray-100">
-                    {filteredShortages.map((x) => (
-                      <div key={x.id} className="py-3 space-y-1 text-sm">
-                        <div className="font-semibold text-gray-900">{x.name}</div>
-                        <div className="text-xs text-gray-500">{subjectName(x.subjectId)}</div>
-                        <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-700 tabular-nums">
-                          <span>Còn tốt: <strong>{x.qtyGood}</strong></span>
-                          <span>Hỏng: <strong>{x.broken}</strong></span>
-                          <span>Mất: <strong>{x.lost}</strong></span>
-                          <span>Đang sửa: <strong>{x.qtyRepair ?? 0}</strong></span>
-                          <span className="text-rose-700">Cần bổ sung: <strong>{x.netShortage ?? x.needed}</strong></span>
+          )}
+
+          {tab === "shortages" && (
+            <div role="tabpanel" className="space-y-6">
+              <div id="head-shortages">
+                <Panel title="Thiết bị thiếu / hỏng của tổ" count={filteredShortages.length} emptyText="Không có thiết bị thiếu hoặc hỏng">
+                  {filteredShortages.length > 0 && (<>
+                    <div className="sm:hidden divide-y divide-gray-100">
+                      {filteredShortages.map((x) => (
+                        <div key={x.id} className="py-3 space-y-1 text-sm">
+                          <div className="font-semibold text-gray-900">{x.name}</div>
+                          <div className="text-xs text-gray-500">{subjectName(x.subjectId)}</div>
+                          <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-700 tabular-nums">
+                            <span>Còn tốt: <strong>{x.qtyGood}</strong></span>
+                            <span>Hỏng: <strong>{x.broken}</strong></span>
+                            <span>Mất: <strong>{x.lost}</strong></span>
+                            <span>Đang sửa: <strong>{x.qtyRepair ?? 0}</strong></span>
+                            <span className="text-rose-700">Cần bổ sung: <strong>{x.netShortage ?? x.needed}</strong></span>
+                          </div>
+                          {x.reason && <div className="text-xs text-gray-500">{x.reason}</div>}
+                          {x.qtyGood > 0 && <button type="button" onClick={() => { setIssueOk(""); setIssueDlg({ item: x, qty: 1, note: "", err: "", busy: false }) }} className="mt-1 text-xs font-semibold text-[#14264b] hover:underline">Báo hỏng</button>}
                         </div>
-                        {x.reason && <div className="text-xs text-gray-500">{x.reason}</div>}
-                        {x.qtyGood > 0 && <button type="button" onClick={() => { setIssueOk(""); setIssueDlg({ item: x, qty: 1, note: "", err: "", busy: false }) }} className="mt-1 text-xs font-semibold text-[#14264b] hover:underline">Báo hỏng</button>}
-                      </div>
-                    ))}
+                      ))}
+                    </div>
+                    <div className="hidden sm:block overflow-x-auto">
+                      <table className="w-full text-sm">
+                        <thead><tr className="bg-gray-50">{["Thiết bị", "Môn", "Còn tốt", "Hỏng / Mất", "Đang sửa", "Cần bổ sung", "Ghi chú", ""].map((h) => <th key={h} className={th}>{h || <span className="sr-only">Thao tác</span>}</th>)}</tr></thead>
+                        <tbody className="divide-y divide-gray-50">
+                          {filteredShortages.map((x) => (
+                            <tr key={x.id}>
+                              <td className="px-3 py-2 font-medium text-gray-900">{x.name}</td>
+                              <td className="px-3 py-2 whitespace-nowrap text-gray-700">{subjectName(x.subjectId)}</td>
+                              <td className="px-3 py-2 tabular-nums">{x.qtyGood}</td>
+                              <td className="px-3 py-2 tabular-nums whitespace-nowrap">{x.broken} / {x.lost}</td>
+                              <td className="px-3 py-2 tabular-nums">{x.qtyRepair ?? 0}</td>
+                              <td className="px-3 py-2 tabular-nums font-semibold text-rose-700">{x.netShortage ?? x.needed}</td>
+                              <td className="px-3 py-2 text-xs text-gray-600">{x.reason}</td>
+                              <td className="px-3 py-2 text-right whitespace-nowrap space-x-2">
+                                {x.qtyGood > 0 && <button type="button" onClick={() => { setIssueOk(""); setIssueDlg({ item: x, qty: 1, note: "", err: "", busy: false }) }} className="text-xs font-semibold text-[#14264b] hover:underline">Báo hỏng</button>}
+                                <button type="button" onClick={() => { setIssueOk(""); setMaintDlg({ item: x, qty: Math.max(1, x.broken || 1), kind: "Sửa chữa", note: "", err: "", busy: false }) }} className="text-xs font-semibold text-amber-800 hover:underline">Đề nghị bảo trì</button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </>)}
+                </Panel>
+              </div>
+              <Panel title="Kiểm kê & Đề nghị bảo trì của tổ" count={(d.audits || []).length + (d.maintenanceRequests || []).length} emptyText="Chưa có kiểm kê hoặc đề nghị bảo trì">
+                {(d.audits || []).length > 0 && (
+                  <div className="mb-3">
+                    <div className="text-xs font-semibold text-gray-500 uppercase mb-1.5">Kết quả kiểm kê (chỉ xem)</div>
+                    <ul className="divide-y divide-gray-50 text-xs">
+                      {(d.audits || []).slice(0, 4).map((a) => (
+                        <li key={a.id} className="py-1.5 flex items-center justify-between gap-2">
+                          <span className="font-medium text-gray-900">{a.title}</span>
+                          <span className="text-gray-600 tabular-nums">Lệch {a.discrepancies} · {a.approvalStatus}</span>
+                        </li>
+                      ))}
+                    </ul>
                   </div>
-                  <div className="hidden sm:block overflow-x-auto">
-                    <table className="w-full text-sm">
-                      <thead><tr className="bg-gray-50">{["Thiết bị", "Môn", "Còn tốt", "Hỏng / Mất", "Đang sửa", "Cần bổ sung", "Ghi chú", ""].map((h) => <th key={h} className={th}>{h || <span className="sr-only">Thao tác</span>}</th>)}</tr></thead>
-                      <tbody className="divide-y divide-gray-50">
-                        {filteredShortages.map((x) => (
-                          <tr key={x.id}>
-                            <td className="px-3 py-2 font-medium text-gray-900">{x.name}</td>
-                            <td className="px-3 py-2 whitespace-nowrap text-gray-700">{subjectName(x.subjectId)}</td>
-                            <td className="px-3 py-2 tabular-nums">{x.qtyGood}</td>
-                            <td className="px-3 py-2 tabular-nums whitespace-nowrap">{x.broken} / {x.lost}</td>
-                            <td className="px-3 py-2 tabular-nums">{x.qtyRepair ?? 0}</td>
-                            <td className="px-3 py-2 tabular-nums font-semibold text-rose-700">{x.netShortage ?? x.needed}</td>
-                            <td className="px-3 py-2 text-xs text-gray-600">{x.reason}</td>
-                            <td className="px-3 py-2 text-right whitespace-nowrap space-x-2">
-                              {x.qtyGood > 0 && <button type="button" onClick={() => { setIssueOk(""); setIssueDlg({ item: x, qty: 1, note: "", err: "", busy: false }) }} className="text-xs font-semibold text-[#14264b] hover:underline">Báo hỏng</button>}
-                              <button type="button" onClick={() => { setIssueOk(""); setMaintDlg({ item: x, qty: Math.max(1, x.broken || 1), kind: "Sửa chữa", note: "", err: "", busy: false }) }} className="text-xs font-semibold text-amber-800 hover:underline">Đề nghị bảo trì</button>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                )}
+                {(d.maintenanceRequests || []).length > 0 && (
+                  <div>
+                    <div className="text-xs font-semibold text-gray-500 uppercase mb-1.5">Bảo trì / đề nghị bảo trì</div>
+                    <ul className="divide-y divide-gray-50 text-xs">
+                      {(d.maintenanceRequests || []).slice(0, 5).map((m) => (
+                        <li key={m.id} className="py-1.5 flex items-center justify-between gap-2">
+                          <span><strong>{m.name}</strong> × {m.quantity} · {m.kind}</span>
+                          <GenericStatusBadge status={m.status} />
+                        </li>
+                      ))}
+                    </ul>
                   </div>
+                )}
+              </Panel>
+            </div>
+          )}
+
+          {tab === "proposals" && (
+            <div role="tabpanel" className="space-y-6">
+              <Panel title="Đề xuất mua sắm của tổ" count={filteredProposals.length} emptyText="Chưa có đề xuất">
+                {filteredProposals.filter((p) => p.status === "Chờ duyệt" && !p.aggregatedByGroup?.[d.group]).length >= 2 && (
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2 bg-[#faf9f5] border border-[#e5e2da] rounded-md px-3 py-2 text-xs">
+                    <span className="text-[#555b66]">Chọn ≥ 2 đề xuất chờ duyệt để tổng hợp thành 1 đề xuất chung của tổ (đã chọn: <strong>{aggIds.length}</strong>).</span>
+                    <button type="button" disabled={aggIds.length < 2} onClick={aggregateSelected} className="px-3 py-1.5 rounded-md bg-[#14264b] text-white font-semibold disabled:opacity-40">Tổng hợp ({aggIds.length})</button>
+                  </div>
+                )}
+                {filteredProposals.length > 0 && (<>
+                  <div className="sm:hidden divide-y divide-gray-100">
+                    {filteredProposals.map((p) => {
+                      const mine = (p.headReviews || []).find((x) => x.group === d.group)
+                      const aggDone = !!p.aggregatedByGroup?.[d.group]
+                      return (
+                        <div key={p.id} className="p-4 space-y-2 text-sm">
+                          <div className="flex items-start justify-between gap-2">
+                            <label className="inline-flex items-center gap-2 font-semibold text-gray-900">
+                              {p.status === "Chờ duyệt" && !aggDone && <input type="checkbox" checked={aggIds.includes(p.id)} onChange={(e) => setAggIds((cur) => e.target.checked ? [...cur, p.id] : cur.filter((x) => x !== p.id))} />}
+                              <span>{p.userName}</span>
+                            </label>
+                            <GenericStatusBadge status={aggDone ? "Đã tổng hợp" : p.status} tone={p.status === "Đã duyệt" ? "blue" : undefined} />
+                          </div>
+                          <div className="text-gray-700">{p.items.map((i) => `${i.name} ×${i.quantity}`).join(", ")}</div>
+                          <div className="text-xs text-gray-500">Dự kiến: <strong className="text-gray-900">{p.total.toLocaleString("vi-VN")} đ</strong></div>
+                          {mine ? (
+                            <div className="text-xs"><strong className={mine.opinion === "Đồng ý" ? "text-green-700" : "text-red-700"}>{mine.opinion}</strong>{mine.note ? ` – ${mine.note}` : ""}</div>
+                          ) : p.status === "Chờ duyệt" ? (
+                            <div className="flex gap-2 pt-1">
+                              <button onClick={() => review(p.id, "Đồng ý")} className="min-h-[40px] flex-1 px-4 py-3 rounded-lg bg-[#14264b] text-white text-xs font-semibold">Đồng ý</button>
+                              <button onClick={() => review(p.id, "Không đồng ý")} className="min-h-[40px] flex-1 px-4 py-3 rounded-lg bg-gray-100 text-gray-700 text-xs font-semibold">Không đồng ý</button>
+                            </div>
+                          ) : null}
+                        </div>
+                      )
+                    })}
+                  </div>
+                  <div className="hidden sm:block overflow-x-auto"><table className="w-full text-sm"><thead><tr className="bg-gray-50">{["Chọn", "Người đề xuất", "Thiết bị", "Dự kiến", "Trạng thái", "Ý kiến của tổ"].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
+                    <tbody className="divide-y divide-gray-50">{filteredProposals.map((p) => { const aggDone = !!p.aggregatedByGroup?.[d.group]; return <tr key={p.id}><td className="px-3 py-2">{p.status === "Chờ duyệt" && !aggDone ? <input type="checkbox" aria-label={`Chọn đề xuất của ${p.userName}`} checked={aggIds.includes(p.id)} onChange={(e) => setAggIds((cur) => e.target.checked ? [...cur, p.id] : cur.filter((x) => x !== p.id))} /> : ""}</td><td className="px-3 py-2">{p.userName}</td><td className="px-3 py-2">{p.items.map((i) => `${i.name} ×${i.quantity}`).join(", ")}</td><td className="px-4 py-3 whitespace-nowrap">{p.total.toLocaleString("vi-VN")} đ</td><td className="px-4 py-3 text-xs font-semibold">{aggDone ? "Đã tổng hợp (tổ)" : p.status}</td><td className="px-4 py-3 text-xs">{(() => { const mine = (p.headReviews || []).find((x) => x.group === d.group); return mine ? <span><strong className={mine.opinion === "Đồng ý" ? "text-green-700" : "text-red-700"}>{mine.opinion}</strong>{mine.note ? ` – ${mine.note}` : ""}</span> : p.status === "Chờ duyệt" && !aggDone ? <span className="flex gap-1.5"><button onClick={() => review(p.id, "Đồng ý")} className="px-2 py-1 rounded-md bg-[#14264b] text-white font-semibold">Đồng ý</button><button onClick={() => review(p.id, "Không đồng ý")} className="px-2 py-1 rounded-md bg-gray-100 font-semibold">Không đồng ý</button></span> : "—" })()}</td></tr> })}</tbody></table></div>
                 </>)}
               </Panel>
-            </div>
-            <Panel title="Đề xuất mua sắm của tổ" count={filteredProposals.length} emptyText="Chưa có đề xuất" className="md:col-span-2 xl:col-span-12">
-              {filteredProposals.filter((p) => p.status === "Chờ duyệt" && !p.aggregatedByGroup?.[d.group]).length >= 2 && (
-                <div className="mb-3 flex flex-wrap items-center justify-between gap-2 bg-[#faf9f5] border border-[#e5e2da] rounded-md px-3 py-2 text-xs">
-                  <span className="text-[#555b66]">Chọn ≥ 2 đề xuất chờ duyệt để tổng hợp thành 1 đề xuất chung của tổ (đã chọn: <strong>{aggIds.length}</strong>).</span>
-                  <button type="button" disabled={aggIds.length < 2} onClick={aggregateSelected} className="px-3 py-1.5 rounded-md bg-[#14264b] text-white font-semibold disabled:opacity-40">Tổng hợp ({aggIds.length})</button>
-                </div>
-              )}
-              {filteredProposals.length > 0 && (<>
-                <div className="sm:hidden divide-y divide-gray-100">
-                  {filteredProposals.map((p) => {
-                    const mine = (p.headReviews || []).find((x) => x.group === d.group)
-                    const aggDone = !!p.aggregatedByGroup?.[d.group]
-                    return (
-                      <div key={p.id} className="p-4 space-y-2 text-sm">
-                        <div className="flex items-start justify-between gap-2">
-                          <label className="inline-flex items-center gap-2 font-semibold text-gray-900">
-                            {p.status === "Chờ duyệt" && !aggDone && <input type="checkbox" checked={aggIds.includes(p.id)} onChange={(e) => setAggIds((cur) => e.target.checked ? [...cur, p.id] : cur.filter((x) => x !== p.id))} />}
-                            <span>{p.userName}</span>
-                          </label>
-                          <GenericStatusBadge status={aggDone ? "Đã tổng hợp" : p.status} tone={p.status === "Đã duyệt" ? "blue" : undefined} />
-                        </div>
-                        <div className="text-gray-700">{p.items.map((i) => `${i.name} ×${i.quantity}`).join(", ")}</div>
-                        <div className="text-xs text-gray-500">Dự kiến: <strong className="text-gray-900">{p.total.toLocaleString("vi-VN")} đ</strong></div>
-                        {mine ? (
-                          <div className="text-xs"><strong className={mine.opinion === "Đồng ý" ? "text-green-700" : "text-red-700"}>{mine.opinion}</strong>{mine.note ? ` – ${mine.note}` : ""}</div>
-                        ) : p.status === "Chờ duyệt" ? (
-                          <div className="flex gap-2 pt-1">
-                            <button onClick={() => review(p.id, "Đồng ý")} className="min-h-[40px] flex-1 px-4 py-3 rounded-lg bg-[#14264b] text-white text-xs font-semibold">Đồng ý</button>
-                            <button onClick={() => review(p.id, "Không đồng ý")} className="min-h-[40px] flex-1 px-4 py-3 rounded-lg bg-gray-100 text-gray-700 text-xs font-semibold">Không đồng ý</button>
-                          </div>
-                        ) : null}
-                      </div>
-                    )
-                  })}
-                </div>
-                <div className="hidden sm:block overflow-x-auto"><table className="w-full text-sm"><thead><tr className="bg-gray-50">{["Chọn", "Người đề xuất", "Thiết bị", "Dự kiến", "Trạng thái", "Ý kiến của tổ"].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
-                  <tbody className="divide-y divide-gray-50">{filteredProposals.map((p) => { const aggDone = !!p.aggregatedByGroup?.[d.group]; return <tr key={p.id}><td className="px-3 py-2">{p.status === "Chờ duyệt" && !aggDone ? <input type="checkbox" aria-label={`Chọn đề xuất của ${p.userName}`} checked={aggIds.includes(p.id)} onChange={(e) => setAggIds((cur) => e.target.checked ? [...cur, p.id] : cur.filter((x) => x !== p.id))} /> : ""}</td><td className="px-3 py-2">{p.userName}</td><td className="px-3 py-2">{p.items.map((i) => `${i.name} ×${i.quantity}`).join(", ")}</td><td className="px-4 py-3 whitespace-nowrap">{p.total.toLocaleString("vi-VN")} đ</td><td className="px-4 py-3 text-xs font-semibold">{aggDone ? "Đã tổng hợp (tổ)" : p.status}</td><td className="px-4 py-3 text-xs">{(() => { const mine = (p.headReviews || []).find((x) => x.group === d.group); return mine ? <span><strong className={mine.opinion === "Đồng ý" ? "text-green-700" : "text-red-700"}>{mine.opinion}</strong>{mine.note ? ` – ${mine.note}` : ""}</span> : p.status === "Chờ duyệt" && !aggDone ? <span className="flex gap-1.5"><button onClick={() => review(p.id, "Đồng ý")} className="px-2 py-1 rounded-md bg-[#14264b] text-white font-semibold">Đồng ý</button><button onClick={() => review(p.id, "Không đồng ý")} className="px-2 py-1 rounded-md bg-gray-100 font-semibold">Không đồng ý</button></span> : "—" })()}</td></tr> })}</tbody></table></div>
-              </>)}
-            </Panel>
-
-            <div className="xl:col-span-6">
               <Panel title="Kế hoạch học kỳ & Tiến độ thực hành" count={(d.plans || []).length} emptyText="Chưa có kế hoạch học kỳ của tổ">
                 <div className="mb-3 flex justify-end">
                   <button type="button" onClick={() => setPlanDlg({ term: "HK1", targets: Object.fromEntries(d.subjects.map((s) => [s.id, 10])), err: "", busy: false })} className="px-3 py-1.5 rounded-md bg-[#14264b] text-white text-xs font-semibold">+ Lập kế hoạch học kỳ</button>
@@ -660,37 +720,7 @@ export function HeadPage({ WeekGrid }: { WeekGrid: (p: { records: BorrowRecord[]
                 )}
               </Panel>
             </div>
-            <div className="xl:col-span-6">
-              <Panel title="Kiểm kê & Đề nghị bảo trì của tổ" count={(d.audits || []).length + (d.maintenanceRequests || []).length} emptyText="Chưa có kiểm kê hoặc đề nghị bảo trì">
-                {(d.audits || []).length > 0 && (
-                  <div className="mb-3">
-                    <div className="text-xs font-semibold text-gray-500 uppercase mb-1.5">Kết quả kiểm kê (chỉ xem)</div>
-                    <ul className="divide-y divide-gray-50 text-xs">
-                      {(d.audits || []).slice(0, 4).map((a) => (
-                        <li key={a.id} className="py-1.5 flex items-center justify-between gap-2">
-                          <span className="font-medium text-gray-900">{a.title}</span>
-                          <span className="text-gray-600 tabular-nums">Lệch {a.discrepancies} · {a.approvalStatus}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-                {(d.maintenanceRequests || []).length > 0 && (
-                  <div>
-                    <div className="text-xs font-semibold text-gray-500 uppercase mb-1.5">Bảo trì / đề nghị bảo trì</div>
-                    <ul className="divide-y divide-gray-50 text-xs">
-                      {(d.maintenanceRequests || []).slice(0, 5).map((m) => (
-                        <li key={m.id} className="py-1.5 flex items-center justify-between gap-2">
-                          <span><strong>{m.name}</strong> × {m.quantity} · {m.kind}</span>
-                          <GenericStatusBadge status={m.status} />
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-              </Panel>
-            </div>
-          </DashboardGrid>
+          )}
         </div>
       )}
       {maintDlg && (
@@ -747,6 +777,7 @@ export function UsersTab() {
   const [q, setQ] = useState("")
   const [limit, setLimit] = useState(20)
   const [draft, setDraft] = useState<Record<string, { roles: string[]; group: string; position: string; subjects: string[] }>>({})
+  const [editUser, setEditUser] = useState<{ user: AppUser; roles: string[]; group: string; position: string; subjects: string[]; busy: boolean; err: string } | null>(null)
   const [nu, setNu] = useState<{ name: string; username: string; email: string; password: string; roles: string[]; group: string; position: string; subjects: string[]; test: boolean } | null>(null)
   const [error, setError] = useState(""), [ok, setOk] = useState("")
   const [nuErr, setNuErr] = useState(""), [nuTried, setNuTried] = useState(false), [nuUserEdited, setNuUserEdited] = useState(false)
@@ -783,6 +814,50 @@ export function UsersTab() {
       )
     })}</div>
   )
+  const subjectLabelMap = new Map(subjectOpts.map((s) => [s.id, s.name]))
+  const openEditModal = (u: AppUser) => setEditUser({
+    user: u,
+    roles: [...(u.roles || [])],
+    group: u.group || "",
+    position: u.position || "",
+    subjects: [...(u.subjects || [])],
+    busy: false,
+    err: "",
+  })
+  const saveEditModal = async () => {
+    if (!editUser) return
+    const { user: target, roles, group, position, subjects } = editUser
+    if (!assignOnly && roles.length === 0) {
+      setEditUser({ ...editUser, err: "Chọn ít nhất một vai trò." })
+      return
+    }
+    if (!assignOnly && roles.includes("head") && !group) {
+      setEditUser({ ...editUser, err: "Tổ trưởng cần chọn tổ chuyên môn." })
+      return
+    }
+    const patch: Partial<AppUser> = {}
+    if (!assignOnly) {
+      patch.roles = roles
+      patch.group = roles.includes("head") ? group : (target.group || "")
+    }
+    if (position && position !== (target.position || "")) patch.position = position
+    if (subjectOpts.length > 0) patch.subjects = subjects
+    setEditUser({ ...editUser, busy: true, err: "" })
+    setError(""); setOk("")
+    try {
+      await updateUser(target.id, patch)
+      setOk(`Đã cập nhật thông tin cho ${target.name}`)
+      setEditUser(null)
+      load()
+    } catch (e) {
+      setEditUser((cur) => (cur ? { ...cur, busy: false, err: e instanceof Error ? e.message : "Lỗi cập nhật" } : null))
+    }
+  }
+  const summarizeGroupPos = (u: AppUser) => {
+    const parts = [u.group, u.position].filter(Boolean)
+    const subNames = (u.subjects || []).map((id) => subjectLabelMap.get(id) || id)
+    return { parts, subNames }
+  }
   return (
     <div className="space-y-5">
       <Err msg={error} /><Ok msg={ok} />
@@ -854,57 +929,80 @@ export function UsersTab() {
           </div>
         )}
         <div className="sm:hidden divide-y divide-gray-100">
-          {others.slice(0, limit).map((u) => (
-            <div key={u.id} className={`p-4 space-y-2.5 ${u.status === "locked" ? "bg-gray-50 opacity-80" : ""}`}>
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <Avatar user={u} size={32} />
-                  <div className="min-w-0">
-                    <div className="font-medium text-gray-900 text-sm truncate">{u.name}{u.test && <span className="ml-1 text-xs font-bold text-amber-700">THỬ NGHIỆM</span>}{u.id === me?.id && <span className="ml-1 text-xs text-gray-500">(bạn)</span>}</div>
-                    <div className="text-xs text-gray-500 truncate">{u.email || u.username}</div>
+          {others.slice(0, limit).map((u) => {
+            const { parts, subNames } = summarizeGroupPos(u)
+            return (
+              <div key={u.id} className={`p-4 space-y-2 ${u.status === "locked" ? "bg-gray-50 opacity-80" : ""}`}>
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <Avatar user={u} size={32} />
+                    <div className="min-w-0">
+                      <div className="font-medium text-gray-900 text-sm truncate">{u.name}{u.test && <span className="ml-1 text-xs font-bold text-amber-700">THỬ NGHIỆM</span>}{u.id === me?.id && <span className="ml-1 text-xs text-gray-500">(bạn)</span>}</div>
+                      <div className="text-xs text-gray-500 truncate">{u.authType === "google" ? `Google · ${u.email || ""}` : `Mật khẩu · ${u.username}`}</div>
+                    </div>
                   </div>
+                  <button type="button" onClick={() => openEditModal(u)} className={`${btnGhost} shrink-0 min-h-9 px-3 py-1.5 text-xs`}>Sửa</button>
                 </div>
-                {!assignOnly && <span className={`px-2 py-0.5 rounded-full text-xs font-bold shrink-0 ${u.status === "active" ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700"}`}>{u.status === "active" ? "Hoạt động" : "Đã khóa"}</span>}
+                <div className="flex flex-wrap gap-1">
+                  {u.status === "locked" && <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-red-50 text-red-700">Đã khóa</span>}
+                  {u.roles.map((r) => <span key={r} className={`px-2 py-0.5 rounded text-xs font-medium ${ROLE_CLS[r] || ROLE_CLS.teacher}`}>{d.roles[r] || r}</span>)}
+                </div>
+                {(parts.length > 0 || subNames.length > 0) && (
+                  <div className="text-xs text-gray-600">
+                    {parts.join(" · ")}{parts.length > 0 && subNames.length > 0 ? " · " : ""}{subNames.length > 0 ? `Môn: ${subNames.join(", ")}` : ""}
+                  </div>
+                )}
               </div>
-              {!assignOnly && <div>{roleBoxes(u.roles, (roles) => act(() => updateUser(u.id, { roles }), "Đã cập nhật vai trò"), `${u.name} di động`)}</div>}
-              {!assignOnly && u.roles.includes("head") && <div>{groupSel(u.group || "", (group) => act(() => updateUser(u.id, { group }), "Đã cập nhật tổ"))}</div>}
-              {positions.length > 0 && <div>{posSel(u.position || "", (position) => act(() => updateUser(u.id, { position }), "Đã cập nhật chức vụ"), `${u.name} di động`)}</div>}
-              {subjectOpts.length > 0 && <div><span className="block text-xs text-gray-500 mb-1">Môn phụ trách:</span>{subjectBoxes(u.subjects || [], (subjects) => act(() => updateUser(u.id, { subjects }), "Đã cập nhật môn phụ trách"), `${u.name} di động`)}</div>}
-              {!assignOnly && <div className="flex flex-wrap gap-2 pt-1">
-                {u.authType === "password" && <button onClick={() => setUDlg({ title: `Đặt lại mật khẩu cho ${u.name}`, inputLabel: "Mật khẩu mới (≥ 8 ký tự)", inputType: "password", minLength: 8, required: true, onConfirm: (p) => act(() => resetUserPassword(u.id, p), "Đã đặt lại mật khẩu") })} className="min-h-[40px] px-3 rounded-lg border border-[#e5e2da] text-xs font-semibold text-[#14264b]">Đặt lại mật khẩu</button>}
-                {u.avatar && <button onClick={() => act(async () => { const r = await fetch(`/api/users/${encodeURIComponent(u.id)}/avatar`, { method: "DELETE" }); if (!r.ok) throw new Error("Lỗi xóa ảnh") }, "Đã xóa ảnh đại diện")} className="min-h-[40px] px-3 rounded-lg border border-[#e5e2da] text-xs font-semibold text-gray-600">Xóa ảnh</button>}
-                <button onClick={() => act(() => updateUser(u.id, { status: u.status === "active" ? "locked" : "active" }), u.status === "active" ? "Đã khóa tài khoản" : "Đã mở khóa")} className="min-h-[40px] px-3 rounded-lg border border-[#e5e2da] text-xs font-semibold text-gray-700">{u.status === "active" ? "Khóa" : "Mở khóa"}</button>
-              </div>}
-            </div>
-          ))}
+            )
+          })}
         </div>
         <div className="hidden sm:block overflow-x-auto"><table className="w-full text-sm">
-          <thead><tr className="bg-gray-50">{(assignOnly ? ["Người dùng", "Chức vụ", "Môn phụ trách"] : ["Người dùng", "Đăng nhập", "Vai trò", "Chức vụ & môn phụ trách", "Trạng thái"]).map((h) => <th key={h} className={th}>{h || <span className="sr-only">Thao tác</span>}</th>)}</tr></thead>
-          <tbody className="divide-y divide-gray-50">{others.slice(0, limit).map((u) => (
-            <tr key={u.id} className={u.status === "locked" ? "bg-gray-50 [&_.font-medium]:text-gray-500" : ""}>
-              <td className="px-3 py-2.5 min-w-[170px]"><div className="flex items-center gap-2.5"><Avatar user={u} size={32} /><div><div className="font-medium text-gray-900">{u.name}{u.test && <span className="ml-1 text-xs font-bold text-amber-700">THỬ NGHIỆM</span>}{u.id === me?.id && <span className="ml-1 text-xs text-gray-500">(bạn)</span>}</div><div className="text-xs text-gray-500">{u.email || u.username}</div></div></div></td>
-              {assignOnly ? (
-                <>
-                  <td className="px-3 py-2.5 whitespace-nowrap">{posSel(u.position || "", (position) => act(() => updateUser(u.id, { position }), "Đã cập nhật chức vụ"), u.name)}</td>
-                  <td className="px-3 py-2.5 min-w-[280px]">{subjectBoxes(u.subjects || [], (subjects) => act(() => updateUser(u.id, { subjects }), "Đã cập nhật môn phụ trách"), u.name)}</td>
-                </>
-              ) : (
-                <>
-                  <td className="px-3 py-2.5 text-xs whitespace-nowrap">{u.authType === "google" ? "Google" : <>Mật khẩu · <span className="font-mono">{u.username}</span></>}<div className="text-gray-500">{u.lastLoginAt ? `lần cuối ${vnTime(u.lastLoginAt)}` : "chưa đăng nhập"}</div></td>
-                  <td className="px-3 py-2.5 min-w-[260px] space-y-1.5">{roleBoxes(u.roles, (roles) => act(() => updateUser(u.id, { roles }), "Đã cập nhật vai trò"), u.name)}{u.roles.includes("head") && <div>{groupSel(u.group || "", (group) => act(() => updateUser(u.id, { group }), "Đã cập nhật tổ"))}</div>}</td>
-                  <td className="px-3 py-2.5 min-w-[260px] space-y-1.5">
-                    {positions.length > 0 && <div>{posSel(u.position || "", (position) => act(() => updateUser(u.id, { position }), "Đã cập nhật chức vụ"), u.name)}</div>}
-                    {subjectOpts.length > 0 && subjectBoxes(u.subjects || [], (subjects) => act(() => updateUser(u.id, { subjects }), "Đã cập nhật môn phụ trách"), u.name)}
-                  </td>
-                  <td className="px-3 py-2.5 whitespace-nowrap"><div className="flex flex-col items-start gap-1"><span className={`px-2 py-0.5 rounded-full text-xs font-bold ${u.status === "active" ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700"}`}>{u.status === "active" ? "Hoạt động" : "Đã khóa"}</span>
-                    {u.authType === "password" && <button onClick={() => setUDlg({ title: `Đặt lại mật khẩu cho ${u.name}`, inputLabel: "Mật khẩu mới (≥ 8 ký tự)", inputType: "password", minLength: 8, required: true, onConfirm: (p) => act(() => resetUserPassword(u.id, p), "Đã đặt lại mật khẩu") })} className="text-xs font-semibold text-[#14264b] hover:underline">Đặt lại mật khẩu</button>}
-                    {u.avatar && <button onClick={() => act(async () => { const r = await fetch(`/api/users/${encodeURIComponent(u.id)}/avatar`, { method: "DELETE" }); if (!r.ok) throw new Error("Lỗi xóa ảnh") }, "Đã xóa ảnh đại diện")} className="text-xs font-semibold text-gray-500 hover:text-red-600">Xóa ảnh</button>}
-                    <button onClick={() => act(() => updateUser(u.id, { status: u.status === "active" ? "locked" : "active" }), u.status === "active" ? "Đã khóa tài khoản" : "Đã mở khóa")} className="text-xs font-semibold text-gray-500 hover:text-red-600">{u.status === "active" ? "Khóa" : "Mở khóa"}</button>
-                  </div></td>
-                </>
-              )}
-            </tr>
-          ))}</tbody>
+          <thead><tr className="bg-gray-50">{["Tên", "Đăng nhập", "Vai trò", "Tổ / Chức vụ", ""].map((h) => <th key={h} className={th}>{h || <span className="sr-only">Thao tác</span>}</th>)}</tr></thead>
+          <tbody className="divide-y divide-gray-50">{others.slice(0, limit).map((u) => {
+            const { parts, subNames } = summarizeGroupPos(u)
+            return (
+              <tr key={u.id} className={u.status === "locked" ? "bg-gray-50 [&_.font-medium]:text-gray-500" : ""}>
+                <td className="px-4 py-3 min-w-[200px]">
+                  <div className="flex items-center gap-2.5">
+                    <Avatar user={u} size={32} />
+                    <div className="min-w-0">
+                      <div className="font-medium text-gray-900 flex flex-wrap items-center gap-1.5">
+                        <span>{u.name}</span>
+                        {u.test && <span className="text-xs font-bold text-amber-700">THỬ NGHIỆM</span>}
+                        {u.id === me?.id && <span className="text-xs text-gray-500">(bạn)</span>}
+                        {u.status === "locked" && <span className="px-1.5 py-0.5 rounded bg-red-50 text-red-700 text-xs font-semibold">Đã khóa</span>}
+                      </div>
+                      <div className="text-xs text-gray-500 truncate">{u.email || u.username}</div>
+                    </div>
+                  </div>
+                </td>
+                <td className="px-4 py-3 text-xs whitespace-nowrap">
+                  <div>{u.authType === "google" ? "Google" : <>Mật khẩu · <span className="font-mono">{u.username}</span></>}</div>
+                  <div className="text-gray-500">{u.lastLoginAt ? `lần cuối ${vnTime(u.lastLoginAt)}` : "chưa đăng nhập"}</div>
+                </td>
+                <td className="px-4 py-3">
+                  <div className="flex flex-wrap gap-1">
+                    {u.roles.map((r) => (
+                      <span key={r} className={`px-2 py-0.5 rounded text-xs font-medium whitespace-nowrap ${ROLE_CLS[r] || ROLE_CLS.teacher}`}>
+                        {d.roles[r] || r}
+                      </span>
+                    ))}
+                  </div>
+                </td>
+                <td className="px-4 py-3 text-xs text-gray-700 max-w-[260px]">
+                  {parts.length > 0 ? <div className="font-medium text-gray-900">{parts.join(" · ")}</div> : <div className="text-gray-400">Chưa gán tổ / chức vụ</div>}
+                  {subNames.length > 0 && (
+                    <div className="text-gray-500 truncate" title={subNames.join(", ")}>
+                      Môn: {subNames.length <= 3 ? subNames.join(", ") : `${subNames.slice(0, 2).join(", ")} +${subNames.length - 2}`}
+                    </div>
+                  )}
+                </td>
+                <td className="px-4 py-3 text-right whitespace-nowrap">
+                  <button type="button" onClick={() => openEditModal(u)} className={`${btnGhost} px-3 py-1.5 text-xs`}>Sửa</button>
+                </td>
+              </tr>
+            )
+          })}</tbody>
         </table></div>
         {others.length > limit && (
           <div className="px-5 py-3 border-t border-gray-100 text-center">
@@ -919,6 +1017,74 @@ export function UsersTab() {
         {d.logs.length === 0 ? <p className="px-5 py-6 text-sm text-gray-500">Chưa có</p> : <ul className="divide-y divide-gray-50 max-h-72 overflow-y-auto">{d.logs.map((l) => <li key={l.id} className="px-5 py-2 text-sm"><span className="text-xs text-gray-500 mr-2">{vnTime(l.createdAt)}</span><strong>{l.by}</strong> · {l.action} · {l.targetName}{l.detail ? ` – ${l.detail}` : ""}</li>)}</ul>}
       </section>}
       <p className="text-xs text-gray-500">Vai trò: <span className={`px-1.5 rounded ${ROLE_CLS.sysadmin}`}>Quản trị hệ thống</span> quản lý tài khoản · <span className={`px-1.5 rounded ${ROLE_CLS.equipment}`}>Nhân viên thiết bị</span> nghiệp vụ phòng thiết bị · <span className={`px-1.5 rounded ${ROLE_CLS.principal}`}>Ban giám hiệu</span> xác nhận mất, duyệt mua sắm, kế hoạch · <span className={`px-1.5 rounded ${ROLE_CLS.head}`}>Tổ trưởng</span> theo dõi tổ · <span className={`px-1.5 rounded ${ROLE_CLS.teacher}`}>Giáo viên</span> đăng ký mượn. Email trong ADMIN_EMAILS luôn có quyền quản trị (tài khoản dự phòng).</p>
+      {editUser && (
+        <div role="dialog" aria-modal="true" aria-labelledby="edit-user-title" className="fixed inset-0 z-[60] bg-black/40 flex items-center justify-center p-4" onKeyDown={(e) => { if (e.key === "Escape" && !editUser.busy) setEditUser(null) }} onClick={(e) => { if (e.target === e.currentTarget && !editUser.busy) setEditUser(null) }}>
+          <div className="bg-white rounded-lg shadow-xl max-w-xl w-full max-h-[90dvh] overflow-y-auto p-5 space-y-4">
+            <div className="flex items-start justify-between gap-3 border-b border-gray-100 pb-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <Avatar user={editUser.user} size={40} />
+                <div className="min-w-0">
+                  <h3 id="edit-user-title" className="text-base font-bold text-gray-900 truncate">{editUser.user.name}</h3>
+                  <p className="text-xs text-gray-500 truncate">{editUser.user.authType === "google" ? `Google · ${editUser.user.email || ""}` : `Mật khẩu · ${editUser.user.username}`}</p>
+                </div>
+              </div>
+              {!assignOnly && (
+                <span className={`px-2 py-0.5 rounded-full text-xs font-bold shrink-0 ${editUser.user.status === "active" ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700"}`}>
+                  {editUser.user.status === "active" ? "Hoạt động" : "Đã khóa"}
+                </span>
+              )}
+            </div>
+            {!assignOnly && (
+              <div className="space-y-3">
+                <div>
+                  <span className={label}>Vai trò</span>
+                  {roleBoxes(editUser.roles, (roles) => setEditUser({ ...editUser, roles, err: "" }), `sửa ${editUser.user.name}`)}
+                </div>
+                {editUser.roles.includes("head") && (
+                  <div>
+                    <label className={label}>Tổ chuyên môn</label>
+                    {groupSel(editUser.group, (group) => setEditUser({ ...editUser, group, err: "" }))}
+                  </div>
+                )}
+              </div>
+            )}
+            {positions.length > 0 && (
+              <div>
+                <label className={label}>Chức vụ</label>
+                {posSel(editUser.position, (position) => setEditUser({ ...editUser, position, err: "" }), `sửa ${editUser.user.name}`)}
+              </div>
+            )}
+            {subjectOpts.length > 0 && (
+              <div>
+                <span className={label}>Môn phụ trách</span>
+                {subjectBoxes(editUser.subjects, (subjects) => setEditUser({ ...editUser, subjects, err: "" }), `sửa ${editUser.user.name}`)}
+              </div>
+            )}
+            {!assignOnly && (
+              <div className="pt-2 border-t border-gray-100 flex flex-wrap gap-2">
+                {editUser.user.authType === "password" && (
+                  <button type="button" onClick={() => setUDlg({ title: `Đặt lại mật khẩu cho ${editUser.user.name}`, inputLabel: "Mật khẩu mới (≥ 8 ký tự)", inputType: "password", minLength: 8, required: true, onConfirm: (p) => act(() => resetUserPassword(editUser.user.id, p), "Đã đặt lại mật khẩu") })} className={`${btnGhost} text-xs px-3 py-1.5 text-[#14264b]`}>
+                    Đặt lại mật khẩu
+                  </button>
+                )}
+                {editUser.user.avatar && (
+                  <button type="button" onClick={async () => { await act(async () => { const r = await fetch(`/api/users/${encodeURIComponent(editUser.user.id)}/avatar`, { method: "DELETE" }); if (!r.ok) throw new Error("Lỗi xóa ảnh") }, "Đã xóa ảnh đại diện"); setEditUser(null) }} className={`${btnGhost} text-xs px-3 py-1.5`}>
+                    Xóa ảnh đại diện
+                  </button>
+                )}
+                <button type="button" onClick={async () => { const next = editUser.user.status === "active" ? "locked" : "active"; await act(() => updateUser(editUser.user.id, { status: next }), next === "locked" ? "Đã khóa tài khoản" : "Đã mở khóa"); setEditUser(null) }} className={`${btnGhost} text-xs px-3 py-1.5`}>
+                  {editUser.user.status === "active" ? "Khóa tài khoản" : "Mở khóa tài khoản"}
+                </button>
+              </div>
+            )}
+            {editUser.err && <div role="alert" className="text-xs text-rose-600 font-medium">{editUser.err}</div>}
+            <div className="flex justify-end gap-2 pt-2 border-t border-gray-100">
+              <button type="button" disabled={editUser.busy} onClick={() => setEditUser(null)} className={btnGhost}>Hủy</button>
+              <button type="button" disabled={editUser.busy} onClick={saveEditModal} className={btnPrimary}>{editUser.busy ? "Đang lưu…" : "Lưu thay đổi"}</button>
+            </div>
+          </div>
+        </div>
+      )}
       <ConfirmDialog state={uDlg} onClose={() => setUDlg(null)} />
     </div>
   )

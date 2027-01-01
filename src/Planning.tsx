@@ -1,6 +1,7 @@
 // Hóa chất – vật tư tiêu hao (UC33), Kế hoạch năm học (UC35), Quyết định thành lập tổ / hội đồng (UC36)
 import { useAuth } from "@/AuthContext"
 import { useCallback, useEffect, useState } from "react"
+import { ChevronDown } from "lucide-react"
 import { ConfirmDialog, type ConfirmDialogState } from "./ConfirmDialog"
 import { GenericStatusBadge } from "./StatusBadge"
 import {
@@ -262,10 +263,16 @@ export function PlansTab() {
   const canEdit = !!user?.isEquipment
   const [d, setD] = useState<{ plans: Plan[]; canDecide: boolean } | null>(null)
   const [cur, setCur] = useState<Plan | null>(null)
+  const [openParts, setOpenParts] = useState<{ p1: boolean; p2: boolean; p3: boolean }>({ p1: true, p2: false, p3: false })
   const [error, setError] = useState("")
   const [saved, setSaved] = useState("")
   const load = useCallback(() => { fetchPlans().then((x) => { setD(x); setCur((c) => (c ? x.plans.find((p) => p.id === c.id) || null : null)) }).catch((e) => setError(e.message)) }, [])
   useEffect(() => { load() }, [load])
+  const openPlan = (p: Plan) => {
+    setCur(p)
+    setOpenParts(p.status === "Đã duyệt" ? { p1: false, p2: false, p3: true } : { p1: true, p2: false, p3: false })
+    setError(""); setSaved("")
+  }
   if (!d) return <p className="text-sm text-gray-500">{error || "Đang tải…"}</p>
   const editable = cur && (cur.status === "Nháp" || cur.status === "Trả lại")
   const act = async (fn: () => Promise<unknown>, msg = "") => { setError(""); setSaved(""); try { await fn(); setSaved(msg); load() } catch (e) { setError(e instanceof Error ? e.message : "Lỗi") } }
@@ -285,8 +292,12 @@ export function PlansTab() {
 
   if (cur) {
     const done = cur.tasks.filter((t) => t.done).length
+    const p1Keys = new Set(["canCu", "thuanLoi", "khoKhan"])
+    const p1Sections = SECTIONS.filter(([k]) => p1Keys.has(k))
+    const p2Sections = SECTIONS.filter(([k]) => !p1Keys.has(k))
+    const filledCount = (secs: [string, string, string][]) => secs.filter(([k]) => Boolean((cur.sections[k] || "").trim())).length
     return (
-      <div className="space-y-6">
+      <div className="space-y-4">
         <ConfirmDialog state={dlg} onClose={() => setDlg(null)} />
         <div className={`${card} p-5 flex flex-wrap items-center justify-between gap-3`}>
           <div className="min-w-0"><div className="text-xs text-gray-500 flex items-center gap-1.5 flex-wrap"><span>Năm học {cur.schoolYear} ·</span><GenericStatusBadge status={cur.status} />{cur.decisionNote ? <span>· Ý kiến: {cur.decisionNote}</span> : null}</div>
@@ -304,32 +315,87 @@ export function PlansTab() {
         </div>
         <Err msg={error} />
         {saved && <div className="bg-green-50 border border-green-200 text-green-700 rounded-lg px-4 py-3 text-sm">{saved}</div>}
-        <div className={`${card} p-5 space-y-3`}>
-          <div className="grid sm:grid-cols-3 gap-3">
-            <div className="sm:col-span-2"><label className={label}>Tên kế hoạch</label><input disabled={!editable} className={field} value={cur.title} onChange={(e) => setCur({ ...cur, title: e.target.value })} /></div>
-            <div><label className={label}>Số kế hoạch</label><input disabled={!editable} className={field} value={cur.number} placeholder="VD: 15/KH-THCSLĐ" onChange={(e) => setCur({ ...cur, number: e.target.value })} /></div>
-          </div>
-          {editable && <button onClick={async () => { const s = await autoSituation(); setCur({ ...cur, sections: { ...cur.sections, ...Object.fromEntries(Object.entries(s).filter(([k]) => !cur.sections[k])) } }) }} className="text-sm font-semibold text-[#14264b] hover:underline">Điền gợi ý phần tình hình từ số liệu trên web</button>}
-          {SECTIONS.map(([k, l, ph]) => (
-            <div key={k}><label className={label}>{l}</label><textarea disabled={!editable} rows={k === "canCu" || k === "chiTieu" ? 3 : 2} className={field} placeholder={ph} value={cur.sections[k] || ""} onChange={(e) => setCur({ ...cur, sections: { ...cur.sections, [k]: e.target.value } })} /></div>
-          ))}
-        </div>
+
         <div className={`${card} overflow-hidden`}>
-          <div className="px-5 py-4 border-b border-gray-100 flex justify-between"><h2 className="font-bold text-gray-900">Lịch công tác</h2><span className="text-sm text-gray-500">Đã xong {done}/{cur.tasks.length}</span></div>
-          <div className="overflow-x-auto"><table className="w-full text-sm">
-            <thead><tr className="bg-gray-50">{["Xong", "Nội dung", "Bắt đầu", "Kết thúc", "Người thực hiện", ""].map((h) => <th key={h} className={th}>{h || <span className="sr-only">Thao tác</span>}</th>)}</tr></thead>
-            <tbody className="divide-y divide-gray-50">{cur.tasks.map((t, i) => (
-              <tr key={t.id}>
-                <td className="px-3 py-2"><input type="checkbox" aria-label={`Đã xong: ${t.name}`} checked={t.done} disabled={cur.status !== "Đã duyệt"} onChange={(e) => setTask(i, { done: e.target.checked })} /></td>
-                <td className="px-4 py-3 min-w-[240px]">{editable ? <input className={field} value={t.name} onChange={(e) => setTask(i, { name: e.target.value })} /> : t.name}</td>
-                <td className="px-3 py-2">{editable ? <input type="date" className={field} value={t.start} onChange={(e) => setTask(i, { start: e.target.value })} /> : isoToVn(t.start)}</td>
-                <td className="px-3 py-2">{editable ? <input type="date" className={field} value={t.end} onChange={(e) => setTask(i, { end: e.target.value })} /> : isoToVn(t.end)}</td>
-                <td className="px-4 py-3 min-w-[150px]">{editable ? <input className={field} value={t.owner} onChange={(e) => setTask(i, { owner: e.target.value })} /> : t.owner}</td>
-                <td className="px-3 py-2">{editable && <button onClick={() => setCur({ ...cur, tasks: cur.tasks.filter((_, j) => j !== i) })} className="text-xs text-gray-500 hover:text-red-600">Xóa</button>}</td>
-              </tr>
-            ))}</tbody>
-          </table></div>
-          {editable && <div className="px-5 py-3 border-t border-gray-100"><button onClick={() => setCur({ ...cur, tasks: [...cur.tasks, { id: `new-${Date.now()}`, name: "", start: todayIso(), end: todayIso(), owner: "", done: false }] })} className="text-sm font-semibold text-[#14264b] hover:underline">+ Thêm việc</button></div>}
+          <button
+            type="button"
+            aria-expanded={openParts.p1}
+            onClick={() => setOpenParts((s) => ({ ...s, p1: !s.p1 }))}
+            className="w-full px-5 py-4 flex items-center justify-between gap-3 text-left bg-[#faf9f5] hover:bg-[#f4f1e8] transition-colors"
+          >
+            <div>
+              <span className="font-bold text-gray-900">1. Thông tin chung &amp; Đặc điểm tình hình</span>
+              <span className="ml-2.5 text-xs text-gray-500">Đã điền {filledCount(p1Sections)}/{p1Sections.length} mục</span>
+            </div>
+            <ChevronDown aria-hidden="true" className={`w-4 h-4 text-gray-500 shrink-0 transition-transform ${openParts.p1 ? "" : "-rotate-90"}`} />
+          </button>
+          {openParts.p1 && (
+            <div className="p-5 space-y-3 border-t border-gray-100">
+              <div className="grid sm:grid-cols-3 gap-3">
+                <div className="sm:col-span-2"><label className={label}>Tên kế hoạch</label><input disabled={!editable} className={field} value={cur.title} onChange={(e) => setCur({ ...cur, title: e.target.value })} /></div>
+                <div><label className={label}>Số kế hoạch</label><input disabled={!editable} className={field} value={cur.number} placeholder="VD: 15/KH-THCSLĐ" onChange={(e) => setCur({ ...cur, number: e.target.value })} /></div>
+              </div>
+              {editable && <button type="button" onClick={async () => { const s = await autoSituation(); setCur({ ...cur, sections: { ...cur.sections, ...Object.fromEntries(Object.entries(s).filter(([k]) => !cur.sections[k])) } }) }} className="text-sm font-semibold text-[#14264b] hover:underline">Điền gợi ý phần tình hình từ số liệu trên web</button>}
+              {p1Sections.map(([k, l, ph]) => (
+                <div key={k}><label className={label}>{l}</label><textarea disabled={!editable} rows={k === "canCu" ? 3 : 2} className={field} placeholder={ph} value={cur.sections[k] || ""} onChange={(e) => setCur({ ...cur, sections: { ...cur.sections, [k]: e.target.value } })} /></div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className={`${card} overflow-hidden`}>
+          <button
+            type="button"
+            aria-expanded={openParts.p2}
+            onClick={() => setOpenParts((s) => ({ ...s, p2: !s.p2 }))}
+            className="w-full px-5 py-4 flex items-center justify-between gap-3 text-left bg-[#faf9f5] hover:bg-[#f4f1e8] transition-colors"
+          >
+            <div>
+              <span className="font-bold text-gray-900">2. Mục tiêu, Yêu cầu &amp; Nội dung thực hiện</span>
+              <span className="ml-2.5 text-xs text-gray-500">Đã điền {filledCount(p2Sections)}/{p2Sections.length} mục</span>
+            </div>
+            <ChevronDown aria-hidden="true" className={`w-4 h-4 text-gray-500 shrink-0 transition-transform ${openParts.p2 ? "" : "-rotate-90"}`} />
+          </button>
+          {openParts.p2 && (
+            <div className="p-5 space-y-3 border-t border-gray-100">
+              {p2Sections.map(([k, l, ph]) => (
+                <div key={k}><label className={label}>{l}</label><textarea disabled={!editable} rows={k === "chiTieu" ? 3 : 2} className={field} placeholder={ph} value={cur.sections[k] || ""} onChange={(e) => setCur({ ...cur, sections: { ...cur.sections, [k]: e.target.value } })} /></div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className={`${card} overflow-hidden`}>
+          <button
+            type="button"
+            aria-expanded={openParts.p3}
+            onClick={() => setOpenParts((s) => ({ ...s, p3: !s.p3 }))}
+            className="w-full px-5 py-4 flex items-center justify-between gap-3 text-left bg-[#faf9f5] hover:bg-[#f4f1e8] transition-colors"
+          >
+            <div>
+              <span className="font-bold text-gray-900">3. Lịch công tác</span>
+              <span className="ml-2.5 text-xs text-gray-500">Đã xong {done}/{cur.tasks.length} việc</span>
+            </div>
+            <ChevronDown aria-hidden="true" className={`w-4 h-4 text-gray-500 shrink-0 transition-transform ${openParts.p3 ? "" : "-rotate-90"}`} />
+          </button>
+          {openParts.p3 && (
+            <div className="border-t border-gray-100">
+              <div className="overflow-x-auto"><table className="w-full text-sm">
+                <thead><tr className="bg-gray-50">{["Xong", "Nội dung", "Bắt đầu", "Kết thúc", "Người thực hiện", ""].map((h) => <th key={h} className={th}>{h || <span className="sr-only">Thao tác</span>}</th>)}</tr></thead>
+                <tbody className="divide-y divide-gray-50">{cur.tasks.map((t, i) => (
+                  <tr key={t.id}>
+                    <td className="px-3 py-2"><input type="checkbox" aria-label={`Đã xong: ${t.name}`} checked={t.done} disabled={cur.status !== "Đã duyệt"} onChange={(e) => setTask(i, { done: e.target.checked })} /></td>
+                    <td className="px-4 py-3 min-w-[240px]">{editable ? <input className={field} value={t.name} onChange={(e) => setTask(i, { name: e.target.value })} /> : t.name}</td>
+                    <td className="px-3 py-2">{editable ? <input type="date" className={field} value={t.start} onChange={(e) => setTask(i, { start: e.target.value })} /> : isoToVn(t.start)}</td>
+                    <td className="px-3 py-2">{editable ? <input type="date" className={field} value={t.end} onChange={(e) => setTask(i, { end: e.target.value })} /> : isoToVn(t.end)}</td>
+                    <td className="px-4 py-3 min-w-[150px]">{editable ? <input className={field} value={t.owner} onChange={(e) => setTask(i, { owner: e.target.value })} /> : t.owner}</td>
+                    <td className="px-3 py-2">{editable && <button onClick={() => setCur({ ...cur, tasks: cur.tasks.filter((_, j) => j !== i) })} className="text-xs text-gray-500 hover:text-red-600">Xóa</button>}</td>
+                  </tr>
+                ))}</tbody>
+              </table></div>
+              {editable && <div className="px-5 py-3 border-t border-gray-100"><button onClick={() => setCur({ ...cur, tasks: [...cur.tasks, { id: `new-${Date.now()}`, name: "", start: todayIso(), end: todayIso(), owner: "", done: false }] })} className="text-sm font-semibold text-[#14264b] hover:underline">+ Thêm việc</button></div>}
+            </div>
+          )}
         </div>
       </div>
     )
@@ -340,7 +406,7 @@ export function PlansTab() {
       <Err msg={error} />
       <div className="flex justify-between items-center flex-wrap gap-2">
         <p className="text-sm text-gray-600">Nhân viên thiết bị lập kế hoạch, trình duyệt; Hiệu trưởng duyệt hoặc trả lại kèm ý kiến; sau khi duyệt, đánh dấu từng việc đã xong.</p>
-        {canEdit && <button onClick={() => act(async () => { const p = await createPlan(); setCur(p) })} className={btnPrimary}>+ Lập kế hoạch năm học</button>}
+        {canEdit && <button onClick={() => act(async () => { const p = await createPlan(); openPlan(p) })} className={btnPrimary}>+ Lập kế hoạch năm học</button>}
       </div>
       <div className={`${card} overflow-hidden`}>
         {d.plans.length === 0 ? <p className="p-8 text-center text-sm text-gray-500">Chưa có kế hoạch nào</p> : (
@@ -348,7 +414,7 @@ export function PlansTab() {
             <li key={p.id} className="px-5 py-3 flex flex-wrap items-center justify-between gap-2">
               <div><div className="font-medium text-gray-900">{p.title}</div><div className="text-xs text-gray-500">{p.number || "Chưa có số"} · lập bởi {p.createdBy} · {p.tasks.filter((t) => t.done).length}/{p.tasks.length} việc đã xong</div></div>
               <div className="flex items-center gap-2"><GenericStatusBadge status={p.status} />
-                <button onClick={() => setCur(p)} className={btnGhost}>Mở</button>
+                <button onClick={() => openPlan(p)} className={btnGhost}>Mở</button>
                 {canEdit && p.status !== "Đã duyệt" && <button onClick={() => setDlg({ title: "Xóa kế hoạch này?", danger: true, confirmText: "Xóa", onConfirm: () => act(() => deletePlan(p.id)) })} className="min-h-[40px] px-2 text-xs text-gray-500 hover:text-red-600">Xóa</button>}</div>
             </li>
           ))}</ul>
@@ -392,54 +458,78 @@ export function DecisionsTab() {
   const [error, setError] = useState("")
   const load = useCallback(() => { fetchDecisions().then(setList).catch((e) => setError(e.message)) }, [])
   useEffect(() => { load() }, [load])
+  useEffect(() => {
+    if (!f) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setF(null) }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [f])
   const setM = (i: number, p: Partial<Decision["members"][number]>) => f && setF({ ...f, members: (f.members || []).map((m, j) => (j === i ? { ...m, ...p } : m)) })
   return (
     <div className="space-y-6">
       <ConfirmDialog state={dDlg} onClose={() => setDDlg(null)} />
-      <Err msg={error} />
-      {!f ? (
-        <>
-          <div className="flex justify-between flex-wrap gap-2 items-center"><p className="text-sm text-gray-600">Quyết định thành lập tổ kiểm kê (hằng năm), hội đồng thanh lý, hội đồng tiếp nhận – bàn giao; in theo thể thức văn bản để Hiệu trưởng ký.</p>
-            <button onClick={() => setF(emptyDec())} className={btnPrimary}>+ Lập quyết định</button></div>
-          <div className={`${card} overflow-hidden`}>
-            {list.length === 0 ? <p className="p-8 text-center text-sm text-gray-500">Chưa có quyết định</p> : (
-              <ul className="divide-y divide-gray-50">{list.map((x) => (
-                <li key={x.id} className="px-5 py-3 flex flex-wrap items-center justify-between gap-2">
-                  <div><div className="font-medium text-gray-900">{x.type}{x.number ? ` – ${x.number}` : ""}</div><div className="text-xs text-gray-500">{isoToVn(x.date)} · {x.members.length} thành viên{x.scope ? ` · ${x.scope}` : ""}</div></div>
-                  <div className="flex gap-2"><button onClick={() => printDecision(x)} className={btnGhost}>In</button><button onClick={() => setF(x)} className={btnGhost}>Sửa</button>
-                    <button onClick={() => setDDlg({ title: "Xóa quyết định này?", danger: true, confirmText: "Xóa", onConfirm: async () => { await deleteDecision(x.id); load() } })} className="min-h-[40px] px-2 text-xs text-gray-500 hover:text-red-600">Xóa</button></div>
-                </li>
-              ))}</ul>
-            )}
-          </div>
-        </>
-      ) : (
-        <div className={`${card} p-5 space-y-3`}>
-          <div className="grid sm:grid-cols-3 gap-3">
-            <div><label className={label}>Loại</label><select className={field} value={f.type} onChange={(e) => setF({ ...f, type: e.target.value, duties: DEC_DUTIES[e.target.value] })}>{Object.keys(DEC_DUTIES).map((t) => <option key={t}>{t}</option>)}</select></div>
-            <div><label className={label}>Số quyết định</label><input className={field} value={f.number} placeholder="VD: 12/QĐ-THCSLĐ" onChange={(e) => setF({ ...f, number: e.target.value })} /></div>
-            <div><label className={label}>Ngày ký</label><input type="date" className={field} value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></div>
-          </div>
-          <div className="grid sm:grid-cols-3 gap-3">
-            <div className="sm:col-span-1"><label className={label}>Phạm vi</label><input className={field} value={f.scope} placeholder="VD: toàn bộ kho, phòng KHTN" onChange={(e) => setF({ ...f, scope: e.target.value })} /></div>
-            <div><label className={label}>Từ ngày</label><input type="date" className={field} value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} /></div>
-            <div><label className={label}>Đến ngày</label><input type="date" className={field} value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} /></div>
-          </div>
-          <div>
-            <span className={label}>Thành viên</span>
-            {(f.members || []).map((m, i) => (
-              <div key={i} className="grid grid-cols-12 gap-2 mb-2">
-                <input className={`${field} col-span-5`} placeholder="Họ và tên" value={m.name} onChange={(e) => setM(i, { name: e.target.value })} />
-                <input className={`${field} col-span-4`} placeholder="Chức vụ" value={m.position} onChange={(e) => setM(i, { position: e.target.value })} />
-                <select className={`${field} col-span-2`} value={m.duty} onChange={(e) => setM(i, { duty: e.target.value })}>{["Tổ trưởng", "Chủ tịch", "Phó", "Thư ký", "Thành viên"].map((x) => <option key={x}>{x}</option>)}</select>
-                <button onClick={() => setF({ ...f, members: (f.members || []).filter((_, j) => j !== i) })} className="col-span-1 text-gray-500 hover:text-red-600" aria-label="Xóa thành viên">✕</button>
+      {!f && <Err msg={error} />}
+      <div className="flex justify-between flex-wrap gap-2 items-center">
+        <p className="text-sm text-gray-600">Quyết định thành lập tổ kiểm kê (hằng năm), hội đồng thanh lý, hội đồng tiếp nhận – bàn giao; in theo thể thức văn bản để Hiệu trưởng ký.</p>
+        <button onClick={() => { setError(""); setF(emptyDec()) }} className={btnPrimary}>+ Lập quyết định</button>
+      </div>
+      <div className={`${card} overflow-hidden`}>
+        {list.length === 0 ? <p className="p-8 text-center text-sm text-gray-500">Chưa có quyết định</p> : (
+          <ul className="divide-y divide-gray-50">{list.map((x) => (
+            <li key={x.id} className="px-5 py-3.5 flex flex-wrap items-center justify-between gap-2">
+              <div><div className="font-medium text-gray-900">{x.type}{x.number ? ` – ${x.number}` : ""}</div><div className="text-xs text-gray-500">{isoToVn(x.date)} · {x.members.length} thành viên{x.scope ? ` · ${x.scope}` : ""}</div></div>
+              <div className="flex gap-2">
+                <button onClick={() => printDecision(x)} className={btnGhost}>In</button>
+                <button onClick={() => { setError(""); setF(x) }} className={btnGhost}>Sửa</button>
+                <button onClick={() => setDDlg({ title: "Xóa quyết định này?", danger: true, confirmText: "Xóa", onConfirm: async () => { await deleteDecision(x.id); load() } })} className="min-h-[40px] px-2 text-xs text-gray-500 hover:text-red-600">Xóa</button>
               </div>
-            ))}
-            <button onClick={() => setF({ ...f, members: [...(f.members || []), { name: "", position: "", duty: "Thành viên" }] })} className="text-sm font-semibold text-[#14264b] hover:underline">+ Thêm thành viên</button>
+            </li>
+          ))}</ul>
+        )}
+      </div>
+
+      {f && (
+        <div className="fixed inset-0 z-[60] bg-black/40 flex items-start sm:items-center justify-center p-3 overflow-y-auto" onMouseDown={(e) => { if (e.target === e.currentTarget) setF(null) }}>
+          <div role="dialog" aria-modal="true" aria-label={f.id ? "Cập nhật quyết định" : "Lập quyết định mới"} className="bg-white rounded-lg shadow-2xl w-full max-w-3xl my-4 max-h-[90vh] flex flex-col overflow-hidden">
+            <div className="flex items-center justify-between gap-2 px-5 py-4 border-b border-gray-100">
+              <h2 className="font-bold text-gray-900">{f.id ? "Cập nhật quyết định" : "Lập quyết định mới"}</h2>
+              <button type="button" onClick={() => setF(null)} className="w-9 h-9 flex items-center justify-center rounded-lg hover:bg-gray-100 text-gray-500 shrink-0" aria-label="Đóng">✕</button>
+            </div>
+            <div className="p-5 overflow-y-auto space-y-4">
+              <Err msg={error} />
+              <div className="grid sm:grid-cols-3 gap-3">
+                <div><label className={label}>Loại</label><select className={field} value={f.type} onChange={(e) => setF({ ...f, type: e.target.value, duties: DEC_DUTIES[e.target.value] })}>{Object.keys(DEC_DUTIES).map((t) => <option key={t}>{t}</option>)}</select></div>
+                <div><label className={label}>Số quyết định</label><input className={field} value={f.number} placeholder="VD: 12/QĐ-THCSLĐ" onChange={(e) => setF({ ...f, number: e.target.value })} /></div>
+                <div><label className={label}>Ngày ký</label><input type="date" className={field} value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></div>
+              </div>
+              <div className="grid sm:grid-cols-3 gap-3">
+                <div><label className={label}>Phạm vi</label><input className={field} value={f.scope} placeholder="VD: toàn bộ kho, phòng KHTN" onChange={(e) => setF({ ...f, scope: e.target.value })} /></div>
+                <div><label className={label}>Từ ngày</label><input type="date" className={field} value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} /></div>
+                <div><label className={label}>Đến ngày</label><input type="date" className={field} value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} /></div>
+              </div>
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className={`${label} !mb-0`}>Thành viên ({(f.members || []).length})</span>
+                  <button type="button" onClick={() => setF({ ...f, members: [...(f.members || []), { name: "", position: "", duty: "Thành viên" }] })} className="text-xs font-semibold text-[#14264b] hover:underline">+ Thêm thành viên</button>
+                </div>
+                <div className="space-y-2">
+                  {(f.members || []).map((m, i) => (
+                    <div key={i} className="grid grid-cols-12 gap-2 items-center">
+                      <input className={`${field} col-span-5 !py-2`} placeholder="Họ và tên" value={m.name} onChange={(e) => setM(i, { name: e.target.value })} />
+                      <input className={`${field} col-span-4 !py-2`} placeholder="Chức vụ" value={m.position} onChange={(e) => setM(i, { position: e.target.value })} />
+                      <select className={`${field} col-span-2 !py-2 !px-2`} value={m.duty} onChange={(e) => setM(i, { duty: e.target.value })}>{["Tổ trưởng", "Chủ tịch", "Phó", "Thư ký", "Thành viên"].map((x) => <option key={x}>{x}</option>)}</select>
+                      <button type="button" onClick={() => setF({ ...f, members: (f.members || []).filter((_, j) => j !== i) })} className="col-span-1 h-9 flex items-center justify-center rounded-md text-gray-500 hover:text-red-600 hover:bg-red-50" aria-label="Xóa thành viên">✕</button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <div><label className={label}>Nhiệm vụ (Điều 2)</label><textarea rows={3} className={field} value={f.duties} onChange={(e) => setF({ ...f, duties: e.target.value })} /></div>
+            </div>
+            <div className="flex justify-end gap-2 px-5 py-3.5 border-t border-gray-100 bg-gray-50/50">
+              <button type="button" onClick={() => setF(null)} className={btnGhost}>Hủy</button>
+              <button type="button" onClick={async () => { setError(""); try { const x = await saveDecision(f); setF(null); load(); printDecision(x) } catch (e) { setError(e instanceof Error ? e.message : "Lỗi") } }} className={btnPrimary}>Lưu và in</button>
+            </div>
           </div>
-          <div><label className={label}>Nhiệm vụ (Điều 2)</label><textarea rows={3} className={field} value={f.duties} onChange={(e) => setF({ ...f, duties: e.target.value })} /></div>
-          <div className="flex justify-end gap-2"><button onClick={() => setF(null)} className={btnGhost}>Hủy</button>
-            <button onClick={async () => { setError(""); try { const x = await saveDecision(f); setF(null); load(); printDecision(x) } catch (e) { setError(e instanceof Error ? e.message : "Lỗi") } }} className={btnPrimary}>Lưu và in</button></div>
         </div>
       )}
     </div>

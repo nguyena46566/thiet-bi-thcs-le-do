@@ -32,7 +32,7 @@ const readLocalIds = (key: string): string[] => {
 }
 
 /** Thông báo của máy chủ → mục hiển thị, kèm trang cần mở */
-function fromServer(n: Notification, u: { isPrincipal?: boolean; isSysadmin?: boolean; isEquipment?: boolean }): Item {
+function fromServer(n: Notification, u: { isPrincipal?: boolean; isSysadmin?: boolean; isEquipment?: boolean; isHead?: boolean }): Item {
   const t = n.title || ""
   const category = n.category || "system"
   const principal = u.isPrincipal && !u.isEquipment
@@ -41,10 +41,10 @@ function fromServer(n: Notification, u: { isPrincipal?: boolean; isSysadmin?: bo
     chemical: "admin/hoa-chat", incident: "admin/bao-tri", maintenance: "admin/bao-tri",
     loss: principal ? "bgh" : "admin/xac-nhan-mat",
     disposal: principal ? "bgh" : "admin/ghi-giam",
-    procurement: principal ? "bgh" : u.isEquipment ? "admin/de-xuat" : "to-truong",
+    procurement: principal ? "bgh" : u.isEquipment ? "admin/de-xuat" : u.isHead ? "to-truong" : "mine",
     audit: principal ? "bgh" : "admin/kiem-ke",
-    accounts: u.isSysadmin ? "quan-tri" : undefined,
-    privacy: u.isSysadmin ? "quan-tri" : undefined, system: undefined,
+    accounts: u.isSysadmin ? "admin/nguoi-dung" : undefined,
+    privacy: u.isSysadmin ? "admin/du-lieu-ca-nhan" : undefined, system: undefined,
   }
   const go = routes[category]
   const tone: Tone = n.type === "overdue" ? "bad" : n.type === "return" ? "ok" : n.type === "borrow" ? "info" : "warn"
@@ -187,7 +187,7 @@ export function NotificationBell({ go, collapsed = false }: { go: (p: string) =>
                 ))}</ul>
               )}
             </div>
-            {server && <div className="px-5 py-3 border-t border-gray-100"><button onClick={() => { setOpen(false); go("admin/thong-bao") }} className="text-sm font-semibold text-[#14264b] hover:underline">Xem tất cả thông báo</button></div>}
+            {(user.isEquipment || user.isPrincipal) && <div className="px-5 py-3 border-t border-gray-100"><button onClick={() => { setOpen(false); go("admin/thong-bao") }} className="text-sm font-semibold text-[#14264b] hover:underline">Xem tất cả thông báo</button></div>}
           </div>
         </div>
       )}

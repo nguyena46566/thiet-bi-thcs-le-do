@@ -21,7 +21,7 @@ const Shell = ({ kicker, title, wide = false, children }: { kicker: string; titl
   </div></main>
 )
 const Row = ({ main, sub, children }: { main: ReactNode; sub?: ReactNode; children?: ReactNode }) => (
-  <li className="px-5 py-3 flex flex-wrap items-center justify-between gap-2 text-sm"><div className="min-w-0"><div className="font-medium text-[#181a1f]">{main}</div>{sub && <div className="text-xs text-[#555b66]">{sub}</div>}</div>{children && <div className="flex flex-wrap gap-2">{children}</div>}</li>
+  <li className="py-3.5 flex flex-wrap items-center justify-between gap-3 text-sm"><div className="min-w-0"><div className="font-medium text-[#181a1f]">{main}</div>{sub && <div className="text-xs text-[#555b66]">{sub}</div>}</div>{children && <div className="flex flex-wrap gap-2">{children}</div>}</li>
 )
 const Err = ({ msg }: { msg: string }) => (msg ? <div role="alert" className="mb-4 rounded-md bg-rose-50 border border-rose-200 text-rose-700 px-4 py-2.5 text-sm">{msg}</div> : null)
 const slotOf = (r: StaffRecord) => (r.periods?.length ? r.periods.join(", ") : r.period || "")
@@ -74,16 +74,16 @@ export function EquipmentStaffPage({ go }: { go: (p: string) => void }) {
       <Err msg={error} />
       {!d && !error && (
         <DashboardGrid className="!grid-cols-2 md:!grid-cols-4">
-          {[1, 2, 3, 4].map((i) => <div key={i} className="h-24 rounded-lg bg-gray-100 animate-pulse" />)}
+          {[1, 2, 3, 4].map((i) => <div key={i} className="h-[120px] rounded-lg bg-gray-100 animate-pulse" />)}
         </DashboardGrid>
       )}
       {d && (
         <div className="space-y-6">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            <StatCard label="Phiếu quá hạn" value={d.overdue.length} tone={d.overdue.length > 0 ? "danger" : "ok"} onClick={() => go("admin/muon-tra?filter=overdue")} />
-            <StatCard label="Phiếu chờ duyệt" value={pendingValid} tone={pendingValid > 0 ? "warn" : "ok"} sub={pendingStale > 0 ? `+${pendingStale} quá ngày` : undefined} onClick={() => go("admin/muon-tra?filter=Chờ duyệt")} />
-            <StatCard label="Chuẩn bị và giao" value={preparationCount} tone={preparationCount > 0 ? "neutral" : "ok"} sub={readyToHandover.length > 0 ? `${readyToHandover.length} sẵn sàng giao` : undefined} onClick={() => go("admin/muon-tra?filter=prepare_queue")} />
-            <StatCard label="Cần nhận trả" value={d.dueToday.length} tone={d.dueToday.length > 0 ? "neutral" : "ok"} sub={(d.earlyReturns?.length || 0) > 0 ? `Trong đó ${d.earlyReturns?.length} trả sớm` : undefined} onClick={() => go("admin/muon-tra?filter=return_queue")} />
+            <StatCard label="Phiếu quá hạn" value={d.overdue.length} tone={d.overdue.length > 0 ? "danger" : "ok"} icon={<svg aria-hidden="true" className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="12" cy="12" r="9" /><path strokeLinecap="round" d="M12 7v5l3 2" /></svg>} onClick={() => go("admin/muon-tra?filter=overdue")} />
+            <StatCard label="Phiếu chờ duyệt" value={pendingValid} tone={pendingValid > 0 ? "warn" : "ok"} sub={pendingStale > 0 ? `+${pendingStale} quá ngày` : undefined} icon={<svg aria-hidden="true" className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path strokeLinecap="round" strokeLinejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" /></svg>} onClick={() => go("admin/muon-tra?filter=Chờ duyệt")} />
+            <StatCard label="Chuẩn bị và giao" value={preparationCount} tone={preparationCount > 0 ? "neutral" : "ok"} sub={readyToHandover.length > 0 ? `${readyToHandover.length} sẵn sàng giao` : undefined} icon={<svg aria-hidden="true" className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path strokeLinecap="round" strokeLinejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" /></svg>} onClick={() => go("admin/muon-tra?filter=prepare_queue")} />
+            <StatCard label="Cần nhận trả" value={d.dueToday.length} tone={d.dueToday.length > 0 ? "neutral" : "ok"} sub={(d.earlyReturns?.length || 0) > 0 ? `Trong đó ${d.earlyReturns?.length} trả sớm` : undefined} icon={<svg aria-hidden="true" className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path strokeLinecap="round" strokeLinejoin="round" d="M3 10h11a5 5 0 010 10H9m-6-10l4-4m-4 4l4 4" /></svg>} onClick={() => go("admin/muon-tra?filter=return_queue")} />
           </div>
 
           <div className="flex flex-wrap gap-2" role="group" aria-label="Thao tác nhanh">
@@ -95,7 +95,7 @@ export function EquipmentStaffPage({ go }: { go: (p: string) => void }) {
           {(d.pending.length > 0 || d.overdue.length > 0) && (
             <div className="grid gap-4">
             {d.pending.length > 0 && <Panel title="Phiếu mượn chờ duyệt" count={pendingValid} onMore={() => go("admin/muon-tra?filter=Chờ duyệt")} emptyText="Không có phiếu chờ duyệt">
-                <ul className="divide-y divide-gray-50 -my-2">
+                <ul className="divide-y divide-[#ece9e1] -my-2">
                   {d.pending.slice(0, 5).map((r) => {
                     const fullRec = recs.find((x) => x.id === r.id)
                     const ownerId = r.userId || fullRec?.userId
@@ -122,7 +122,7 @@ export function EquipmentStaffPage({ go }: { go: (p: string) => void }) {
                 </ul>
             </Panel>}
             {d.overdue.length > 0 && <Panel title="Quá hạn trả" count={d.overdue.length} onMore={() => go("admin/muon-tra?filter=overdue")} emptyText="Không có phiếu quá hạn">
-                <ul className="divide-y divide-gray-50 -my-2">
+                <ul className="divide-y divide-[#ece9e1] -my-2">
                   {d.overdue.slice(0, 5).map((r) => (
                     <Row key={r.id} main={`${r.teacherName} · lớp ${r.className}`} sub={`${r.equipment} · hạn ${r.returnDate}`}>
                       <button onClick={() => go("admin/muon-tra?filter=overdue")} className={btnGhost}>Mở nhận trả</button>
@@ -136,7 +136,7 @@ export function EquipmentStaffPage({ go }: { go: (p: string) => void }) {
           {(toPrepare.length > 0 || readyToHandover.length > 0 || extPending.length > 0) && (
             <div className="grid gap-4">
               {preparationCount > 0 && <Panel title="Chuẩn bị và giao" count={preparationCount} onMore={() => go("admin/muon-tra?filter=prepare_queue")} emptyText="Không có phiếu cần chuẩn bị">
-                <ul className="divide-y divide-gray-50 -my-2">
+                <ul className="divide-y divide-[#ece9e1] -my-2">
                   {[...toPrepare.slice(0, 3), ...readyToHandover.slice(0, 3)].map((r) => (
                     <Row key={r.id} main={`${r.teacherName} · lớp ${r.className}`} sub={`${r.equipment} · ${r.borrowDate} · ${r.status === "Đã duyệt" ? "Đã duyệt – chờ chuẩn bị" : "Sẵn sàng bàn giao"}`}>
                       {r.status === "Đã duyệt"
@@ -147,7 +147,7 @@ export function EquipmentStaffPage({ go }: { go: (p: string) => void }) {
                 </ul>
               </Panel>}
               {extPending.length > 0 && <Panel title="Yêu cầu gia hạn chờ duyệt" count={extPending.length} onMore={() => go("admin/muon-tra?filter=ext_pending")} emptyText="Không có yêu cầu gia hạn">
-                <ul className="divide-y divide-gray-50 -my-2">
+                <ul className="divide-y divide-[#ece9e1] -my-2">
                   {extPending.slice(0, 5).map((r) => (
                     <Row key={r.id} main={`${r.teacherName} · ${r.equipment}`} sub={`Xin gia hạn đến ${r.extensionRequest?.newReturnDate} · ${r.extensionRequest?.reason}`}>
                       <button onClick={() => setDlg({ title: "Từ chối gia hạn", inputLabel: "Lý do từ chối", required: true, onConfirm: async (n) => { await decideExtension(r.id, false, n); load() } })} className={btnGhost}>Từ chối</button>
@@ -162,7 +162,7 @@ export function EquipmentStaffPage({ go }: { go: (p: string) => void }) {
           {d.issues.length > 0 && (
             <DashboardGrid>
               <Panel title="Giáo viên báo hỏng thiết bị" count={d.issues.length} onMore={() => go("admin/bao-tri")} className="md:col-span-2 xl:col-span-12">
-                <ul className="divide-y divide-gray-50 -my-2">
+                <ul className="divide-y divide-[#ece9e1] -my-2">
                   {d.issues.slice(0, 5).map((i) => (
                     <Row key={i.id} main={`${i.name} × ${i.quantity}`} sub={`${i.reporterName} · ${vnTime(i.createdAt)} · ${i.note}`}>
                       <button onClick={() => setDlg({ title: "Không xác nhận báo hỏng", inputLabel: "Lý do không xác nhận", required: true, onConfirm: async (n) => { await resolveIssue(i.id, false, n); load() } })} className={btnGhost}>Không xác nhận</button>
@@ -188,13 +188,13 @@ export function EquipmentStaffPage({ go }: { go: (p: string) => void }) {
           <section aria-label="Theo dõi kho" className="space-y-3">
             <h2 className="text-lg font-semibold text-[#14264b]">Theo dõi kho</h2>
             <div className="grid grid-cols-2 gap-3">
-              <StatCard label="Hóa chất sắp hết hạn" value={chemAlerts} tone={chemAlerts > 0 ? "warn" : "ok"} sub={d.alerts.expired > 0 ? `${d.alerts.expired} đã hết hạn` : undefined} onClick={() => go("admin/hoa-chat?filter=expiry")} />
-              <StatCard label="Thiết bị đang sửa" value={d.maintenanceRunning} tone={d.maintenanceRunning > 0 ? "neutral" : "ok"} sub={d.issues.length > 0 ? `+${d.issues.length} báo hỏng mới` : undefined} onClick={() => go("admin/bao-tri?filter=running")} />
+              <StatCard label="Hóa chất sắp hết hạn" value={chemAlerts} tone={chemAlerts > 0 ? "warn" : "ok"} sub={d.alerts.expired > 0 ? `${d.alerts.expired} đã hết hạn` : undefined} icon={<svg aria-hidden="true" className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path strokeLinecap="round" strokeLinejoin="round" d="M9 3h6m-5 0v5.5l-4.5 8A2 2 0 007.2 19.5h9.6a2 2 0 001.7-3l-4.5-8V3" /></svg>} onClick={() => go("admin/hoa-chat?filter=expiry")} />
+              <StatCard label="Thiết bị đang sửa" value={d.maintenanceRunning} tone={d.maintenanceRunning > 0 ? "neutral" : "ok"} sub={d.issues.length > 0 ? `+${d.issues.length} báo hỏng mới` : undefined} icon={<svg aria-hidden="true" className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path strokeLinecap="round" strokeLinejoin="round" d="M14.7 6.3a4 4 0 00-5.4 5.4l-5.6 5.6a1.5 1.5 0 102.1 2.1l5.6-5.6a4 4 0 005.4-5.4l-2.1 2.1-2.1-2.1 2.1-2.1z" /></svg>} onClick={() => go("admin/bao-tri?filter=running")} />
             </div>
           </section>
-          <details className="rounded-xl border border-[#e5e2da] bg-white p-4">
-            <summary className="font-semibold cursor-pointer text-[#14264b]">Chi tiết kho và thống kê mượn</summary>
-            <div className="mt-4 grid gap-4">
+          <details className="rounded-lg border border-[#e5e2da] bg-white overflow-hidden">
+            <summary className="px-5 py-3.5 min-h-[2.75rem] flex items-center justify-between font-semibold cursor-pointer text-[#14264b] hover:bg-[#faf9f5] select-none">Chi tiết kho và thống kê mượn</summary>
+            <div className="px-5 pb-5 pt-2 grid gap-4">
             <Panel title="Kho thiết bị" onMore={() => go("admin/danh-muc")}>
               <ul className="text-sm space-y-2">
                 <li className="flex justify-between"><span>Hóa chất hết hạn / sắp hết hạn (30 ngày)</span><strong className={d.alerts.expired ? "text-red-700" : ""}>{d.alerts.expired} / {d.alerts.expiringSoon}</strong></li>
@@ -340,8 +340,8 @@ export function SysadminPage({ go }: { go: (p: string) => void }) {
           <DashboardGrid>
             <div className="xl:col-span-5">
               <PendingSummary
+                title="Việc khác cần xử lý"
                 items={[
-                  { label: "Tài khoản chờ duyệt", count: d.pendingUsers.length, onClick: () => go("admin/nguoi-dung") },
                   { label: "Yêu cầu dữ liệu cá nhân", count: d.dataRequests.length, onClick: () => go("admin/du-lieu-ca-nhan") },
                   { label: "Cấu hình hệ thống còn thiếu", count: d.failedChecks.length, onClick: () => go("admin/he-thong") },
                 ]}
@@ -415,11 +415,9 @@ export function SysadminPage({ go }: { go: (p: string) => void }) {
                   {backingUp ? "Đang tải…" : "Tải bản sao lưu ngay"}
                 </button>
               </div>
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                 <div className="rounded-md bg-gray-50 p-3"><span className="text-gray-500 block">Lưu trữ</span><strong className="text-gray-900 inline-flex items-center gap-1"><svg aria-hidden="true" className="w-3.5 h-3.5 text-emerald-600 shrink-0" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M16.704 4.153a.75.75 0 01.143 1.052l-8 10.5a.75.75 0 01-1.127.075l-4.5-4.5a.75.75 0 011.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 011.05-.143z" clipRule="evenodd" /></svg>{d.storage}</strong></div>
-                <div className="rounded-md bg-gray-50 p-3"><span className="text-gray-500 block">Sao lưu mã hóa</span><strong className="text-gray-900 inline-flex items-center gap-1">{d.backupEncrypted ? <><svg aria-hidden="true" className="w-3.5 h-3.5 text-emerald-600 shrink-0" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M16.704 4.153a.75.75 0 01.143 1.052l-8 10.5a.75.75 0 01-1.127.075l-4.5-4.5a.75.75 0 011.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 011.05-.143z" clipRule="evenodd" /></svg>Có</> : "Chưa (BACKUP_KEY)"}</strong></div>
                 <div className="rounded-md bg-gray-50 p-3"><span className="text-gray-500 block">Máy chủ đã chạy</span><strong className="text-gray-900 inline-flex items-center gap-1"><svg aria-hidden="true" className="w-3.5 h-3.5 text-emerald-600 shrink-0" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M16.704 4.153a.75.75 0 01.143 1.052l-8 10.5a.75.75 0 01-1.127.075l-4.5-4.5a.75.75 0 011.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 011.05-.143z" clipRule="evenodd" /></svg>{d.uptimeMinutes} phút</strong></div>
-                <div className="rounded-md bg-gray-50 p-3"><span className="text-gray-500 block">Tài khoản</span><strong className="text-gray-900">{d.users.active} hoạt động · {d.users.locked} khóa · {d.users.pending} chờ duyệt</strong></div>
               </div>
               {backups.length > 0 && (
                 <div>

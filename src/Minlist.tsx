@@ -1,5 +1,6 @@
 // Đối chiếu danh mục thiết bị dạy học tối thiểu (Thông tư 38/2021, sửa đổi bởi Thông tư 26/2023) với kho của trường
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { MoreHorizontal } from "lucide-react"
 import { ConfirmDialog, type ConfirmDialogState } from "./ConfirmDialog"
 import { GenericStatusBadge } from "./StatusBadge"
 import { EqImg } from "@/EqImage"
@@ -34,6 +35,7 @@ export function MinlistTab({ subjects: siteSubjects }: { subjects: { id: string;
   const [importPreview, setImportPreview] = useState<{ fileName: string; rows: Record<string, unknown>[]; skippedSummary: number; replace: boolean; result: MinlistImportDryRunResult } | null>(null)
   const [importBusy, setImportBusy] = useState(false)
   const [importModalErr, setImportModalErr] = useState("")
+  const [rowMenu, setRowMenu] = useState<{ item: MinItem; top: number; right: number; openUp: boolean } | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   useEffect(() => {
     if (!importPreview) return
@@ -41,6 +43,30 @@ export function MinlistTab({ subjects: siteSubjects }: { subjects: { id: string;
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
   }, [importPreview, importBusy])
+  useEffect(() => {
+    if (!showSettings) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        if (d) setSt(d.settings)
+        setShowSettings(false)
+      }
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [showSettings, d])
+  useEffect(() => {
+    if (!rowMenu) return
+    const close = () => setRowMenu(null)
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") close() }
+    window.addEventListener("keydown", onKey)
+    window.addEventListener("scroll", close, true)
+    window.addEventListener("resize", close)
+    return () => {
+      window.removeEventListener("keydown", onKey)
+      window.removeEventListener("scroll", close, true)
+      window.removeEventListener("resize", close)
+    }
+  }, [rowMenu])
   const load = useCallback(() => { fetchMinlist().then((x) => { setD(x); setSt(x.settings) }).catch((e) => setError(e.message)); fetchInventory().then(setInv).catch(() => {}) }, [])
   useEffect(() => { load() }, [load])
 
@@ -254,7 +280,7 @@ export function MinlistTab({ subjects: siteSubjects }: { subjects: { id: string;
       </div>
 
       <div className={`${card} p-4 flex flex-wrap gap-2 items-center`}>
-        <button onClick={() => setShowSettings(!showSettings)} className={btnGhost}>{showSettings ? "Ẩn" : "Khai báo"} số giáo viên, số lớp</button>
+        <button onClick={() => { setSt(d.settings); setShowSettings(true) }} className={btnGhost}>Khai báo số giáo viên, số lớp</button>
         <button onClick={downloadTemplate} className={btnGhost}>Tải file mẫu Excel</button>
         <button onClick={() => fileRef.current?.click()} className={btnGhost}>Nhập từ Excel</button>
         <input ref={fileRef} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) onFile(f); e.target.value = "" }} />
@@ -263,22 +289,48 @@ export function MinlistTab({ subjects: siteSubjects }: { subjects: { id: string;
       </div>
 
       {showSettings && (
-        <div className={`${card} p-5`}>
-          <p className="text-xs text-gray-500 mb-3">Định mức “/GV” nhân với số giáo viên trực tiếp dạy môn; “/HS” (hoặc “/6HS”, “/2 HS”) tính theo số học sinh mỗi phòng (lớp THCS không quá 45 học sinh theo Điều lệ trường); “/lớp”, “/05 lớp” tính theo số lớp; số không ghi đơn vị ở KHTN, Công nghệ, Tin học, Mĩ thuật là cho 01 phòng học bộ môn, nhân với số phòng.</p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mb-3">
-            {d.subjects.map((m) => (
-              <div key={m}><span className={label}>{m}</span>
-                <div className="flex gap-2">
-                  <input type="number" min={0} aria-label={`Số giáo viên ${m}`} className={field} value={st.teachers[m] ?? ""} placeholder="số GV" onChange={(e) => setSt({ ...st, teachers: { ...st.teachers, [m]: Number(e.target.value) } })} />
-                  <input type="number" min={1} aria-label={`Số phòng bộ môn ${m}`} className={`${field} w-28`} value={st.rooms?.[m] ?? ""} placeholder="số phòng" onChange={(e) => setSt({ ...st, rooms: { ...(st.rooms || {}), [m]: Number(e.target.value) } })} />
-                </div></div>
-            ))}
+        <div className="fixed inset-0 z-[60] bg-black/40 flex items-start sm:items-center justify-center p-3 overflow-y-auto" onMouseDown={(e) => { if (e.target === e.currentTarget) { setSt(d.settings); setShowSettings(false) } }}>
+          <div role="dialog" aria-modal="true" aria-label="Khai báo số giáo viên, số lớp" className="bg-white rounded-lg shadow-2xl w-full max-w-3xl my-4 max-h-[90vh] flex flex-col overflow-hidden">
+            <div className="flex items-center justify-between gap-2 px-5 py-4 border-b border-gray-100">
+              <div>
+                <h2 className="font-bold text-gray-900">Khai báo số giáo viên, số lớp</h2>
+                <p className="text-xs text-gray-500 mt-0.5">Cơ sở tính số lượng cần có theo Thông tư 38/2021.</p>
+              </div>
+              <button type="button" onClick={() => { setSt(d.settings); setShowSettings(false) }} className="w-9 h-9 flex items-center justify-center rounded-lg hover:bg-gray-100 text-gray-500 shrink-0" aria-label="Đóng">✕</button>
+            </div>
+            <div className="p-5 overflow-y-auto space-y-4">
+              <p className="text-xs text-gray-600 bg-[#faf9f5] border border-[#e5e2da] rounded-lg px-3.5 py-2.5">
+                Định mức “/GV” nhân với số giáo viên trực tiếp dạy môn; “/HS” (hoặc “/6HS”, “/2 HS”) tính theo số học sinh mỗi phòng (tối đa 45 HS); “/lớp”, “/05 lớp” tính theo số lớp; số không ghi đơn vị ở KHTN, Công nghệ, Tin học, Mĩ thuật nhân với số phòng bộ môn.
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {d.subjects.map((m) => (
+                  <div key={m} className="flex items-center justify-between gap-2 border border-gray-100 rounded-lg px-3 py-2 bg-gray-50/50">
+                    <span className="text-xs font-semibold text-gray-700 truncate" title={m}>{m}</span>
+                    <div className="flex gap-1.5 shrink-0">
+                      <input type="number" min={0} aria-label={`Số giáo viên ${m}`} className="w-20 border border-[#e5e2da] rounded-md px-2.5 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#14264b]/50" value={st.teachers[m] ?? ""} placeholder="Số GV" onChange={(e) => setSt({ ...st, teachers: { ...st.teachers, [m]: Number(e.target.value) } })} />
+                      <input type="number" min={1} aria-label={`Số phòng bộ môn ${m}`} className="w-20 border border-[#e5e2da] rounded-md px-2.5 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#14264b]/50" value={st.rooms?.[m] ?? ""} placeholder="Phòng" onChange={(e) => setSt({ ...st, rooms: { ...(st.rooms || {}), [m]: Number(e.target.value) } })} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 pt-1">
+                {[6, 7, 8, 9].map((g) => (
+                  <div key={g}>
+                    <label className={label}>Số lớp khối {g}</label>
+                    <input type="number" min={0} className="w-full border border-[#e5e2da] rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#14264b]/50" value={st.classes[g] ?? 0} onChange={(e) => setSt({ ...st, classes: { ...st.classes, [g]: Number(e.target.value) } })} />
+                  </div>
+                ))}
+                <div>
+                  <label className={label}>HS / phòng</label>
+                  <input type="number" min={1} max={45} className="w-full border border-[#e5e2da] rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#14264b]/50" value={st.hsPerRoom} onChange={(e) => setSt({ ...st, hsPerRoom: Number(e.target.value) })} />
+                </div>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 px-5 py-3.5 border-t border-gray-100 bg-gray-50/50">
+              <button type="button" onClick={() => { setSt(d.settings); setShowSettings(false) }} className={btnGhost}>Hủy</button>
+              <button type="button" onClick={async () => { try { await saveMinSettings(st); setShowSettings(false); load() } catch (e) { setError(e instanceof Error ? e.message : "Lỗi") } }} className={btnPrimary}>Lưu</button>
+            </div>
           </div>
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-            {[6, 7, 8, 9].map((g) => <div key={g}><label className={label}>Số lớp khối {g}</label><input type="number" min={0} className={field} value={st.classes[g] ?? 0} onChange={(e) => setSt({ ...st, classes: { ...st.classes, [g]: Number(e.target.value) } })} /></div>)}
-            <div><label className={label}>Học sinh / phòng</label><input type="number" min={1} max={45} className={field} value={st.hsPerRoom} onChange={(e) => setSt({ ...st, hsPerRoom: Number(e.target.value) })} /></div>
-          </div>
-          <div className="flex justify-end mt-3"><button onClick={async () => { try { await saveMinSettings(st); setShowSettings(false); load() } catch (e) { setError(e instanceof Error ? e.message : "Lỗi") } }} className={btnPrimary}>Lưu</button></div>
         </div>
       )}
 
@@ -328,17 +380,29 @@ export function MinlistTab({ subjects: siteSubjects }: { subjects: { id: string;
                 <td className="px-4 py-3 font-semibold">{i.have}</td>
                 <td className="px-3 py-2"><GenericStatusBadge status={i.status} label={`${i.status}${i.status === "Thiếu" ? ` ${i.missing}` : ""}`} /></td>
                 <td className="px-4 py-3 whitespace-nowrap">
-                  <button onClick={() => setLinking(i)} className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-gray-100 hover:bg-gray-200">Liên kết</button>
-                  {i.siteState ? <button onClick={async () => { await setMinSiteState(i.id, ""); load() }} className="ml-1 px-2 py-1 rounded-lg text-xs text-gray-500 hover:underline">Bỏ đánh dấu</button> : <>
-                    <button onClick={async () => { await setMinSiteState(i.id, "none"); load() }} className="ml-1 px-2 py-1 rounded-lg text-xs text-gray-500 hover:underline" title="Trường chưa có thiết bị này">Chưa có</button>
-                    <button onClick={async () => { await setMinSiteState(i.id, "na"); load() }} className="ml-1 px-2 py-1 rounded-lg text-xs text-gray-500 hover:underline" title="Nhà trường không dạy, không áp dụng">K.áp dụng</button></>}
-                  <button onClick={() => setDlg({
-                    title: "Xóa dòng danh mục",
-                    message: `Xóa dòng “${i.name}” khỏi danh mục?`,
-                    danger: true,
-                    confirmText: "Xóa",
-                    onConfirm: async () => { await deleteMinItem(i.id); load() },
-                  })} className="ml-1 px-2 py-1 rounded-lg text-xs text-gray-500 hover:text-red-600">Xóa</button>
+                  <div className="inline-flex items-center gap-1.5">
+                    <button type="button" onClick={() => setLinking(i)} className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-gray-100 hover:bg-gray-200 text-gray-800">Liên kết</button>
+                    <button
+                      type="button"
+                      aria-label={`Thao tác khác cho ${i.name}`}
+                      aria-haspopup="menu"
+                      aria-expanded={rowMenu?.item.id === i.id}
+                      onClick={(e) => {
+                        if (rowMenu?.item.id === i.id) { setRowMenu(null); return }
+                        const rect = e.currentTarget.getBoundingClientRect()
+                        const openUp = window.innerHeight - rect.bottom < 160
+                        setRowMenu({
+                          item: i,
+                          top: openUp ? rect.top - 4 : rect.bottom + 4,
+                          right: Math.max(8, window.innerWidth - rect.right),
+                          openUp,
+                        })
+                      }}
+                      className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-gray-600 hover:bg-gray-100"
+                    >
+                      <MoreHorizontal className="w-4 h-4" aria-hidden="true" />
+                    </button>
+                  </div>
                 </td>
               </tr>
               </Fragment>
@@ -346,6 +410,69 @@ export function MinlistTab({ subjects: siteSubjects }: { subjects: { id: string;
           </table></div>
         )}
       </div>
+      {rowMenu && (
+        <div className="fixed inset-0 z-50" onMouseDown={() => setRowMenu(null)}>
+          <div
+            role="menu"
+            style={{
+              position: "fixed",
+              right: `${rowMenu.right}px`,
+              ...(rowMenu.openUp ? { bottom: `${window.innerHeight - rowMenu.top}px` } : { top: `${rowMenu.top}px` }),
+            }}
+            onMouseDown={(e) => e.stopPropagation()}
+            className="w-44 bg-white rounded-lg shadow-lg border border-gray-200 py-1 text-sm"
+          >
+            {rowMenu.item.siteState ? (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={async () => { const id = rowMenu.item.id; setRowMenu(null); await setMinSiteState(id, ""); load() }}
+                className="w-full text-left px-3.5 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50"
+              >
+                Bỏ đánh dấu
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={async () => { const id = rowMenu.item.id; setRowMenu(null); await setMinSiteState(id, "none"); load() }}
+                  className="w-full text-left px-3.5 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                >
+                  Đánh dấu: Chưa có
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={async () => { const id = rowMenu.item.id; setRowMenu(null); await setMinSiteState(id, "na"); load() }}
+                  className="w-full text-left px-3.5 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                >
+                  Đánh dấu: Không áp dụng
+                </button>
+              </>
+            )}
+            <div className="my-1 border-t border-gray-100" />
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                const targetItem = rowMenu.item
+                setRowMenu(null)
+                setDlg({
+                  title: "Xóa dòng danh mục",
+                  message: `Xóa dòng “${targetItem.name}” khỏi danh mục?`,
+                  danger: true,
+                  confirmText: "Xóa",
+                  onConfirm: async () => { await deleteMinItem(targetItem.id); load() },
+                })
+              }}
+              className="w-full text-left px-3.5 py-2 text-xs font-semibold text-red-600 hover:bg-red-50"
+            >
+              Xóa dòng
+            </button>
+          </div>
+        </div>
+      )}
       {linking && <LinkDialog item={linking} inv={inv} siteSubjects={siteSubjects} onClose={() => setLinking(null)} onSaved={() => { setLinking(null); load() }} />}
       {importPreview && (
         <div className="fixed inset-0 z-[60] bg-black/40 flex items-start sm:items-center justify-center p-3 overflow-y-auto" onMouseDown={(e) => { if (e.target === e.currentTarget && !importBusy) { setImportModalErr(""); setImportPreview(null) } }}>

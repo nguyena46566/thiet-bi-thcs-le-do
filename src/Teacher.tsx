@@ -25,6 +25,7 @@ const hoursUntilBorrow = (isoDate: string, periods: string[], now = new Date()) 
   const start = new Date(`${isoDate}T${SLOT_START[ordered[0]] || "07:00"}:00+07:00`)
   return (start.getTime() - now.getTime()) / 3_600_000
 }
+const BORROW_SLOT_KEY = "borrow-preset-slot"
 const WD = ["CN", "Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7"]
 const iso = (d: Date) => d.toLocaleDateString("sv-SE")
 const atStart = (d: Date) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x }
@@ -341,15 +342,22 @@ export function TeacherHome({ go, onBorrow, onDraft, refreshKey = 0 }: { refresh
     const prompt = `Tôi dạy môn ${subName} lớp ${lesson.grade}, bài "${lesson.title}". Bài này chưa có thiết bị liên kết trong kho. Gợi ý dụng cụ thay thế và cách tổ chức tiết học.`
     window.dispatchEvent(new CustomEvent("open-chat-widget", { detail: prompt }))
   }
+  const startBorrow = (opts: { date?: string; clone?: BorrowRecord; edit?: BorrowRecord; subjectId?: string }, slot?: string) => {
+    try {
+      if (slot) sessionStorage.setItem(BORROW_SLOT_KEY, JSON.stringify({ date: opts.date, slot }))
+      else sessionStorage.removeItem(BORROW_SLOT_KEY)
+    } catch { /* bỏ qua */ }
+    onBorrow(opts)
+  }
   const borrowFromLesson = (lesson: LessonPlan) => {
     const subName = SUBJECTS.find((s) => s.id === lesson.subjectId)?.name || lesson.subjectId
     const nextDay = toVn(iso(firstBookable()))
     if (onDraft) {
-      onDraft({
+      const draft = {
         subjectId: lesson.subjectId,
         subjectName: subName,
         teacherName: user?.name || "",
-        className: `${lesson.grade}A`,
+        className: "",
         equipment: lesson.equipment.map((e) => e.name).join(", "),
         items: lesson.equipment.map((e) => ({ equipmentId: e.id, name: e.name, quantity: 1 })),
         borrowDate: nextDay,
@@ -357,11 +365,13 @@ export function TeacherHome({ go, onBorrow, onDraft, refreshKey = 0 }: { refresh
         period: "",
         periods: ["S1"],
         periodPPCT: "",
-        notes: `Bài dạy: ${lesson.title}`,
+        lessonName: lesson.title,
+        notes: "",
         missing: [],
-      })
+      } as BorrowDraft & { lessonName?: string }
+      onDraft(draft)
     } else {
-      onBorrow({})
+      startBorrow({ subjectId: lesson.subjectId })
     }
   }
   const days = Array.from({ length: 6 }, (_, i) => addDays(week, i))
@@ -406,22 +416,22 @@ export function TeacherHome({ go, onBorrow, onDraft, refreshKey = 0 }: { refresh
             <h1 className="text-[26px] font-bold text-[#181a1f] tracking-tight">Lịch mượn của tôi</h1>
             <span className="text-sm text-[#555b66]">{user?.name}</span>
           </div>
-          <button onClick={() => onBorrow({})} className={`${btnPrimary} min-h-[42px]`}>Đăng ký mượn thiết bị</button>
+          <button onClick={() => startBorrow({})} className={`${btnPrimary} min-h-[42px]`}>Đăng ký mượn thiết bị</button>
         </div>
         {overdue.length > 0 && <div role="alert" className="mb-4 rounded-md bg-red-50 border border-red-200 text-red-800 px-4 py-3 text-sm">Thầy/cô có <strong>{overdue.length} phiếu quá hạn trả</strong>: {overdue.map((r) => r.equipment).join("; ")}. Vui lòng mang trả phòng thiết bị.</div>}
         {msg && <div role="status" className={`mb-4 rounded-md border px-4 py-3 text-sm ${msg === cancelNotificationWarning ? "bg-amber-50 border-amber-200 text-amber-900" : "bg-emerald-50 border-emerald-200 text-emerald-800"}`}>{msg}</div>}
 
         <DashboardGrid className="!grid-cols-2 md:!grid-cols-2 xl:!grid-cols-12 mb-4">
-          <div className="xl:col-span-3"><StatCard label="Đang mượn" value={borrowingCount} tone="neutral" onClick={() => go("mine")} /></div>
-          <div className="xl:col-span-3"><StatCard label="Chờ duyệt" value={pending} tone={pending > 0 ? "warn" : "ok"} onClick={() => go("mine")} /></div>
-          <div className="xl:col-span-3"><StatCard label="Sắp đến hạn (3 ngày)" value={dueSoonCount} tone={dueSoonCount > 0 ? "warn" : "ok"} onClick={() => go("mine")} /></div>
-          <div className="xl:col-span-3"><StatCard label="Đã trả tháng này" value={returnedMonthCount} tone="ok" onClick={() => go("mine")} /></div>
+          <div className="xl:col-span-3"><StatCard label="Đang mượn" value={borrowingCount} tone="neutral" onClick={() => go("mine?status=Mượn")} /></div>
+          <div className="xl:col-span-3"><StatCard label="Chờ duyệt" value={pending} tone={pending > 0 ? "warn" : "ok"} onClick={() => go("mine?status=Chờ duyệt")} /></div>
+          <div className="xl:col-span-3"><StatCard label="Sắp đến hạn (3 ngày)" value={dueSoonCount} tone={dueSoonCount > 0 ? "warn" : "ok"} onClick={() => go("mine?status=due_soon")} /></div>
+          <div className="xl:col-span-3"><StatCard label="Đã trả tháng này" value={returnedMonthCount} tone="ok" onClick={() => go("mine?status=Trả")} /></div>
         </DashboardGrid>
 
         <section className={`${card} p-4 mb-4`}>
           <div className="flex flex-wrap items-center justify-between mb-3">
             <button onClick={() => setWeek(addDays(week, -7))} aria-label="Tuần trước" className="w-11 h-11 rounded-lg hover:bg-gray-100 text-lg">‹</button>
-            <div className="max-sm:order-first max-sm:w-full max-sm:text-center text-sm font-semibold text-gray-700">Tuần {ddmm(days[0])} – {ddmm(days[5])}{pending ? <span className="ml-2 text-xs font-normal text-amber-700">· {pending} phiếu chờ duyệt</span> : null}</div>
+            <div className="max-sm:order-first max-sm:w-full max-sm:text-center text-sm font-semibold text-gray-700">Tuần {ddmm(days[0])} – {ddmm(days[5])}</div>
             <div className="flex items-center gap-1">
               <button onClick={() => { setCloneOffset(1); setCloneSkip([]); setCloneRes(null); setCloneErr(""); setCloneOpen(true) }} className="px-3 py-2 rounded-lg text-xs font-semibold border border-[#e5e2da] text-[#14264b] hover:bg-gray-100">Sao chép tuần</button>
               <button onClick={() => { const d = initialDay(); setDay(d); setWeek(mondayOf(d)) }} className="px-3.5 py-2.5 rounded-lg text-xs font-semibold text-[#14264b] hover:bg-gray-100">Hôm nay</button>
@@ -445,13 +455,13 @@ export function TeacherHome({ go, onBorrow, onDraft, refreshKey = 0 }: { refresh
         <section className={card}>
           <div className="px-5 py-3.5 border-b border-gray-100 flex items-center justify-between gap-2">
             <h2 className="font-semibold text-gray-900">{WD[day.getDay()]}, {day.toLocaleDateString("vi-VN")}</h2>
-            {day >= firstBookable() && <button onClick={() => onBorrow({ date: iso(day) })} className="text-sm font-semibold text-[#14264b] hover:underline">＋ Mượn cho ngày này</button>}
+            {day >= firstBookable() && <button onClick={() => startBorrow({ date: iso(day) })} className="text-sm font-semibold text-[#14264b] hover:underline">＋ Mượn cho ngày này</button>}
           </div>
-          {list !== null && ofDay.length > 0 && <DayRibbon records={ofDay} canBook={day >= firstBookable()} onBook={() => onBorrow({ date: iso(day) })} />}
+          {list !== null && ofDay.length > 0 && <DayRibbon records={ofDay} canBook={day >= firstBookable()} onBook={(slot) => startBorrow({ date: iso(day) }, slot)} />}
           {list === null ? <p className="p-6 text-sm text-gray-500">Đang tải…</p> : ofDay.length === 0 ? (
             <div className="p-6 flex flex-wrap items-center justify-between gap-3">
               <p className="text-sm text-gray-500">Không có phiếu mượn trong ngày này.</p>
-              <button onClick={() => onBorrow({ date: iso(day) })} className={btnPrimary}>Đăng ký mượn</button>
+              {day >= firstBookable() && <button onClick={() => startBorrow({ date: iso(day) })} className={btnPrimary}>Đăng ký mượn</button>}
             </div>
           ) : (
             <ul className="divide-y divide-gray-100">{ofDay.map((r) => {
@@ -467,8 +477,8 @@ export function TeacherHome({ go, onBorrow, onDraft, refreshKey = 0 }: { refresh
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <span className={`px-2 py-0.5 rounded text-xs font-medium ring-1 ${cls}`}>{st}</span>
-                    <button onClick={() => onBorrow({ clone: r })} className="min-h-[36px] px-3 py-1.5 rounded-md text-xs font-semibold border border-[#e5e2da] hover:border-[#14264b]">Nhân bản</button>
-                    <TeacherRecordActions r={r} onEdit={(rec) => onBorrow({ edit: rec })} onCancel={cancel} onChanged={(m) => { setMsg(m); load() }} />
+                    <button onClick={() => startBorrow({ clone: r })} className="min-h-[36px] px-3 py-1.5 rounded-md text-xs font-semibold border border-[#e5e2da] hover:border-[#14264b]">Nhân bản</button>
+                    <TeacherRecordActions r={r} onEdit={(rec) => startBorrow({ edit: rec })} onCancel={cancel} onChanged={(m) => { setMsg(m); load() }} />
                   </div>
                 </li>
               )
@@ -476,23 +486,24 @@ export function TeacherHome({ go, onBorrow, onDraft, refreshKey = 0 }: { refresh
           )}
         </section>
 
-        {/* Gợi ý thiết bị theo giáo án mẫu lớp 6–9 (phân biệt rõ dữ liệu mẫu vs hỏi Trợ lý AI trực tiếp) */}
-        <details className={`${card} overflow-hidden mt-7`}>
-          <summary className="cursor-pointer px-5 py-4 font-semibold text-[#14264b]">Gợi ý thiết bị theo giáo án mẫu lớp 6–9</summary>
-          <div className="px-5 sm:px-6 py-4 bg-[#faf9f5] border-b border-[#e5e2da] flex flex-wrap items-center justify-between gap-4">
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="px-2 py-0.5 rounded border border-[#e5e2da] bg-white text-xs font-medium text-[#555b66]">Danh mục mẫu GDPT 2018</span>
-              </div>
-              <p className="text-sm text-[#555b66] mt-1">Chọn môn và khối lớp để xem dụng cụ cần chuẩn bị. Có thể tạo phiếu ngay từ bài dạy.</p>
+        {/* Gợi ý thiết bị theo giáo án mẫu lớp 6–9 */}
+        <details className={`${card} overflow-hidden mt-5 group`}>
+          <summary className="cursor-pointer select-none px-5 py-3.5 flex items-center justify-between gap-3 hover:bg-[#faf9f5]/80 list-none [&::-webkit-details-marker]:hidden">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-semibold text-sm text-[#14264b]">Gợi ý thiết bị theo giáo án mẫu lớp 6–9</span>
+              <span className="px-2 py-0.5 rounded border border-[#e5e2da] bg-[#faf9f5] text-xs text-[#555b66]">GDPT 2018</span>
             </div>
-            <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
+            <span className="text-xs font-medium text-[#555b66] shrink-0 group-open:hidden">Mở rộng ▾</span>
+            <span className="text-xs font-medium text-[#555b66] shrink-0 hidden group-open:inline">Thu gọn ▴</span>
+          </summary>
+          <div className="px-5 py-3 bg-[#faf9f5] border-y border-[#e5e2da] flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
               <label className="sr-only" htmlFor="teacher-main-sub">Môn dạy chính</label>
               <select
                 id="teacher-main-sub"
                 value={mainSubject}
                 onChange={(e) => pickSubject(e.target.value)}
-                className="min-h-[40px] w-full sm:w-auto border border-[#d6d2c8] rounded-md px-3.5 py-2 text-sm bg-white text-[#181a1f] font-medium focus:outline-none focus:border-[#14264b]"
+                className="min-h-[38px] border border-[#d6d2c8] rounded-md px-3 py-1.5 text-sm bg-white text-[#181a1f] font-medium focus:outline-none focus:border-[#14264b]"
               >
                 {availableSubjects.map((s) => <option key={s.id} value={s.id}>Môn: {s.name}</option>)}
               </select>
@@ -504,79 +515,72 @@ export function TeacherHome({ go, onBorrow, onDraft, refreshKey = 0 }: { refresh
                     role="tab"
                     aria-selected={gradeFilter === g}
                     onClick={() => setGradeFilter(g)}
-                    className={`min-h-[38px] px-3 py-1.5 rounded-md text-sm font-medium ${gradeFilter === g ? "bg-[#14264b] text-white" : "text-[#555b66] hover:bg-[#efede6] hover:text-[#181a1f]"}`}
+                    className={`min-h-[36px] px-2.5 py-1 rounded-md text-xs font-medium ${gradeFilter === g ? "bg-[#14264b] text-white" : "text-[#555b66] hover:bg-[#efede6] hover:text-[#181a1f]"}`}
                   >
                     {g === 0 ? "Tất cả" : `Lớp ${g}`}
                   </button>
                 ))}
               </div>
             </div>
+            <span className="text-xs text-[#555b66]">{lessons.length} bài mẫu</span>
           </div>
 
           {lessonsLoading ? (
-            <div className="px-6 py-8 text-sm text-[#555b66]">Đang tải danh sách giáo án mẫu…</div>
+            <div className="px-5 py-6 text-sm text-[#555b66]">Đang tải danh sách giáo án mẫu…</div>
           ) : lessonsError ? (
-            <div role="alert" className="px-6 py-6 flex flex-wrap items-center justify-between gap-4 bg-rose-50/60 text-rose-700 text-sm">
+            <div role="alert" className="px-5 py-5 flex flex-wrap items-center justify-between gap-4 bg-rose-50/60 text-rose-700 text-sm">
               <span>{lessonsError}</span>
               <button type="button" onClick={() => setLessonRetry((n) => n + 1)} className="font-semibold underline">Thử lại</button>
             </div>
           ) : lessons.length === 0 ? (
-            <div className="px-6 py-8 flex flex-wrap items-center justify-between gap-4">
-              <p className="text-[15px] text-[#555b66]">
-                Chưa có bài mẫu phù hợp. Thầy cô có thể tự chọn thiết bị khi lập phiếu.
-              </p>
-              <button type="button" onClick={() => onBorrow({ subjectId: mainSubject })} className={`${btnPrimary} min-h-[42px]`}>
-                Tạo phiếu mượn
-              </button>
+            <div className="px-5 py-6 flex flex-wrap items-center justify-between gap-4">
+              <p className="text-sm text-[#555b66]">Chưa có bài mẫu phù hợp. Thầy cô có thể tự chọn thiết bị khi lập phiếu.</p>
+              <button type="button" onClick={() => startBorrow({ subjectId: mainSubject })} className={btnPrimary}>Tạo phiếu mượn</button>
             </div>
           ) : (
             <>
-              {/* Bản máy tính: bảng 4 cột thoáng, dễ quét */}
               <div className="hidden xl:block overflow-x-auto">
-                <table className="w-full text-left border-collapse text-[15px]">
+                <table className="w-full text-left border-collapse text-sm">
                   <thead>
-                    <tr className="border-b border-[#e5e2da] text-sm font-semibold text-[#555b66] bg-white">
-                      <th className="py-3.5 px-6 w-72">Bài học mẫu (GDPT 2018)</th>
-                      <th className="py-3.5 px-4 w-64">Thiết bị tham khảo trong kho</th>
-                      <th className="py-3.5 px-4">Gợi ý mẫu khi lên lớp</th>
-                      <th className="py-3.5 px-6 w-56 text-right">Thao tác</th>
+                    <tr className="border-b border-[#e5e2da] text-xs font-semibold text-[#555b66] bg-white">
+                      <th className="py-2.5 px-5 w-72">Bài học mẫu</th>
+                      <th className="py-2.5 px-4 w-64">Thiết bị tham khảo</th>
+                      <th className="py-2.5 px-4">Gợi ý khi lên lớp</th>
+                      <th className="py-2.5 px-5 w-48 text-right">Thao tác</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#efede6]">
                     {lessons.map((l) => (
                       <tr key={l.id}>
-                        <td className="py-4 px-6 align-top">
+                        <td className="py-3 px-5 align-top">
                           <div className="font-semibold text-[#181a1f]">{l.title}</div>
-                          <div className="text-sm text-[#555b66] mt-0.5">Lớp {l.grade}{l.periodHint ? ` · ${l.periodHint}` : ""}</div>
+                          <div className="text-xs text-[#555b66] mt-0.5">Lớp {l.grade}{l.periodHint ? ` · ${l.periodHint}` : ""}</div>
                         </td>
-                        <td className="py-4 px-4 align-top">
+                        <td className="py-3 px-4 align-top">
                           {l.equipment.length === 0 ? (
-                            <span className="text-sm text-[#555b66] italic">Chưa có thiết bị liên kết</span>
+                            <span className="text-xs text-[#555b66] italic">Chưa có thiết bị liên kết</span>
                           ) : (
-                            <ul className="space-y-1 text-sm text-[#181a1f]">
+                            <ul className="space-y-1 text-xs text-[#181a1f]">
                               {l.equipment.map((eq) => (
                                 <li key={eq.id} className="flex items-baseline justify-between gap-2">
                                   <span>{eq.name}</span>
-                                  <span className="text-xs text-[#555b66] tabular-nums whitespace-nowrap">Kho: {eq.stock}</span>
+                                  <span className="text-[#555b66] tabular-nums whitespace-nowrap">Kho: {eq.stock}</span>
                                 </li>
                               ))}
                             </ul>
                           )}
                         </td>
-                        <td className="py-4 px-4 align-top text-sm text-[#555b66] leading-relaxed">{l.aiTip}</td>
-                        <td className="py-4 px-6 align-top text-right whitespace-nowrap">
-                          <div className="flex justify-end gap-2">
-                            {!l.equipment.length && (
-                              <button type="button" onClick={() => openLessonAI(l)} className="px-3 py-1.5 rounded-md border border-[#d6d2c8] bg-white hover:bg-[#faf9f5] text-[#14264b] text-sm font-medium">
-                                  Tra cứu nhanh bài này
-                                </button>
-                            )}
-                            {l.equipment.length > 0 && (
-                              <button type="button" onClick={() => borrowFromLesson(l)} className="px-3 py-1.5 rounded-md bg-[#14264b] hover:bg-[#1d3566] text-white text-sm font-medium">
-                                Tạo phiếu
-                              </button>
-                            )}
-                          </div>
+                        <td className="py-3 px-4 align-top text-xs text-[#555b66] leading-relaxed">{l.aiTip}</td>
+                        <td className="py-3 px-5 align-top text-right whitespace-nowrap">
+                          {!l.equipment.length ? (
+                            <button type="button" onClick={() => openLessonAI(l)} className="px-2.5 py-1.5 rounded-md border border-[#d6d2c8] bg-white hover:bg-[#faf9f5] text-[#14264b] text-xs font-medium">
+                              Tra cứu nhanh
+                            </button>
+                          ) : (
+                            <button type="button" onClick={() => borrowFromLesson(l)} className="px-3 py-1.5 rounded-md bg-[#14264b] hover:bg-[#1d3566] text-white text-xs font-medium">
+                              Tạo phiếu
+                            </button>
+                          )}
                         </td>
                       </tr>
                     ))}
@@ -584,35 +588,33 @@ export function TeacherHome({ go, onBorrow, onDraft, refreshKey = 0 }: { refresh
                 </table>
               </div>
 
-              {/* Bản di động (<768px): danh sách gọn, không tràn ngang */}
               <ul className="xl:hidden divide-y divide-[#efede6]">
                 {lessons.map((l) => (
-                  <li key={l.id} className="p-4 space-y-2.5">
+                  <li key={l.id} className="p-3.5 space-y-2">
                     <div>
-                      <div className="font-semibold text-[15px] text-[#181a1f]">{l.title}</div>
+                      <div className="font-semibold text-sm text-[#181a1f]">{l.title}</div>
                       <div className="text-xs text-[#555b66] mt-0.5">Lớp {l.grade}{l.periodHint ? ` · ${l.periodHint}` : ""}</div>
                     </div>
                     {l.equipment.length === 0 ? (
-                      <div className="text-sm text-[#555b66] italic bg-[#faf9f5] rounded-md border border-[#e5e2da] px-3 py-2">Chưa có thiết bị liên kết</div>
+                      <div className="text-xs text-[#555b66] italic bg-[#faf9f5] rounded-md border border-[#e5e2da] px-3 py-2">Chưa có thiết bị liên kết</div>
                     ) : (
-                      <ul className="space-y-1 text-sm text-[#181a1f] bg-[#faf9f5] rounded-md border border-[#e5e2da] px-3 py-2">
+                      <ul className="space-y-1 text-xs text-[#181a1f] bg-[#faf9f5] rounded-md border border-[#e5e2da] px-3 py-2">
                         {l.equipment.map((eq) => (
                           <li key={eq.id} className="flex items-baseline justify-between gap-2">
                             <span>{eq.name}</span>
-                            <span className="text-xs text-[#555b66] tabular-nums shrink-0">Kho: {eq.stock}</span>
+                            <span className="text-[#555b66] tabular-nums shrink-0">Kho: {eq.stock}</span>
                           </li>
                         ))}
                       </ul>
                     )}
-                    {l.aiTip && <p className="text-sm text-[#555b66] leading-relaxed">{l.aiTip}</p>}
-                    <div className="grid pt-1">
-                      {!l.equipment.length && (
-                        <button type="button" onClick={() => openLessonAI(l)} className="min-h-[40px] px-3 py-2 rounded-md border border-[#d6d2c8] bg-white text-[#14264b] text-sm font-medium">
-                            Tra cứu nhanh bài này
-                          </button>
-                      )}
-                      {l.equipment.length > 0 && (
-                        <button type="button" onClick={() => borrowFromLesson(l)} className="min-h-[40px] px-3 py-2 rounded-md bg-[#14264b] text-white text-sm font-medium">
+                    {l.aiTip && <p className="text-xs text-[#555b66] leading-relaxed">{l.aiTip}</p>}
+                    <div className="grid pt-0.5">
+                      {!l.equipment.length ? (
+                        <button type="button" onClick={() => openLessonAI(l)} className="min-h-[38px] px-3 py-1.5 rounded-md border border-[#d6d2c8] bg-white text-[#14264b] text-xs font-medium">
+                          Tra cứu nhanh
+                        </button>
+                      ) : (
+                        <button type="button" onClick={() => borrowFromLesson(l)} className="min-h-[38px] px-3 py-1.5 rounded-md bg-[#14264b] text-white text-xs font-medium">
                           Tạo phiếu
                         </button>
                       )}
@@ -622,7 +624,6 @@ export function TeacherHome({ go, onBorrow, onDraft, refreshKey = 0 }: { refresh
               </ul>
             </>
           )}
-
         </details>
 
         <p className="text-sm text-[#555b66] mt-5"><button onClick={() => go("mine")} className="font-semibold hover:underline">Phiếu mượn và đề xuất</button> · <button onClick={() => go("thong-tin")} className="hover:underline">Nội quy và hướng dẫn</button></p>
@@ -721,7 +722,22 @@ export function BorrowPage({ go, preset, onDone }: { go: (p: string) => void; pr
   const [mineAll, setMineAll] = useState<BorrowRecord[]>([])
   const [mode, setMode] = useState<"day" | "long">("day")
   const [date, setDate] = useState(() => preset?.date || iso(firstBookable()))
-  const [slots, setSlots] = useState<string[]>([])
+  const [slots, setSlots] = useState<string[]>(() => {
+    if (preset?.edit || preset?.clone || preset?.draft) return []
+    try {
+      const raw = sessionStorage.getItem(BORROW_SLOT_KEY)
+      if (raw) {
+        const parsed = JSON.parse(raw) as { date?: string; slot?: string }
+        if (parsed.slot && ALL_SLOTS.includes(parsed.slot) && (!preset?.date || !parsed.date || parsed.date === preset.date)) {
+          return [parsed.slot]
+        }
+      }
+    } catch { /* bỏ qua */ }
+    return []
+  })
+  useEffect(() => {
+    try { sessionStorage.removeItem(BORROW_SLOT_KEY) } catch { /* bỏ qua */ }
+  }, [preset])
   const [longTo, setLongTo] = useState("")
   const [subjectId, setSubjectId] = useState(preset?.subjectId || "")
   const [className, setClassName] = useState("")
@@ -733,39 +749,52 @@ export function BorrowPage({ go, preset, onDone }: { go: (p: string) => void; pr
   const [urgentReason, setUrgentReason] = useState("")
   const [qty, setQty] = useState<Record<string, number>>({})
   const [filter, setFilter] = useState("subject")
+  const autoAllFilterRef = useRef(false)
   const [q, setQ] = useState("")
   const [avail, setAvail] = useState<AvailableItem[] | null>(null)
   const [rooms, setRooms] = useState<Room[]>([])
   const [error, setError] = useState(""), [busy, setBusy] = useState(false), [done, setDone] = useState<BorrowRecord | null>(null)
   const submittingRef = useRef(false)
+  const subjectTouchedRef = useRef(Boolean(preset?.subjectId || preset?.edit || preset?.clone || preset?.draft?.subjectId))
 
   useEffect(() => { if (user) fetchMyRecords().then(setMineAll).catch(() => {}) }, [user])
-  // Môn mặc định: môn thầy cô mượn gần nhất
-  useEffect(() => { if (!subjectId && mineAll.length) setSubjectId(mineAll[0].subjectId) }, [mineAll, subjectId])
+  // Môn mặc định: môn thầy cô mượn gần nhất (chỉ tự điền một lần khi chưa chọn tay)
+  useEffect(() => {
+    if (subjectTouchedRef.current || subjectId || !mineAll.length) return
+    subjectTouchedRef.current = true
+    setSubjectId(mineAll[0].subjectId)
+  }, [mineAll, subjectId])
   // Nhân bản hoặc chỉnh sửa phiếu đang chờ duyệt
   useEffect(() => {
     const r = preset?.edit || preset?.clone; if (!r) return
+    subjectTouchedRef.current = true
     setSubjectId(r.subjectId); setClassName(r.className); setSlots(r.periods?.length && r.periods.length < 10 ? r.periods : []); setLessonName(r.lessonName || ""); setPeriodPPCT(r.periodPPCT || "")
     setUsageType(r.usageType || "Thực hành"); setRoomId(r.roomId || ""); setNotes(r.notes || ""); setQty(Object.fromEntries((r.items || []).map((it) => [it.equipmentId, it.quantity])))
+    const fd = fromVn(r.borrowDate), td = fromVn(r.returnDate)
     if (preset?.edit) {
-      const fd = fromVn(r.borrowDate), td = fromVn(r.returnDate)
       if (fd) setDate(iso(fd))
       if (td && r.borrowDate !== r.returnDate) { setMode("long"); setLongTo(iso(td)) }
       if (r.urgentReason) setUrgentReason(r.urgentReason)
     } else if (r.borrowDate !== r.returnDate) {
       setMode("long")
+      if (fd && td && td > fd) {
+        const baseDate = preset?.date || iso(firstBookable())
+        const spanDays = Math.round((td.getTime() - fd.getTime()) / 86_400_000)
+        setLongTo(iso(addDays(fromIso(baseDate), spanDays)))
+      }
     }
   }, [preset])
   // Bản nháp do trợ lý AI hoặc ô "đăng ký nhanh" điền sẵn
   useEffect(() => {
-    const d = preset?.draft; if (!d) return
+    const d = preset?.draft as (BorrowDraft & { lessonName?: string }) | undefined; if (!d) return
     const isoOf = (v: string) => { const x = fromVn(v); return x ? iso(x) : "" }
-    if (d.subjectId) setSubjectId(d.subjectId)
+    if (d.subjectId) { subjectTouchedRef.current = true; setSubjectId(d.subjectId) }
     if (d.className) setClassName(d.className)
     if (isoOf(d.borrowDate)) setDate(isoOf(d.borrowDate))
     if (d.returnDate && d.returnDate !== d.borrowDate && isoOf(d.returnDate)) { setMode("long"); setLongTo(isoOf(d.returnDate)) }
     if (d.periods?.length) setSlots(d.periods)
     if (d.periodPPCT) setPeriodPPCT(d.periodPPCT)
+    if (d.lessonName) setLessonName(d.lessonName)
     if (d.notes) setNotes(d.notes)
     if (d.items?.length) setQty(Object.fromEntries(d.items.map((it) => [it.equipmentId, it.quantity])))
   }, [preset])
@@ -785,7 +814,7 @@ export function BorrowPage({ go, preset, onDone }: { go: (p: string) => void; pr
   const [errField, setErrField] = useState<"" | "subject" | "class" | "slots" | "picked">("")
   const shown = useMemo(() => {
     const f = fold(q.trim())
-    return (avail || []).filter((e) => (filter === "all" || f || e.subjectId === subjectId) && (!f || fold(`${e.name} ${e.topic || ""}`).includes(f)))
+    return (avail || []).filter((e) => (filter === "all" || e.subjectId === subjectId) && (!f || fold(`${e.name} ${e.topic || ""}`).includes(f)))
       .sort((a, b) => (b.available > 0 ? 1 : 0) - (a.available > 0 ? 1 : 0) || a.name.localeCompare(b.name, "vi"))
   }, [avail, q, filter, subjectId])
   const picked = Object.entries(qty).filter(([, n]) => n > 0)
@@ -805,7 +834,7 @@ export function BorrowPage({ go, preset, onDone }: { go: (p: string) => void; pr
       <div className="w-14 h-14 rounded-full bg-emerald-100 text-emerald-700 text-2xl flex items-center justify-center mx-auto mb-3">✓</div>
       <h1 className="text-xl font-bold mb-1">Đã gửi phiếu {done.code || ""}</h1>
       <p className="text-sm text-gray-600 mb-5">{done.borrowDate}{done.borrowDate !== done.returnDate ? ` → ${done.returnDate}` : ""} · {slotText(done.periods)} · lớp {done.className}. Phòng thiết bị duyệt xong, thầy/cô sẽ nhận được thông báo.</p>
-      <div className="flex flex-wrap justify-center gap-2"><button onClick={onDone} className={btnPrimary}>Về lịch của tôi</button><button onClick={() => { setDone(null); setDate(iso(addDays(fromIso(date), 7))) }} className={btnGhost}>Nhân bản sang tuần sau</button></div>
+      <div className="flex flex-wrap justify-center gap-2"><button onClick={onDone} className={btnPrimary}>Về lịch của tôi</button><button onClick={() => { setDone(null); setDate(iso(addDays(fromIso(date), 7))); if (longTo) setLongTo(iso(addDays(fromIso(longTo), 7))) }} className={btnGhost}>Nhân bản sang tuần sau</button></div>
     </div></main>
   )
 
@@ -861,21 +890,64 @@ export function BorrowPage({ go, preset, onDone }: { go: (p: string) => void; pr
                   : <div><span className={label}>Tiết</span>
                     <div id="b-slots" tabIndex={-1} aria-invalid={errField === "slots" ? "true" : undefined} className={`space-y-1.5 rounded-md p-1 -m-1 border ${errField === "slots" ? "border-red-400" : "border-transparent"}`}><div className="grid grid-cols-5 gap-1.5"><span className="col-span-5 text-xs text-gray-600">Sáng</span>{MORNING.map((s) => <SlotBtn key={s} s={s} />)}</div>
                       <div className="grid grid-cols-5 gap-1.5"><span className="col-span-5 text-xs text-gray-600">Chiều</span>{AFTERNOON.map((s) => <SlotBtn key={s} s={s} />)}</div></div></div>}
-                <div><label className={label} htmlFor="b-subject">Môn</label><select id="b-subject" aria-invalid={errField === "subject" ? "true" : undefined} className={`${field} ${errField === "subject" ? "border-red-400" : ""}`} value={subjectId} onChange={(e) => { setSubjectId(e.target.value); if (errField === "subject") setErrField("") }}><option value="">Chọn môn…</option>{SUBJECTS.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></div>
+                <div><label className={label} htmlFor="b-subject">Môn</label><select id="b-subject" aria-invalid={errField === "subject" ? "true" : undefined} className={`${field} ${errField === "subject" ? "border-red-400" : ""}`} value={subjectId} onChange={(e) => { subjectTouchedRef.current = true; setSubjectId(e.target.value); if (errField === "subject") setErrField("") }}><option value="">Chọn môn…</option>{SUBJECTS.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></div>
                 <div><label className={label} htmlFor="b-class">Lớp</label><input id="b-class" list="configured-classes" aria-invalid={errField === "class" ? "true" : undefined} className={`${field} ${errField === "class" ? "border-red-400" : ""}`} value={className} placeholder="VD: 8A1" onChange={(e) => { setClassName(e.target.value); if (errField === "class") setErrField("") }} /><datalist id="configured-classes">{configuredClasses.map((c) => <option key={c} value={c} />)}</datalist></div>
-                <div><label className={label} htmlFor="b-ppct">Tiết PPCT (không bắt buộc)</label><input id="b-ppct" className={field} value={periodPPCT} placeholder="VD: Tiết 24" onChange={(e) => setPeriodPPCT(e.target.value)} /></div>
-                <div><label className={label} htmlFor="b-lesson">Tên bài (không bắt buộc)</label><input id="b-lesson" className={field} value={lessonName} onChange={(e) => setLessonName(e.target.value)} /></div>
-                <div><span className={label}>Mục đích</span><div className="flex gap-2">{["Thực hành", "Biểu diễn"].map((u) => <button key={u} type="button" onClick={() => setUsageType(u)} aria-pressed={usageType === u} className={`flex-1 py-2.5 rounded-md text-sm font-medium border ${usageType === u ? "border-[#14264b] bg-[#14264b]/5 text-[#14264b]" : "border-[#e5e2da]"}`}>{u}</button>)}</div></div>
-                <div><label className={label} htmlFor="b-room">Phòng học bộ môn (nếu cần)</label><select id="b-room" className={field} value={roomId} onChange={(e) => setRoomId(e.target.value)}><option value="">Không dùng phòng</option>{rooms.map((r) => <option key={r.id} value={r.id} disabled={r.busy}>{r.name}{r.busy ? ` – bận (${r.busyBy || "đã có lớp"})` : ""}</option>)}</select></div>
               </div>
+              <details className="mt-4 pt-3 border-t border-gray-100 group">
+                <summary className="cursor-pointer select-none text-sm font-medium text-[#14264b] flex items-center justify-between gap-2 py-1 list-none [&::-webkit-details-marker]:hidden">
+                  <span>
+                    Thông tin tiết dạy (tùy chọn)
+                    {(periodPPCT || lessonName || roomId || notes || usageType !== "Thực hành") && (
+                      <span className="ml-2 text-xs font-normal text-[#555b66]">· đã nhập</span>
+                    )}
+                  </span>
+                  <span className="text-xs text-gray-500 group-open:hidden">Mở rộng ▾</span>
+                  <span className="text-xs text-gray-500 hidden group-open:inline">Thu gọn ▴</span>
+                </summary>
+                <div className="grid sm:grid-cols-2 gap-3 pt-3">
+                  <div><label className={label} htmlFor="b-ppct">Tiết PPCT</label><input id="b-ppct" className={field} value={periodPPCT} placeholder="VD: Tiết 24" onChange={(e) => setPeriodPPCT(e.target.value)} /></div>
+                  <div><label className={label} htmlFor="b-lesson">Tên bài</label><input id="b-lesson" className={field} value={lessonName} placeholder="VD: Bài 12: Khúc xạ ánh sáng" onChange={(e) => setLessonName(e.target.value)} /></div>
+                  <div><span className={label}>Mục đích</span><div className="flex gap-2">{["Thực hành", "Biểu diễn"].map((u) => <button key={u} type="button" onClick={() => setUsageType(u)} aria-pressed={usageType === u} className={`flex-1 py-2.5 rounded-md text-sm font-medium border ${usageType === u ? "border-[#14264b] bg-[#14264b]/5 text-[#14264b]" : "border-[#e5e2da]"}`}>{u}</button>)}</div></div>
+                  <div><label className={label} htmlFor="b-room">Phòng bộ môn</label><select id="b-room" className={field} value={roomId} onChange={(e) => setRoomId(e.target.value)}><option value="">Không dùng phòng</option>{rooms.map((r) => <option key={r.id} value={r.id} disabled={r.busy}>{r.name}{r.busy ? ` – bận (${r.busyBy || "đã có lớp"})` : ""}</option>)}</select></div>
+                  <div className="sm:col-span-2"><label className={label} htmlFor="b-notes">Ghi chú</label><input id="b-notes" className={field} placeholder="Ghi chú cho phòng thiết bị (nếu có)" value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
+                </div>
+              </details>
             </section>
 
             <section id="b-equip" tabIndex={-1} aria-invalid={errField === "picked" ? "true" : undefined} className={`${card} ${errField === "picked" ? "border-red-400" : ""}`}>
               <div className="px-5 pt-4 pb-3 border-b border-gray-100 space-y-2">
                 <h2 className="font-semibold text-gray-900">Chọn thiết bị</h2>
                 <div className="flex flex-wrap gap-2">
-                  <input type="search" aria-label="Tìm thiết bị" className={`${field} flex-1 min-w-[200px] py-2`} placeholder="Tìm tên thiết bị (không cần dấu)…" value={q} onChange={(e) => setQ(e.target.value)} />
-                  <select aria-label="Lọc theo môn" className="border border-[#e5e2da] rounded-md px-3 py-2.5 text-sm" value={filter} onChange={(e) => setFilter(e.target.value)}><option value="subject">Môn của phiếu</option><option value="all">Tất cả môn</option></select>
+                  <input
+                    type="search"
+                    aria-label="Tìm thiết bị"
+                    className={`${field} flex-1 min-w-[200px] py-2`}
+                    placeholder="Tìm tên thiết bị (không cần dấu)…"
+                    value={q}
+                    onChange={(e) => {
+                      const next = e.target.value
+                      if (!q.trim() && next.trim() && filter === "subject") {
+                        autoAllFilterRef.current = true
+                        setFilter("all")
+                      } else if (!next.trim() && autoAllFilterRef.current) {
+                        autoAllFilterRef.current = false
+                        setFilter("subject")
+                      }
+                      setQ(next)
+                    }}
+                  />
+                  <select
+                    aria-label="Lọc theo môn"
+                    className="border border-[#e5e2da] rounded-md px-3 py-2.5 text-sm"
+                    value={filter}
+                    onChange={(e) => {
+                      autoAllFilterRef.current = false
+                      setFilter(e.target.value)
+                    }}
+                  >
+                    <option value="subject">Môn của phiếu</option>
+                    <option value="all">Tất cả môn</option>
+                  </select>
                 </div>
                 {mode === "day" && !slots.length && <p className="text-xs text-amber-700">Chọn tiết để thấy số lượng còn trống chính xác.</p>}
               </div>
@@ -897,18 +969,15 @@ export function BorrowPage({ go, preset, onDone }: { go: (p: string) => void; pr
             </section>
           </div>
 
-          <aside aria-label="Phiếu mượn" className="xl:col-span-2 min-w-0 space-y-6">
+          <aside aria-label="Phiếu mượn" className="xl:col-span-2 min-w-0 space-y-5">
             <section className={`${card} p-5`}>
-              <h2 className="font-semibold text-gray-900 mb-3">Phiếu mượn</h2>
-              <dl className="text-sm space-y-1 mb-3">
-                <div className="flex justify-between gap-2"><dt className="text-gray-500">Thời gian</dt><dd className="text-right font-medium">{toVn(from)}{to !== from ? ` → ${toVn(to)}` : ""}</dd></div>
-                <div className="flex justify-between gap-2"><dt className="text-gray-500">Tiết</dt><dd className="text-right font-medium">{mode === "long" ? "Cả ngày" : slotText(slots) || "—"}</dd></div>
-                <div className="flex justify-between gap-2"><dt className="text-gray-500">Lớp, môn</dt><dd className="text-right font-medium">{className || "—"} · {SUBJECTS.find((s) => s.id === subjectId)?.name || "—"}</dd></div>
-              </dl>
-              {picked.length === 0 ? <p className="text-sm text-gray-500 border-t border-gray-100 pt-3">Chưa chọn thiết bị</p> : (
-                <ul className="border-t border-gray-100 pt-2 space-y-1.5">{picked.map(([id, n]) => <li key={id} className="flex items-center justify-between gap-2 text-sm"><span className="min-w-0 truncate">{nameOf(id)}</span><span className="flex items-center gap-2 shrink-0"><strong>×{n}</strong><button onClick={() => setN(id, 0)} aria-label={`Bỏ ${nameOf(id)}`} className="text-gray-500 hover:text-red-600">✕</button></span></li>)}</ul>
+              <div className="flex items-center justify-between gap-2 mb-3">
+                <h2 className="font-semibold text-gray-900">Thiết bị đã chọn</h2>
+                {picked.length > 0 && <span className="text-xs font-medium text-[#555b66] tabular-nums">{picked.reduce((s, [, n]) => s + n, 0)} món</span>}
+              </div>
+              {picked.length === 0 ? <p className="text-sm text-gray-500">Chưa chọn thiết bị</p> : (
+                <ul className="border-t border-gray-100 pt-2.5 space-y-1.5">{picked.map(([id, n]) => <li key={id} className="flex items-center justify-between gap-2 text-sm"><span className="min-w-0 truncate">{nameOf(id)}</span><span className="flex items-center gap-2 shrink-0"><strong>×{n}</strong><button onClick={() => setN(id, 0)} aria-label={`Bỏ ${nameOf(id)}`} className="text-gray-500 hover:text-red-600">✕</button></span></li>)}</ul>
               )}
-              <label className="block mt-3"><span className="sr-only">Ghi chú</span><input className={`${field} py-2 text-sm`} placeholder="Ghi chú cho phòng thiết bị (nếu có)" value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
               {isUrgentWindow && (
                 <div className="mt-3 rounded-md bg-amber-50 border border-amber-200 p-3 space-y-1.5">
                   <label htmlFor="b-urgent" className="block text-xs font-semibold text-amber-900">Lý do đặt gấp (nếu mượn dưới 24 giờ)</label>
@@ -916,14 +985,14 @@ export function BorrowPage({ go, preset, onDone }: { go: (p: string) => void; pr
                 </div>
               )}
               {error && <div role="alert" className="mt-3 rounded-lg bg-red-50 border border-red-200 text-red-700 px-4 py-3 text-sm">{error}</div>}
-              <div className="bg-white sm:bg-transparent border-t sm:border-0 border-[#e5e2da] -mx-5 px-5 py-3 sm:mx-0 sm:p-0 pb-[max(0.75rem,env(safe-area-inset-bottom))] mt-3">
+              <div className="bg-white sm:bg-transparent border-t sm:border-0 border-[#e5e2da] -mx-5 px-5 py-3 sm:mx-0 sm:p-0 pb-[max(0.75rem,env(safe-area-inset-bottom))] mt-4">
                 <button disabled={busy} onClick={submit} className={`${btnPrimary} w-full py-3 text-base`}>{busy ? "Đang gửi…" : "Gửi phiếu mượn"}</button>
               </div>
             </section>
             {recent.length > 0 && (
               <section className={`${card} p-5`}>
                 <h2 className="font-semibold text-gray-900 mb-2 text-sm">Lấy lại thiết bị từ phiếu trước</h2>
-                <ul className="space-y-1">{recent.map((r) => <li key={r.id}><button onClick={() => { setSubjectId(r.subjectId); setQty((s) => ({ ...s, ...Object.fromEntries((r.items || []).map((it) => [it.equipmentId, it.quantity])) })) }} className="w-full text-left text-xs px-3.5 py-2.5 rounded-lg hover:bg-gray-50"><span className="text-gray-500">{r.borrowDate} · {r.className}</span><span className="block truncate text-gray-800">{r.equipment}</span></button></li>)}</ul>
+                <ul className="space-y-1">{recent.map((r) => <li key={r.id}><button onClick={() => { subjectTouchedRef.current = true; setSubjectId(r.subjectId); setQty((s) => ({ ...s, ...Object.fromEntries((r.items || []).map((it) => [it.equipmentId, it.quantity])) })) }} className="w-full text-left text-xs px-3.5 py-2.5 rounded-lg hover:bg-gray-50"><span className="text-gray-500">{r.borrowDate} · {r.className}</span><span className="block truncate text-gray-800">{r.equipment}</span></button></li>)}</ul>
               </section>
             )}
           </aside>
@@ -1065,7 +1134,7 @@ function RolesMatrix() {
 }
 
 // DẢI TIẾT HỌC TRONG NGÀY: 5 tiết sáng, 5 tiết chiều; mỗi ô là tiết đã mượn gì (theo trạng thái) hoặc còn trống
-function DayRibbon({ records, canBook, onBook }: { records: BorrowRecord[]; canBook: boolean; onBook: () => void }) {
+function DayRibbon({ records, canBook, onBook }: { records: BorrowRecord[]; canBook: boolean; onBook: (slot: string) => void }) {
   const longLoans = records.filter((r) => r.borrowDate !== r.returnDate || (r.periods?.length || 0) >= 10)
   const bySlot = (slot: string) => records.filter((r) => !longLoans.includes(r) && (r.periods || []).includes(slot))
   const tone = (r: BorrowRecord) => statusOf(r)[1]
@@ -1081,7 +1150,7 @@ function DayRibbon({ records, canBook, onBook }: { records: BorrowRecord[]; canB
             <div className="text-xs leading-tight truncate">{rs[0].subjectName}{rs.length > 1 ? ` +${rs.length - 1}` : ""}</div>
           </div>
         ) : canBook ? (
-          <button key={s} onClick={onBook} aria-label={`Mượn cho tiết ${s.slice(1)} buổi ${name.toLowerCase()}`} className="rounded-lg border border-dashed border-gray-300 min-h-[58px] text-gray-500 hover:border-[#14264b] hover:text-[#14264b] hover:bg-[#14264b]/[0.03] transition-colors flex flex-col items-center justify-center">
+          <button key={s} onClick={() => onBook(s)} aria-label={`Mượn cho tiết ${s.slice(1)} buổi ${name.toLowerCase()}`} className="rounded-lg border border-dashed border-gray-300 min-h-[58px] text-gray-500 hover:border-[#14264b] hover:text-[#14264b] hover:bg-[#14264b]/[0.03] transition-colors flex flex-col items-center justify-center">
             <span className="text-xs font-medium">Tiết {s.slice(1)}</span><span className="text-base leading-none">+</span>
           </button>
         ) : (

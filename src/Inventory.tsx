@@ -3,6 +3,7 @@ import { EqImg, EQ_IMAGES } from "@/EqImage"
 import { badgeColor } from "./subjects"
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { ConfirmDialog, type ConfirmDialogState } from "./ConfirmDialog"
+import { useDialogFocus } from "./useDialogFocus"
 import { EmptyState } from "./UiHelpers"
 import { showToast } from "./Toast"
 import { printHtml, esc, table } from "./printing"
@@ -30,14 +31,10 @@ const isoToVn = (d: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d); 
 const fmtTime = (iso: string) => new Date(iso).toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" })
 
 function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose() }
-    document.addEventListener("keydown", onKey)
-    return () => document.removeEventListener("keydown", onKey)
-  }, [onClose])
+  const dialogRef = useDialogFocus<HTMLDivElement>(true, onClose)
   return (
     <div className="fixed inset-0 z-[60] bg-black/40 flex items-start sm:items-center justify-center p-3 overflow-y-auto" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
-      <div role="dialog" aria-modal="true" aria-label={title} className={`bg-white rounded-lg shadow-2xl w-full ${wide ? "max-w-3xl" : "max-w-lg"} my-8`}>
+      <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} className={`bg-white rounded-lg shadow-2xl w-full ${wide ? "max-w-3xl" : "max-w-lg"} my-8`}>
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
           <h2 className="font-bold text-gray-900">{title}</h2>
           <button onClick={onClose} className="p-1 rounded-lg hover:bg-gray-100 text-gray-500" aria-label="Đóng">✕</button>
@@ -356,6 +353,7 @@ const emptyEq = (subjectId: string): Partial<Equipment> => ({ name: "", subjectI
 function EquipmentForm({ initial, subjects, onClose, onSaved }: { initial: Partial<Equipment>; subjects: Subject[]; onClose: () => void; onSaved: () => void }) {
   const [f, setF] = useState<Partial<Equipment>>(initial)
   const [kw, setKw] = useState((initial.keywords || []).join(", "))
+  const [tab, setTab] = useState<"basic" | "stock" | "media">("basic")
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
   const num = (k: keyof Equipment) => (
@@ -371,82 +369,127 @@ function EquipmentForm({ initial, subjects, onClose, onSaved }: { initial: Parti
       onSaved()
     } catch (e) { setError(e instanceof Error ? e.message : "Lỗi") } finally { setBusy(false) }
   }
+  const accCount = (f.accessories || []).length
   return (
-    <Modal title={initial.id ? "Sửa thiết bị" : "Thêm thiết bị"} onClose={onClose}>
+    <Modal title={initial.id ? "Sửa thiết bị" : "Thêm thiết bị"} onClose={onClose} wide>
       <ErrorBox msg={error} />
-      <div className="space-y-3">
-        <div><label className={label}>Tên thiết bị *</label><input className={field} value={f.name || ""} onChange={(e) => setF({ ...f, name: e.target.value })} /></div>
-        <div className="grid grid-cols-2 gap-3">
-          <div><label className={label}>Loại</label><select className={field} value={f.kind || "Thiết bị"} onChange={(e) => setF({ ...f, kind: e.target.value as Equipment["kind"] })}>
-            <option>Thiết bị</option><option>Hóa chất</option><option>Vật tư tiêu hao</option></select></div>
-          <label className="flex items-center gap-2 text-sm pt-5"><input type="checkbox" checked={!!f.highValue} onChange={(e) => setF({ ...f, highValue: e.target.checked })} />Giá trị cao (mượn nhiều ngày cần duyệt đặc biệt)</label>
-        </div>
-        {(f.kind === "Hóa chất" || f.kind === "Vật tư tiêu hao") && (
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-amber-50/50 rounded-md p-3">
-            {f.kind === "Hóa chất" && <div><label className={label}>Hạn sử dụng</label><input type="date" className={field} value={(() => { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(f.expiry || ""); return m ? `${m[3]}-${m[2]}-${m[1]}` : "" })()} onChange={(e) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(e.target.value); setF({ ...f, expiry: m ? `${m[3]}/${m[2]}/${m[1]}` : "" }) }} /></div>}
-            {f.kind === "Hóa chất" && <div><label className={label}>Nồng độ</label><input className={field} value={f.concentration || ""} onChange={(e) => setF({ ...f, concentration: e.target.value })} placeholder="VD: 1M, 10%" /></div>}
-            {f.kind === "Hóa chất" && <div><label className={label}>Cảnh báo an toàn</label><input className={field} value={f.hazard || ""} onChange={(e) => setF({ ...f, hazard: e.target.value })} placeholder="Độc, dễ cháy, ăn mòn…" /></div>}
-            <div><label className={label}>Tồn tối thiểu</label><input type="number" min={0} className={field} value={f.minStock ?? 0} onChange={(e) => setF({ ...f, minStock: Math.max(0, Math.floor(Number(e.target.value) || 0)) })} /></div>
-          </div>
-        )}
-        <div className="grid grid-cols-2 gap-3">
-          <div><label className={label}>Môn học *</label>
-            <select className={field} value={f.subjectId} onChange={(e) => setF({ ...f, subjectId: e.target.value })}>{subjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
-          </div>
-          <div><label className={label}>Đơn giá (đồng)</label>{num("unitPrice")}</div>
-        </div>
-        <div>
-          <label className={label}>Ảnh minh họa</label>
-          <div className="grid grid-cols-9 gap-1.5 max-h-36 overflow-y-auto p-1.5 border border-[#e5e2da] rounded-md bg-gray-50/50">
-            {EQ_IMAGES.map((url) => {
-              const active = (f.imageUrl || "/thiet-bi/mac-dinh.webp") === url
-              return (
-                <button key={url} type="button" onClick={() => setF({ ...f, imageUrl: url })} title={url.replace("/thiet-bi/", "").replace(".webp", "")}
-                  className={`p-0.5 rounded-lg border-2 transition ${active ? "border-blue-600 bg-blue-50" : "border-transparent hover:border-gray-300"}`}>
-                  <img src={url} alt="" loading="lazy" className="w-8 h-8 rounded object-cover" />
-                </button>
-              )
-            })}
-          </div>
-        </div>
-        <div>
-          <span className={label}>Khối lớp sử dụng</span>
-          <div className="flex gap-3">{[6, 7, 8, 9].map((g) => (
-            <label key={g} className="flex items-center gap-1.5 text-sm"><input type="checkbox" checked={(f.grades || []).includes(g)} onChange={(e) => setF({ ...f, grades: e.target.checked ? [...(f.grades || []), g].sort() : (f.grades || []).filter((x) => x !== g) })} />Lớp {g}</label>
-          ))}</div>
-        </div>
-        <div className="grid grid-cols-4 gap-2">
-          <div><label className={label}>Tốt</label>{num("qtyGood")}</div>
-          <div><label className={label}>Hỏng</label>{num("qtyBroken")}</div>
-          <div><label className={label}>Đang sửa</label>{num("qtyRepair")}</div>
-          <div><label className={label}>Mất</label>{num("qtyLost")}</div>
-        </div>
-        {initial.id && <p className="text-xs text-gray-500 -mt-1">Số lượng sửa ở đây là điều chỉnh trực tiếp. Mua thêm nên dùng “Nhập kho” để lưu chứng từ.</p>}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          <div><label className={label}>Đơn vị tính</label><input className={field} value={f.unit ?? ""} onChange={(e) => setF({ ...f, unit: e.target.value })} placeholder="Cái, Bộ…" /></div>
-          <div><label className={label}>Nước sản xuất</label><input className={field} value={f.origin ?? ""} onChange={(e) => setF({ ...f, origin: e.target.value })} /></div>
-          <div><label className={label}>Năm sử dụng</label><input type="number" min={1990} max={2100} className={field} value={f.yearInUse ?? ""} onChange={(e) => setF({ ...f, yearInUse: e.target.value ? Number(e.target.value) : null })} /></div>
-          <div><label className={label}>Nguồn kinh phí</label><select className={field} value={f.fundSource || "Ngân sách"} onChange={(e) => setF({ ...f, fundSource: e.target.value })}>{["Ngân sách", "Xã hội hóa", "Tài trợ", "Khác"].map((x) => <option key={x}>{x}</option>)}</select></div>
-        </div>
-        <div><label className={label}>Chủ đề / bài theo chương trình (dùng cho thư mục)</label><input className={field} value={f.topic || ""} onChange={(e) => setF({ ...f, topic: e.target.value })} placeholder="VD: Áp suất chất lỏng; Hình học trực quan" /></div>
-        <div><label className={label}>Vị trí cất</label><input className={field} value={f.location || ""} onChange={(e) => setF({ ...f, location: e.target.value })} placeholder="VD: Phòng thiết bị – Tủ Lí 2" /></div>
-        <div><label className={label}>Từ khóa (giúp trợ lý AI tìm, cách nhau bằng dấu phẩy)</label><input className={field} value={kw} onChange={(e) => setKw(e.target.value)} /></div>
-        <div><label className={label}>Ghi chú</label><input className={field} value={f.note || ""} onChange={(e) => setF({ ...f, note: e.target.value })} /></div>
-        <div className="border-t border-gray-100 pt-3 space-y-2">
-          <div className="flex items-center justify-between gap-2">
-            <span className={label}>Phụ kiện theo bộ (tùy chọn, tối đa 30)</span>
-            <button type="button" disabled={(f.accessories || []).length >= 30} onClick={() => setF({ ...f, accessories: [...(f.accessories || []), { name: "", quantity: 1 }] })} className="text-xs font-semibold text-[#14264b] hover:underline disabled:opacity-40">+ Thêm phụ kiện</button>
-          </div>
-          {(f.accessories || []).map((acc, idx) => (
-            <div key={idx} className="flex items-center gap-2">
-              <input aria-label={`Tên phụ kiện ${idx + 1}`} placeholder="VD: Dây nối, pin, ống nghiệm…" maxLength={120} className={`${field} flex-1`} value={acc.name} onChange={(e) => setF({ ...f, accessories: (f.accessories || []).map((x, j) => (j === idx ? { ...x, name: e.target.value } : x)) })} />
-              <input aria-label={`Số lượng phụ kiện ${idx + 1}`} type="number" min={1} className={`${field} w-20`} value={acc.quantity} onChange={(e) => setF({ ...f, accessories: (f.accessories || []).map((x, j) => (j === idx ? { ...x, quantity: Math.max(1, Math.floor(Number(e.target.value) || 1)) } : x)) })} />
-              <button type="button" aria-label={`Xóa phụ kiện ${idx + 1}`} onClick={() => setF({ ...f, accessories: (f.accessories || []).filter((_, j) => j !== idx) })} className="px-2 py-2 text-gray-500 hover:text-red-600">✕</button>
-            </div>
-          ))}
-        </div>
+      <div className="flex flex-wrap gap-1.5 p-1 bg-[#faf9f5] border border-[#e5e2da] rounded-lg mb-4" role="tablist" aria-label="Nhóm thông tin thiết bị">
+        {([
+          ["basic", "1. Cơ bản"],
+          ["stock", "2. Kho & Hóa chất"],
+          ["media", accCount > 0 ? `3. Phụ kiện & Ảnh (${accCount})` : "3. Phụ kiện & Ảnh"],
+        ] as const).map(([k, text]) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
+            className={`flex-1 min-w-[140px] px-3 py-2 rounded-md text-sm font-medium transition ${tab === k ? "bg-[#14264b] text-white shadow-sm" : "text-[#555b66] hover:bg-[#efede6] hover:text-[#181a1f]"}`}>
+            {text}
+          </button>
+        ))}
       </div>
-      <div className="flex justify-end gap-2 mt-5">
+
+      {tab === "basic" && (
+        <div className="space-y-3">
+          <div><label className={label}>Tên thiết bị *</label><input className={field} value={f.name || ""} onChange={(e) => setF({ ...f, name: e.target.value })} /></div>
+          <div className="grid sm:grid-cols-2 gap-3">
+            <div><label className={label}>Loại</label><select className={field} value={f.kind || "Thiết bị"} onChange={(e) => setF({ ...f, kind: e.target.value as Equipment["kind"] })}>
+              <option>Thiết bị</option><option>Hóa chất</option><option>Vật tư tiêu hao</option></select></div>
+            <label className="flex items-center gap-2 text-sm sm:pt-5"><input type="checkbox" checked={!!f.highValue} onChange={(e) => setF({ ...f, highValue: e.target.checked })} />Giá trị cao (mượn nhiều ngày cần duyệt đặc biệt)</label>
+          </div>
+          <div className="grid sm:grid-cols-2 gap-3">
+            <div><label className={label}>Môn học *</label>
+              <select className={field} value={f.subjectId} onChange={(e) => setF({ ...f, subjectId: e.target.value })}>{subjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
+            </div>
+            <div><label className={label}>Đơn giá (đồng)</label>{num("unitPrice")}</div>
+          </div>
+          <div>
+            <span className={label}>Khối lớp sử dụng</span>
+            <div className="flex flex-wrap gap-4 py-1">{[6, 7, 8, 9].map((g) => (
+              <label key={g} className="flex items-center gap-1.5 text-sm"><input type="checkbox" checked={(f.grades || []).includes(g)} onChange={(e) => setF({ ...f, grades: e.target.checked ? [...(f.grades || []), g].sort() : (f.grades || []).filter((x) => x !== g) })} />Lớp {g}</label>
+            ))}</div>
+          </div>
+          <div><label className={label}>Chủ đề / bài theo chương trình (dùng cho thư mục)</label><input className={field} value={f.topic || ""} onChange={(e) => setF({ ...f, topic: e.target.value })} placeholder="VD: Áp suất chất lỏng; Hình học trực quan" /></div>
+          <div><label className={label}>Từ khóa (giúp trợ lý AI tìm, cách nhau bằng dấu phẩy)</label><input className={field} value={kw} onChange={(e) => setKw(e.target.value)} /></div>
+          <div><label className={label}>Ghi chú</label><input className={field} value={f.note || ""} onChange={(e) => setF({ ...f, note: e.target.value })} /></div>
+        </div>
+      )}
+
+      {tab === "stock" && (
+        <div className="space-y-4">
+          <div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div><label className={label}>Tốt</label>{num("qtyGood")}</div>
+              <div><label className={label}>Hỏng</label>{num("qtyBroken")}</div>
+              <div><label className={label}>Đang sửa</label>{num("qtyRepair")}</div>
+              <div><label className={label}>Mất</label>{num("qtyLost")}</div>
+            </div>
+            {initial.id && <p className="text-xs text-gray-500 mt-1.5">Số lượng sửa ở đây là điều chỉnh trực tiếp. Mua thêm nên dùng “Nhập kho” để lưu chứng từ.</p>}
+          </div>
+          <div><label className={label}>Vị trí cất</label><input className={field} value={f.location || ""} onChange={(e) => setF({ ...f, location: e.target.value })} placeholder="VD: Phòng thiết bị – Tủ Lí 2" /></div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div><label className={label}>Đơn vị tính</label><input className={field} value={f.unit ?? ""} onChange={(e) => setF({ ...f, unit: e.target.value })} placeholder="Cái, Bộ…" /></div>
+            <div><label className={label}>Nước sản xuất</label><input className={field} value={f.origin ?? ""} onChange={(e) => setF({ ...f, origin: e.target.value })} /></div>
+            <div><label className={label}>Năm sử dụng</label><input type="number" min={1990} max={2100} className={field} value={f.yearInUse ?? ""} onChange={(e) => setF({ ...f, yearInUse: e.target.value ? Number(e.target.value) : null })} /></div>
+            <div><label className={label}>Nguồn kinh phí</label><select className={field} value={f.fundSource || "Ngân sách"} onChange={(e) => setF({ ...f, fundSource: e.target.value })}>{["Ngân sách", "Xã hội hóa", "Tài trợ", "Khác"].map((x) => <option key={x}>{x}</option>)}</select></div>
+          </div>
+          {(f.kind === "Hóa chất" || f.kind === "Vật tư tiêu hao") ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-amber-50/50 border border-amber-100 rounded-md p-3">
+              {f.kind === "Hóa chất" && <div><label className={label}>Hạn sử dụng</label><input type="date" className={field} value={(() => { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(f.expiry || ""); return m ? `${m[3]}-${m[2]}-${m[1]}` : "" })()} onChange={(e) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(e.target.value); setF({ ...f, expiry: m ? `${m[3]}/${m[2]}/${m[1]}` : "" }) }} /></div>}
+              {f.kind === "Hóa chất" && <div><label className={label}>Nồng độ</label><input className={field} value={f.concentration || ""} onChange={(e) => setF({ ...f, concentration: e.target.value })} placeholder="VD: 1M, 10%" /></div>}
+              {f.kind === "Hóa chất" && <div><label className={label}>Cảnh báo an toàn</label><input className={field} value={f.hazard || ""} onChange={(e) => setF({ ...f, hazard: e.target.value })} placeholder="Độc, dễ cháy, ăn mòn…" /></div>}
+              <div><label className={label}>Tồn tối thiểu</label><input type="number" min={0} className={field} value={f.minStock ?? 0} onChange={(e) => setF({ ...f, minStock: Math.max(0, Math.floor(Number(e.target.value) || 0)) })} /></div>
+            </div>
+          ) : (
+            <p className="text-xs text-gray-500 bg-gray-50 border border-gray-200 rounded-md px-3 py-2">
+              Các thông số hạn sử dụng, nồng độ, cảnh báo và tồn tối thiểu sẽ hiển thị khi chọn Loại là “Hóa chất” hoặc “Vật tư tiêu hao” ở tab 1.
+            </p>
+          )}
+        </div>
+      )}
+
+      {tab === "media" && (
+        <div className="space-y-4">
+          <div>
+            <div className="flex items-center justify-between gap-2 mb-1.5">
+              <span className={label + " mb-0"}>Ảnh minh họa</span>
+              <div className="flex items-center gap-2 text-xs text-gray-500">
+                <EqImg name={f.name || "Thiết bị"} imageUrl={f.imageUrl} size={28} />
+                <span>{(f.imageUrl || "/thiet-bi/mac-dinh.webp").replace("/thiet-bi/", "").replace(".webp", "")}</span>
+              </div>
+            </div>
+            <div className="grid grid-cols-6 sm:grid-cols-10 gap-1.5 max-h-44 overflow-y-auto p-2 border border-[#e5e2da] rounded-md bg-gray-50/50">
+              {EQ_IMAGES.map((url) => {
+                const active = (f.imageUrl || "/thiet-bi/mac-dinh.webp") === url
+                return (
+                  <button key={url} type="button" onClick={() => setF({ ...f, imageUrl: url })} title={url.replace("/thiet-bi/", "").replace(".webp", "")}
+                    className={`p-0.5 rounded-lg border-2 transition ${active ? "border-blue-600 bg-blue-50" : "border-transparent hover:border-gray-300"}`}>
+                    <img src={url} alt="" loading="lazy" className="w-8 h-8 rounded object-cover" />
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+          <div className="border-t border-gray-100 pt-3 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className={label + " mb-0"}>Phụ kiện theo bộ (tùy chọn, tối đa 30)</span>
+              <button type="button" disabled={(f.accessories || []).length >= 30} onClick={() => setF({ ...f, accessories: [...(f.accessories || []), { name: "", quantity: 1 }] })} className="text-xs font-semibold text-[#14264b] hover:underline disabled:opacity-40">+ Thêm phụ kiện</button>
+            </div>
+            {(f.accessories || []).length === 0 ? (
+              <p className="text-xs text-gray-500 bg-gray-50 border border-gray-200 rounded-md px-3 py-2">Chưa có phụ kiện đi kèm. Bấm “+ Thêm phụ kiện” nếu thiết bị gồm nhiều chi tiết cần kiểm đếm khi trả.</p>
+            ) : (
+              <div className="space-y-2 max-h-52 overflow-y-auto pr-1">
+                {(f.accessories || []).map((acc, idx) => (
+                  <div key={idx} className="flex items-center gap-2">
+                    <input aria-label={`Tên phụ kiện ${idx + 1}`} placeholder="VD: Dây nối, pin, ống nghiệm…" maxLength={120} className={`${field} flex-1`} value={acc.name} onChange={(e) => setF({ ...f, accessories: (f.accessories || []).map((x, j) => (j === idx ? { ...x, name: e.target.value } : x)) })} />
+                    <input aria-label={`Số lượng phụ kiện ${idx + 1}`} type="number" min={1} className={`${field} w-24`} value={acc.quantity} onChange={(e) => setF({ ...f, accessories: (f.accessories || []).map((x, j) => (j === idx ? { ...x, quantity: Math.max(1, Math.floor(Number(e.target.value) || 1)) } : x)) })} />
+                    <button type="button" aria-label={`Xóa phụ kiện ${idx + 1}`} onClick={() => setF({ ...f, accessories: (f.accessories || []).filter((_, j) => j !== idx) })} className="px-2 py-2 text-gray-500 hover:text-red-600">✕</button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      <div className="flex justify-end gap-2 mt-5 pt-4 border-t border-gray-100">
         <button onClick={onClose} className={btnGhost}>Hủy</button>
         <button onClick={save} disabled={busy} className={btnPrimary}>{busy ? "Đang lưu…" : "Lưu"}</button>
       </div>
@@ -476,12 +519,31 @@ export function InventoryTab({ subjects }: { subjects: Subject[] }) {
   } | null>(null)
   const [priceBusy, setPriceBusy] = useState(false)
   const [priceModalErr, setPriceModalErr] = useState("")
+  const [actionsOpen, setActionsOpen] = useState(false)
+  const actionsRef = useRef<HTMLDivElement>(null)
+  const assetWrapRef = useRef<HTMLDivElement>(null)
+  const lotWrapRef = useRef<HTMLDivElement>(null)
   const canEditPrices = caps !== null && !caps.viewOnlyAdmin
   const PAGE = 20
   const load = useCallback(() => { fetchInventory().then(setList).catch((e) => setError(e.message)) }, [])
   useEffect(() => { setPageNo(1) }, [q, subject, catFilter, onlyIssue])
   useEffect(() => { load() }, [load])
   useEffect(() => { fetchCapabilities().then(setCaps).catch(() => {}) }, [])
+  useEffect(() => {
+    if (!actionsOpen) return
+    const onDown = (e: MouseEvent) => {
+      if (actionsRef.current && !actionsRef.current.contains(e.target as Node)) setActionsOpen(false)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setActionsOpen(false)
+    }
+    document.addEventListener("mousedown", onDown)
+    document.addEventListener("keydown", onKey)
+    return () => {
+      document.removeEventListener("mousedown", onDown)
+      document.removeEventListener("keydown", onKey)
+    }
+  }, [actionsOpen])
 
   const shown = (list || []).filter((e) =>
     (catFilter === "all" || (catFilter === "shared" ? e.subjectId === "dung-chung" : e.subjectId !== "dung-chung")) &&
@@ -710,8 +772,8 @@ export function InventoryTab({ subjects }: { subjects: Subject[] }) {
       })()}
       <input ref={priceFile} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) importPriceFile(f); e.target.value = "" }} />
       <ErrorBox msg={error} />
-      <div className="bg-white rounded-lg border border-[#e5e2da] overflow-hidden">
-        <div className="px-5 py-3 bg-[#faf9f5] border-b border-[#e5e2da] flex flex-wrap items-center gap-2" role="tablist" aria-label="Phân nhóm thiết bị">
+      <div className="bg-white rounded-lg border border-[#e5e2da]">
+        <div className="px-5 py-3 bg-[#faf9f5] border-b border-[#e5e2da] rounded-t-lg flex flex-wrap items-center gap-2" role="tablist" aria-label="Phân nhóm thiết bị">
           {([
             ["all", "Tất cả thiết bị", (list || []).length],
             ["teaching", "Thiết bị dạy học (12 môn)", (list || []).filter((e) => e.subjectId !== "dung-chung").length],
@@ -725,24 +787,65 @@ export function InventoryTab({ subjects }: { subjects: Subject[] }) {
         </div>
         <div className="px-5 py-4 border-b border-[#e5e2da] flex flex-wrap items-center gap-3">
           <input type="search" aria-label="Tìm thiết bị" placeholder="Tìm mã, tên, chủ đề (không cần dấu)…" className={`${fieldBase} w-full sm:w-60`} value={q} onChange={(e) => setQ(e.target.value)} />
-          <select aria-label="Lọc theo môn" className={fieldBase} value={subject} onChange={(e) => setSubject(e.target.value)}>
+          <select aria-label="Lọc theo môn" className={fieldBase} value={subject} onChange={(e) => { const v = e.target.value; setSubject(v); if (v === "dung-chung" && catFilter === "teaching") setCatFilter("all") }}>
             <option value="">Tất cả môn</option>{subjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
           <label className="flex items-center gap-1.5 text-sm text-gray-600"><input type="checkbox" checked={onlyIssue} onChange={(e) => setOnlyIssue(e.target.checked)} />Chỉ thiết bị có hỏng/mất/đang sửa</label>
-          <div className="flex rounded-lg bg-gray-100 p-0.5 ml-auto" role="group" aria-label="Kiểu xem">
-            {([["list", "Danh sách"], ["tree", "Thư mục"]] as const).map(([k, l]) => <button key={k} onClick={() => setView(k)} aria-pressed={view === k} className={`px-3 py-1.5 rounded-md text-sm font-medium ${view === k ? "bg-white shadow-sm text-[#14264b]" : "text-gray-600"}`}>{l}</button>)}
+          <div className="flex flex-wrap items-center gap-2 ml-auto">
+            <div className="flex rounded-lg bg-gray-100 p-0.5" role="group" aria-label="Kiểu xem">
+              {([["list", "Danh sách"], ["tree", "Thư mục"]] as const).map(([k, l]) => <button key={k} onClick={() => setView(k)} aria-pressed={view === k} className={`px-3 py-1.5 rounded-md text-sm font-medium ${view === k ? "bg-white shadow-sm text-[#14264b]" : "text-gray-600"}`}>{l}</button>)}
+            </div>
+            <div ref={actionsRef} className="relative">
+              <button type="button" onClick={() => setActionsOpen((o) => !o)} aria-expanded={actionsOpen} aria-haspopup="menu"
+                className={`${btnGhost} border border-[#e5e2da] inline-flex items-center gap-1.5`}>
+                Thao tác <span aria-hidden="true" className="text-xs">▾</span>
+              </button>
+              {actionsOpen && (
+                <div role="menu" aria-label="Thao tác kho thiết bị"
+                  className="absolute right-0 top-full mt-1.5 w-60 bg-white rounded-lg shadow-lg border border-[#e5e2da] py-1.5 z-30">
+                  <button type="button" role="menuitem" disabled={!shown.length}
+                    onClick={() => { setActionsOpen(false); exportList() }}
+                    className="w-full text-left px-3.5 py-2 text-sm text-gray-700 hover:bg-[#faf9f5] hover:text-[#14264b] disabled:opacity-40 disabled:pointer-events-none">
+                    Xuất Excel
+                  </button>
+                  {canEditPrices && (
+                    <button type="button" role="menuitem"
+                      onClick={() => { setActionsOpen(false); priceFile.current?.click() }}
+                      className="w-full text-left px-3.5 py-2 text-sm text-gray-700 hover:bg-[#faf9f5] hover:text-[#14264b]">
+                      Nhập đơn giá (Excel)
+                    </button>
+                  )}
+                  <div className="my-1 border-t border-gray-100" />
+                  <button type="button" role="menuitem" disabled={!shown.length}
+                    onClick={() => { setActionsOpen(false); printQrLabels(shown, subjects) }}
+                    className="w-full text-left px-3.5 py-2 text-sm text-gray-700 hover:bg-[#faf9f5] hover:text-[#14264b] disabled:opacity-40 disabled:pointer-events-none flex items-center justify-between">
+                    <span>In QR theo loại</span>
+                    <span className="text-xs text-gray-400 tabular-nums">({shown.length})</span>
+                  </button>
+                  <button type="button" role="menuitem" disabled={!shown.some((e) => !e.kind || e.kind === "Thiết bị")}
+                    onClick={() => { setActionsOpen(false); assetWrapRef.current?.querySelector("button")?.click() }}
+                    className="w-full text-left px-3.5 py-2 text-sm text-gray-700 hover:bg-[#faf9f5] hover:text-[#14264b] disabled:opacity-40 disabled:pointer-events-none">
+                    QR từng chiếc
+                  </button>
+                  <button type="button" role="menuitem" disabled={!shown.some((e) => e.kind === "Hóa chất" || e.kind === "Vật tư tiêu hao")}
+                    onClick={() => { setActionsOpen(false); lotWrapRef.current?.querySelector("button")?.click() }}
+                    className="w-full text-left px-3.5 py-2 text-sm text-gray-700 hover:bg-[#faf9f5] hover:text-[#14264b] disabled:opacity-40 disabled:pointer-events-none">
+                    Lô vật tư / QR
+                  </button>
+                </div>
+              )}
+            </div>
+            <div ref={assetWrapRef} className="[&>button]:hidden">
+              <AssetLabels rows={shown} onPrint={items => printQrLabels(items, subjects)}
+                onUpdate={asset => setList(prev => prev?.map(e => e.id !== asset.equipmentId ? e : {
+                  ...e, assets: [asset, ...(e.assets || []).filter(a => a.id !== asset.id)]
+                }) || null)} />
+            </div>
+            <div ref={lotWrapRef} className="[&>button]:hidden">
+              <LotLabels rows={shown} onPrint={items => printQrLabels(items, subjects)} onSaved={load} />
+            </div>
+            <button onClick={() => setEditing(emptyEq(subject || subjects[0].id))} className={btnPrimary}>+ Thêm thiết bị</button>
           </div>
-          <button onClick={exportList} disabled={!shown.length} className={btnGhost}>Xuất Excel</button>
-          {canEditPrices && (
-            <button type="button" onClick={() => priceFile.current?.click()} className={btnGhost}>Nhập đơn giá (Excel)</button>
-          )}
-          <button onClick={() => printQrLabels(shown, subjects)} disabled={!shown.length} className={btnGhost} title="In nhãn mã QR cho các thiết bị đang hiển thị">In nhãn QR theo loại ({shown.length})</button>
-          <AssetLabels rows={shown} onPrint={items => printQrLabels(items, subjects)}
-            onUpdate={asset => setList(prev => prev?.map(e => e.id !== asset.equipmentId ? e : {
-              ...e, assets: [asset, ...(e.assets || []).filter(a => a.id !== asset.id)]
-            }) || null)} />
-          <LotLabels rows={shown} onPrint={items => printQrLabels(items, subjects)} onSaved={load} />
-          <button onClick={() => setEditing(emptyEq(subject || subjects[0].id))} className={btnPrimary}>+ Thêm thiết bị</button>
         </div>
         {list === null ? <p className="p-6 text-sm text-gray-500">Đang tải…</p> : shown.length === 0 ? (
           <EmptyState title="Không tìm thấy thiết bị phù hợp" hint="Thử đổi từ khóa tìm kiếm hoặc xóa bộ lọc môn học." action={<button onClick={() => { setQ(""); setSubject(""); setOnlyIssue(false) }} className={btnGhost}>Xóa bộ lọc</button>} />
@@ -814,11 +917,12 @@ export function InventoryTab({ subjects }: { subjects: Subject[] }) {
 }
 
 // NHẬP KHO (MUA MỚI)
-type PurchaseRow = { equipmentId: string; quantity: number; unitPrice: number; lotCode: string; expiry: string; proposalItemIndex?: number; proposalName?: string; proposalSubjectId?: string; lockedEquipment?: boolean }
-const blankPurchaseRow = (): PurchaseRow => ({ equipmentId: "", quantity: 1, unitPrice: 0, lotCode: "", expiry: "" })
+type PurchaseRow = { equipmentId: string; eqQuery?: string; quantity: number; unitPrice: number; lotCode: string; expiry: string; proposalItemIndex?: number; proposalName?: string; proposalSubjectId?: string; lockedEquipment?: boolean }
+const blankPurchaseRow = (): PurchaseRow => ({ equipmentId: "", eqQuery: "", quantity: 1, unitPrice: 0, lotCode: "", expiry: "" })
 export function PurchasesTab({ subjects, proposal, onClearProposal, focusPurchaseId, onClearFocus }: { subjects: Subject[]; proposal?: Proposal | null; onClearProposal?: () => void; focusPurchaseId?: string | null; onClearFocus?: () => void }) {
   const [inventory, setInventory] = useState<Equipment[]>([])
   const [list, setList] = useState<Purchase[] | null>(null)
+  const [subTab, setSubTab] = useState<"create" | "history">("create")
   const [date, setDate] = useState(todayIso())
   const [supplier, setSupplier] = useState("")
   const [note, setNote] = useState("")
@@ -834,8 +938,10 @@ export function PurchasesTab({ subjects, proposal, onClearProposal, focusPurchas
   useEffect(() => { load() }, [load])
   useEffect(() => {
     if (!proposal) return
+    setSubTab("create")
     setRows(proposal.items.map((it, idx) => ({
       equipmentId: it.equipmentId || "",
+      eqQuery: "",
       quantity: it.quantity,
       unitPrice: it.estPrice || 0,
       lotCode: "",
@@ -851,6 +957,7 @@ export function PurchasesTab({ subjects, proposal, onClearProposal, focusPurchas
   useEffect(() => {
     if (!focusPurchaseId) return
     setOpen(focusPurchaseId)
+    setSubTab("history")
     onClearFocus?.()
   }, [focusPurchaseId, onClearFocus])
 
@@ -901,114 +1008,181 @@ export function PurchasesTab({ subjects, proposal, onClearProposal, focusPurchas
   })
 
   return (
-    <div className="grid lg:grid-cols-5 gap-5 items-start">
-      <div className="min-w-0 lg:col-span-2 bg-white rounded-lg shadow-sm border border-gray-100 p-5">
-        <h2 className="font-bold text-gray-900 mb-1">Lập phiếu nhập kho</h2>
-        <p className="text-xs text-gray-500 mb-4">Dùng khi mua mới hoặc được cấp thêm thiết bị. Số lượng được cộng vào mục “Tốt”, đơn giá của thiết bị được cập nhật.</p>
-        {proposal && (
-          <div className="bg-amber-50 border border-amber-200 text-amber-900 rounded-lg px-3.5 py-2.5 text-xs mb-3 space-y-1">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <strong>Lập từ đề xuất:</strong> {proposal.userName}{proposal.purpose ? ` – ${proposal.purpose}` : ""}
-              </div>
-              <button type="button" onClick={clearProposalLink} className="shrink-0 font-semibold underline hover:text-amber-700">Hủy liên kết</button>
-            </div>
-            <p>Lưu ý: Nếu đề xuất cũ đã được ghi tăng thủ công trước đây, hãy đối chiếu Lịch sử nhập kho bên phải để tránh nhập trùng.</p>
-          </div>
-        )}
-        <ErrorBox msg={error} />
-        {ok && <div className="bg-green-50 border border-green-200 text-green-700 rounded-lg px-4 py-3 text-sm mb-3">{ok}</div>}
-        <div className="grid grid-cols-2 gap-3 mb-3">
-          <div><label className={label} htmlFor="p-date">Ngày nhập *</label><input id="p-date" type="date" className={field} value={date} onChange={(e) => setDate(e.target.value)} /></div>
-          <div><label className={label} htmlFor="p-sup">Nhà cung cấp</label><input id="p-sup" list="sup-list" className={field} value={supplier} onChange={(e) => setSupplier(e.target.value)} placeholder="Chọn hoặc nhập tên nhà cung cấp" /><datalist id="sup-list">{suppliers.map((s) => <option key={s} value={s} />)}</datalist></div>
+    <div className="bg-white rounded-lg border border-[#e5e2da] overflow-hidden">
+      <div className="px-5 py-3 bg-[#faf9f5] border-b border-[#e5e2da] flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Phân hệ nhập kho">
+          <button type="button" role="tab" aria-selected={subTab === "create"} onClick={() => setSubTab("create")}
+            className={`px-3.5 py-2 rounded-md text-sm font-medium ${subTab === "create" ? "bg-[#14264b] text-white" : "text-[#555b66] hover:bg-[#efede6] hover:text-[#181a1f]"}`}>
+            Lập phiếu nhập
+          </button>
+          <button type="button" role="tab" aria-selected={subTab === "history"} onClick={() => setSubTab("history")}
+            className={`px-3.5 py-2 rounded-md text-sm font-medium ${subTab === "history" ? "bg-[#14264b] text-white" : "text-[#555b66] hover:bg-[#efede6] hover:text-[#181a1f]"}`}>
+            Lịch sử nhập kho <span className="ml-1 opacity-80 tabular-nums">({list?.length ?? 0})</span>
+          </button>
         </div>
-        <div className="space-y-2 mb-2">
-          {rows.map((r, i) => {
-            const selectedEq = inventory.find((x) => x.id === r.equipmentId)
-            const showLot = selectedEq?.kind === "Hóa chất" || selectedEq?.kind === "Vật tư tiêu hao"
-            const selectableSubjects = proposal && !r.lockedEquipment && r.proposalSubjectId ? subjects.filter((s) => s.id === r.proposalSubjectId) : subjects
-            return (
-              <div key={i} className="border border-gray-100 rounded-md p-3">
-                {proposal && !r.lockedEquipment && r.proposalName && (
-                  <p className="text-xs text-gray-600 mb-1.5">Đề xuất: <strong>{r.proposalName}</strong></p>
-                )}
-                <select aria-label="Thiết bị" className={`${field} mb-2`} value={r.equipmentId} disabled={Boolean(proposal && r.lockedEquipment)} onChange={(e) => {
-                  const nextEq = inventory.find((x) => x.id === e.target.value)
-                  const nextIsLot = nextEq?.kind === "Hóa chất" || nextEq?.kind === "Vật tư tiêu hao"
-                  setRow(i, { equipmentId: e.target.value, unitPrice: proposal ? r.unitPrice : (nextEq?.unitPrice || 0), ...(e.target.value === r.equipmentId && nextIsLot ? {} : { lotCode: "", expiry: "" }) })
-                }}>
-                  <option value="">Chọn thiết bị…</option>
-                  {selectableSubjects.map((s) => (
-                    <optgroup key={s.id} label={s.name}>{inventory.filter((e) => e.subjectId === s.id).map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</optgroup>
-                  ))}
-                </select>
-                <div className="flex gap-2 items-end">
-                  <div className="w-24"><label className={label}>Số lượng</label><input type="number" min={1} disabled={Boolean(proposal)} className={field} value={r.quantity} onChange={(e) => setRow(i, { quantity: Math.max(1, Math.floor(Number(e.target.value) || 1)) })} /></div>
-                  <div className="flex-1"><label className={label}>Đơn giá (đ)</label><input type="number" min={0} className={field} value={r.unitPrice} onChange={(e) => setRow(i, { unitPrice: Math.max(0, Math.floor(Number(e.target.value) || 0)) })} /></div>
-                  {!proposal && rows.length > 1 && <button onClick={() => setRows(rows.filter((_, j) => j !== i))} className="px-2 py-2 text-gray-500 hover:text-red-600" aria-label="Xóa dòng">✕</button>}
-                </div>
-                {showLot && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2 bg-amber-50/60 rounded-md p-2.5 border border-amber-100">
-                    <div>
-                      <label className={label} htmlFor={`p-lot-${i}`}>Mã lô (tùy chọn)</label>
-                      <input id={`p-lot-${i}`} className={field} value={r.lotCode} onChange={(e) => setRow(i, { lotCode: e.target.value })} placeholder="LO-… (để trống tự sinh nếu có hạn)" />
-                    </div>
-                    <div>
-                      <label className={label} htmlFor={`p-exp-${i}`}>Hạn sử dụng (tùy chọn)</label>
-                      <input id={`p-exp-${i}`} type="date" className={field} value={r.expiry} onChange={(e) => setRow(i, { expiry: e.target.value })} />
-                    </div>
-                  </div>
-                )}
-              </div>
-            )
-          })}
-        </div>
-        {!proposal && <button onClick={() => setRows([...rows, blankPurchaseRow()])} className="text-sm font-semibold text-[#14264b] hover:underline mb-3">+ Thêm dòng</button>}
-        <div><label className={label} htmlFor="p-note">Ghi chú / số chứng từ</label><input id="p-note" className={`${field} mb-4`} value={note} onChange={(e) => setNote(e.target.value)} /></div>
-        <div className="flex items-center justify-between">
-          <div className="text-sm">Tổng tiền: <strong className="text-[#14264b]">{money(total)}</strong></div>
-          <button onClick={save} disabled={busy || (proposal ? !rows.every((r) => r.equipmentId) : !rows.some((r) => r.equipmentId))} className={btnPrimary}>{busy ? "Đang lưu…" : "Lưu phiếu nhập"}</button>
-        </div>
+        <div className="text-sm text-gray-500">Tổng chi: <strong className="text-gray-800 tabular-nums">{money(grandTotal)}</strong></div>
       </div>
 
-      <div className="min-w-0 lg:col-span-3 bg-white rounded-lg shadow-sm border border-gray-100 overflow-hidden">
-        <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
-          <h2 className="font-bold text-gray-900">Lịch sử nhập kho</h2>
-          <span className="text-sm text-gray-500">Tổng chi: <strong className="text-gray-800">{money(grandTotal)}</strong></span>
+      {subTab === "create" ? (
+        <div className="p-5 sm:p-6">
+          <div className="mb-4">
+            <h2 className="font-bold text-gray-900 mb-1">Lập phiếu nhập kho</h2>
+            <p className="text-xs text-gray-500">Dùng khi mua mới hoặc được cấp thêm thiết bị. Số lượng được cộng vào mục “Tốt”, đơn giá của thiết bị được cập nhật.</p>
+          </div>
+          {proposal && (
+            <div className="bg-amber-50 border border-amber-200 text-amber-900 rounded-lg px-3.5 py-2.5 text-xs mb-4 space-y-1">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <strong>Lập từ đề xuất:</strong> {proposal.userName}{proposal.purpose ? ` – ${proposal.purpose}` : ""}
+                </div>
+                <button type="button" onClick={clearProposalLink} className="shrink-0 font-semibold underline hover:text-amber-700">Hủy liên kết</button>
+              </div>
+              <p>Lưu ý: Nếu đề xuất cũ đã được ghi tăng thủ công trước đây, hãy đối chiếu ở tab Lịch sử nhập kho để tránh nhập trùng.</p>
+            </div>
+          )}
+          <ErrorBox msg={error} />
+          {ok && (
+            <div className="bg-green-50 border border-green-200 text-green-700 rounded-lg px-4 py-3 text-sm mb-4 flex flex-wrap items-center justify-between gap-2">
+              <span>{ok}</span>
+              <button type="button" onClick={() => setSubTab("history")} className="font-semibold underline hover:text-green-900">Xem lịch sử nhập kho →</button>
+            </div>
+          )}
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-4">
+            <div><label className={label} htmlFor="p-date">Ngày nhập *</label><input id="p-date" type="date" className={field} value={date} onChange={(e) => setDate(e.target.value)} /></div>
+            <div><label className={label} htmlFor="p-sup">Nhà cung cấp</label><input id="p-sup" list="sup-list" className={field} value={supplier} onChange={(e) => setSupplier(e.target.value)} placeholder="Chọn hoặc nhập tên nhà cung cấp" /><datalist id="sup-list">{suppliers.map((s) => <option key={s} value={s} />)}</datalist></div>
+            <div className="sm:col-span-2 lg:col-span-1"><label className={label} htmlFor="p-note">Ghi chú / số chứng từ</label><input id="p-note" className={field} value={note} onChange={(e) => setNote(e.target.value)} /></div>
+          </div>
+
+          <div className="space-y-3 mb-3">
+            {rows.map((r, i) => {
+              const selectedEq = inventory.find((x) => x.id === r.equipmentId)
+              const showLot = selectedEq?.kind === "Hóa chất" || selectedEq?.kind === "Vật tư tiêu hao"
+              const locked = Boolean(proposal && r.lockedEquipment)
+              const selectableSubjects = proposal && !r.lockedEquipment && r.proposalSubjectId ? subjects.filter((s) => s.id === r.proposalSubjectId) : subjects
+              const qNorm = fold((r.eqQuery || "").trim())
+              const matchedGroups = selectableSubjects
+                .map((s) => ({
+                  subject: s,
+                  items: inventory.filter((e) =>
+                    e.subjectId === s.id &&
+                    (!qNorm || e.id === r.equipmentId || fold([e.name, e.id, e.topic || "", ...(e.keywords || [])].join(" ")).includes(qNorm))
+                  ),
+                }))
+                .filter((g) => g.items.length > 0)
+              return (
+                <div key={i} className="border border-gray-200 rounded-lg p-3.5 bg-[#faf9f5]/40">
+                  {proposal && !r.lockedEquipment && r.proposalName && (
+                    <p className="text-xs text-gray-600 mb-2">Đề xuất: <strong>{r.proposalName}</strong></p>
+                  )}
+                  <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+                    {!locked && (
+                      <div className="md:col-span-4">
+                        <label className={label} htmlFor={`p-eq-filter-${i}`}>Tìm thiết bị (không dấu)</label>
+                        <input
+                          id={`p-eq-filter-${i}`}
+                          type="search"
+                          className={field}
+                          value={r.eqQuery || ""}
+                          onChange={(e) => setRow(i, { eqQuery: e.target.value })}
+                          placeholder="Gõ tên, mã thiết bị…"
+                        />
+                      </div>
+                    )}
+                    <div className={locked ? "md:col-span-7" : "md:col-span-4"}>
+                      <label className={label} htmlFor={`p-eq-${i}`}>Thiết bị *</label>
+                      <select
+                        id={`p-eq-${i}`}
+                        aria-label="Thiết bị"
+                        className={field}
+                        value={r.equipmentId}
+                        disabled={locked}
+                        onChange={(e) => {
+                          const nextEq = inventory.find((x) => x.id === e.target.value)
+                          const nextIsLot = nextEq?.kind === "Hóa chất" || nextEq?.kind === "Vật tư tiêu hao"
+                          setRow(i, { equipmentId: e.target.value, unitPrice: proposal ? r.unitPrice : (nextEq?.unitPrice || 0), ...(e.target.value === r.equipmentId && nextIsLot ? {} : { lotCode: "", expiry: "" }) })
+                        }}
+                      >
+                        <option value="">Chọn thiết bị…</option>
+                        {matchedGroups.map((g) => (
+                          <optgroup key={g.subject.id} label={g.subject.name}>
+                            {g.items.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
+                          </optgroup>
+                        ))}
+                        {qNorm && matchedGroups.length === 0 && (
+                          <option value="" disabled>Không có thiết bị khớp “{r.eqQuery}”</option>
+                        )}
+                      </select>
+                    </div>
+                    <div className="md:col-span-2">
+                      <label className={label}>Số lượng</label>
+                      <input type="number" min={1} disabled={Boolean(proposal)} className={field} value={r.quantity} onChange={(e) => setRow(i, { quantity: Math.max(1, Math.floor(Number(e.target.value) || 1)) })} />
+                    </div>
+                    <div className={locked ? "md:col-span-3 flex gap-2 items-end" : "md:col-span-2 flex gap-2 items-end"}>
+                      <div className="flex-1 min-w-0">
+                        <label className={label}>Đơn giá (đ)</label>
+                        <input type="number" min={0} className={field} value={r.unitPrice} onChange={(e) => setRow(i, { unitPrice: Math.max(0, Math.floor(Number(e.target.value) || 0)) })} />
+                      </div>
+                      {!proposal && rows.length > 1 && <button type="button" onClick={() => setRows(rows.filter((_, j) => j !== i))} className="px-2.5 py-3 text-gray-500 hover:text-red-600" aria-label="Xóa dòng">✕</button>}
+                    </div>
+                  </div>
+                  {showLot && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3 bg-amber-50/60 rounded-md p-3 border border-amber-100">
+                      <div>
+                        <label className={label} htmlFor={`p-lot-${i}`}>Mã lô (tùy chọn)</label>
+                        <input id={`p-lot-${i}`} className={field} value={r.lotCode} onChange={(e) => setRow(i, { lotCode: e.target.value })} placeholder="LO-… (để trống tự sinh nếu có hạn)" />
+                      </div>
+                      <div>
+                        <label className={label} htmlFor={`p-exp-${i}`}>Hạn sử dụng (tùy chọn)</label>
+                        <input id={`p-exp-${i}`} type="date" className={field} value={r.expiry} onChange={(e) => setRow(i, { expiry: e.target.value })} />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+          {!proposal && <button type="button" onClick={() => setRows([...rows, blankPurchaseRow()])} className="text-sm font-semibold text-[#14264b] hover:underline mb-4">+ Thêm dòng</button>}
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-gray-100">
+            <div className="text-sm">Tổng tiền phiếu: <strong className="text-base text-[#14264b] tabular-nums">{money(total)}</strong></div>
+            <button onClick={save} disabled={busy || (proposal ? !rows.every((r) => r.equipmentId) : !rows.some((r) => r.equipmentId))} className={btnPrimary}>{busy ? "Đang lưu…" : "Lưu phiếu nhập"}</button>
+          </div>
         </div>
-        {list === null ? <p className="p-6 text-sm text-gray-500">Đang tải…</p> : list.length === 0 ? <p className="p-8 text-center text-sm text-gray-500">Chưa có phiếu nhập kho nào</p> : (
-          <ul className="divide-y divide-gray-50">
-            {list.map((p) => (
-              <li key={p.id} className="px-5 py-3">
-                <button onClick={() => setOpen(open === p.id ? null : p.id)} className="w-full text-left flex flex-wrap items-center justify-between gap-2" aria-expanded={open === p.id}>
-                  <span><strong className="text-gray-900">{p.date}</strong> · {p.supplier || "Không ghi nhà cung cấp"} {p.proposalId && <span className="inline-block ml-1 px-1.5 py-0.5 text-[11px] font-medium rounded bg-emerald-50 text-emerald-700 border border-emerald-200">Từ đề xuất</span>} <span className="text-gray-500 text-xs">({p.items.length} thiết bị, người lập: {p.createdBy})</span></span>
-                  <span className="font-semibold text-[#14264b]">{money(p.total)}</span>
-                </button>
-                {open === p.id && (
-                  <table className="w-full text-sm mt-2 bg-gray-50 rounded-lg">
-                    <tbody>{p.items.map((it, i) => (
-                      <tr key={i}>
-                        <td className="px-3 py-1.5">
-                          <div>{it.name}</div>
-                          {(it.lotCode || it.expiry) && (
-                            <div className="text-xs text-gray-500">
-                              {[it.lotCode ? `Lô: ${it.lotCode}` : "", it.expiry ? `Hạn: ${it.expiry}` : ""].filter(Boolean).join(" · ")}
-                            </div>
-                          )}
-                        </td>
-                        <td className="px-3 py-1.5 text-right">{it.quantity} × {money(it.unitPrice)}</td>
-                        <td className="px-3 py-1.5 text-right font-semibold">{money(it.amount || 0)}</td>
-                      </tr>
-                    ))}</tbody>
-                  </table>
-                )}
-                {open === p.id && p.note && <p className="text-xs text-gray-500 mt-1">Ghi chú: {p.note}</p>}
-                {open === p.id && <div className="mt-2 flex justify-end"><button onClick={() => printAcceptance(p)} className={btnGhost}>In biên bản nghiệm thu</button></div>}
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+      ) : (
+        <div>
+          {list === null ? <p className="p-6 text-sm text-gray-500">Đang tải…</p> : list.length === 0 ? <p className="p-8 text-center text-sm text-gray-500">Chưa có phiếu nhập kho nào</p> : (
+            <ul className="divide-y divide-gray-100">
+              {list.map((p) => (
+                <li key={p.id} className="px-5 py-3.5">
+                  <button onClick={() => setOpen(open === p.id ? null : p.id)} className="w-full text-left flex flex-wrap items-center justify-between gap-2" aria-expanded={open === p.id}>
+                    <span><strong className="text-gray-900">{p.date}</strong> · {p.supplier || "Không ghi nhà cung cấp"} {p.proposalId && <span className="inline-block ml-1 px-1.5 py-0.5 text-[11px] font-medium rounded bg-emerald-50 text-emerald-700 border border-emerald-200">Từ đề xuất</span>} <span className="text-gray-500 text-xs">({p.items.length} thiết bị, người lập: {p.createdBy})</span></span>
+                    <span className="font-semibold text-[#14264b] tabular-nums">{money(p.total)}</span>
+                  </button>
+                  {open === p.id && (
+                    <table className="w-full text-sm mt-2 bg-gray-50 rounded-lg">
+                      <tbody>{p.items.map((it, i) => (
+                        <tr key={i}>
+                          <td className="px-3 py-1.5">
+                            <div>{it.name}</div>
+                            {(it.lotCode || it.expiry) && (
+                              <div className="text-xs text-gray-500">
+                                {[it.lotCode ? `Lô: ${it.lotCode}` : "", it.expiry ? `Hạn: ${it.expiry}` : ""].filter(Boolean).join(" · ")}
+                              </div>
+                            )}
+                          </td>
+                          <td className="px-3 py-1.5 text-right tabular-nums">{it.quantity} × {money(it.unitPrice)}</td>
+                          <td className="px-3 py-1.5 text-right font-semibold tabular-nums">{money(it.amount || 0)}</td>
+                        </tr>
+                      ))}</tbody>
+                    </table>
+                  )}
+                  {open === p.id && p.note && <p className="text-xs text-gray-500 mt-1.5">Ghi chú: {p.note}</p>}
+                  {open === p.id && <div className="mt-2 flex justify-end"><button onClick={() => printAcceptance(p)} className={btnGhost}>In biên bản nghiệm thu</button></div>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
     </div>
   )
 }

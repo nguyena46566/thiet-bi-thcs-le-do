@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useState } from "react"
+import { useDialogFocus } from "./useDialogFocus"
 
 export interface ConfirmDialogState {
   title: string
@@ -22,23 +23,13 @@ export function ConfirmDialog({ state, onClose }: { state: ConfirmDialogState | 
   const [val, setVal] = useState("")
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState("")
-  const inputRef = useRef<HTMLInputElement>(null)
-  const areaRef = useRef<HTMLTextAreaElement>(null)
-  const btnRef = useRef<HTMLButtonElement>(null)
-  const cancelRef = useRef<HTMLButtonElement>(null)
+  const dialogRef = useDialogFocus<HTMLDivElement>(!!state, () => { if (!busy) onClose() })
 
   useEffect(() => {
     if (!state) return
     setVal(state.inputDefault ?? "")
     setErr("")
     setBusy(false)
-    setTimeout(() => {
-      if (state.inputLabel !== undefined) {
-        if (state.multiline) areaRef.current?.focus()
-        else inputRef.current?.focus()
-      } else if (state.danger && !state.infoOnly) cancelRef.current?.focus()
-      else btnRef.current?.focus()
-    }, 20)
   }, [state])
 
   if (!state) return null
@@ -76,11 +67,12 @@ export function ConfirmDialog({ state, onClose }: { state: ConfirmDialogState | 
 
   return (
     <div
+      ref={dialogRef}
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
       aria-labelledby="confirm-dlg-title"
       className="fixed inset-0 z-[70] bg-slate-900/45 flex items-center justify-center p-4"
-      onKeyDown={(e) => { if (e.key === "Escape" && !busy) onClose() }}
       onClick={(e) => { if (e.target === e.currentTarget && !busy) onClose() }}
     >
       <div className="bg-white rounded-lg border border-slate-200 shadow-lg max-w-lg w-full max-h-[90dvh] overflow-y-auto p-5 space-y-3">
@@ -91,7 +83,7 @@ export function ConfirmDialog({ state, onClose }: { state: ConfirmDialogState | 
             <label htmlFor="confirm-dlg-input" className="block text-xs font-medium text-gray-700 mb-1">{state.inputLabel}</label>
             {state.multiline ? (
               <textarea
-                ref={areaRef}
+                data-dialog-autofocus
                 id="confirm-dlg-input"
                 rows={3}
                 className={inputCls}
@@ -101,7 +93,7 @@ export function ConfirmDialog({ state, onClose }: { state: ConfirmDialogState | 
               />
             ) : (
               <input
-                ref={inputRef}
+                data-dialog-autofocus
                 id="confirm-dlg-input"
                 type={state.inputType || "text"}
                 className={inputCls}
@@ -116,7 +108,7 @@ export function ConfirmDialog({ state, onClose }: { state: ConfirmDialogState | 
         {err && <div role="alert" className="text-xs text-rose-600 font-medium">{err}</div>}
         <div className="flex flex-wrap justify-end gap-2 pt-1">
           {!state.infoOnly && (
-            <button ref={cancelRef} type="button" disabled={busy} onClick={onClose} className="min-h-[38px] px-3.5 py-2 rounded-md border border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-50">
+            <button data-dialog-autofocus={state.danger && state.inputLabel === undefined ? true : undefined} type="button" disabled={busy} onClick={onClose} className="min-h-[38px] px-3.5 py-2 rounded-md border border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-50">
               Hủy
             </button>
           )}
@@ -126,7 +118,7 @@ export function ConfirmDialog({ state, onClose }: { state: ConfirmDialogState | 
             </button>
           )}
           <button
-            ref={btnRef}
+            data-dialog-autofocus={state.inputLabel === undefined && !state.danger ? true : undefined}
             type="button"
             disabled={busy}
             onClick={submit}

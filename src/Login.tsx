@@ -4,12 +4,12 @@ import { fetchAuthOptions, loginPassword, registerAccount, type AuthOptions } fr
 import { useAuth } from "./AuthContext"
 
 const card = "bg-white rounded-lg border border-[#e5e2da]"
-const field = "w-full min-h-14 border border-[#778398] rounded-md px-4 py-3 text-lg sm:text-xl focus:outline-none focus:border-[#14264b] focus:ring-2 focus:ring-[#14264b] bg-white"
-const label = "block text-lg sm:text-xl font-medium text-[#303b4e] mb-1.5"
-const btnPrimary = "px-4 py-3 min-h-14 rounded-md bg-[#14264b] hover:bg-[#1d3566] text-white text-lg sm:text-xl font-medium disabled:bg-[#536480] disabled:cursor-not-allowed"
-const btnGhost = "px-3.5 py-3 min-h-14 rounded-md border border-[#778398] bg-white hover:bg-[#faf9f5] text-[#181a1f] text-lg sm:text-xl font-medium disabled:opacity-50"
-const Err = ({ msg }: { msg: string }) => (msg ? <div role="alert" className="bg-rose-50 border border-rose-200 text-rose-700 rounded-md px-4 py-2.5 text-lg sm:text-xl mb-3">{msg}</div> : null)
-const Ok = ({ msg }: { msg: string }) => (msg ? <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-md px-4 py-2.5 text-lg sm:text-xl mb-3">{msg}</div> : null)
+const field = "w-full min-h-11 border border-[#778398] rounded-md px-3.5 py-2.5 text-base focus:outline-none focus:border-[#14264b] focus:ring-2 focus:ring-[#14264b] bg-white"
+const label = "block text-sm font-medium text-[#303b4e] mb-1.5"
+const btnPrimary = "px-4 py-2.5 min-h-11 rounded-md bg-[#14264b] hover:bg-[#1d3566] text-white text-base font-medium disabled:bg-[#536480] disabled:cursor-not-allowed"
+const btnGhost = "px-3.5 py-2.5 min-h-11 rounded-md border border-[#778398] bg-white hover:bg-[#faf9f5] text-[#181a1f] text-base font-medium disabled:opacity-50"
+const Err = ({ msg }: { msg: string }) => (msg ? <div role="alert" className="bg-rose-50 border border-rose-200 text-rose-700 rounded-md px-4 py-2.5 text-sm mb-3">{msg}</div> : null)
+const Ok = ({ msg }: { msg: string }) => (msg ? <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-md px-4 py-2.5 text-sm mb-3">{msg}</div> : null)
 
 export function LoginPage({ go }: { go: (p: string) => void }) {
   const { loginGoogle, setLoggedIn } = useAuth()
@@ -44,8 +44,8 @@ export function LoginPage({ go }: { go: (p: string) => void }) {
           </div>
         </header>
         <section className="min-w-0 border-t-2 border-[#d99b26] p-5 sm:px-8 sm:py-7">
-          <h1 className="mb-5 text-2xl font-bold text-[#14264b] sm:text-3xl">{tab === "login" ? "Đăng nhập" : "Đăng ký tài khoản"}</h1>
-          {tab === "register" && <p className="mb-5 text-center text-lg sm:text-xl text-[#303b4e]">Tài khoản mới cần được quản trị viên duyệt trước khi đăng nhập.</p>}
+          <h1 className="mb-5 text-xl font-bold text-[#14264b] sm:text-2xl">{tab === "login" ? "Đăng nhập" : "Đăng ký tài khoản"}</h1>
+          {tab === "register" && <p className="mb-5 text-center text-sm sm:text-base text-[#303b4e]">Tài khoản mới cần được quản trị viên duyệt trước khi đăng nhập.</p>}
           <Err msg={error} /><Ok msg={ok} />
           {tab === "login" ? (
             <div className="space-y-4">
@@ -54,11 +54,11 @@ export function LoginPage({ go }: { go: (p: string) => void }) {
                   <button onClick={() => {
                     if (location.hash.startsWith("#thiet-bi/")) sessionStorage.setItem("equipmentLanding", location.hash)
                     loginGoogle()
-                  }} className="w-full flex items-center justify-center gap-2 min-h-14 px-2 py-3 text-lg sm:text-xl rounded-md border border-[#778398] hover:bg-[#faf9f5] font-semibold text-[#181a1f]">
-                    <svg className="size-6 shrink-0" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
+                  }} className="w-full flex items-center justify-center gap-2 min-h-11 px-3 py-2.5 text-base rounded-md border border-[#778398] hover:bg-[#faf9f5] font-semibold text-[#181a1f]">
+                    <svg className="size-5 shrink-0" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
                     Đăng nhập bằng Google
                   </button>
-                  <div className="flex items-center gap-3 text-base text-[#303b4e]"><span className="flex-1 h-px bg-[#e5e2da]" />hoặc<span className="flex-1 h-px bg-[#e5e2da]" /></div>
+                  <div className="flex items-center gap-3 text-sm text-[#303b4e]"><span className="flex-1 h-px bg-[#e5e2da]" />hoặc<span className="flex-1 h-px bg-[#e5e2da]" /></div>
                 </>
               )}
               <form onSubmit={(e) => { e.preventDefault(); doLogin() }} className="space-y-4">
@@ -80,30 +80,31 @@ export function LoginPage({ go }: { go: (p: string) => void }) {
               </div>
               <div><span className={label}>Vai trò đề nghị</span>
                 <div className="flex flex-wrap gap-2">{Object.entries(opt?.roles || {}).filter(([k]) => k !== "sysadmin" && k !== "librarian").map(([k, l]) => (
-                  <label key={k} className="flex items-center gap-2 text-lg px-3 min-h-12 cursor-pointer rounded-md border border-[#e5e2da]"><input type="checkbox" className="size-5 accent-[#14264b]" checked={r.requestedRoles.includes(k)} onChange={(e) => setR({ ...r, requestedRoles: e.target.checked ? [...r.requestedRoles, k] : r.requestedRoles.filter((x) => x !== k) })} />{l}</label>
+                  <label key={k} className="flex items-center gap-2 text-sm px-3 py-2 min-h-11 cursor-pointer rounded-md border border-[#e5e2da]"><input type="checkbox" className="size-4 accent-[#14264b]" checked={r.requestedRoles.includes(k)} onChange={(e) => setR({ ...r, requestedRoles: e.target.checked ? [...r.requestedRoles, k] : r.requestedRoles.filter((x) => x !== k) })} />{l}</label>
                 ))}</div></div>
               {r.requestedRoles.includes("head") && <div><label className={label} htmlFor="rg-g">Tổ chuyên môn</label><select id="rg-g" className={field} value={r.group} onChange={(e) => setR({ ...r, group: e.target.value })}><option value="">Chọn tổ…</option>{opt?.groups.map((g) => <option key={g}>{g}</option>)}</select></div>}
               <button type="submit" disabled={busy || !r.name || !r.username || !r.password} className={`${btnPrimary} w-full`}>Gửi yêu cầu tài khoản</button>
             </form>
           )}
-          <div className="mt-3 text-center text-lg sm:text-xl text-[#303b4e]">
+          <div className="mt-3 text-center text-sm sm:text-base text-[#303b4e]">
             {tab === "login" ? "Chưa có tài khoản? " : "Đã có tài khoản? "}
-            <button type="button" disabled={busy} className="min-h-12 font-semibold text-[#173d78] underline underline-offset-4"
+            <button type="button" disabled={busy} className="min-h-11 font-semibold text-[#173d78] underline underline-offset-4"
               onClick={() => { setTab(tab === "login" ? "register" : "login"); setError(""); setOk("") }}>
               {tab === "login" ? "Đăng ký" : "Đăng nhập"}
             </button>
           </div>
           {opt && opt.testAccounts.length > 0 && (
-            <div aria-label="Tài khoản thử nghiệm" className="mt-6 pt-5 border-t border-[#e5e2da]">
-              <h2 className="text-lg sm:text-xl font-semibold text-[#181a1f] mb-1">Tài khoản thử nghiệm (TEST_ACCOUNTS=1)</h2>
-              <p className="text-base text-[#303b4e] mb-3">Mật khẩu chung: <code className="font-mono font-bold">{opt.testPassword}</code></p>
-              <div className="grid sm:grid-cols-2 gap-2">{opt.testAccounts.filter((t) => t.username !== "thuvien").map((t) => (
-                <button key={t.username} disabled={busy} onClick={() => doLogin(t.username, opt.testPassword || "")} className="text-left px-3 py-3 min-h-14 rounded-md bg-[#faf9f5] border border-[#e5e2da] hover:border-[#14264b] text-lg sm:text-xl">
+            <details aria-label="Tài khoản thử nghiệm" className="mt-5 pt-4 border-t border-[#e5e2da]">
+              <summary className="cursor-pointer select-none text-sm font-semibold text-[#14264b] hover:underline">
+                Tài khoản thử nghiệm ({opt.testAccounts.filter((t) => t.username !== "thuvien").length}) · Mật khẩu: <code className="font-mono font-bold">{opt.testPassword}</code>
+              </summary>
+              <div className="mt-3 grid sm:grid-cols-2 gap-2">{opt.testAccounts.filter((t) => t.username !== "thuvien").map((t) => (
+                <button key={t.username} type="button" disabled={busy} onClick={() => doLogin(t.username, opt.testPassword || "")} className="text-left px-3 py-2 min-h-11 rounded-md bg-[#faf9f5] border border-[#e5e2da] hover:border-[#14264b] text-sm">
                   <span className="font-mono font-semibold text-[#14264b]">{t.username}</span>
-                  <span className="block text-base text-[#303b4e]">{t.label}</span>
+                  <span className="block text-xs text-[#303b4e]">{t.label}</span>
                 </button>
               ))}</div>
-            </div>
+            </details>
           )}
         </section>
       </div>
@@ -118,7 +119,7 @@ export function PendingPage() {
       <section className={`${card} p-8 max-w-lg w-full space-y-4`}>
         <h1 className="text-[26px] font-bold text-[#181a1f] tracking-tight">Tài khoản đang chờ duyệt</h1>
         <p className="text-[15px] text-[#374151] leading-relaxed">Tài khoản <strong>{pending?.name}</strong>{pending?.email ? ` (${pending.email})` : ""} đã được ghi nhận. Quản trị hệ thống sẽ xem xét phê duyệt và gán vai trò phù hợp (Giáo viên, Tổ trưởng, Nhân viên thiết bị, Ban giám hiệu).</p>
-        <p className="text-lg sm:text-xl text-[#303b4e]">Đây là cổng nội bộ của Trường THCS Lê Độ — bạn chỉ có thể đăng nhập sau khi Quản trị viên kích hoạt tài khoản.</p>
+        <p className="text-base text-[#303b4e]">Đây là cổng nội bộ của Trường THCS Lê Độ — bạn chỉ có thể đăng nhập sau khi Quản trị viên kích hoạt tài khoản.</p>
         <div className="pt-2"><button onClick={logout} className={btnGhost}>Quay lại trang đăng nhập</button></div>
       </section>
     </main>

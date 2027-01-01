@@ -338,43 +338,57 @@ function DemoPanel({ onChange }: { onChange: () => void }) {
   if (!st) return null
   const act = async (fn: () => Promise<string>) => { setBusy(true); setError(""); setOk(""); try { setOk(await fn()); load(); onChange() } catch (e) { setError(e instanceof Error ? e.message : "Lỗi") } finally { setBusy(false) } }
   const copyAll = () => navigator.clipboard?.writeText(Object.entries(pw || {}).map(([u, p]) => `${u}\t${p}`).join("\n")).then(() => setOk("Đã chép danh sách tài khoản và mật khẩu"))
+  const totalDemo = st.summary ? Object.values(st.summary).reduce((a, b) => a + b, 0) : 0
   return (
-    <div className="bg-amber-50 border border-amber-200 rounded-lg p-5">
-      <h3 className="font-bold text-gray-900 mb-1">Dữ liệu mẫu (để trình chiếu, tập huấn)</h3>
-      <p className="text-sm text-gray-700 mb-3">Tạo dữ liệu đầy đủ cho mọi chức năng và <strong>tài khoản có sẵn từng vai trò</strong> (nhân viên thiết bị <code>tb.mau</code>, Ban giám hiệu <code>bgh.mau</code>, tổ trưởng <code>tt.mau</code>, cùng 12 giáo viên mẫu), phiếu mượn đủ trạng thái, hóa chất sắp hết hạn, kiểm kê, bảo trì, thanh lý chờ Ban giám hiệu duyệt, đề xuất mua sắm, kế hoạch, khách vãng lai… <strong>Dữ liệu thật không bị đụng tới</strong>: thiết bị, sách, phòng mẫu có chữ “(mẫu)” hoặc mã riêng (VD SGK-M0001, BD-M0001); bấm “Xóa dữ liệu mẫu” chỉ xóa đúng phần mẫu, dữ liệu thật nhập thêm trong lúc bật vẫn giữ nguyên. Trong lúc bật, các báo cáo và số liệu <strong>có lẫn dữ liệu mẫu</strong> nên chỉ dùng để trình chiếu.</p>
-      {error && <div role="alert" className="bg-red-50 border border-red-200 text-red-700 rounded-lg px-4 py-3 text-sm mb-3">{error}</div>}
-      {ok && <div className="bg-green-50 border border-green-200 text-green-700 rounded-lg px-4 py-3 text-sm mb-3">{ok}</div>}
-      {pw && <div className="bg-white border border-amber-300 rounded-md p-3 mb-3">
-        <div className="flex flex-wrap justify-between gap-2 mb-1"><strong className="text-sm">Tài khoản giáo viên mẫu — mật khẩu chỉ hiện lúc này, hãy chép lại</strong><button onClick={copyAll} className={btnGhost}>Chép tất cả</button></div>
+    <div className="bg-amber-50 border border-amber-200 rounded-lg px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="min-w-0 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+          <h3 className="font-semibold text-sm text-gray-900">Dữ liệu mẫu trình chiếu</h3>
+          <span className="text-xs text-amber-900">
+            {st.active ? `Đang bật (${vnTime(st.at)}${totalDemo ? ` · ${totalDemo} bản ghi` : ""})` : "Chưa bật · Dữ liệu thật không bị ảnh hưởng"}
+          </span>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {st.active ? (
+            <>
+              <button disabled={busy} onClick={() => act(async () => { const r = await resetDemoPasswords(); setPw(r.passwords); setCommon(null); return "Đã đặt lại mật khẩu các tài khoản giáo viên mẫu" })} className="px-3 py-1.5 rounded-md border border-[#d6d2c8] bg-white hover:bg-gray-50 text-gray-700 text-xs font-semibold disabled:opacity-50">Đặt lại MK mẫu</button>
+              <button disabled={busy} onClick={() => setDlg({
+                title: "Xóa thư viện mẫu",
+                message: "Chỉ xóa sách, bạn đọc và nghiệp vụ thư viện thuộc bản kê mẫu. Giữ dữ liệu thiết bị và dữ liệu thật.",
+                danger: true,
+                confirmText: "Xóa thư viện mẫu",
+                onConfirm: async () => { await act(async () => { const r = await removeDemoLibraryData(); return `Đã xóa ${Object.values(r.removed).reduce((a, b) => a + b, 0)} bản ghi thư viện mẫu.` }) },
+              })} className="px-3 py-1.5 rounded-md border border-[#d6d2c8] bg-white hover:bg-gray-50 text-gray-700 text-xs font-semibold disabled:opacity-50">Xóa thư viện mẫu</button>
+              <button disabled={busy} onClick={() => setDlg({
+                title: "Xóa dữ liệu mẫu",
+                message: "Xóa toàn bộ dữ liệu mẫu? Dữ liệu thật giữ nguyên.",
+                danger: true,
+                confirmText: "Xóa dữ liệu mẫu",
+                onConfirm: async () => { await act(async () => { const r = await removeDemoData(); setPw(null); setCommon(null); return `Đã xóa dữ liệu mẫu (${Object.values(r.removed).reduce((a, b) => a + b, 0)} bản ghi). Dữ liệu thật giữ nguyên.` }) },
+              })} className="px-3 py-1.5 rounded-md bg-red-600 hover:bg-red-700 text-white text-xs font-semibold disabled:opacity-50">Xóa dữ liệu mẫu</button>
+            </>
+          ) : (
+            <button disabled={busy} onClick={() => setDlg({
+              title: "Tạo dữ liệu mẫu",
+              message: "Tạo dữ liệu mẫu? Dữ liệu thật không bị thay đổi; bạn có thể xóa riêng phần mẫu bất cứ lúc nào.",
+              confirmText: "Tạo dữ liệu mẫu",
+              onConfirm: async () => { await act(async () => { const r = await createDemoData(); setPw(r.passwords); setCommon(r.commonPassword); return `Đã tạo dữ liệu mẫu: ${Object.values(r.summary).reduce((a, b) => a + b, 0)} bản ghi` }) },
+            })} className="px-3 py-1.5 rounded-md bg-[#14264b] hover:bg-[#1d3566] text-white text-xs font-semibold disabled:opacity-50">{busy ? "Đang tạo…" : "Tạo dữ liệu mẫu"}</button>
+          )}
+        </div>
+      </div>
+      <p className="text-xs text-gray-700 mt-1">
+        {st.active
+          ? "Báo cáo hiện có lẫn dữ liệu mẫu (tb.mau, bgh.mau, tt.mau, 12 GV); bấm “Xóa dữ liệu mẫu” sau khi trình chiếu."
+          : "Tạo tài khoản mẫu theo từng vai trò (tb.mau, bgh.mau, tt.mau) và dữ liệu thử nghiệm; xóa riêng phần mẫu bất cứ lúc nào."}
+      </p>
+      {error && <div role="alert" className="bg-red-50 border border-red-200 text-red-700 rounded-lg px-3 py-2 text-xs mt-2">{error}</div>}
+      {ok && <div className="bg-green-50 border border-green-200 text-green-700 rounded-lg px-3 py-2 text-xs mt-2">{ok}</div>}
+      {pw && <div className="bg-white border border-amber-300 rounded-md p-3 mt-2">
+        <div className="flex flex-wrap justify-between gap-2 mb-1"><strong className="text-xs">Tài khoản giáo viên mẫu — mật khẩu chỉ hiện lúc này, hãy chép lại</strong><button onClick={copyAll} className="px-2.5 py-1 rounded border border-[#d6d2c8] text-xs font-semibold text-gray-700 hover:bg-gray-50">Chép tất cả</button></div>
         <ul className="grid sm:grid-cols-2 md:grid-cols-3 gap-x-4 gap-y-0.5 text-xs font-mono">{Object.entries(pw).map(([u, p]) => <li key={u} className={ROLE_OF[u] ? "font-bold" : ""}>{u} · {p}{ROLE_OF[u] ? ` (${ROLE_OF[u]})` : ""}</li>)}</ul>
       </div>}
-      {common && <p className="text-xs text-gray-700 mb-3">Đang bật tài khoản thử nghiệm: giáo viên mẫu dùng mật khẩu chung <code>{common}</code> và có nút đăng nhập nhanh ở trang đăng nhập.</p>}
-      {st.active ? <>
-        <p className="text-sm mb-2">Đang có dữ liệu mẫu (tạo lúc {vnTime(st.at)}).</p>
-        {st.summary && <ul className="grid sm:grid-cols-2 md:grid-cols-3 gap-x-4 text-xs text-gray-700 mb-3">{Object.entries(st.summary).map(([k, v]) => <li key={k}>{k}: <strong>{v}</strong></li>)}</ul>}
-        <div className="flex flex-wrap gap-2">
-          <button disabled={busy} onClick={() => act(async () => { const r = await resetDemoPasswords(); setPw(r.passwords); setCommon(null); return "Đã đặt lại mật khẩu các tài khoản giáo viên mẫu" })} className={btnGhost}>Đặt lại mật khẩu tài khoản mẫu</button>
-          <button disabled={busy} onClick={() => setDlg({
-            title: "Xóa thư viện mẫu",
-            message: "Chỉ xóa sách, bạn đọc và nghiệp vụ thư viện thuộc bản kê mẫu. Giữ dữ liệu thiết bị và dữ liệu thật.",
-            danger: true,
-            confirmText: "Xóa thư viện mẫu",
-            onConfirm: async () => { await act(async () => { const r = await removeDemoLibraryData(); return `Đã xóa ${Object.values(r.removed).reduce((a, b) => a + b, 0)} bản ghi thư viện mẫu.` }) },
-          })} className={btnGhost}>Xóa thư viện mẫu</button>
-          <button disabled={busy} onClick={() => setDlg({
-            title: "Xóa dữ liệu mẫu",
-            message: "Xóa toàn bộ dữ liệu mẫu? Dữ liệu thật giữ nguyên.",
-            danger: true,
-            confirmText: "Xóa dữ liệu mẫu",
-            onConfirm: async () => { await act(async () => { const r = await removeDemoData(); setPw(null); setCommon(null); return `Đã xóa dữ liệu mẫu (${Object.values(r.removed).reduce((a, b) => a + b, 0)} bản ghi). Dữ liệu thật giữ nguyên.` }) },
-          })} className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-sm font-semibold disabled:opacity-50">Xóa dữ liệu mẫu</button>
-        </div>
-      </> : <button disabled={busy} onClick={() => setDlg({
-        title: "Tạo dữ liệu mẫu",
-        message: "Tạo dữ liệu mẫu? Dữ liệu thật không bị thay đổi; bạn có thể xóa riêng phần mẫu bất cứ lúc nào.",
-        confirmText: "Tạo dữ liệu mẫu",
-        onConfirm: async () => { await act(async () => { const r = await createDemoData(); setPw(r.passwords); setCommon(r.commonPassword); return `Đã tạo dữ liệu mẫu: ${Object.values(r.summary).reduce((a, b) => a + b, 0)} bản ghi` }) },
-      })} className={btnPrimary}>{busy ? "Đang tạo… (khoảng 1 phút)" : "Tạo dữ liệu mẫu"}</button>}
+      {common && <p className="text-xs text-gray-700 mt-2">Đang bật tài khoản thử nghiệm: giáo viên mẫu dùng mật khẩu chung <code>{common}</code>.</p>}
       <ConfirmDialog state={dlg} onClose={() => setDlg(null)} />
     </div>
   )

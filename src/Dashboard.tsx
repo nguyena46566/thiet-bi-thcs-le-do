@@ -9,6 +9,13 @@ const TONE_CLS: Record<StatTone, string> = {
   ok: "text-emerald-700",
 }
 
+const TONE_ACCENT: Record<StatTone, string> = {
+  neutral: "border-l-4 border-l-[#14264b]",
+  warn: "border-l-4 border-l-amber-500",
+  danger: "border-l-4 border-l-red-600",
+  ok: "border-l-4 border-l-emerald-600",
+}
+
 export function DashboardGrid({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
     <div className={`max-w-[1440px] mx-auto grid grid-cols-1 md:grid-cols-2 xl:grid-cols-12 gap-5 ${className}`}>
@@ -38,24 +45,27 @@ export function StatCard({
 }) {
   const isLoading = loading || value === undefined || value === null
   const interactive = Boolean(href || onClick)
-  const cardClass = "block w-full text-left bg-white rounded-lg border border-[#e5e2da] p-5 shadow-sm shadow-[#14264b]/5 print:shadow-none"
+  const cardClass = `h-full flex flex-col justify-between w-full text-left bg-white rounded-lg border border-[#e5e2da] ${TONE_ACCENT[tone]} p-5 shadow-sm shadow-[#14264b]/5 print:shadow-none`
   const cls = interactive
     ? `${cardClass} group hover:border-[#14264b]/45 hover:bg-[#faf9f5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#14264b] motion-safe:transition-colors`
     : cardClass
   const inner = (
-    <div className="flex items-start justify-between gap-3">
-      <div className="min-w-0">
+    <div className="flex items-start justify-between gap-3 w-full">
+      <div className="min-w-0 flex-1">
         <div className="text-sm font-medium text-[#555b66]">{label}</div>
         {isLoading ? (
           <div className="mt-2 h-8 w-16 rounded bg-slate-200 animate-pulse" aria-label="Đang tải" />
         ) : (
           <div className={`mt-1.5 text-3xl font-bold tracking-tight tabular-nums ${TONE_CLS[tone]}`}>{value}</div>
         )}
-        {sub && !isLoading && <div className="mt-1.5 text-sm text-[#555b66] truncate">{sub}</div>}
+        {sub && !isLoading && <div className="mt-1.5 text-sm text-[#555b66] leading-snug">{sub}</div>}
       </div>
-      {icon && (
-        <div className="shrink-0 text-slate-400 group-hover:text-[#14264b] pt-0.5">
+      {(icon || interactive) && (
+        <div className="shrink-0 flex flex-col items-end gap-1.5 pt-0.5 text-slate-400 group-hover:text-[#14264b]">
           {icon}
+          {interactive && (
+            <span aria-hidden="true" className="text-sm leading-none opacity-60 group-hover:opacity-100 group-hover:translate-x-0.5 motion-safe:transition-all">→</span>
+          )}
         </div>
       )}
     </div>
@@ -150,9 +160,9 @@ export function PendingSummary({
               </span>
               {it.count > 0 && (
                 it.onClick ? (
-                  <button type="button" onClick={it.onClick} className="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 hover:bg-amber-100 text-xs font-bold shrink-0">{it.count} →</button>
+                  <button type="button" onClick={it.onClick} className="inline-flex items-center justify-center min-w-[68px] px-3 py-1.5 rounded-md border border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100 text-xs font-bold tabular-nums shrink-0">{it.count} →</button>
                 ) : (
-                  <a href={it.href || "#"} className="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 hover:bg-amber-100 text-xs font-bold shrink-0">{it.count} →</a>
+                  <a href={it.href || "#"} className="inline-flex items-center justify-center min-w-[68px] px-3 py-1.5 rounded-md border border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100 text-xs font-bold tabular-nums shrink-0">{it.count} →</a>
                 )
               )}
             </li>
@@ -172,14 +182,14 @@ export function PendingSummary({
                 <button
                   type="button"
                   onClick={it.onClick}
-                  className="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 hover:bg-amber-100 text-xs font-bold shrink-0"
+                  className="inline-flex items-center justify-center min-w-[68px] px-3 py-1.5 rounded-md border border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100 text-xs font-bold tabular-nums shrink-0"
                 >
                   {it.count} →
                 </button>
               ) : (
                 <a
                   href={it.href || "#"}
-                  className="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 hover:bg-amber-100 text-xs font-bold shrink-0"
+                  className="inline-flex items-center justify-center min-w-[68px] px-3 py-1.5 rounded-md border border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100 text-xs font-bold tabular-nums shrink-0"
                 >
                   {it.count} →
                 </a>

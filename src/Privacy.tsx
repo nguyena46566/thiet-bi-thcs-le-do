@@ -110,6 +110,7 @@ export function ProfilePage({ go }: { go: (p: string) => void }) {
   const [p, setP] = useState<MyProfile | null>(null)
   const [f, setF] = useState({ name: "", phone: "" })
   const [rq, setRq] = useState({ type: "Sửa thông tin", content: "" })
+  const [tab, setTab] = useState<"info" | "privacy">("info")
   const [logins, setLogins] = useState<LoginEntry[]>([])
   useEffect(() => { if (user) fetchMyLogins().then(setLogins).catch(() => {}) }, [user])
   const [error, setError] = useState(""), [ok, setOk] = useState("")
@@ -126,89 +127,113 @@ export function ProfilePage({ go }: { go: (p: string) => void }) {
     <Main>
       <Head kicker="Tài khoản" title="Hồ sơ của tôi" />
       <Err msg={error} /><Ok msg={ok} />
-      <div className="grid lg:grid-cols-5 gap-5 items-start">
-        <section className={`min-w-0 lg:col-span-3 ${card} p-6`}>
-          <h2 className="font-semibold text-gray-900 mb-4">Thông tin cá nhân</h2>
-          <div className="grid sm:grid-cols-2 gap-3">
-            <div><label className={label} htmlFor="pf-name">Họ và tên</label><input id="pf-name" className={field} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></div>
-            <div><label className={label} htmlFor="pf-phone">Số điện thoại (không bắt buộc)</label><input id="pf-phone" inputMode="tel" className={field} value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></div>
+      <div role="tablist" aria-label="Mục hồ sơ cá nhân" className="mb-5 flex flex-wrap gap-2">
+        {([["info", "Thông tin & Bảo mật"], ["privacy", "Quyền riêng tư & Dữ liệu"]] as const).map(([k, lbl]) => {
+          const active = tab === k
+          return (
+            <button
+              key={k}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setTab(k)}
+              className={`min-h-10 px-4 py-2 rounded-md text-sm font-semibold transition-colors ${active ? "bg-[#14264b] text-white shadow-sm" : "bg-white text-gray-700 hover:bg-[#efede6] border border-[#e5e2da]"}`}
+            >
+              {lbl}
+            </button>
+          )
+        })}
+      </div>
+      {tab === "info" ? (
+        <div role="tabpanel" className="space-y-5">
+          <div className="grid lg:grid-cols-5 gap-5 items-start">
+            <section className={`min-w-0 lg:col-span-3 ${card} p-6`}>
+              <h2 className="font-semibold text-gray-900 mb-4">Thông tin cá nhân</h2>
+              <div className="grid sm:grid-cols-2 gap-3">
+                <div><label className={label} htmlFor="pf-name">Họ và tên</label><input id="pf-name" className={field} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></div>
+                <div><label className={label} htmlFor="pf-phone">Số điện thoại (không bắt buộc)</label><input id="pf-phone" inputMode="tel" className={field} value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></div>
+              </div>
+              <dl className="grid sm:grid-cols-2 gap-x-4 gap-y-2 text-sm mt-4">
+                <div><dt className="text-gray-500">Chức vụ</dt><dd className="font-medium">{p.user.position || "Chưa phân công"}</dd></div>
+                <div><dt className="text-gray-500">Môn phụ trách</dt><dd className="font-medium">{(p.user.subjects || []).map((id) => SUBJECTS.find((s) => s.id === id)?.name || id).join(", ") || "Chưa phân công"}</dd></div>
+                <div><dt className="text-gray-500">Email</dt><dd className="font-medium">{p.user.email || "—"}</dd></div>
+                <div><dt className="text-gray-500">Đăng nhập bằng</dt><dd className="font-medium">{p.user.authType === "password" ? `Mật khẩu · ${p.user.username}` : "Google"}</dd></div>
+                <div><dt className="text-gray-500">Vai trò</dt><dd className="font-medium">{p.user.roleNames.join(", ") || "—"}</dd></div>
+                <div><dt className="text-gray-500">Tổ chuyên môn</dt><dd className="font-medium">{p.user.group || "—"}</dd></div>
+                <div><dt className="text-gray-500">Được duyệt bởi</dt><dd className="font-medium">{p.user.approvedBy || "—"}</dd></div>
+                <div><dt className="text-gray-500">Đăng nhập gần nhất</dt><dd className="font-medium">{vnTime(p.user.lastLoginAt) || "—"}</dd></div>
+              </dl>
+              <p className="text-xs text-gray-500 mt-2">Chức vụ và môn phụ trách do Quản trị hệ thống hoặc Ban giám hiệu phân công.</p>
+              <div className="flex items-center gap-3 mt-4 pt-4 border-t border-gray-100">
+                <Avatar user={p.user} size={56} />
+                <div className="flex flex-wrap gap-2">
+                  <label className={`${btnGhost} cursor-pointer`}>
+                    Đổi ảnh
+                    <input type="file" accept="image/webp,image/jpeg,image/png" className="hidden" onChange={async (ev) => {
+                      const file = ev.target.files?.[0]; ev.target.value = ""
+                      if (!file) return
+                      const img = new Image()
+                      const url = URL.createObjectURL(file)
+                      img.onload = async () => {
+                        URL.revokeObjectURL(url)
+                        const s = Math.min(img.width, img.height)
+                        const c = document.createElement("canvas"); c.width = 256; c.height = 256
+                        const ctx = c.getContext("2d")!
+                        ctx.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, 256, 256)
+                        let q = 0.85, dataUrl = c.toDataURL("image/webp", q)
+                        while (dataUrl.length * 0.75 > 60 * 1024 && q > 0.3) { q -= 0.15; dataUrl = c.toDataURL("image/webp", q) }
+                        await act(async () => {
+                          const r = await fetch("/api/me/avatar", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ dataUrl }) })
+                          if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "Lỗi tải ảnh")
+                          const u = await fetchCurrentUser(); if (u) setLoggedIn(u)
+                        }, "Đã cập nhật ảnh đại diện")
+                      }
+                      img.src = url
+                    }} />
+                  </label>
+                  {(p.user as { avatar?: string | null }).avatar && <button type="button" onClick={() => act(async () => { const r = await fetch("/api/me/avatar", { method: "DELETE" }); if (!r.ok) throw new Error("Lỗi xóa ảnh"); const u = await fetchCurrentUser(); if (u) setLoggedIn(u) }, "Đã xóa ảnh đại diện")} className={btnGhost}>Xóa ảnh</button>}
+                </div>
+              </div>
+              <div className="flex justify-end mt-4"><button onClick={() => act(() => updateMyProfile(f), "Đã lưu thông tin")} className={btnPrimary}>Lưu thông tin</button></div>
+            </section>
+            <aside aria-label="Hoạt động và đăng nhập" className="min-w-0 lg:col-span-2 space-y-5">
+              <section className={`${card} p-5`}>
+                <h2 className="font-semibold text-gray-900 mb-3">Hoạt động</h2>
+                <div className="grid grid-cols-2 gap-3 text-center">
+                  {([["Phiếu đã đăng ký", p.stats.records], ["Đang mượn", p.stats.borrowing], ["Chờ duyệt", p.stats.pending], ["Đề xuất mua sắm", p.stats.proposals]] as const).map(([l, v]) => <div key={l} className="rounded-md bg-[#f7f6f2] py-3"><div className="text-2xl font-bold">{v}</div><div className="text-xs text-gray-500">{l}</div></div>)}
+                </div>
+                <button onClick={() => go("mine")} className="mt-3 text-sm font-semibold text-[#14264b] hover:underline">Xem phiếu của tôi →</button>
+              </section>
+              {logins.length > 0 && (
+                <section className={`${card} p-5`}>
+                  <h2 className="font-semibold text-gray-900 mb-1">Lần đăng nhập gần đây</h2>
+                  <p className="text-xs text-gray-500 mb-3">Thấy lần đăng nhập lạ? Đổi mật khẩu và báo quản trị hệ thống.</p>
+                  <ul className="divide-y divide-gray-100 text-xs">{logins.map((l) => <li key={l.id} className="py-1.5 flex justify-between gap-2"><span>{vnTime(l.at)} · {l.method} · {l.device}</span><span className={l.result === "Thành công" ? "text-green-700" : "text-red-700 font-semibold"}>{l.result}</span></li>)}</ul>
+                </section>
+              )}
+            </aside>
           </div>
-          <dl className="grid sm:grid-cols-2 gap-x-4 gap-y-2 text-sm mt-4">
-            <div><dt className="text-gray-500">Chức vụ</dt><dd className="font-medium">{p.user.position || "Chưa phân công"}</dd></div>
-            <div><dt className="text-gray-500">Môn phụ trách</dt><dd className="font-medium">{(p.user.subjects || []).map((id) => SUBJECTS.find((s) => s.id === id)?.name || id).join(", ") || "Chưa phân công"}</dd></div>
-            <div><dt className="text-gray-500">Email</dt><dd className="font-medium">{p.user.email || "—"}</dd></div>
-            <div><dt className="text-gray-500">Đăng nhập bằng</dt><dd className="font-medium">{p.user.authType === "password" ? `Mật khẩu · ${p.user.username}` : "Google"}</dd></div>
-            <div><dt className="text-gray-500">Vai trò</dt><dd className="font-medium">{p.user.roleNames.join(", ") || "—"}</dd></div>
-            <div><dt className="text-gray-500">Tổ chuyên môn</dt><dd className="font-medium">{p.user.group || "—"}</dd></div>
-            <div><dt className="text-gray-500">Được duyệt bởi</dt><dd className="font-medium">{p.user.approvedBy || "—"}</dd></div>
-            <div><dt className="text-gray-500">Đăng nhập gần nhất</dt><dd className="font-medium">{vnTime(p.user.lastLoginAt) || "—"}</dd></div>
-          </dl>
-          <p className="text-xs text-gray-500 mt-2">Chức vụ và môn phụ trách do Quản trị hệ thống hoặc Ban giám hiệu phân công.</p>
-          <div className="flex items-center gap-3 mt-4 pt-4 border-t border-gray-100">
-            <Avatar user={p.user} size={56} />
-            <div className="flex flex-wrap gap-2">
-              <label className={`${btnGhost} cursor-pointer`}>
-                Đổi ảnh
-                <input type="file" accept="image/webp,image/jpeg,image/png" className="hidden" onChange={async (ev) => {
-                  const file = ev.target.files?.[0]; ev.target.value = ""
-                  if (!file) return
-                  const img = new Image()
-                  const url = URL.createObjectURL(file)
-                  img.onload = async () => {
-                    URL.revokeObjectURL(url)
-                    const s = Math.min(img.width, img.height)
-                    const c = document.createElement("canvas"); c.width = 256; c.height = 256
-                    const ctx = c.getContext("2d")!
-                    ctx.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, 256, 256)
-                    let q = 0.85, dataUrl = c.toDataURL("image/webp", q)
-                    while (dataUrl.length * 0.75 > 60 * 1024 && q > 0.3) { q -= 0.15; dataUrl = c.toDataURL("image/webp", q) }
-                    await act(async () => {
-                      const r = await fetch("/api/me/avatar", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ dataUrl }) })
-                      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "Lỗi tải ảnh")
-                      const u = await fetchCurrentUser(); if (u) setLoggedIn(u)
-                    }, "Đã cập nhật ảnh đại diện")
-                  }
-                  img.src = url
-                }} />
-              </label>
-              {(p.user as { avatar?: string | null }).avatar && <button type="button" onClick={() => act(async () => { const r = await fetch("/api/me/avatar", { method: "DELETE" }); if (!r.ok) throw new Error("Lỗi xóa ảnh"); const u = await fetchCurrentUser(); if (u) setLoggedIn(u) }, "Đã xóa ảnh đại diện")} className={btnGhost}>Xóa ảnh</button>}
-            </div>
-          </div>
-          <div className="flex justify-end mt-4"><button onClick={() => act(() => updateMyProfile(f), "Đã lưu thông tin")} className={btnPrimary}>Lưu thông tin</button></div>
-        </section>
-        <aside aria-label="Hoạt động và quyền riêng tư" className="min-w-0 lg:col-span-2 space-y-5">
-          <section className={`${card} p-5`}>
-            <h2 className="font-semibold text-gray-900 mb-3">Hoạt động</h2>
-            <div className="grid grid-cols-2 gap-3 text-center">
-              {([["Phiếu đã đăng ký", p.stats.records], ["Đang mượn", p.stats.borrowing], ["Chờ duyệt", p.stats.pending], ["Đề xuất mua sắm", p.stats.proposals]] as const).map(([l, v]) => <div key={l} className="rounded-md bg-[#f7f6f2] py-3"><div className="text-2xl font-bold">{v}</div><div className="text-xs text-gray-500">{l}</div></div>)}
-            </div>
-            <button onClick={() => go("mine")} className="mt-3 text-sm font-semibold text-[#14264b] hover:underline">Xem phiếu của tôi →</button>
-          </section>
-          <section className={`${card} p-5`}>
+          {p.user.authType === "password" && <ChangePassword />}
+        </div>
+      ) : (
+        <div role="tabpanel" className="grid lg:grid-cols-3 gap-5 items-start">
+          <section className={`${card} p-6 lg:col-span-1`}>
             <h2 className="font-semibold text-gray-900 mb-2">Quyền riêng tư</h2>
             <p className="text-sm text-gray-600">{p.consent ? `Bạn đã đồng ý thông báo xử lý dữ liệu phiên bản ${p.consent.version} lúc ${vnTime(p.consent.at)}.` : "Chưa ghi nhận đồng ý."} <button onClick={() => go("bao-mat")} className="font-semibold text-[#14264b] hover:underline">Đọc thông báo</button></p>
-            <button onClick={download} className={`${btnGhost} mt-3 w-full`}>Tải toàn bộ dữ liệu của tôi</button>
+            <button onClick={download} className={`${btnGhost} mt-4 w-full`}>Tải toàn bộ dữ liệu của tôi</button>
           </section>
-        </aside>
-      </div>
-      <section className={`${card} p-6 mt-5`}>
-        <h2 className="font-semibold text-gray-900 mb-1">Yêu cầu về dữ liệu cá nhân</h2>
-        <p className="text-sm text-gray-500 mb-3">Gửi tới quản trị hệ thống. Dữ liệu nhà trường phải lưu theo quy định (sổ mượn trả, biên bản tài sản) có thể không xóa được; khi đó bạn sẽ nhận được giải thích.</p>
-        <div className="grid sm:grid-cols-4 gap-2">
-          <select aria-label="Loại yêu cầu" className={field} value={rq.type} onChange={(e) => setRq({ ...rq, type: e.target.value })}>{meta?.requestTypes.map((t) => <option key={t}>{t}</option>)}</select>
-          <input aria-label="Nội dung yêu cầu" className={`${field} sm:col-span-2`} placeholder="Nội dung (VD: sửa họ tên thành…)" value={rq.content} onChange={(e) => setRq({ ...rq, content: e.target.value })} />
-          <button onClick={() => act(async () => { await sendDataRequest(rq.type, rq.content); setRq({ ...rq, content: "" }) }, "Đã gửi yêu cầu")} className={btnPrimary}>Gửi yêu cầu</button>
+          <section className={`${card} p-6 lg:col-span-2`}>
+            <h2 className="font-semibold text-gray-900 mb-1">Yêu cầu về dữ liệu cá nhân</h2>
+            <p className="text-sm text-gray-500 mb-3">Gửi tới quản trị hệ thống. Dữ liệu nhà trường phải lưu theo quy định (sổ mượn trả, biên bản tài sản) có thể không xóa được; khi đó bạn sẽ nhận được giải thích.</p>
+            <div className="grid sm:grid-cols-4 gap-2">
+              <select aria-label="Loại yêu cầu" className={field} value={rq.type} onChange={(e) => setRq({ ...rq, type: e.target.value })}>{meta?.requestTypes.map((t) => <option key={t}>{t}</option>)}</select>
+              <input aria-label="Nội dung yêu cầu" className={`${field} sm:col-span-2`} placeholder="Nội dung (VD: sửa họ tên thành…)" value={rq.content} onChange={(e) => setRq({ ...rq, content: e.target.value })} />
+              <button onClick={() => act(async () => { await sendDataRequest(rq.type, rq.content); setRq({ ...rq, content: "" }) }, "Đã gửi yêu cầu")} className={btnPrimary}>Gửi yêu cầu</button>
+            </div>
+            {p.requests.length > 0 && <ul className="mt-4 divide-y divide-gray-100 text-sm">{p.requests.map((r) => <li key={r.id} className="py-2"><strong>{r.type}</strong> · {vnTime(r.createdAt)} · <span className="font-semibold">{r.status}</span>{r.content ? ` – ${r.content}` : ""}{r.response && <div className="text-gray-600">Phản hồi: {r.response}</div>}</li>)}</ul>}
+          </section>
         </div>
-        {p.requests.length > 0 && <ul className="mt-4 divide-y divide-gray-100 text-sm">{p.requests.map((r) => <li key={r.id} className="py-2"><strong>{r.type}</strong> · {vnTime(r.createdAt)} · <span className="font-semibold">{r.status}</span>{r.content ? ` – ${r.content}` : ""}{r.response && <div className="text-gray-600">Phản hồi: {r.response}</div>}</li>)}</ul>}
-      </section>
-      {logins.length > 0 && (
-        <section className={`${card} p-6 mt-5`}>
-          <h2 className="font-semibold text-gray-900 mb-1">Lần đăng nhập gần đây</h2>
-          <p className="text-sm text-gray-500 mb-3">Thấy lần đăng nhập lạ? Đổi mật khẩu và báo quản trị hệ thống.</p>
-          <ul className="divide-y divide-gray-100 text-sm">{logins.map((l) => <li key={l.id} className="py-1.5 flex justify-between gap-2"><span>{vnTime(l.at)} · {l.method} · {l.device}</span><span className={l.result === "Thành công" ? "text-green-700" : "text-red-700 font-semibold"}>{l.result}</span></li>)}</ul>
-        </section>
       )}
-      {p.user.authType === "password" && <ChangePassword />}
     </Main>
   )
 }

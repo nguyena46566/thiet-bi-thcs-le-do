@@ -14,7 +14,7 @@ import { Avatar } from "@/Avatar"
 import { SUBJECTS, badgeColor } from "./subjects"
 import { NAV_ICON } from "./navIcons"
 import { NotificationBell } from "./NotificationBell"
-import { ChevronDown, PanelLeftClose, Search as SearchIcon } from "lucide-react"
+import { ChevronDown, PanelLeftClose, Search as SearchIcon, SlidersHorizontal, MoreHorizontal } from "lucide-react"
 import { TeacherHome, cancelNotificationWarning, TeacherRecordActions, BorrowPage, SubjectsPage, InfoPage } from "./Teacher"
 import { PointsRulesText } from "./Inventory"
 import ChatWidget from "@/ChatWidget"
@@ -120,7 +120,7 @@ function Sidebar({ page, setPage, collapsed, onToggleCollapse }: { page: Page; s
   useEffect(() => {
     setOpen(false)
     setMenuQ("")
-    setPersonalOpen(["home", "muon", "mine", "mon-hoc"].includes(page) || SUBJECTS.some(s => s.id === page))
+    setPersonalOpen(["home", "muon", "mine", "mon-hoc"].includes(page) || page.startsWith("mine?") || SUBJECTS.some(s => s.id === page))
   }, [page, user?.id])
 
   const primaryIds = user?.isEquipment
@@ -222,7 +222,7 @@ function Sidebar({ page, setPage, collapsed, onToggleCollapse }: { page: Page; s
                   </button>
                   {item("home", "Lịch mượn của tôi", page === "home", () => go("home"), "", null, !personalOpen)}
                   {item("muon", "Đăng ký mượn", page === "muon", () => go("muon"), "", null, !personalOpen)}
-                  {item("mine", "Phiếu của tôi", page === "mine", () => go("mine"), "", null, !personalOpen)}
+                  {item("mine", "Phiếu của tôi", page === "mine" || page.startsWith("mine?"), () => go("mine"), "", null, !personalOpen)}
                   {item("mon-hoc", "Thiết bị theo môn", page === "mon-hoc" || SUBJECTS.some((s) => s.id === page), () => go("mon-hoc"), "", null, !personalOpen)}
                 </div>
             )}
@@ -238,7 +238,7 @@ function Sidebar({ page, setPage, collapsed, onToggleCollapse }: { page: Page; s
             {groupTitle(user ? "Thiết bị dạy học" : "Tra cứu")}
             {item("home", user ? "Lịch mượn của tôi" : "Trang chủ", page === "home", () => go("home"))}
             {user && item("muon", "Đăng ký mượn", page === "muon", () => go("muon"))}
-            {user && item("mine", "Phiếu của tôi", page === "mine", () => go("mine"))}
+            {user && item("mine", "Phiếu của tôi", page === "mine" || page.startsWith("mine?"), () => go("mine"))}
             {item("mon-hoc", "Thiết bị theo môn", page === "mon-hoc" || SUBJECTS.some((s) => s.id === page), () => go("mon-hoc"))}
             {groupTitle("Thông tin")}
             {item("thong-tin", "Nội quy & hướng dẫn", page === "thong-tin" || page === "noiquy", () => go("thong-tin"))}
@@ -347,7 +347,7 @@ function NoiQuyContent() {
               </h2>
               <ul className="space-y-2 ml-9">
                 <li className="font-semibold text-red-600">- Đăng ký mượn phải thực hiện trước ít nhất 24 giờ so với thời gian cần sử dụng.</li>
-                <li>- Quản trị viên (nhân viên thiết bị) sẽ đăng ký trên hệ thống theo yêu cầu của giáo viên.</li>
+                <li>- Giáo viên chủ động đăng ký mượn thiết bị trực tiếp trên website; nhân viên thiết bị (hoặc Ban giám hiệu đối với trường hợp đặc biệt) sẽ kiểm tra và duyệt phiếu trên hệ thống.</li>
                 <li>- Giáo viên cung cấp đầy đủ thông tin: họ tên, lớp dạy, tên thiết bị, số lượng, ngày mượn, ngày trả.</li>
                 <li>- Sau khi đăng ký thành công, hệ thống sẽ gửi thông báo xác nhận.</li>
                 <li>- Giáo viên nhận thiết bị tại phòng thiết bị vào ngày đã đăng ký.</li>
@@ -641,11 +641,23 @@ function AdminPage({ section = "tong-quan", initialFilter = "", go }: { section?
   const [focusDisposalId, setFocusDisposalId] = useState<string | null>(null)
   const [records, setRecords] = useState<BorrowRecord[]>([])
   const [filterSubject, setFilterSubject] = useState("")
-  const [filterStatus, setFilterStatus] = useState(initialFilter)
-  useEffect(() => { if (section === "muon-tra" && initialFilter) setFilterStatus(initialFilter) }, [section, initialFilter])
+  const [filterStatus, setFilterStatus] = useState(initialFilter || "all")
+  useEffect(() => {
+    if (section === "muon-tra") setFilterStatus(initialFilter || "all")
+  }, [section, initialFilter])
+  const selectStatusFilter = useCallback((next: string) => {
+    const normalized = next || "all"
+    setFilterStatus(normalized)
+    if (section === "muon-tra") {
+      go(normalized === "all" ? "muon-tra" : `muon-tra?filter=${normalized}`)
+    }
+  }, [section, go])
   const [search, setSearch] = useState("")
   const [debouncedSearch, setDebouncedSearch] = useState("")
   const [loading, setLoading] = useState(true)
+  const [recordsError, setRecordsError] = useState("")
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const [undoRecord, setUndoRecord] = useState<BorrowRecord | null>(null)
   const [notifs, setNotifs] = useState<Notification[]>([])
   const [notifCategory, setNotifCategory] = useState<NotificationCategory | "all">("all")
   const [unreadCount, setUnreadCount] = useState(0)
@@ -681,19 +693,22 @@ function AdminPage({ section = "tong-quan", initialFilter = "", go }: { section?
     const ctrl = new AbortController()
     latestRequest.current = ctrl
     setLoading(true)
-    const status = (filterStatus === "overdue" || filterStatus === "due_today" || filterStatus === "return_queue" || filterStatus === "ext_pending" || filterStatus === "early_return") ? "Mượn" : filterStatus === "stale_pending" ? "Chờ duyệt" : filterStatus
-    fetchRecords({ subjectId: filterSubject || undefined, status: status === "prepare_queue" ? undefined : status || undefined, search: debouncedSearch || undefined }, ctrl.signal)
-      .then((list) => setRecords(
+    setRecordsError("")
+    const status = (filterStatus === "overdue" || filterStatus === "due_today" || filterStatus === "return_queue" || filterStatus === "need_return" || filterStatus === "ext_pending" || filterStatus === "early_return" || filterStatus === "ext_early") ? "Mượn" : filterStatus === "stale_pending" ? "Chờ duyệt" : filterStatus
+    fetchRecords({ subjectId: filterSubject || undefined, status: status === "all" || status === "prepare_queue" ? undefined : status || undefined, search: debouncedSearch || undefined }, ctrl.signal)
+      .then((list) => { if (latestRequest.current !== ctrl) return; setRecords(
         filterStatus === "prepare_queue" ? list.filter(r => r.status === "Đã duyệt" || r.status === "Sẵn sàng")
         : filterStatus === "overdue" ? list.filter(isOverdue)
         : filterStatus === "due_today" ? list.filter((r) => isDueToday(r))
         : filterStatus === "return_queue" ? list.filter((r) => isDueToday(r) || !!r.earlyReturn?.requestedAt)
+        : filterStatus === "need_return" ? list.filter((r) => isOverdue(r) || isDueToday(r) || !!r.earlyReturn?.requestedAt)
         : filterStatus === "ext_pending" ? list.filter((r) => r.extensionRequest?.status === "Chờ duyệt")
         : filterStatus === "early_return" ? list.filter((r) => !!r.earlyReturn?.requestedAt)
+        : filterStatus === "ext_early" ? list.filter((r) => r.extensionRequest?.status === "Chờ duyệt" || !!r.earlyReturn?.requestedAt)
         : filterStatus === "stale_pending" ? list.filter((r) => isOverduePending(r))
         : list
-      ))
-      .catch((err) => { if (err?.name !== "AbortError") console.error(err) })
+      ) })
+      .catch((err) => { if (err?.name !== "AbortError" && latestRequest.current === ctrl) { setRecords([]); setRecordsError("Không thể tải danh sách phiếu. Vui lòng thử lại.") } })
       .finally(() => { if (latestRequest.current === ctrl) setLoading(false) })
   }, [isAdmin, filterSubject, filterStatus, debouncedSearch])
 
@@ -782,6 +797,7 @@ function AdminPage({ section = "tong-quan", initialFilter = "", go }: { section?
             <nav aria-label="Vị trí" className="flex flex-wrap items-center gap-1.5 text-sm text-gray-500 mb-1"><span>Trung tâm điều hành</span><ChevronDown aria-hidden="true" className="w-3.5 h-3.5 -rotate-90" /><span className="font-medium text-gray-600">{ADMIN_MENU.find((g) => g.items.includes(current))?.group || "Tổng quan"}</span></nav>
             <h1 className="text-[28px] sm:text-3xl font-bold text-[#181a1f] tracking-tight">{current.label}</h1>
           </div>
+          {tab !== "records" && (
           <select aria-label="Chọn chức năng" className="lg:hidden w-full sm:w-auto border border-[#e5e2da] rounded-md px-4 py-3 text-sm bg-white" value={current.id} onChange={(e) => go(e.target.value)}>
             {ADMIN_MENU.filter((g) => g.items.some((it) => menuAllowed(user, g.group, it.id))).map((g) => (
               <optgroup key={g.group || "home"} label={g.group || "Chung"}>
@@ -789,9 +805,10 @@ function AdminPage({ section = "tong-quan", initialFilter = "", go }: { section?
               </optgroup>
             ))}
           </select>
+          )}
         </div>
 
-        {tab === "dashboard" && <Dashboard go={go} onOpenRecords={(st) => { setFilterStatus(st); setFilterSubject(""); setSearch(""); go("muon-tra") }} />}
+        {tab === "dashboard" && <Dashboard go={go} onOpenRecords={(st) => { const next = st || "all"; setFilterStatus(next); setFilterSubject(""); setSearch(""); go(next === "all" ? "muon-tra" : `muon-tra?filter=${next}`) }} />}
         {tab === "disposals" && <DisposalTab subjects={SUBJECTS} lossReport={draftDisposalLoss} onClearLossReport={() => setDraftDisposalLoss(null)} focusDisposalId={focusDisposalId} onClearFocus={() => setFocusDisposalId(null)} />}
         {tab === "books" && <BooksTab subjects={SUBJECTS} />}
         {tab === "loss" && <LossTab onRequestDisposal={(r) => { setFocusDisposalId(null); setDraftDisposalLoss(r); go("ghi-giam") }} onOpenDisposal={(id) => { setDraftDisposalLoss(null); setFocusDisposalId(id); go("ghi-giam") }} />}
@@ -806,7 +823,97 @@ function AdminPage({ section = "tong-quan", initialFilter = "", go }: { section?
         {tab === "datareq" && (user?.isSysadmin ? <DataRequestsTab /> : <p className="text-sm text-gray-500">Chỉ quản trị hệ thống.</p>)}
         {tab === "users" && ((user?.isSysadmin || user?.isPrincipal) ? <UsersTab /> : <p className="text-sm text-gray-500">Chỉ quản trị hệ thống hoặc Ban giám hiệu quản lý phân công người dùng.</p>)}
         {tab === "proposals" && <ProposalsTab subjects={SUBJECTS} onCreatePurchase={(p) => { setFocusPurchaseId(null); setDraftPurchaseProposal(p); go("ghi-tang") }} onOpenPurchase={(id) => { setDraftPurchaseProposal(null); setFocusPurchaseId(id); go("ghi-tang") }} />}
-        {tab === "records" && <AdminSummary onPick={(st) => { setFilterStatus(st); setFilterSubject(""); setSearch("") }} active={filterStatus} refreshKey={records} />}
+        {tab === "records" && (() => {
+          const hasActiveFilter = Boolean(search.trim() || filterSubject || filterStatus !== "all")
+          const clearAllFilters = () => { setSearch(""); setFilterSubject(""); selectStatusFilter("all") }
+          const mainTabs: { key: string; label: string; matches: string[] }[] = [
+            { key: "all", label: "Tất cả", matches: ["all"] },
+            { key: "Chờ duyệt", label: "Chờ duyệt", matches: ["Chờ duyệt", "stale_pending"] },
+            { key: "prepare_queue", label: "Chuẩn bị & Giao", matches: ["prepare_queue", "Đã duyệt", "Sẵn sàng"] },
+            { key: "Mượn", label: "Đang mượn", matches: ["Mượn"] },
+            { key: "need_return", label: "Cần trả / Quá hạn", matches: ["need_return", "overdue", "due_today", "return_queue"] },
+          ]
+          const extPillActive = filterStatus === "ext_early" || filterStatus === "ext_pending" || filterStatus === "early_return"
+          const subFilterLabels: Record<string, string> = {
+            stale_pending: "Quá ngày, chưa duyệt",
+            "Đã duyệt": "Đã duyệt",
+            "Sẵn sàng": "Sẵn sàng nhận",
+            overdue: "Quá hạn trả",
+            due_today: "Đến hạn trả hôm nay",
+            return_queue: "Cần nhận trả hôm nay / trả sớm",
+            ext_pending: "Xin gia hạn chờ duyệt",
+            early_return: "Giáo viên báo trả sớm",
+            Trả: "Đã trả",
+            "Từ chối": "Từ chối",
+          }
+          const subLabel = subFilterLabels[filterStatus]
+          return (
+          <div className="mb-3 rounded-lg border border-[#e5e2da] bg-white p-3 sm:p-4 space-y-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <div role="search" aria-label="Tìm phiếu mượn" className="relative min-w-0 flex-1 basis-full sm:basis-64">
+                <SearchIcon aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-500" />
+                <input type="search" aria-label="Tìm theo tên giáo viên, tên thiết bị hoặc mã phiếu"
+                  placeholder="Tên, thiết bị, mã phiếu"
+                  className="min-h-12 w-full rounded-md border border-[#d2cec4] bg-white py-2 pl-10 pr-3 text-base text-gray-900 placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-[#14264b]/60"
+                  value={search} onChange={(e) => setSearch(e.target.value)} />
+              </div>
+              <button type="button" aria-expanded={filtersOpen} aria-controls="loan-filters" onClick={() => setFiltersOpen(!filtersOpen)}
+                className="sm:hidden inline-flex min-h-11 items-center gap-2 rounded-md border border-[#d2cec4] px-3 text-sm font-semibold text-[#14264b]">
+                <SlidersHorizontal aria-hidden="true" className="h-4 w-4" /> Môn học{filterSubject ? " (1)" : ""}
+              </button>
+              <div id="loan-filters" className={`${filtersOpen ? "flex" : "hidden"} w-full flex-col gap-2 sm:flex sm:w-auto sm:flex-row sm:flex-wrap`}>
+                <select aria-label="Lọc theo môn" className={selectCls} value={filterSubject} onChange={(e) => setFilterSubject(e.target.value)}>
+                  <option value="">Tất cả môn</option>
+                  {SUBJECTS.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                </select>
+              </div>
+              {hasActiveFilter && <button type="button" onClick={clearAllFilters}
+                className="min-h-11 px-2 text-sm font-semibold text-[#14264b] underline underline-offset-2">Xóa bộ lọc</button>}
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-gray-100">
+              <div role="tablist" aria-label="Lọc theo trạng thái phiếu" className="flex flex-wrap items-center gap-1.5">
+                {mainTabs.map((t) => {
+                  const active = t.matches.includes(filterStatus)
+                  return (
+                    <button key={t.key} type="button" role="tab" aria-selected={active}
+                      onClick={() => selectStatusFilter(t.key)}
+                      className={`min-h-10 px-3 py-1.5 rounded-md text-xs sm:text-sm font-semibold transition-colors ${active ? "bg-[#14264b] text-white shadow-sm" : "bg-[#f7f6f2] text-gray-700 hover:bg-[#efede6] border border-[#e5e2da]"}`}>
+                      {t.label}
+                    </button>
+                  )
+                })}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {subLabel && (
+                  <button type="button" onClick={() => selectStatusFilter("all")} title="Bỏ lọc chi tiết"
+                    className="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-2.5 py-1 text-xs font-medium text-amber-900 hover:bg-amber-100">
+                    <span>Đang lọc: {subLabel}</span>
+                    <span aria-hidden="true">×</span>
+                  </button>
+                )}
+                <button type="button" aria-pressed={extPillActive}
+                  onClick={() => selectStatusFilter(extPillActive ? "all" : "ext_early")}
+                  className={`min-h-9 px-3 py-1 rounded-full text-xs font-semibold border transition-colors ${extPillActive ? "bg-indigo-700 text-white border-indigo-700" : "bg-indigo-50/70 text-indigo-800 border-indigo-200 hover:bg-indigo-100"}`}>
+                  Gia hạn / Trả sớm
+                </button>
+              </div>
+            </div>
+          </div>
+          )
+        })()}
+        {tab === "records" && <AdminSummary onPick={(st) => { setFilterSubject(""); setSearch(""); selectStatusFilter(st) }} active={filterStatus} refreshKey={records} />}
+        {tab === "records" && (
+          <div className="lg:hidden mb-3">
+          <select aria-label="Chọn chức năng" className="lg:hidden w-full sm:w-auto border border-[#e5e2da] rounded-md px-3 py-2 text-sm bg-white" value={current.id} onChange={(e) => go(e.target.value)}>
+            {ADMIN_MENU.filter((g) => g.items.some((it) => menuAllowed(user, g.group, it.id))).map((g) => (
+              <optgroup key={g.group || "home"} label={g.group || "Chung"}>
+                {g.items.filter((it) => menuAllowed(user, g.group, it.id)).map((it) => <option key={it.id} value={it.id}>{it.label}</option>)}
+              </optgroup>
+            ))}
+          </select>
+          </div>
+        )}
+
         {tab === "records" && (
           <details className="text-right mb-3 text-sm">
             <summary className="cursor-pointer text-gray-600">Nhắc trả qua email</summary>
@@ -819,47 +926,24 @@ function AdminPage({ section = "tong-quan", initialFilter = "", go }: { section?
 
         {tab === "records" && (
           <div className="bg-white rounded-lg shadow-sm border border-gray-100 overflow-hidden">
-            <div className="p-4 border-b border-gray-100 flex flex-wrap gap-3 items-center">
-              <div role="search" aria-label="Tìm phiếu mượn" className="relative w-full sm:min-w-72 sm:flex-1">
-                <SearchIcon aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" />
-                <input
-                  type="search"
-                  aria-label="Tìm theo tên giáo viên, tên thiết bị hoặc mã phiếu"
-                  placeholder="Tên giáo viên, tên thiết bị hoặc mã phiếu"
-                  className="w-full rounded-md border border-[#e5e2da] bg-white py-2.5 pl-9 pr-3 text-sm placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-[#14264b]/50"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                />
-              </div>
-              <select aria-label="Lọc theo môn" className={selectCls} value={filterSubject} onChange={(e) => setFilterSubject(e.target.value)}>
-                <option value="">Tất cả môn</option>
-                {SUBJECTS.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-              </select>
-              <select aria-label="Lọc theo trạng thái" className={selectCls} value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)}>
-                <option value="">Tất cả</option>
-                <option value="Chờ duyệt">Chờ duyệt</option>
-                <option value="prepare_queue">Chuẩn bị và bàn giao</option>
-                <option value="Đã duyệt">Đã duyệt</option>
-                <option value="Sẵn sàng">Sẵn sàng nhận</option>
-                <option value="Mượn">Đang mượn</option>
-                <option value="Trả">Đã trả</option>
-                <option value="Từ chối">Từ chối</option>
-                <option value="due_today">Đến hạn trả hôm nay</option>
-                <option value="return_queue">Cần nhận trả hôm nay / trả sớm</option>
-                <option value="overdue">Quá hạn trả</option>
-                <option value="ext_pending">Xin gia hạn chờ duyệt</option>
-                <option value="early_return">Giáo viên báo trả sớm</option>
-                <option value="stale_pending">Quá ngày, chưa duyệt</option>
-              </select>
-              <span role="status" className="ml-auto text-sm text-gray-500">{loading ? "Đang tải…" : `${records.length} kết quả`}</span>
+            <div className="px-4 py-2 border-b border-gray-100">
+              <span role="status" className="text-sm text-gray-600">{loading ? "Đang tải…" : recordsError ? "Tải danh sách thất bại" : `${records.length} kết quả`}</span>
             </div>
-            {records.length === 0 ? (
+            {recordsError ? (
+              <div role="alert" className="p-5 text-sm text-rose-800">
+                <p>{recordsError}</p>
+                <button type="button" onClick={loadData} className="mt-2 min-h-11 rounded-md border border-rose-300 px-4 font-semibold">Thử lại</button>
+              </div>
+            ) : loading && records.length === 0 ? (
+              <p className="p-6 text-center text-sm text-gray-600">Đang tải phiếu…</p>
+            ) : records.length === 0 ? (
               <div className="text-center py-16 text-gray-500">
                 <svg aria-hidden="true" className="w-10 h-10 mx-auto mb-3 text-gray-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
-                <p className="text-sm">{search.trim() && !loading ? "Không tìm thấy phiếu phù hợp." : "Chưa có phiếu trong danh sách này."}</p>
+                <p className="text-sm">{search.trim() || filterSubject || filterStatus !== "all" ? "Không tìm thấy phiếu phù hợp." : "Chưa có phiếu trong danh sách này."}</p>
+                {(search || filterSubject || filterStatus !== "all") && <button type="button" onClick={() => { setSearch(""); setFilterSubject(""); selectStatusFilter("all") }} className="mt-2 min-h-11 text-sm font-semibold text-[#14264b] underline">Xóa bộ lọc</button>}
               </div>
             ) : (() => {
-              const btn = "px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap"
+              const btn = "min-h-11 px-3 py-2 rounded-lg text-xs font-semibold whitespace-nowrap"
               const canDecide = (r: (typeof records)[number]) => {
                 if (r.status !== "Chờ duyệt" || !user || r.userId === user.id) return false
                 return r.needsSpecialApproval && principalConfigured ? !!user.isPrincipal : !!user.isEquipment
@@ -881,34 +965,27 @@ function AdminPage({ section = "tong-quan", initialFilter = "", go }: { section?
                     <button key="ext" onClick={async () => { try { await decideExtension(r.id, true); showToast("Đã duyệt gia hạn"); loadData() } catch (e) { setRecDlg({ kind: "error", title: "Không duyệt được gia hạn", msg: e instanceof Error ? e.message : "Lỗi" }) } }} className={`${btn} bg-indigo-700 hover:bg-indigo-800 text-white`}>Duyệt gia hạn</button>
                   ),
                   r.status === "Mượn" && user?.isEquipment && <button key="return" onClick={() => setReturning(r)} className={`${btn} bg-[#14264b] hover:bg-[#1d3566] text-white`}>Đã trả</button>,
-                  r.status === "Trả" && user?.isEquipment && <button key="undo" onClick={() => handleStatusChange(r.id, "Mượn")} className={`${btn} bg-gray-100 hover:bg-gray-200 text-gray-700`}>Hoàn tác</button>,
                 ].filter(Boolean)
-                if (!stacked) {
-                  return (
-                    <>
-                      <button type="button" onClick={() => setDetails(r)} className={`${btn} bg-blue-50 text-[#14264b] hover:bg-blue-100`}>Xem chi tiết</button>
-                      {canDelete(r) && <button onClick={() => handleDelete(r.id)} className={`${btn} text-gray-500 hover:text-red-600 hover:bg-red-50`} aria-label="Xóa phiếu" title="Xóa phiếu">Xóa</button>}
-                      {primary}
-                    </>
-                  )
-                }
-                return (
-                  <div className="flex flex-col gap-1.5 max-w-[205px]">
-                    {primary.length > 0 && <div className="flex flex-wrap items-center gap-1.5">{primary}</div>}
-                    <div className="flex flex-nowrap items-center gap-2">
-                      <button type="button" onClick={() => setDetails(r)} className="text-xs font-medium text-[#14264b] hover:underline whitespace-nowrap">Xem chi tiết</button>
-                      {canDelete(r) && (
-                        <>
-                          <span aria-hidden="true" className="text-gray-300">·</span>
-                          <button onClick={() => handleDelete(r.id)} className="text-xs font-medium text-gray-500 hover:text-red-600 hover:underline whitespace-nowrap" aria-label="Xóa phiếu" title="Xóa phiếu">Xóa</button>
-                        </>
-                      )}
+                const secondary = (canDelete(r) || (r.status === "Trả" && user?.isEquipment)) && (
+                  <details className="group">
+                    <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1 rounded-md px-2 text-xs font-semibold text-gray-600 hover:bg-gray-100 focus-visible:ring-2 focus-visible:ring-[#14264b] [&::-webkit-details-marker]:hidden">
+                      <MoreHorizontal aria-hidden="true" className="h-4 w-4" /> Thêm
+                    </summary>
+                    <div className="mt-1 flex flex-wrap gap-1 rounded-md border border-gray-200 bg-gray-50 p-1">
+                      {r.status === "Trả" && user?.isEquipment && <button type="button" onClick={() => setUndoRecord(r)} className="min-h-11 rounded px-3 text-xs font-semibold text-gray-700 hover:bg-gray-200">Hoàn tác</button>}
+                      {canDelete(r) && <button type="button" onClick={() => handleDelete(r.id)} className="min-h-11 rounded px-3 text-xs font-semibold text-rose-700 hover:bg-rose-50" aria-label="Xóa phiếu">Xóa</button>}
                     </div>
+                  </details>
+                )
+                const detail = <button type="button" onClick={() => setDetails(r)} className="min-h-11 rounded-md px-2 text-xs font-semibold text-[#14264b] hover:bg-blue-50">Xem chi tiết</button>
+                return (
+                  <div className="flex flex-wrap items-start gap-1">
+                    {primary}{detail}{secondary}
                   </div>
                 )
               }
               const stalePendingCount = records.filter((r) => isOverduePending(r)).length
-              const groupStale = filterStatus === "" || filterStatus === "Chờ duyệt"
+              const groupStale = filterStatus === "all" || filterStatus === "Chờ duyệt"
               const orderedRecords = groupStale ? [
                 ...records.filter((r) => r.status === "Chờ duyệt" && !isOverduePending(r)),
                 ...records.filter((r) => isOverduePending(r)),
@@ -919,10 +996,17 @@ function AdminPage({ section = "tong-quan", initialFilter = "", go }: { section?
               const firstStaleIdx = groupStale ? shownRecords.findIndex((r) => isOverduePending(r)) : -1
               return (
                 <>
-                  <div className="hidden sm:block overflow-x-auto">
-                    <table className="w-full text-sm">
+                  <div className="hidden xl:block overflow-y-auto overflow-x-hidden max-h-[70vh]">
+                    <table className="w-full table-fixed text-sm">
                       <thead><tr className="bg-gray-50 border-b border-gray-100">
-                        {["Giáo viên", "Lớp · Tiết", "Môn", "Đồ dùng", "Ngày", "Trạng thái", "Thao tác"].map((h) => <th key={h} className="px-2.5 py-2.5 text-left text-sm font-semibold text-gray-600 bg-[#faf9f5] whitespace-nowrap">{h}</th>)}
+                        {[
+                          { label: "Giáo viên", cls: "w-[18%]" },
+                          { label: "Lớp · Môn", cls: "w-[15%]" },
+                          { label: "Đồ dùng", cls: "w-[25%]" },
+                          { label: "Ngày", cls: "w-[10%]" },
+                          { label: "Trạng thái", cls: "w-[14%]" },
+                          { label: "Thao tác", cls: "w-[18%]" },
+                        ].map((h) => <th key={h.label} className={`sticky top-0 z-10 px-2.5 py-2.5 text-left text-sm font-semibold text-gray-600 bg-[#faf9f5] whitespace-nowrap ${h.cls}`}>{h.label}</th>)}
                       </tr></thead>
                       <tbody className="divide-y divide-gray-50">
                         {shownRecords.map((r, idx) => {
@@ -931,7 +1015,7 @@ function AdminPage({ section = "tong-quan", initialFilter = "", go }: { section?
                             <Fragment key={r.id}>
                               {idx === firstStaleIdx && (
                                 <tr className="bg-amber-50/70">
-                                  <td colSpan={7} className="px-4 py-3 text-xs font-bold text-amber-900">
+                                  <td colSpan={6} className="px-4 py-3 text-xs font-bold text-amber-900">
                                     <div className="flex flex-wrap items-center gap-2">
                                       <span>Quá ngày, chưa duyệt ({stalePendingCount})</span>
                                       {staleDecidableIds.length > 0 && (
@@ -944,21 +1028,20 @@ function AdminPage({ section = "tong-quan", initialFilter = "", go }: { section?
                                 </tr>
                               )}
                               <tr className={isOverdue(r) ? "bg-rose-50/50" : "hover:bg-gray-50/60"}>
-                              <td className="px-2.5 py-2.5 font-medium text-gray-900 max-w-[160px]">{r.teacherName}{(r.code || r.roomName) && <div className="text-xs text-gray-500 font-normal">{[r.code, r.roomName].filter(Boolean).join(" · ")}</div>}{r.needsSpecialApproval && <div className="text-xs font-bold text-violet-700" title={r.specialReason}>{r.specialApproval ? "Đã duyệt đặc biệt" : "Cần duyệt đặc biệt"}</div>}{r.urgentReason && <div className="text-xs text-amber-800 font-normal max-w-[200px] truncate" title={r.urgentReason}>Gấp: {r.urgentReason}</div>}{r.approvedBy && <div className="text-xs text-gray-500 font-normal">Duyệt: {r.approvedBy}</div>}</td>
-                              <td className="px-2.5 py-2.5 text-gray-700 whitespace-nowrap">
-                                <div className="font-medium">{r.className}</div>
-                                <div className="text-xs text-gray-500">{r.period || "-"}</div>
+                              <td className="px-2.5 py-2.5 font-medium text-gray-900 align-top break-words">{r.teacherName}{(r.code || r.roomName) && <div className="text-xs text-gray-500 font-normal">{[r.code, r.roomName].filter(Boolean).join(" · ")}</div>}{r.needsSpecialApproval && <div className="text-xs font-bold text-violet-700" title={r.specialReason}>{r.specialApproval ? "Đã duyệt đặc biệt" : "Cần duyệt đặc biệt"}</div>}{r.urgentReason && <div className="text-xs text-amber-800 font-normal truncate" title={r.urgentReason}>Gấp: {r.urgentReason}</div>}{r.approvedBy && <div className="text-xs text-gray-500 font-normal">Duyệt: {r.approvedBy}</div>}</td>
+                              <td className="px-2.5 py-2.5 text-gray-700 align-top">
+                                <div className="font-medium truncate" title={`${r.className}${r.period ? ` · ${r.period}` : ""}`}>{r.className}{r.period ? ` · ${r.period}` : ""}</div>
+                                <span className="mt-1 inline-block max-w-full truncate px-2 py-0.5 rounded-full text-xs font-bold text-white" style={{ backgroundColor: badgeColor(sub?.color) }} title={r.subjectName}>{r.subjectName}</span>
                               </td>
-                              <td className="px-2.5 py-2.5"><span className="px-2 py-0.5 rounded-full text-xs font-bold text-white whitespace-nowrap" style={{ backgroundColor: badgeColor(sub?.color) }}>{r.subjectName}</span></td>
-                              <td className="px-2.5 py-2.5 text-gray-700 min-w-[130px] max-w-[200px]">
-                                <div className="line-clamp-2" title={r.equipment}>{r.equipment}</div>
+                              <td className="px-2.5 py-2.5 text-gray-700 align-top">
+                                <div className="line-clamp-2 break-words" title={r.equipment}>{r.equipment}</div>
                                 {r.notes && <div className="text-xs text-gray-500 truncate" title={r.notes}>Ghi chú: {r.notes}</div>}
                               </td>
-                              <td className="px-2.5 py-2.5 text-gray-600 whitespace-nowrap text-xs tabular-nums">
+                              <td className="px-2.5 py-2.5 text-gray-600 align-top whitespace-nowrap text-xs tabular-nums">
                                 <div>{r.borrowDate}</div>
                                 {r.returnDate && r.returnDate !== r.borrowDate && <div className="text-gray-500">→ {r.returnDate}</div>}
                               </td>
-                              <td className="px-2.5 py-2.5 max-w-[155px] [&_span]:whitespace-normal"><StatusBadge r={r} small />
+                              <td className="px-2.5 py-2.5 align-top [&_span]:whitespace-normal"><StatusBadge r={r} small />
                                 {r.extensionRequest?.status === "Chờ duyệt" && <div className="text-xs text-indigo-700 font-medium mt-1" title={r.extensionRequest.reason}>Xin gia hạn → {r.extensionRequest.newReturnDate}</div>}
                                 {r.earlyReturn?.requestedAt && r.status === "Mượn" && <div className="text-xs text-emerald-700 font-medium mt-1" title={r.earlyReturn.note || ""}>GV báo trả sớm</div>}
                                 {r.postUseFeedback && <div className="text-xs text-slate-600 mt-1" title={r.postUseFeedback.note || ""}>Đánh giá: {r.postUseFeedback.condition}</div>}
@@ -968,7 +1051,7 @@ function AdminPage({ section = "tong-quan", initialFilter = "", go }: { section?
                                   </div>
                                 )}
                               </td>
-                              <td className="px-2.5 py-2.5">
+                              <td className="px-2.5 py-2.5 align-top">
                                 {renderActions(r, true)}
                               </td>
                             </tr>
@@ -978,7 +1061,7 @@ function AdminPage({ section = "tong-quan", initialFilter = "", go }: { section?
                       </tbody>
                     </table>
                   </div>
-                  <div className="sm:hidden p-3 space-y-2">
+                  <div className="xl:hidden p-3 space-y-3">
                     {shownRecords.map((r, idx) => (
                       <Fragment key={r.id}>
                         {idx === firstStaleIdx && (
@@ -993,13 +1076,13 @@ function AdminPage({ section = "tong-quan", initialFilter = "", go }: { section?
                         )}
                         <div className={`rounded-md border border-[#e5e2da] p-3 space-y-1.5 ${isOverdue(r) ? "bg-rose-50/50" : "bg-white"}`}>
                         <div className="flex items-start justify-between gap-2">
-                          <div className="font-bold text-gray-900 text-sm">{r.teacherName}</div>
+                          <div className="min-w-0"><div className="font-bold text-gray-900 text-base">{r.teacherName}</div>{r.code && <div className="text-xs text-gray-600">Phiếu {r.code}</div>}</div>
                           <StatusBadge r={r} small />
                         </div>
-                        <div className="text-xs text-gray-600">{[r.className, r.subjectName, r.code].filter(Boolean).join(" · ")}</div>
+                        <div className="text-xs text-gray-600">{[r.className, r.subjectName].filter(Boolean).join(" · ")}</div>
                         <div className="text-xs text-gray-500">Mượn: {r.borrowDate}{r.period ? ` · ${r.period}` : ""} · Trả: {r.returnDate}</div>
-                        <div className="text-xs text-gray-700">{r.equipment}{r.notes && <span className="block text-xs text-gray-500">Ghi chú: {r.notes}</span>}</div>
-                        <div className="flex flex-wrap gap-1.5 pt-1 [&_button]:min-h-[40px] [&_button]:px-3">{renderActions(r)}</div>
+                        <div className="text-sm font-medium text-gray-800 break-words">{r.equipment}{r.notes && <span className="block text-xs text-gray-500">Ghi chú: {r.notes}</span>}</div>
+                        <div className="border-t border-gray-100 pt-2">{renderActions(r)}</div>
                       </div>
                       </Fragment>
                     ))}
@@ -1047,7 +1130,12 @@ function AdminPage({ section = "tong-quan", initialFilter = "", go }: { section?
             {filteredNotifs.length === 0 ? (
               <div className="text-center py-16 text-gray-500">
                 <svg aria-hidden="true" className="w-10 h-10 mx-auto mb-3 text-gray-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path strokeLinecap="round" strokeLinejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0" /></svg>
-                <p className="text-sm">{search.trim() && !loading ? "Không tìm thấy phiếu phù hợp." : "Chưa có phiếu trong danh sách này."}</p>
+                <p className="text-sm">{notifCategory !== "all" ? "Không có thông báo nào thuộc mục này." : "Chưa có thông báo nào."}</p>
+                {notifCategory !== "all" && (
+                  <button type="button" onClick={() => setNotifCategory("all")} className="mt-2 min-h-11 text-sm font-semibold text-[#14264b] underline">
+                    Xem tất cả thông báo
+                  </button>
+                )}
               </div>
             ) : (
               <div className="divide-y divide-gray-50">
@@ -1073,6 +1161,17 @@ function AdminPage({ section = "tong-quan", initialFilter = "", go }: { section?
         </section>
         </div>
       </div>
+      <ConfirmDialog state={undoRecord ? {
+        title: "Hoàn tác xác nhận trả?",
+        danger: true,
+        message: `Phiếu ${undoRecord.code || undoRecord.id} của ${undoRecord.teacherName} sẽ chuyển từ Đã trả về Đang mượn. Kiểm tra lại tình trạng thiết bị trước khi tiếp tục.`,
+        confirmText: "Xác nhận hoàn tác",
+        onConfirm: async () => {
+          const result = await updateRecordStatus(undoRecord.id, "Mượn")
+          showToast(result.notificationFailed ? "Đã hoàn tác, nhưng chưa gửi được đầy đủ thông báo." : "Đã hoàn tác xác nhận trả")
+          loadData(); loadNotifs()
+        },
+      } : null} onClose={() => setUndoRecord(null)} />
       {recDlg && (
         <div role="dialog" aria-modal="true" aria-labelledby="rec-dlg-title" className="fixed inset-0 z-[60] bg-black/40 flex items-center justify-center p-4" onKeyDown={(e) => { if (e.key === "Escape" && !recBusy) setRecDlg(null) }} onClick={(e) => { if (e.target === e.currentTarget && !recBusy) setRecDlg(null) }}>
           <div className="bg-white rounded-lg shadow-xl max-w-md w-full p-5 space-y-3">
@@ -1164,16 +1263,18 @@ function AdminSummary({ onPick, active, refreshKey }: { onPick: (status: string)
     { key: "Chờ duyệt", label: "Chờ duyệt", value: all.filter((r) => r.status === "Chờ duyệt" && !isOverduePending(r)).length, cls: "border-amber-200 bg-amber-50 text-amber-800", sub: stalePending > 0 ? `+${stalePending} quá ngày` : undefined },
     { key: "overdue", label: "Quá hạn trả", value: all.filter(isOverdue).length, cls: "border-rose-200 bg-rose-50 text-rose-800" },
     { key: "Mượn", label: "Đang mượn", value: all.filter((r) => r.status === "Mượn").length, cls: "border-blue-200 bg-blue-50 text-blue-800", sub: readyCount > 0 ? `+${readyCount} sẵn sàng nhận` : undefined },
-    { key: "", label: "Tất cả phiếu", value: all.length, cls: "border-[#e5e2da] bg-white text-gray-700" },
+    { key: "all", label: "Tất cả phiếu", value: all.length, cls: "border-[#e5e2da] bg-white text-gray-700" },
   ]
   return (
-    <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+    <div className="grid grid-cols-2 md:grid-cols-4 gap-2 sm:gap-4 mb-4">
       {items.map((it) => (
         <button key={it.label} onClick={() => onPick(it.key)} aria-pressed={active === it.key}
-          className={`text-left border rounded-md px-4 py-3 transition-shadow hover:shadow-md ${it.cls} ${active === it.key ? "ring-2 ring-[#14264b]/40" : ""}`}>
-          <div className="text-2xl font-bold">{it.value}</div>
-          <div className="text-xs font-medium">{it.label}</div>
-          {it.sub && <div className="text-xs opacity-80">{it.sub}</div>}
+          className={`flex items-center gap-2 text-left border rounded-md px-3 py-2 sm:block sm:px-4 sm:py-3 transition-shadow hover:shadow-md ${it.cls} ${active === it.key ? "ring-2 ring-[#14264b]/40" : ""}`}>
+          <div className="text-xl sm:text-2xl font-bold tabular-nums">{it.value}</div>
+          <div className="min-w-0">
+            <div className="text-xs font-semibold">{it.label}</div>
+            {it.sub && <div className="text-xs">{it.sub}</div>}
+          </div>
         </button>
       ))}
     </div>
@@ -1181,10 +1282,25 @@ function AdminSummary({ onPick, active, refreshKey }: { onPick: (status: string)
 }
 
 // PHIẾU CỦA TÔI (giáo viên)
-function MyRecordsPage({ setPage, onEdit, refreshKey }: { refreshKey: number; setPage: (p: Page) => void; onEdit?: (r: BorrowRecord) => void }) {
+function normalizeMyStatus(raw?: string): string {
+  const s = (raw || "").trim()
+  if (!s || s === "all" || s === "Tất cả") return ""
+  if (s === "cho-duyet" || s === "Chờ duyệt") return "Chờ duyệt"
+  if (s === "dang-muon" || s === "Đang mượn" || s === "Mượn") return "Mượn"
+  if (s === "da-tra" || s === "Đã trả" || s === "Trả") return "Trả"
+  return s
+}
+
+function MyRecordsPage({ setPage, onEdit, refreshKey, initialStatus = "" }: { refreshKey: number; setPage: (p: Page) => void; onEdit?: (r: BorrowRecord) => void; initialStatus?: string }) {
   const { user, login } = useAuth()
   const [records, setRecords] = useState<BorrowRecord[] | null>(null)
   const [error, setError] = useState("")
+  const [statusFilter, setStatusFilter] = useState(() => normalizeMyStatus(initialStatus))
+  useEffect(() => { setStatusFilter(normalizeMyStatus(initialStatus)) }, [initialStatus])
+  const pickStatus = (next: string) => {
+    setStatusFilter(next)
+    setPage(next ? `mine?status=${next}` : "mine")
+  }
 
   const load = useCallback(() => {
     if (!user) return
@@ -1220,6 +1336,7 @@ function MyRecordsPage({ setPage, onEdit, refreshKey }: { refreshKey: number; se
 
   const list = records || []
   const overdue = list.filter(isOverdue)
+  const filteredList = statusFilter ? list.filter((r) => r.status === statusFilter) : list
 
   return (
     <main className="pt-20 lg:pt-8 pb-24 px-4 lg:px-8">
@@ -1236,15 +1353,41 @@ function MyRecordsPage({ setPage, onEdit, refreshKey }: { refreshKey: number; se
             Bạn có <strong>{overdue.length}</strong> phiếu đã quá ngày trả. Vui lòng mang thiết bị trả phòng thiết bị sớm.
           </div>
         )}
+        {records !== null && list.length > 0 && (
+          <div role="tablist" aria-label="Lọc phiếu của tôi" className="mb-4 flex flex-wrap items-center gap-1.5">
+            {[
+              { key: "", label: "Tất cả", count: list.length },
+              { key: "Chờ duyệt", label: "Chờ duyệt", count: list.filter((r) => r.status === "Chờ duyệt").length },
+              { key: "Mượn", label: "Đang mượn", count: list.filter((r) => r.status === "Mượn").length },
+              { key: "Trả", label: "Đã trả", count: list.filter((r) => r.status === "Trả").length },
+            ].map((t) => {
+              const active = statusFilter === t.key
+              return (
+                <button key={t.key || "all"} type="button" role="tab" aria-selected={active}
+                  onClick={() => pickStatus(t.key)}
+                  className={`min-h-10 px-3 py-1.5 rounded-md text-xs sm:text-sm font-semibold transition-colors ${active ? "bg-[#14264b] text-white shadow-sm" : "bg-white text-gray-700 hover:bg-[#efede6] border border-[#e5e2da]"}`}>
+                  {t.label} <span className={`ml-1 tabular-nums ${active ? "text-white/80" : "text-gray-500"}`}>({t.count})</span>
+                </button>
+              )
+            })}
+          </div>
+        )}
         {records === null ? (
           <p className="text-sm text-gray-500">Đang tải...</p>
         ) : list.length === 0 ? (
           <div className="bg-white rounded-lg border border-gray-100">
             <EmptyState title="Chưa có phiếu mượn nào" hint="Chọn thiết bị và tiết dạy để gửi yêu cầu mượn." action={<button onClick={() => setPage("muon")} className="px-4 py-2 rounded-md bg-[#14264b] text-white text-sm font-semibold hover:bg-[#1d3566]">Đăng ký mượn</button>} />
           </div>
+        ) : filteredList.length === 0 ? (
+          <div className="bg-white rounded-lg border border-gray-100 px-6 py-10 text-center">
+            <p className="text-sm text-gray-600">Không có phiếu nào ở trạng thái “{STATUS_LABEL[statusFilter] || statusFilter}”.</p>
+            <button type="button" onClick={() => pickStatus("")} className="mt-3 px-4 py-2 rounded-md border border-[#e5e2da] text-sm font-semibold text-[#14264b] hover:bg-gray-50">
+              Xem tất cả phiếu
+            </button>
+          </div>
         ) : (
           <div className="space-y-3">
-            {list.map((r) => {
+            {filteredList.map((r) => {
               const sub = SUBJECTS.find((s) => s.id === r.subjectId)
               return (
                 <div key={r.id} className={`bg-white rounded-lg border p-4 sm:p-5 ${isOverdue(r) ? "border-rose-200" : "border-gray-100"}`}>
@@ -1310,6 +1453,7 @@ const PAGES = new Set<string>(["home", "noiquy", "admin", "mine", "dang-nhap", "
 function readHash(): Page {
   const h = decodeURIComponent(window.location.hash.replace(/^#\/?/, ""))
   if (/^admin\/[a-z-]+(?:\?filter=[^&]+)?$/.test(h)) return h // các mục trong trang quản trị (có thể kèm ?filter=...)
+  if (/^mine(?:\?status=[^&]+)?$/.test(h)) return h // phiếu của tôi (có thể kèm ?status=...)
   if (/^thiet-bi\/[\w.-]+(?:\/(?:LD-[A-F0-9]{12}|LO-[A-Z0-9-]+))?$/i.test(h)) return h // trang chi tiết thiết bị (mở từ mã QR)
   return PAGES.has(h) ? h : "home"
 }
@@ -1339,7 +1483,7 @@ export default function AppContent() {
     window.location.hash = p === "home" ? "" : p
   }, [])
   useEffect(() => {
-    const name = page === "home" ? "" : page === "muon" ? "Đăng ký mượn" : page === "thong-tin" || page === "noiquy" ? "Thông tin thêm" : page.startsWith("admin") ? "Quản trị" : page === "mine" ? "Phiếu của tôi" : page.startsWith("thiet-bi/") ? "Thiết bị" : SUBJECTS.find((s) => s.id === page)?.name
+    const name = page === "home" ? "" : page === "muon" ? "Đăng ký mượn" : page === "thong-tin" || page === "noiquy" ? "Thông tin thêm" : page.startsWith("admin") ? "Quản trị" : page === "mine" || page.startsWith("mine?") ? "Phiếu của tôi" : page.startsWith("thiet-bi/") ? "Thiết bị" : SUBJECTS.find((s) => s.id === page)?.name
     document.title = (name ? `${name} – ` : "") + "Quản lý thiết bị THCS Lê Độ"
   }, [page])
   const [refreshKey, setRefreshKey] = useState(0)
@@ -1368,7 +1512,7 @@ export default function AppContent() {
         </div>
       )}
       <Suspense fallback={<main className="px-6 pt-24" role="status">Đang tải trang…</main>}>
-      {page === "dang-nhap" && <TeacherHome refreshKey={refreshKey} go={setPage} onBorrow={openBorrow} onDraft={fillFormFromChat} />}
+      {page === "dang-nhap" && (canBorrowPersonally ? <TeacherHome refreshKey={refreshKey} go={setPage} onBorrow={openBorrow} onDraft={fillFormFromChat} /> : <SysadminPage go={setPage} />)}
       {page === "bao-mat" && <PrivacyPage />}
       {page === "ho-so" && <ProfilePage go={setPage} />}
       {page === "cho-duyet" && <PendingPage />}
@@ -1386,7 +1530,11 @@ export default function AppContent() {
         const initFilter = qs ? new URLSearchParams(qs).get("filter") || "" : ""
         return <AdminPage section={sec} initialFilter={initFilter} go={(next) => setPage(`admin/${next}`)} />
       })()}
-      {page === "mine" && <MyRecordsPage refreshKey={refreshKey} setPage={setPage} onEdit={(r) => openBorrow({ edit: r })} />}
+      {(page === "mine" || page.startsWith("mine?")) && (() => {
+        const qs = page.split("?")[1]
+        const initStatus = qs ? new URLSearchParams(qs).get("status") || "" : ""
+        return <MyRecordsPage refreshKey={refreshKey} setPage={setPage} initialStatus={initStatus} onEdit={(r) => openBorrow({ edit: r })} />
+      })()}
       {page.startsWith("thiet-bi/") && (() => {
         const [, eqId, subCode] = page.split("/")
         const isLot = !!subCode && /^LO-/i.test(subCode)
