@@ -154,7 +154,7 @@ function Sidebar({ page, setPage, collapsed, onToggleCollapse }: { page: Page; s
   const content = (
     <div className="flex flex-col h-full bg-[#14264b] text-[#f3f1ea]">
       <div className="flex items-center border-b border-white/10 pr-2">
-        <button onClick={() => go("home")} className="flex-1 min-w-0 flex items-center gap-2.5 pl-4 pr-12 py-4 text-left hover:bg-white/5" aria-label="Trường THCS Lê Độ – Trang chủ">
+        <button onClick={() => go("home")} className="flex-1 min-w-0 flex items-center gap-2.5 pl-4 pr-14 py-3 text-left hover:bg-white/5" aria-label="Trường THCS Lê Độ – Trang chủ">
           <img src={logoImg} alt="" className="h-9 w-9 shrink-0 rounded-md object-cover bg-white" />
           <span className="leading-tight min-w-0">
             <span className="block text-sm font-bold text-white truncate">THCS Lê Độ</span>
@@ -166,7 +166,7 @@ function Sidebar({ page, setPage, collapsed, onToggleCollapse }: { page: Page; s
           onClick={onToggleCollapse}
           aria-label="Thu gọn thanh bên"
           title="Thu gọn thanh bên"
-          className="hidden lg:flex w-10 h-10 shrink-0 items-center justify-center rounded-md text-[#d4dce9] hover:text-white hover:bg-white/10"
+          className="hidden lg:flex w-9 h-9 shrink-0 items-center justify-center rounded-md text-[#d4dce9] hover:text-white hover:bg-white/10"
         >
           <PanelLeftClose aria-hidden="true" className="w-5 h-5" />
         </button>
@@ -190,11 +190,13 @@ function Sidebar({ page, setPage, collapsed, onToggleCollapse }: { page: Page; s
               </>
             ) : (
               <>
-                <div className="mt-4 space-y-1">
+                <div className="mt-2 space-y-0.5">
+                  {groupTitle("Tổng quan")}
                   {user?.isEquipment && item("nv-thiet-bi", "Công việc hôm nay", page === "nv-thiet-bi", () => go("nv-thiet-bi"))}
                   {user?.isPrincipal && item("bgh", "Ban giám hiệu", page === "bgh", () => go("bgh"))}
                   {user?.isHead && item("to-truong", `Tổ trưởng – ${user.group?.replace(/^Tổ /, "") || "tổ"}`, page === "to-truong", () => go("to-truong"))}
                   {user?.isSysadmin && item("quan-tri", "Quản trị hệ thống", page === "quan-tri", () => go("quan-tri"))}
+                  {primary.length > 0 && groupTitle("Nghiệp vụ chính")}
                   {primary.map(adminItem)}
                 </div>
                 {advanced.length > 0 && (
@@ -255,7 +257,18 @@ function Sidebar({ page, setPage, collapsed, onToggleCollapse }: { page: Page; s
               <span className="block text-xs font-semibold text-white truncate">{user.name}</span>
               <span className="block text-[11px] text-[#a8b8d4] truncate">{roleLabel} · Hồ sơ</span>
             </button>
-            <button onClick={() => { setMenuQ(""); logout() }} className="text-xs text-[#d4dce9] hover:text-white px-2 py-1 rounded border border-white/15 hover:bg-white/10">Thoát</button>
+            <button
+              onClick={() => { setMenuQ(""); logout() }}
+              aria-label="Đăng xuất"
+              title="Đăng xuất"
+              className="w-8 h-8 flex items-center justify-center rounded-md border border-white/15 text-[#d4dce9] hover:text-white hover:bg-white/10 shrink-0"
+            >
+              <svg aria-hidden="true" className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                <polyline points="16 17 21 12 16 7" />
+                <line x1="21" y1="12" x2="9" y2="12" />
+              </svg>
+            </button>
           </div>
           )
         })() : (

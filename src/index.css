@@ -96,6 +96,22 @@ aside :focus-visible { outline-color: #d99b26 !important; }
   .workspace :is(th, td) { overflow-wrap: break-word; }
   .workspace .sidebar-scroll button { text-align: left; }
   .workspace [role="dialog"] { overflow-y: auto; }
+
+  .workspace aside {
+    --text-xs: 0.75rem;
+    --text-sm: 0.875rem;
+    --text-base: 0.9375rem;
+    font-size: 0.875rem;
+    line-height: 1.4;
+  }
+  .workspace aside :is(button, input) {
+    min-height: 2.25rem;
+    font-size: 0.875rem;
+  }
+  .workspace aside :is(.text-\[10px\], .text-\[11px\], .text-\[12px\]) {
+    font-size: 0.75rem;
+    line-height: 1.3;
+  }
 }
 
 @media screen and (max-width: 639px) {
