@@ -1693,6 +1693,37 @@ export function registerOperationRoutes(app, { requireAuth, requireAdmin, wrap }
     send(res, await buildReport(req.query || {}));
   }));
 
+  // Phiếu mô phỏng chỉ tồn tại trong yêu cầu thử, không đọc hoặc cập nhật kho.
+  app.post("/api/cron/reminders/test", wrap(async (req, res) => {
+    const secret = process.env.CRON_SECRET;
+    if (!secret || req.get("x-cron-secret") !== secret) {
+      return res.status(403).json({ error: "Không có quyền" });
+    }
+    const { recipient, testId } = req.body || {};
+    if (typeof recipient !== "string" || recipient.length > 254 ||
+        !/^[a-z0-9][a-z0-9.+_-]*@gmail\.com$/i.test(recipient) ||
+        typeof testId !== "string" || !/^TEST-[0-9]{1,24}$/.test(testId)) {
+      return res.status(400).json({ error: "Cần một địa chỉ Gmail và mã phiếu thử hợp lệ." });
+    }
+    const cfg = await db.collection("settings").get("systemConfig");
+    if (cfg?.emailEnabled === false) {
+      return res.status(409).json({ error: "Hệ thống đang tắt email." });
+    }
+    const today = todayVN();
+    const sample = {
+      userEmail: recipient,
+      teacherName: "Tài khoản kiểm thử",
+      equipment: `[${testId}] Phiếu mẫu - Bộ thước thực hành`,
+      className: "Mẫu",
+      borrowDate: formatDate(today),
+      returnDate: formatDate(new Date(today.getTime() + DAY)),
+    };
+    if (!await sendReminderEmail(sample, "due")) {
+      return res.status(502).json({ error: "SMTP chưa nhận email thử.", testId });
+    }
+    res.json({ testId, sent: 1 });
+  }));
+
   // Nhắc hạn trả: quản trị viên bấm tay, hoặc dịch vụ hẹn giờ (GitHub Actions) gọi kèm CRON_SECRET
   app.post("/api/cron/reminders", wrap(async (req, res) => {
     const secret = process.env.CRON_SECRET;

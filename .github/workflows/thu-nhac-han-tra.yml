@@ -1,0 +1,19 @@
+name: Thử email nhắc hạn trả
+on:
+  workflow_dispatch:
+jobs:
+  send-one:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Gửi một thư từ phiếu mô phỏng
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          TEST_RECIPIENT: ${{ secrets.REMINDER_TEST_RECIPIENT }}
+        run: |
+          set -euo pipefail
+          test -n "$APP_URL" && test -n "$CRON_SECRET" && test -n "$TEST_RECIPIENT" || exit 1
+          test_id="TEST-${GITHUB_RUN_ID}${GITHUB_RUN_ATTEMPT}"
+          jq -cn --arg recipient "$TEST_RECIPIENT" --arg testId "$test_id" '{recipient:$recipient,testId:$testId}' |
+            curl -fsS --max-time 90 -X POST -H "x-cron-secret: $CRON_SECRET" \
+              -H 'Content-Type: application/json' --data-binary @- "$APP_URL/api/cron/reminders/test"
