@@ -21,7 +21,7 @@ import {
 } from "./auth.js";
 import notifications from "./notifications.js";
 import { initInventory, registerInventoryRoutes, processReturnLocked, undoReturnLocked, checkAssets, assignAssets, scoreOf, RULES, activeSchoolYear } from "./inventory.js";
-import { registerOperationRoutes, startReminderScheduler } from "./operations.js";
+import { registerOperationRoutes } from "./operations.js";
 import { initMinlist, registerMinlistRoutes } from "./minlist.js";
 import { registerPlanningRoutes } from "./planning.js";
 import { initUsers, registerUserRoutes, resolveGoogle, refreshSessionUser, landingOf } from "./users.js";
@@ -892,4 +892,3 @@ async function connectDatabase(attempt = 1) {
   }
 }
 connectDatabase();
-startReminderScheduler(() => dbReady);

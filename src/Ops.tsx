@@ -96,7 +96,7 @@ export function SystemTab() {
           </div>
           <div className="flex flex-wrap gap-5 pt-1 text-sm text-gray-700">
             <label className="inline-flex items-center gap-2"><input type="checkbox" checked={cfg.emailEnabled} onChange={(e) => setCfg({ ...cfg, emailEnabled: e.target.checked })} /> Bật gửi email thông báo</label>
-            <label className="inline-flex items-center gap-2"><input type="checkbox" checked={cfg.notifyOverdue} onChange={(e) => setCfg({ ...cfg, notifyOverdue: e.target.checked })} /> Bật nhắc hạn trả tự động</label>
+            <label className="inline-flex items-center gap-2"><input type="checkbox" checked={cfg.notifyOverdue} onChange={(e) => setCfg({ ...cfg, notifyOverdue: e.target.checked })} /> Cho phép gửi nhắc quá hạn khi chạy thủ công</label>
             <label className="inline-flex items-center gap-2"><input type="checkbox" checked={cfg.aiEnabled} onChange={(e) => setCfg({ ...cfg, aiEnabled: e.target.checked })} /> Bật trợ lý AI soạn phiếu</label>
           </div>
         </div>

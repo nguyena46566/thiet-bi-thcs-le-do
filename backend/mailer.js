@@ -8,9 +8,9 @@ import db from "./database.js";
 
 let transporter = null;
 
-async function getTransporter({ testOnly = false } = {}) {
+async function getTransporter({ testOnly = false, reminderOnly = false } = {}) {
   try {
-    if (!testOnly && (await db.collection("settings").get("systemConfig"))?.emailEnabled === false) return null;
+    if (!testOnly && !reminderOnly && (await db.collection("settings").get("systemConfig"))?.emailEnabled === false) return null;
   } catch (err) {
     console.warn("[Mailer] Không đọc được cấu hình gửi email:", err.message);
     return null;

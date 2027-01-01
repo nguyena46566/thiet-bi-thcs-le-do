@@ -547,15 +547,14 @@ export async function buildReport(q = {}) {
 }
 
 // NHẮC HẠN TRẢ
-let lastAutoRun = "";
-
-export async function runReminders() {
+export async function runReminders({ scheduled = false } = {}) {
   const cfg = await db.collection("settings").get("systemConfig");
   const today = todayVN();
   const tomorrow = new Date(today.getTime() + DAY);
   const todayStr = formatDate(today);
   const res = { date: todayStr, due: 0, overdue: 0, sent: 0, noEmail: 0 };
-  if (cfg?.emailEnabled === false) return res;
+  if (!scheduled && cfg?.emailEnabled === false) return res;
+  const mailOptions = { reminderOnly: scheduled };
   for (const r of await db.records.findActive()) {
     if (r.status !== "Mượn") continue;
     const due = parseDate(r.returnDate);
@@ -563,29 +562,18 @@ export async function runReminders() {
     if (due.getTime() === tomorrow.getTime() && r.remindedDue !== todayStr) {
       res.due++;
       if (!r.userEmail) { res.noEmail++; continue; }
-      if (await sendReminderEmail(r, "due")) { res.sent++; await db.records.update(r.id, { remindedDue: todayStr }); }
-    } else if (due < today && cfg?.notifyOverdue !== false) {
+      if (await sendReminderEmail(r, "due", 0, mailOptions)) { res.sent++; await db.records.update(r.id, { remindedDue: todayStr }); }
+    } else if (due < today && (scheduled || cfg?.notifyOverdue !== false)) {
       const lateDays = Math.round((today - due) / DAY);
       const last = parseDate(r.lastOverdueReminder);
       if (last && today - last < 2 * DAY) continue; // nhắc quá hạn 2 ngày một lần
       res.overdue++;
       if (!r.userEmail) { res.noEmail++; continue; }
-      if (await sendReminderEmail(r, "overdue", lateDays)) { res.sent++; await db.records.update(r.id, { lastOverdueReminder: todayStr }); }
+      if (await sendReminderEmail(r, "overdue", lateDays, mailOptions)) { res.sent++; await db.records.update(r.id, { lastOverdueReminder: todayStr }); }
     }
   }
-  lastAutoRun = todayStr;
   console.log(`[Nhắc hạn] ${todayStr}: ${res.due} sắp đến hạn, ${res.overdue} quá hạn, đã gửi ${res.sent} email`);
   return res;
-}
-
-/** Khi server đang chạy: mỗi 30 phút kiểm tra, sau 7 giờ sáng (giờ VN) chạy nhắc một lần mỗi ngày */
-export function startReminderScheduler(isReady) {
-  const tick = () => {
-    const vnHour = Number(new Date().toLocaleString("en-US", { timeZone: "Asia/Ho_Chi_Minh", hour: "numeric", hour12: false }));
-    if (isReady() && vnHour >= 7 && lastAutoRun !== formatDate(todayVN())) runReminders().catch((e) => console.error("[Nhắc hạn] Lỗi:", e.message));
-  };
-  setInterval(tick, 30 * 60 * 1000).unref();
-  setTimeout(tick, 60 * 1000).unref();
 }
 
 // CHI TIẾT THIẾT BỊ (quét mã QR)
@@ -1726,6 +1714,7 @@ export function registerOperationRoutes(app, { requireAuth, requireAdmin, wrap }
     const secret = process.env.CRON_SECRET;
     const bySecret = secret && req.get("x-cron-secret") === secret;
     if (!bySecret && !req.session?.user?.isAdmin) return res.status(403).json({ error: "Không có quyền" });
-    res.json(await runReminders());
+    const scheduled = Boolean(bySecret && req.get("x-reminder-schedule") === "daily");
+    res.json(await runReminders({ scheduled }));
   }));
 }
