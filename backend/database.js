@@ -15,6 +15,10 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const dataDir = path.join(__dirname, "data");
 const MAX_NOTIFICATIONS = 200;
 
+function foldRecordSearch(value) {
+  return String(value ?? "").normalize("NFD").toLowerCase().replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d");
+}
+
 export const newId = () => crypto.randomUUID();
 const DOC_TABLES = ["equipment", "assets", "lots", "purchases", "penalties", "audits", "maintenance", "disposals", "lossreports", "rooms", "proposals", "changelog", "minlist", "settings", "consumptions", "consumerequests", "plans", "decisions", "users", "rolelog", "booktitles", "bookcopies", "bookreceipts", "shelves", "datarequests", "guests", "readers", "bookloans", "readingperiods", "libaudits", "loginlog", "backuplog", "issues"];
 export { DOC_TABLES };
@@ -111,9 +115,12 @@ async function createPgDriver(databaseUrl) {
       if (subjectId) { params.push(subjectId); where.push(`subject_id = $${params.length}`); }
       if (status) { params.push(status); where.push(`status = $${params.length}`); }
       if (search) {
-        params.push(`%${escapeLike(search)}%`);
+        params.push(`%${escapeLike(foldRecordSearch(search))}%`);
         const p = `$${params.length}`;
-        where.push(`(data->>'teacherName' ILIKE ${p} OR data->>'equipment' ILIKE ${p} OR data->>'className' ILIKE ${p} OR data->>'code' ILIKE ${p})`);
+        const fields = ["teacherName", "equipment", "className", "code"];
+        const clauses = fields.map(field =>
+          `regexp_replace(translate(lower(normalize(data->>'${field}', NFD)), 'Đđ', 'dd'), '[̀-ͯ]', '', 'g') LIKE ${p}`);
+        where.push(`(${clauses.join(" OR ")})`);
       }
       const sql = `SELECT data FROM records ${where.length ? "WHERE " + where.join(" AND ") : ""} ORDER BY created_at DESC`;
       const { rows } = await q(sql, params);
@@ -350,9 +357,9 @@ function createFileDriver() {
       if (subjectId) list = list.filter((r) => r.subjectId === subjectId);
       if (status) list = list.filter((r) => r.status === status);
       if (search) {
-        const s = search.toLowerCase();
+        const s = foldRecordSearch(search);
         list = list.filter((r) =>
-          [r.teacherName, r.equipment, r.className, r.code].some((v) => String(v || "").toLowerCase().includes(s))
+          [r.teacherName, r.equipment, r.className, r.code].some((v) => foldRecordSearch(v).includes(s))
         );
       }
       return [...list].sort(byNewest);

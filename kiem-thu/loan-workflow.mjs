@@ -85,6 +85,11 @@ try {
     subjectId: "vat-li", teacherName: "GV Kiểm thử", className: "8/2",
     equipment: "Ampe kế", items: [{ equipmentId: testDevice.id, quantity: 1 }], borrowDate: "12/01/2090", returnDate: "12/01/2090", periods: ["S2"],
   }, 201);
+  for (const search of ["gv kiem thu", "ampe ke", tSlip.code.toLowerCase()]) {
+    const found = await api(staff, "records?" + new URLSearchParams({ search, status: "Chờ duyệt", subjectId: "vat-li" }));
+    assert(found.some(r => r.id === tSlip.id), search);
+  }
+  assert.deepEqual(await api(staff, "records?search=" + encodeURIComponent(tSlip.code) + "&status=" + encodeURIComponent("Trả")), []);
   // Edit pending slip by owner works; by other user fails
   await api(staff, `records/${tSlip.id}`, "PATCH", { className: "8/3" }, 403);
   const edited = await api(teacher, `records/${tSlip.id}`, "PATCH", { className: "8/3", notes: "Đổi lớp" }, 200);

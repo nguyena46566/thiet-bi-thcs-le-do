@@ -820,7 +820,17 @@ function AdminPage({ section = "tong-quan", initialFilter = "", go }: { section?
         {tab === "records" && (
           <div className="bg-white rounded-lg shadow-sm border border-gray-100 overflow-hidden">
             <div className="p-4 border-b border-gray-100 flex flex-wrap gap-3 items-center">
-              <input type="search" aria-label="Tìm phiếu theo mã, giáo viên, lớp hoặc đồ dùng" placeholder="Tìm mã phiếu, giáo viên, lớp, đồ dùng..." className="border border-[#e5e2da] rounded-md px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#14264b]/50 bg-white w-full sm:w-64 placeholder:text-gray-500" value={search} onChange={(e) => setSearch(e.target.value)} />
+              <div role="search" aria-label="Tìm phiếu mượn" className="relative w-full sm:min-w-72 sm:flex-1">
+                <SearchIcon aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" />
+                <input
+                  type="search"
+                  aria-label="Tìm theo tên giáo viên, tên thiết bị hoặc mã phiếu"
+                  placeholder="Tên giáo viên, tên thiết bị hoặc mã phiếu"
+                  className="w-full rounded-md border border-[#e5e2da] bg-white py-2.5 pl-9 pr-3 text-sm placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-[#14264b]/50"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+              </div>
               <select aria-label="Lọc theo môn" className={selectCls} value={filterSubject} onChange={(e) => setFilterSubject(e.target.value)}>
                 <option value="">Tất cả môn</option>
                 {SUBJECTS.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
@@ -841,12 +851,12 @@ function AdminPage({ section = "tong-quan", initialFilter = "", go }: { section?
                 <option value="early_return">Giáo viên báo trả sớm</option>
                 <option value="stale_pending">Quá ngày, chưa duyệt</option>
               </select>
-              <span className="text-sm text-gray-500 ml-auto">{loading ? "..." : `${records.length} kết quả`}</span>
+              <span role="status" className="ml-auto text-sm text-gray-500">{loading ? "Đang tải…" : `${records.length} kết quả`}</span>
             </div>
             {records.length === 0 ? (
               <div className="text-center py-16 text-gray-500">
                 <svg aria-hidden="true" className="w-10 h-10 mx-auto mb-3 text-gray-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
-                <p className="text-sm">Trống</p>
+                <p className="text-sm">{search.trim() && !loading ? "Không tìm thấy phiếu phù hợp." : "Chưa có phiếu trong danh sách này."}</p>
               </div>
             ) : (() => {
               const btn = "px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap"
@@ -1037,7 +1047,7 @@ function AdminPage({ section = "tong-quan", initialFilter = "", go }: { section?
             {filteredNotifs.length === 0 ? (
               <div className="text-center py-16 text-gray-500">
                 <svg aria-hidden="true" className="w-10 h-10 mx-auto mb-3 text-gray-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path strokeLinecap="round" strokeLinejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0" /></svg>
-                <p className="text-sm">Trống</p>
+                <p className="text-sm">{search.trim() && !loading ? "Không tìm thấy phiếu phù hợp." : "Chưa có phiếu trong danh sách này."}</p>
               </div>
             ) : (
               <div className="divide-y divide-gray-50">
