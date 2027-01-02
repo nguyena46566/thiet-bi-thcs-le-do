@@ -1058,7 +1058,7 @@ export function SubjectsPage({ go }: { go: (p: string) => void }) {
                 <th className="py-3.5 px-6 w-48">Môn học</th>
                 <th className="py-3.5 px-4 w-52">Tổ chuyên môn</th>
                 <th className="py-3.5 px-4">Nhóm thiết bị chính</th>
-                <th className="py-3.5 px-6 w-32 text-right">Thao tác</th>
+                <th className="py-3.5 px-6 w-36 text-right whitespace-nowrap">Thao tác</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#efede6]">
@@ -1067,7 +1067,7 @@ export function SubjectsPage({ go }: { go: (p: string) => void }) {
                   <td className="py-3.5 px-6 font-semibold text-[#181a1f] group-hover:text-[#14264b]">{s.name}</td>
                   <td className="py-3.5 px-4 text-sm text-[#555b66]">{s.group}</td>
                   <td className="py-3.5 px-4 text-sm text-[#555b66]">{s.desc}</td>
-                  <td className="py-3.5 px-6 text-right"><button type="button" onClick={(e) => { e.stopPropagation(); go(s.id) }} className="text-sm font-semibold text-[#14264b] hover:underline">Xem lịch →</button></td>
+                  <td className="py-3.5 px-6 text-right"><button type="button" onClick={(e) => { e.stopPropagation(); go(s.id) }} className="text-sm font-semibold text-[#14264b] hover:underline whitespace-nowrap">Xem lịch →</button></td>
                 </tr>
               ))}
             </tbody>

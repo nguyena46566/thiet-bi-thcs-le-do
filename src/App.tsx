@@ -282,6 +282,17 @@ function Sidebar({ page, setPage, collapsed, onToggleCollapse }: { page: Page; s
     <>
       <aside aria-label="Menu chính" className={`${collapsed ? "hidden" : "hidden lg:block"} fixed inset-y-0 left-0 w-72 bg-[#14264b] z-40 pb-16`}>{content}</aside>
       <header className={`${collapsed ? "flex" : "lg:hidden flex"} fixed top-0 inset-x-0 z-40 h-14 bg-[#14264b] text-white items-center px-3 gap-2`}>
+        {collapsed && (
+          <button
+            onClick={onToggleCollapse}
+            className="hidden lg:flex w-10 h-10 items-center justify-center rounded-md text-white/90 hover:bg-white/10 shrink-0"
+            aria-label="Mở thanh bên"
+            title="Mở thanh bên"
+            aria-expanded={false}
+          >
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" /></svg>
+          </button>
+        )}
         <button onClick={() => go("home")} className="flex items-center gap-2 flex-1 min-w-0 mr-24" aria-label="THCS Lê Độ – Trang chủ">
           <img src={logoImg} alt="" className="h-8 w-8 rounded-md object-cover bg-white" />
           <span className="font-bold text-sm truncate">THCS Lê Độ<span className="hidden sm:inline"> · Thiết bị</span></span>
@@ -296,17 +307,6 @@ function Sidebar({ page, setPage, collapsed, onToggleCollapse }: { page: Page; s
         >
           <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" /></svg>
         </button>
-        {collapsed && (
-          <button
-            onClick={onToggleCollapse}
-            className="hidden lg:flex min-w-11 items-center justify-center rounded-md text-white/80 hover:bg-white/10"
-            aria-label="Mở thanh bên"
-            title="Mở thanh bên"
-            aria-expanded={false}
-          >
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" /></svg>
-          </button>
-        )}
       </header>
       {open && (
         <div className="lg:hidden fixed inset-0 z-50">
