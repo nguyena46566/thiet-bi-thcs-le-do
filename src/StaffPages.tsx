@@ -79,17 +79,11 @@ export function EquipmentStaffPage({ go }: { go: (p: string) => void }) {
       )}
       {d && (
         <div className="space-y-6">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 lg:gap-4">
+          <div className="grid ui-stat-grid gap-3 lg:gap-4">
             <StatCard label="Phiếu quá hạn" value={d.overdue.length} tone={d.overdue.length > 0 ? "danger" : "ok"} icon={<svg aria-hidden="true" className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="12" cy="12" r="9" /><path strokeLinecap="round" d="M12 7v5l3 2" /></svg>} onClick={() => go("admin/muon-tra?filter=overdue")} />
             <StatCard label="Phiếu chờ duyệt" value={pendingValid} tone={pendingValid > 0 ? "warn" : "ok"} sub={pendingStale > 0 ? `+${pendingStale} quá ngày` : undefined} icon={<svg aria-hidden="true" className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path strokeLinecap="round" strokeLinejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" /></svg>} onClick={() => go("admin/muon-tra?filter=Chờ duyệt")} />
             <StatCard label="Chuẩn bị và giao" value={preparationCount} tone={preparationCount > 0 ? "neutral" : "ok"} sub={readyToHandover.length > 0 ? `${readyToHandover.length} sẵn sàng giao` : undefined} icon={<svg aria-hidden="true" className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path strokeLinecap="round" strokeLinejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" /></svg>} onClick={() => go("admin/muon-tra?filter=prepare_queue")} />
             <StatCard label="Cần nhận trả" value={d.dueToday.length} tone={d.dueToday.length > 0 ? "neutral" : "ok"} sub={(d.earlyReturns?.length || 0) > 0 ? `Trong đó ${d.earlyReturns?.length} trả sớm` : undefined} icon={<svg aria-hidden="true" className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path strokeLinecap="round" strokeLinejoin="round" d="M3 10h11a5 5 0 010 10H9m-6-10l4-4m-4 4l4 4" /></svg>} onClick={() => go("admin/muon-tra?filter=return_queue")} />
-          </div>
-
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Thao tác nhanh">
-            <button className={btnPrimary} onClick={() => go("admin/muon-tra")}>Sổ mượn trả</button>
-            <button className={btnGhost} onClick={() => go("admin/ghi-tang")}>Nhập kho</button>
-            <button className={btnGhost} onClick={() => go("admin/kiem-ke")}>Kiểm kê</button>
           </div>
 
           {(d.pending.length > 0 || d.overdue.length > 0) && (
@@ -322,17 +316,17 @@ export function SysadminPage({ go }: { go: (p: string) => void }) {
           )}
 
           {/* Hàng 1: 4 StatCard bấm được */}
-          <DashboardGrid className="!grid-cols-2 md:!grid-cols-2 xl:!grid-cols-12">
-            <div className="xl:col-span-3">
+          <DashboardGrid className="ui-stat-grid">
+            <div>
               <StatCard label="Người dùng hoạt động" value={d.users.active} tone="neutral" sub={`${d.users.locked} đã khóa`} onClick={() => go("admin/nguoi-dung")} />
             </div>
-            <div className="xl:col-span-3">
+            <div>
               <StatCard label="Chờ duyệt" value={d.pendingUsers.length} tone={d.pendingUsers.length > 0 ? "warn" : "ok"} sub="Tài khoản mới" onClick={() => go("admin/nguoi-dung")} />
             </div>
-            <div className="xl:col-span-3">
+            <div>
               <StatCard label="Đăng nhập lỗi (24 giờ)" value={d.logins24h.failed} tone={d.logins24h.failed > 0 ? "danger" : "ok"} sub={`${d.logins24h.ok} thành công`} onClick={() => go("admin/nhat-ky-dang-nhap")} />
             </div>
-            <div className="xl:col-span-3">
+            <div>
               <StatCard label="Sao lưu gần nhất" value={formatBackupShort(d.lastBackup?.at)} tone={backupTone} sub={d.backupEncrypted ? "Đã mã hóa" : "Chưa mã hóa"} onClick={() => go("admin/he-thong")} />
             </div>
           </DashboardGrid>

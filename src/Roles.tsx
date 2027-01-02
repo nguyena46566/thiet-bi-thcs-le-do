@@ -130,17 +130,17 @@ export function PrincipalPage({ go }: { go: (p: string) => void }) {
       <Head kicker="Trang Ban giám hiệu" title={d ? (total ? `${total} việc chờ thầy/cô quyết định` : "Không có việc chờ quyết định") : "Đang tải…"} />
       <Err msg={error} />
       {!d && !error && (
-        <DashboardGrid className="!grid-cols-2 md:!grid-cols-2 xl:!grid-cols-12">
-          {[1, 2, 3, 4].map((i) => <div key={i} className="xl:col-span-3 h-24 rounded-lg bg-gray-100 animate-pulse" />)}
+        <DashboardGrid className="ui-stat-grid">
+          {[1, 2, 3, 4].map((i) => <div key={i} className="h-32 rounded-xl bg-gray-100 motion-safe:animate-pulse" />)}
         </DashboardGrid>
       )}
       {d && (
         <div className="space-y-6">
-          <DashboardGrid className="!grid-cols-2 md:!grid-cols-2 xl:!grid-cols-12">
-            <div className="xl:col-span-3"><StatCard label="Lượt mượn tháng này" value={d.stats.monthRecords} tone="neutral" onClick={() => go("admin/bao-cao")} /></div>
-            <div className="xl:col-span-3"><StatCard label="Đang cho mượn" value={d.stats.borrowing} tone="neutral" onClick={() => go("admin/muon-tra?filter=Mượn")} /></div>
-            <div className="xl:col-span-3"><StatCard label="Quá hạn trả" value={d.stats.overdue} tone={d.stats.overdue > 0 ? "danger" : "ok"} onClick={() => go("admin/muon-tra?filter=overdue")} /></div>
-            <div className="xl:col-span-3"><StatCard label="Phiếu chờ duyệt" value={d.stats.pending} tone={d.stats.pending > 0 ? "warn" : "ok"} onClick={() => go("admin/muon-tra?filter=Chờ duyệt")} /></div>
+          <DashboardGrid className="ui-stat-grid">
+            <StatCard label="Lượt mượn tháng này" value={d.stats.monthRecords} tone="neutral" onClick={() => go("admin/bao-cao")} />
+            <StatCard label="Đang cho mượn" value={d.stats.borrowing} tone="neutral" onClick={() => go("admin/muon-tra?filter=Mượn")} />
+            <StatCard label="Quá hạn trả" value={d.stats.overdue} tone={d.stats.overdue > 0 ? "danger" : "ok"} onClick={() => go("admin/muon-tra?filter=overdue")} />
+            <StatCard label="Phiếu chờ duyệt" value={d.stats.pending} tone={d.stats.pending > 0 ? "warn" : "ok"} onClick={() => go("admin/muon-tra?filter=Chờ duyệt")} />
           </DashboardGrid>
 
           <section aria-label="Cần phê duyệt" className={`${card} overflow-hidden`}>
@@ -509,8 +509,8 @@ export function HeadPage({ WeekGrid }: { WeekGrid: (p: { records: BorrowRecord[]
         </div>
       )}
       {!d && !error && (
-        <DashboardGrid className="!grid-cols-2 md:!grid-cols-2 xl:!grid-cols-12">
-          {[1, 2, 3, 4].map((i) => <div key={i} className="xl:col-span-3 h-24 rounded-lg bg-gray-100 animate-pulse" />)}
+        <DashboardGrid className="ui-stat-grid">
+          {[1, 2, 3, 4].map((i) => <div key={i} className="h-32 rounded-xl bg-gray-100 motion-safe:animate-pulse" />)}
         </DashboardGrid>
       )}
       {d && (
@@ -546,11 +546,11 @@ export function HeadPage({ WeekGrid }: { WeekGrid: (p: { records: BorrowRecord[]
 
           {tab === "overview" && (
             <div role="tabpanel" className="space-y-6">
-              <DashboardGrid className="!grid-cols-2 md:!grid-cols-2 xl:!grid-cols-12">
-                <div className="xl:col-span-3"><StatCard label="Lượt mượn của tổ" value={recs.filter((r) => r.status !== "Từ chối").length} tone="neutral" onClick={() => document.getElementById("head-teachers")?.scrollIntoView({ behavior: "smooth" })} /></div>
-                <div className="xl:col-span-3"><StatCard label="Chờ duyệt" value={pendingOnTime} sub={pendingOverdue > 0 ? `+${pendingOverdue} quá ngày` : undefined} tone={pending.length > 0 ? "warn" : "ok"} onClick={() => document.getElementById("head-pending")?.scrollIntoView({ behavior: "smooth" })} /></div>
-                <div className="xl:col-span-3"><StatCard label="Quá hạn" value={overdueCount} tone={overdueCount > 0 ? "danger" : "ok"} onClick={() => document.getElementById("head-week")?.scrollIntoView({ behavior: "smooth" })} /></div>
-                <div className="xl:col-span-3"><StatCard label="Số GV đã mượn" value={byTeacher.length} tone="neutral" onClick={() => document.getElementById("head-teachers")?.scrollIntoView({ behavior: "smooth" })} /></div>
+              <DashboardGrid className="ui-stat-grid">
+                <StatCard label="Lượt mượn của tổ" value={recs.filter((r) => r.status !== "Từ chối").length} tone="neutral" onClick={() => document.getElementById("head-teachers")?.scrollIntoView({ behavior: "smooth" })} />
+                <StatCard label="Chờ duyệt" value={pendingOnTime} sub={pendingOverdue > 0 ? `+${pendingOverdue} quá ngày` : undefined} tone={pending.length > 0 ? "warn" : "ok"} onClick={() => document.getElementById("head-pending")?.scrollIntoView({ behavior: "smooth" })} />
+                <StatCard label="Quá hạn" value={overdueCount} tone={overdueCount > 0 ? "danger" : "ok"} onClick={() => document.getElementById("head-week")?.scrollIntoView({ behavior: "smooth" })} />
+                <StatCard label="Số GV đã mượn" value={byTeacher.length} tone="neutral" onClick={() => document.getElementById("head-teachers")?.scrollIntoView({ behavior: "smooth" })} />
               </DashboardGrid>
 
               <div id="head-week"><WeekGrid records={recs} /></div>

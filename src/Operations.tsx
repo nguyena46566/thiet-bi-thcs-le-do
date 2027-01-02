@@ -5,6 +5,8 @@ import { EmptyState, LoadingSkeleton } from "./UiHelpers"
 import { showToast } from "./Toast"
 import { useAuth } from "./AuthContext"
 import { EqImg } from "@/EqImage"
+import { StatCard } from "./Dashboard"
+import { EquipmentPicker } from "./EquipmentPicker"
 import {
   fetchAudits, startAudit, fetchAudit, saveAudit, finishAudit, resubmitAudit, cancelAudit,
   fetchInventory, fetchMaintenanceLimits, fetchMaintenance, createMaintenance, acceptMaintenance, completeMaintenance, fetchReport, fetchEquipmentDetail,
@@ -242,9 +244,9 @@ export function AuditTab({ subjects }: { subjects: Subject[] }) {
           </div>
         )}
         {done && current.summary && (
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+          <div className="grid ui-stat-grid gap-4 mb-6">
             {[["Đã kiểm", current.summary.counted], ["Có chênh lệch", current.summary.discrepancies], ["Thiếu (chuyển sang mất)", current.summary.missing], ["Thừa (cộng vào tốt)", current.summary.surplus]].map(([l, v]) => (
-              <div key={String(l)} className="border border-[#e5e2da] bg-white rounded-md px-4 py-3"><div className="text-2xl font-bold">{v}</div><div className="text-xs text-gray-500">{l}</div></div>
+              <StatCard key={String(l)} label={String(l)} value={v} />
             ))}
           </div>
         )}
@@ -992,18 +994,14 @@ export function ReportsTab() {
         )
       ) : (
         <>
-          <div className="grid grid-cols-1 min-[480px]:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="grid ui-stat-grid gap-3">
             {[
               ["Phiếu mượn", r.summary.records, `${r.summary.teachers} giáo viên`],
               ["Trả trễ", r.summary.lateReturns, `đang quá hạn: ${r.summary.overdueNow}`],
               ["Hỏng / mất khi trả", `${r.summary.damaged} / ${r.summary.lost}`, `bồi thường ${money(r.summary.compensation)}`],
               ["Chi phí", money(r.summary.purchaseTotal + r.summary.maintenanceCost), `mua mới ${money(r.summary.purchaseTotal)} · bảo trì ${money(r.summary.maintenanceCost)}`],
             ].map(([l, v, sub]) => (
-              <div key={String(l)} className="ui-card min-w-0 px-4 py-4">
-                <div className="text-sm font-medium text-slate-600">{l}</div>
-                <div className="text-xl xl:text-2xl font-bold text-[#14264b] tabular-nums tracking-tight mt-1 break-words">{v}</div>
-                <div className="text-sm text-slate-600 mt-1.5 tabular-nums break-words">{sub}</div>
-              </div>
+              <StatCard key={String(l)} label={String(l)} value={v} sub={String(sub)} />
             ))}
           </div>
           {qs && (
@@ -1571,7 +1569,6 @@ export function DisposalTab({ subjects, lossReport, onClearLossReport, focusDisp
   const [inventory, setInventory] = useState<Equipment[]>([])
   const [list, setList] = useState<Disposal[] | null>(null)
   const [tab, setTab] = useState<"create" | "list">(focusDisposalId ? "list" : "create")
-  const [eqQ, setEqQ] = useState("")
   const [listQ, setListQ] = useState("")
   const [f, setF] = useState({ equipmentId: "", quantity: 1, source: "broken", reason: "Thanh lý", decisionNo: "", note: "", date: todayIso() })
   const [highlightId, setHighlightId] = useState<string | null>(null)
@@ -1625,8 +1622,6 @@ export function DisposalTab({ subjects, lossReport, onClearLossReport, focusDisp
   }
   const approvedDisposals = (list || []).filter((d) => d.status !== "Chờ duyệt" && d.status !== "Từ chối")
   const total = approvedDisposals.reduce((s, d) => s + d.value, 0)
-  const fq = fold(eqQ.trim())
-  const filteredInventory = fq ? inventory.filter((e) => e.id === f.equipmentId || fold(`${e.name} ${e.id} ${e.location || ""}`).includes(fq)) : inventory
   const lq = fold(listQ.trim())
   const filteredList = list === null ? null : (lq ? list.filter((d) => fold(`${d.name} ${d.reason} ${d.decisionNo || ""} ${d.note || ""}`).includes(lq)) : list)
   const exportDisposals = () => {
@@ -1693,23 +1688,11 @@ export function DisposalTab({ subjects, lossReport, onClearLossReport, focusDisp
               <div className="min-w-0"><label className={label} htmlFor="d-reason">Lý do</label><select id="d-reason" disabled={Boolean(lossReport)} className={field} value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value, source: e.target.value === "Mất" ? "lost" : e.target.value === "Điều chuyển" ? "good" : "broken" })}>{["Thanh lý", "Mất", "Điều chuyển", "Hư hỏng không sửa được", "Khác"].map((r) => <option key={r}>{r}</option>)}</select></div>
               <div className="min-w-0"><label className={label} htmlFor="d-date">Ngày</label><input id="d-date" type="date" className={field} value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></div>
             </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label className={label} htmlFor="d-eq-search">Tìm thiết bị (không cần dấu)</label>
-                <input id="d-eq-search" type="search" disabled={Boolean(lossReport)} className={field} placeholder="Gõ tên, mã hoặc vị trí…" value={eqQ} onChange={(e) => setEqQ(e.target.value)} />
-              </div>
-              <div>
-                <label className={label} htmlFor="d-eq">Thiết bị *</label>
-                <select id="d-eq" disabled={Boolean(lossReport)} className={field} value={f.equipmentId} onChange={(e) => setF({ ...f, equipmentId: e.target.value })}>
-                  <option value="">Chọn thiết bị… ({filteredInventory.length} mục)</option>
-                  {subjects.map((s) => {
-                    const subItems = filteredInventory.filter((e) => e.subjectId === s.id)
-                    return subItems.length > 0 ? (
-                      <optgroup key={s.id} label={s.name}>{subItems.map((e) => <option key={e.id} value={e.id}>{e.name} (tốt {e.qtyGood}, hỏng {e.qtyBroken}, mất {e.qtyLost})</option>)}</optgroup>
-                    ) : null
-                  })}
-                </select>
-              </div>
+            <div className="min-w-0">
+              <label className={label} htmlFor="d-eq">Tìm và chọn thiết bị *</label>
+              <EquipmentPicker id="d-eq" inventory={inventory} subjects={subjects} value={f.equipmentId}
+                disabled={Boolean(lossReport)} onChange={(equipmentId) => setF({ ...f, equipmentId, quantity: 1 })} />
+              {eq && <p className="mt-1.5 text-xs text-slate-600">Mã {eq.id} · Tốt {eq.qtyGood} · Hỏng {eq.qtyBroken} · Mất {eq.qtyLost}</p>}
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="min-w-0"><label className={label} htmlFor="d-src">Lấy từ nhóm</label><select id="d-src" disabled={Boolean(lossReport)} className={field} value={f.source} onChange={(e) => setF({ ...f, source: e.target.value })}><option value="broken">Đang hỏng</option><option value="lost">Đã ghi mất</option><option value="good">Đang tốt</option></select></div>
@@ -2091,9 +2074,9 @@ export function LossTab({ onRequestDisposal, onOpenDisposal }: { onRequestDispos
         ))}
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div className={`${card} px-4 py-3`}><div className="text-xs text-gray-500">Đang tìm kiếm</div><div className="text-2xl font-bold text-amber-700 tabular-nums mt-0.5">{pending.length}</div></div>
-        <div className={`${card} px-4 py-3`}><div className="text-xs text-gray-500">Đã xác nhận mất (chưa ghi giảm)</div><div className="text-2xl font-bold text-rose-700 tabular-nums mt-0.5">{confirmedPendingDisposal}</div></div>
-        <div className={`${card} px-4 py-3`}><div className="text-xs text-gray-500">Đã ghi giảm</div><div className="text-2xl font-bold text-emerald-700 tabular-nums mt-0.5">{disposedCount}</div></div>
+        <StatCard label="Đang tìm kiếm" value={pending.length} tone="warn" />
+        <StatCard label="Đã xác nhận mất (chưa ghi giảm)" value={confirmedPendingDisposal} tone="danger" />
+        <StatCard label="Đã ghi giảm" value={disposedCount} tone="ok" />
       </div>
       {d.principalConfigured && !d.canConfirm && <p className="text-sm text-gray-500">Việc xác nhận mất do Ban giám hiệu thực hiện; nhân viên thiết bị ghi xác minh và in biên bản.</p>}
       <Err msg={error} />

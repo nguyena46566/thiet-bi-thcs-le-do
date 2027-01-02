@@ -3,6 +3,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { MoreHorizontal } from "lucide-react"
 import { ConfirmDialog, type ConfirmDialogState } from "./ConfirmDialog"
 import { GenericStatusBadge } from "./StatusBadge"
+import { StatCard } from "./Dashboard"
 import { EqImg } from "@/EqImage"
 import { fetchMinlist, saveMinSettings, linkMinItem, deleteMinItem, importMinlist, reseedMinlist, fetchInventory, fold, setMinSiteState, bulkMinlist, autoLinkMinlist, type MinItem, type MinSettings, type Equipment, type MinlistImportDryRunResult } from "@/api"
 import { printDoc } from "./Operations"
@@ -272,11 +273,11 @@ export function MinlistTab({ subjects: siteSubjects }: { subjects: { id: string;
       {error && <div role="alert" className="bg-red-50 border border-red-200 text-red-700 rounded-lg px-4 py-3 text-sm">{error}</div>}
       {msg && <div className="bg-green-50 border border-green-200 text-green-700 rounded-lg px-4 py-3 text-sm">{msg}</div>}
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <div className="bg-white border border-[#e5e2da] rounded-md px-4 py-3"><div className="text-2xl font-bold">{all ? Math.round((ok / all) * 100) : 0}%</div><div className="text-xs text-gray-500">Dòng danh mục đã đủ ({ok}/{all})</div></div>
-        <div className="bg-amber-50 border border-amber-200 rounded-md px-4 py-3 text-amber-800"><div className="text-2xl font-bold">{d.items.filter((i) => i.status === "Thiếu").length}</div><div className="text-xs">Đang thiếu</div></div>
-        <div className="bg-red-50 border border-red-200 rounded-md px-4 py-3 text-red-800"><div className="text-2xl font-bold">{d.items.filter((i) => i.status === "Chưa có").length}</div><div className="text-xs">Chưa có</div></div>
-        <div className="bg-gray-50 border border-[#e5e2da] rounded-md px-4 py-3 text-gray-700"><div className="text-2xl font-bold">{d.items.filter((i) => i.status === "Chưa liên kết" || i.status === "Chưa khai báo số GV").length}</div><div className="text-xs">Chưa liên kết / khai báo</div></div>
+      <div className="grid ui-stat-grid gap-3">
+        <StatCard label="Dòng danh mục đã đủ" value={`${all ? Math.round((ok / all) * 100) : 0}%`} sub={`${ok}/${all} dòng`} tone="ok" />
+        <StatCard label="Đang thiếu" value={d.items.filter((i) => i.status === "Thiếu").length} tone="warn" />
+        <StatCard label="Chưa có" value={d.items.filter((i) => i.status === "Chưa có").length} tone="danger" />
+        <StatCard label="Chưa liên kết / khai báo" value={d.items.filter((i) => i.status === "Chưa liên kết" || i.status === "Chưa khai báo số GV").length} />
       </div>
 
       <div className={`${card} p-4 flex flex-wrap gap-2 items-center`}>

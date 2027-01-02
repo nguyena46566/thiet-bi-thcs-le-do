@@ -8,6 +8,7 @@ import { useAuth } from "./AuthContext"
 import { SUBJECTS, TEACHING_SUBJECTS, SHARED_SUBJECT } from "./subjects"
 import { DashboardGrid, StatCard } from "@/Dashboard"
 import { EqImg } from "@/EqImage"
+import { matchesPersonalStatus } from "./recordFilters"
 
 const card = "ui-card bg-white rounded-xl border border-slate-200 shadow-sm"
 const field = "ui-field w-full min-w-0 border border-slate-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:border-[#14264b] focus:ring-2 focus:ring-[#14264b]/15 bg-white"
@@ -381,19 +382,8 @@ export function TeacherHome({ go, onBorrow, onDraft, refreshKey = 0 }: { refresh
   const pending = mine.filter((r) => r.status === "Chờ duyệt").length
   const borrowingCount = mine.filter((r) => r.status === "Mượn").length
   const today = atStart(new Date())
-  const in3Days = addDays(today, 3)
-  const dueSoonCount = mine.filter((r) => {
-    if (r.status !== "Mượn" || !r.returnDate) return false
-    const rd = fromVn(r.returnDate)
-    return rd ? rd >= today && rd <= in3Days : false
-  }).length
-  const thisMonthYm = today.toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).slice(0, 7)
-  const thisMonthPrefix = `/${String(today.getMonth() + 1).padStart(2, "0")}/${today.getFullYear()}`
-  const returnedMonthCount = mine.filter((r) => {
-    if (r.status !== "Trả") return false
-    if (r.returnedAt) return new Date(r.returnedAt).toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).slice(0, 7) === thisMonthYm
-    return (r.returnDate || "").includes(thisMonthPrefix)
-  }).length
+  const dueSoonCount = mine.filter(r => matchesPersonalStatus(r, "due_soon")).length
+  const returnedMonthCount = mine.filter(r => matchesPersonalStatus(r, "returned_month")).length
   const [dlg, setDlg] = useState<ConfirmDialogState | null>(null)
   const cancel = (r: BorrowRecord) => {
     setDlg({
@@ -416,16 +406,19 @@ export function TeacherHome({ go, onBorrow, onDraft, refreshKey = 0 }: { refresh
             <h1 className="text-[26px] font-bold text-[#181a1f] tracking-tight">Lịch mượn của tôi</h1>
             <span className="text-sm text-[#555b66]">{user?.name}</span>
           </div>
-          <button onClick={() => startBorrow({})} className={`${btnPrimary} min-h-[42px]`}>Đăng ký mượn thiết bị</button>
+          <div className="flex flex-wrap gap-2">
+            <button onClick={() => go("mine")} className={btnGhost}>Tất cả phiếu</button>
+            <button onClick={() => startBorrow({})} className={`${btnPrimary} min-h-[42px]`}>Đăng ký mượn thiết bị</button>
+          </div>
         </div>
         {overdue.length > 0 && <div role="alert" className="mb-4 rounded-md bg-red-50 border border-red-200 text-red-800 px-4 py-3 text-sm">Thầy/cô có <strong>{overdue.length} phiếu quá hạn trả</strong>: {overdue.map((r) => r.equipment).join("; ")}. Vui lòng mang trả phòng thiết bị.</div>}
         {msg && <div role="status" className={`mb-4 rounded-md border px-4 py-3 text-sm ${msg === cancelNotificationWarning ? "bg-amber-50 border-amber-200 text-amber-900" : "bg-emerald-50 border-emerald-200 text-emerald-800"}`}>{msg}</div>}
 
-        <DashboardGrid className="!grid-cols-2 md:!grid-cols-2 xl:!grid-cols-12 mb-4">
-          <div className="xl:col-span-3"><StatCard label="Đang mượn" value={borrowingCount} tone="neutral" onClick={() => go("mine?status=Mượn")} /></div>
-          <div className="xl:col-span-3"><StatCard label="Chờ duyệt" value={pending} tone={pending > 0 ? "warn" : "ok"} onClick={() => go("mine?status=Chờ duyệt")} /></div>
-          <div className="xl:col-span-3"><StatCard label="Sắp đến hạn (3 ngày)" value={dueSoonCount} tone={dueSoonCount > 0 ? "warn" : "ok"} onClick={() => go("mine?status=due_soon")} /></div>
-          <div className="xl:col-span-3"><StatCard label="Đã trả tháng này" value={returnedMonthCount} tone="ok" onClick={() => go("mine?status=Trả")} /></div>
+        <DashboardGrid className="ui-stat-grid mb-4">
+          <StatCard label="Đang mượn" value={borrowingCount} tone="neutral" onClick={() => go("mine?status=Mượn")} />
+          <StatCard label="Chờ duyệt" value={pending} tone={pending > 0 ? "warn" : "ok"} onClick={() => go("mine?status=Chờ duyệt")} />
+          <StatCard label="Sắp đến hạn (3 ngày)" value={dueSoonCount} tone={dueSoonCount > 0 ? "warn" : "ok"} onClick={() => go("mine?status=due_soon")} />
+          <StatCard label="Đã trả tháng này" value={returnedMonthCount} tone="ok" onClick={() => go("mine?status=returned_month")} />
         </DashboardGrid>
 
         <section className={`${card} p-4 mb-4`}>

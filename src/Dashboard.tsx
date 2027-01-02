@@ -45,27 +45,25 @@ export function StatCard({
 }) {
   const isLoading = loading || value === undefined || value === null
   const interactive = Boolean(href || onClick)
-  const cardClass = "ui-card h-full flex flex-col justify-between w-full text-left p-4 sm:p-5"
+  const cardClass = "ui-card ui-stat-card h-full flex flex-col w-full text-left"
   const cls = interactive
     ? `${cardClass} group hover:border-[#a8c4c0] hover:bg-[#fcfefd] focus-visible:outline-2 focus-visible:outline-offset-2`
     : cardClass
   const inner = (
-    <div className="flex items-start justify-between gap-2 w-full">
+    <div className="flex flex-col gap-2 w-full h-full">
+      <div className="flex items-start justify-between gap-2">
+        <div className="text-sm font-semibold text-[#526177] leading-snug">{label}</div>
+        {icon && <span aria-hidden="true" className={`ui-stat-icon shrink-0 inline-flex items-center justify-center ${TONE_SURFACE[tone]}`}>{icon}</span>}
+      </div>
       <div className="min-w-0 flex-1">
-        <div className="text-sm font-medium text-[#526177] leading-snug">{label}</div>
         {isLoading ? (
           <div className="mt-2 h-8 w-16 rounded bg-slate-200 animate-pulse" aria-label="Đang tải" />
         ) : (
-          <div className={`mt-2 text-3xl font-bold tracking-tight tabular-nums ${TONE_CLS[tone]}`}>{value}</div>
+          <div className={`text-3xl font-bold tracking-tight tabular-nums break-words ${TONE_CLS[tone]}`}>{value}</div>
         )}
         {sub && !isLoading && <div className="mt-2 text-sm text-[#526177] leading-snug">{sub}</div>}
       </div>
-      {(icon || interactive) && (
-        <div className="shrink-0 flex flex-col items-end gap-2">
-          {icon && <span className={`inline-flex size-9 items-center justify-center rounded-lg ${TONE_SURFACE[tone]}`}>{icon}</span>}
-          {interactive && <span aria-hidden="true" className="text-sm text-[#0f766e] group-hover:translate-x-0.5 motion-safe:transition-transform">→</span>}
-        </div>
-      )}
+      {interactive && <span aria-hidden="true" className="self-end text-sm text-[#0f766e] group-hover:translate-x-0.5 motion-safe:transition-transform">→</span>}
     </div>
   )
   if (href && !onClick) {
