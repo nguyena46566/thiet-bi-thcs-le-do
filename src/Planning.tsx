@@ -37,6 +37,7 @@ export function ChemicalsTab({ expiryOnly = false }: { expiryOnly?: boolean }) {
   const [chemSubj, setChemSubj] = useState("")
   const [chemGrade, setChemGrade] = useState("")
   const [chemKind, setChemKind] = useState("")
+  const [alertFilter, setAlertFilter] = useState<"" | "expired" | "expiringSoon" | "lowStock" | "noExpiry">("")
   const [invErr, setInvErr] = useState("")
   const [invBusy, setInvBusy] = useState(false)
   const load = useCallback(() => {
@@ -51,8 +52,10 @@ export function ChemicalsTab({ expiryOnly = false }: { expiryOnly?: boolean }) {
   useEffect(() => { load() }, [load])
   const consumables = inv.filter((e) => e.kind === "Hóa chất" || e.kind === "Vật tư tiêu hao")
   const expiryIds = new Set([...(al?.expired || []), ...(al?.expiringSoon || [])].map((e) => e.id))
+  const alertIds = alertFilter && al ? new Set(al[alertFilter].map((e) => e.id)) : null
   const filteredConsumables = consumables.filter((e) => {
     if (expiryOnly && !expiryIds.has(e.id)) return false
+    if (alertIds && !alertIds.has(e.id)) return false
     if (chemSubj && e.subjectId !== chemSubj) return false
     if (chemGrade && !(e.grades || []).includes(Number(chemGrade))) return false
     if (chemKind && e.kind !== chemKind) return false
@@ -62,20 +65,31 @@ export function ChemicalsTab({ expiryOnly = false }: { expiryOnly?: boolean }) {
   })
   const subjName = (id: string) => SUBJECTS.find((s) => s.id === id)?.name || id
   const sel = consumables.find((e) => e.id === f.equipmentId)
-  const box = (title: string, items: Equipment[], cls: string, extra: (e: Equipment) => string) => (
-    <div className={`border rounded-md p-4 ${cls}`}>
-      <div className="font-semibold mb-1">{title} ({items.length})</div>
-      {items.length === 0 ? <p className="text-xs opacity-70">Không có</p> : <ul className="text-sm space-y-0.5">{items.slice(0, 8).map((e) => <li key={e.id}>{e.name} <span className="text-xs opacity-80">· {extra(e)}</span></li>)}</ul>}
-    </div>
-  )
+  const alertCard = (key: "expired" | "expiringSoon" | "lowStock" | "noExpiry", title: string, items: Equipment[], cls: string) => {
+    const active = alertFilter === key
+    return (
+      <button
+        type="button"
+        onClick={() => setAlertFilter(active ? "" : key)}
+        aria-pressed={active}
+        className={`text-left border rounded-xl p-4 transition-all ${cls} ${active ? "ring-2 ring-[#14264b] shadow-sm" : "hover:brightness-[0.98]"}`}
+      >
+        <div className="text-sm font-semibold">{title}</div>
+        <div className="mt-1 text-2xl font-bold tabular-nums">{items.length}</div>
+        <div className="mt-1 text-xs opacity-80">
+          {items.length === 0 ? "Không có" : active ? "Đang lọc · bấm để bỏ" : "Bấm để lọc danh sách →"}
+        </div>
+      </button>
+    )
+  }
   return (
     <div className="space-y-6">
       {al && (
-        <div className="grid md:grid-cols-2 xl:grid-cols-4 gap-3">
-          {box("Đã hết hạn", al.expired, "bg-red-50 border-red-200 text-red-800", (e) => `hạn ${e.expiry}, còn ${e.qtyGood} ${e.unit || ""}`)}
-          {box("Sắp hết hạn (30 ngày)", al.expiringSoon, "bg-amber-50 border-amber-200 text-amber-900", (e) => `hạn ${e.expiry}`)}
-          {box("Dưới mức tồn tối thiểu", al.lowStock, "bg-orange-50 border-orange-200 text-orange-900", (e) => `còn ${e.qtyGood}/${e.minStock}`)}
-          {box("Hóa chất chưa ghi hạn dùng", al.noExpiry, "bg-gray-50 border-[#e5e2da] text-gray-700", (e) => e.location || "")}
+        <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
+          {alertCard("expired", "Đã hết hạn", al.expired, "bg-red-50 border-red-200 text-red-800")}
+          {alertCard("expiringSoon", "Sắp hết hạn (30 ngày)", al.expiringSoon, "bg-amber-50 border-amber-200 text-amber-900")}
+          {alertCard("lowStock", "Dưới mức tồn tối thiểu", al.lowStock, "bg-orange-50 border-orange-200 text-orange-900")}
+          {alertCard("noExpiry", "Chưa ghi hạn dùng", al.noExpiry, "bg-slate-50 border-slate-200 text-slate-800")}
         </div>
       )}
       <ConfirmDialog state={reqDlg} onClose={() => setReqDlg(null)} />
