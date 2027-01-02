@@ -5,6 +5,8 @@ import { ConfirmDialog, type ConfirmDialogState } from "./ConfirmDialog"
 import { ToastHost, showToast } from "./Toast"
 import { EmptyState } from "./UiHelpers"
 import { useDialogFocus } from "./useDialogFocus"
+import { matchesPersonalStatus } from "./recordFilters"
+import { flushSync } from "react-dom"
 import { InventoryTab, PurchasesTab, PointsTab, BorrowDetails, ReturnDialog, HandoverDialog, MyPointsCard } from "./Inventory"
 import { AuditTab, MaintenanceTab, ReportsTab, YearEndReportTab, EquipmentPage, Dashboard, DisposalTab, BooksTab, LossTab, isOverduePending, isDueToday } from "./Operations"
 import { ChemicalsTab, PlansTab, DecisionsTab } from "./Planning"
@@ -131,6 +133,7 @@ function Sidebar({ page, setPage, collapsed, onToggleCollapse }: { page: Page; s
   }
   const groupTitle = (t: string) => <div className="px-3.5 pt-4 pb-1 text-xs font-semibold uppercase tracking-wider text-[#64748b]">{t}</div>
   const [advancedOpen, setAdvancedOpen] = useState(false)
+  const [advancedGroup, setAdvancedGroup] = useState("")
   const [personalOpen, setPersonalOpen] = useState(false)
   const [menuQ, setMenuQ] = useState("")
   useEffect(() => {
@@ -158,7 +161,10 @@ function Sidebar({ page, setPage, collapsed, onToggleCollapse }: { page: Page; s
   const searching = query.length > 0
   const matches = allowed.filter(it => fold(it.label).includes(query))
   const hasAdvancedSelection = advanced.some(g => g.items.some(it => it.id === adminSection))
-  useEffect(() => { setAdvancedOpen(hasAdvancedSelection) }, [adminSection, hasAdvancedSelection])
+  useEffect(() => {
+    setAdvancedOpen(hasAdvancedSelection)
+    setAdvancedGroup(hasAdvancedSelection ? advanced.find(g => g.items.some(it => it.id === adminSection))?.group || "" : "")
+  }, [adminSection, hasAdvancedSelection]) // Nhóm được mở theo trang đang xem
   const adminItem = (it: (typeof ADMIN_ITEMS)[number]) => item(
     it.id, it.label, adminSection === it.id,
     () => { setMenuQ(""); go(`admin/${it.id}`) }, undefined,
@@ -229,8 +235,12 @@ function Sidebar({ page, setPage, collapsed, onToggleCollapse }: { page: Page; s
                     </button>
                     {advancedOpen && advanced.map(g => (
                       <div key={g.group}>
-                        {groupTitle(g.group)}
-                        {g.items.map(adminItem)}
+                        <button type="button" aria-expanded={advancedGroup === g.group}
+                          onClick={() => setAdvancedGroup(advancedGroup === g.group ? "" : g.group)}
+                          className="w-full flex items-center justify-between gap-2 px-3.5 py-2 text-left text-sm font-semibold text-[#526177] hover:bg-[#f0f4f8] rounded-lg">
+                          {g.group}<ChevronDown aria-hidden="true" className={`size-4 transition-transform ${advancedGroup === g.group ? "" : "-rotate-90"}`} />
+                        </button>
+                        {advancedGroup === g.group && <div className="ml-2 border-l border-[#dce3ec] pl-1">{g.items.map(adminItem)}</div>}
                       </div>
                     ))}
                   </div>
@@ -245,7 +255,6 @@ function Sidebar({ page, setPage, collapsed, onToggleCollapse }: { page: Page; s
                   </button>
                   {item("home", "Lịch mượn của tôi", page === "home", () => go("home"), "", null, !personalOpen)}
                   {item("muon", "Đăng ký mượn", page === "muon", () => go("muon"), "", null, !personalOpen)}
-                  {item("mine", "Phiếu của tôi", page === "mine" || page.startsWith("mine?"), () => go("mine"), "", null, !personalOpen)}
                   {item("mon-hoc", "Thiết bị theo môn", page === "mon-hoc" || SUBJECTS.some((s) => s.id === page), () => go("mon-hoc"), "", null, !personalOpen)}
                 </div>
             )}
@@ -261,7 +270,6 @@ function Sidebar({ page, setPage, collapsed, onToggleCollapse }: { page: Page; s
             {groupTitle(user ? "Thiết bị dạy học" : "Tra cứu")}
             {item("home", user ? "Lịch mượn của tôi" : "Trang chủ", page === "home", () => go("home"))}
             {user && item("muon", "Đăng ký mượn", page === "muon", () => go("muon"))}
-            {user && item("mine", "Phiếu của tôi", page === "mine" || page.startsWith("mine?"), () => go("mine"))}
             {item("mon-hoc", "Thiết bị theo môn", page === "mon-hoc" || SUBJECTS.some((s) => s.id === page), () => go("mon-hoc"))}
             {groupTitle("Thông tin")}
             {item("thong-tin", "Nội quy & hướng dẫn", page === "thong-tin" || page === "noiquy", () => go("thong-tin"))}
@@ -493,14 +501,14 @@ function WeekGrid({ records }: { records: BorrowRecord[] }) {
         <table className="w-full min-w-[34rem] border-separate border-spacing-1.5 table-fixed">
           <thead><tr>
             <th className="w-20" />
-            {days.map((d) => <th key={d.getTime()} className={`text-sm font-semibold pb-1.5 rounded-md ${isToday(d) ? "text-[#14264b] bg-[#14264b]/5" : "text-gray-700"}`}>{WEEKDAYS[d.getDay()]}{isToday(d) && <span className="ml-1 text-[10px] font-bold uppercase text-[#14264b]/80">· Hôm nay</span>}<span className="block text-xs font-normal text-gray-500">{fmt(d)}</span></th>)}
+            {days.map((d) => <th key={d.getTime()} className={`text-sm font-semibold pb-1.5 rounded-md ${isToday(d) ? "text-[#14264b] bg-[#14264b]/5" : "text-gray-700"}`}>{WEEKDAYS[d.getDay()]}<span className="block text-xs font-normal text-gray-500">{fmt(d)}</span></th>)}
           </tr></thead>
           <tbody>
             <tr>
               <th colSpan={days.length + 1} className="text-left text-xs font-bold uppercase tracking-wide text-[#14264b] bg-[#f1f5f9] px-2.5 py-1.5 rounded-md">Sáng:</th>
             </tr>
             {rows.map((slot) => (
-              <>
+              <Fragment key={slot}>
                 {slot === "C1" && (
                   <tr key="pm-hdr">
                     <th colSpan={days.length + 1} className="text-left text-xs font-bold uppercase tracking-wide text-[#14264b] bg-[#f1f5f9] px-2.5 py-1.5 rounded-md pt-2">Chiều:</th>
@@ -531,7 +539,7 @@ function WeekGrid({ records }: { records: BorrowRecord[] }) {
                   )
                 })}
                 </tr>
-              </>
+              </Fragment>
             ))}
           </tbody>
         </table>
@@ -836,28 +844,11 @@ function AdminPage({ section = "tong-quan", initialFilter = "", go }: { section?
         <div>
         <section className="flex-1 min-w-0">
         <DemoBanner go={go} />
-        <div className="mb-5 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div className="ui-page-heading mb-5">
           <div>
-            <nav aria-label="Vị trí" className="flex flex-wrap items-center gap-1.5 text-sm text-[#526177] mb-2">
-              {menuAllowed(user, "", "tong-quan")
-                ? <a href="#admin/tong-quan" className="hover:text-[#0f766e] hover:underline">Quản lý thiết bị</a>
-                : <span>Quản lý thiết bị</span>}
-              <ChevronDown aria-hidden="true" className="size-3.5 -rotate-90" />
-              <span>{currentGroup}</span>
-              <ChevronDown aria-hidden="true" className="size-3.5 -rotate-90" />
-              <span aria-current="page" className="font-medium text-[#182438]">{current.label}</span>
-            </nav>
+            <div className="ui-page-eyebrow">{currentGroup}</div>
             <h1 className="ui-title text-2xl sm:text-[30px]">{current.label}</h1>
           </div>
-          {tab !== "records" && (
-          <select aria-label="Chọn chức năng" className="ui-field lg:hidden w-full sm:w-auto text-sm" value={current.id} onChange={(e) => go(e.target.value)}>
-            {ADMIN_MENU.filter((g) => g.items.some((it) => menuAllowed(user, g.group, it.id))).map((g) => (
-              <optgroup key={g.group || "home"} label={g.group || "Chung"}>
-                {g.items.filter((it) => menuAllowed(user, g.group, it.id)).map((it) => <option key={it.id} value={it.id}>{it.label}</option>)}
-              </optgroup>
-            ))}
-          </select>
-          )}
         </div>
 
         {tab === "dashboard" && <Dashboard go={go} onOpenRecords={(st) => { const next = st || "all"; setFilterStatus(next); setFilterSubject(""); setSearch(""); go(next === "all" ? "muon-tra" : `muon-tra?filter=${next}`) }} />}
@@ -883,6 +874,7 @@ function AdminPage({ section = "tong-quan", initialFilter = "", go }: { section?
             { key: "Chờ duyệt", label: "Chờ duyệt", matches: ["Chờ duyệt", "stale_pending"] },
             { key: "prepare_queue", label: "Chuẩn bị & Giao", matches: ["prepare_queue", "Đã duyệt", "Sẵn sàng"] },
             { key: "Mượn", label: "Đang mượn", matches: ["Mượn"] },
+            { key: "overdue", label: "Quá hạn", matches: ["overdue"] },
             { key: "need_return", label: "Cần trả / Quá hạn", matches: ["need_return", "overdue", "due_today", "return_queue"] },
           ]
           const extPillActive = filterStatus === "ext_early" || filterStatus === "ext_pending" || filterStatus === "early_return"
@@ -906,7 +898,7 @@ function AdminPage({ section = "tong-quan", initialFilter = "", go }: { section?
                 <SearchIcon aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-500" />
                 <input type="search" aria-label="Tìm theo tên giáo viên, tên thiết bị hoặc mã phiếu"
                   placeholder="Tên, thiết bị, mã phiếu"
-                  className="ui-field pl-10 text-base"
+                  className="ui-field h-11 pl-10 text-base"
                   value={search} onChange={(e) => setSearch(e.target.value)} />
               </div>
               <button type="button" aria-expanded={filtersOpen} aria-controls="loan-filters" onClick={() => setFiltersOpen(!filtersOpen)}
@@ -953,18 +945,6 @@ function AdminPage({ section = "tong-quan", initialFilter = "", go }: { section?
           </div>
           )
         })()}
-        {tab === "records" && <AdminSummary onPick={(st) => { setFilterSubject(""); setSearch(""); selectStatusFilter(st) }} active={filterStatus} refreshKey={records} />}
-        {tab === "records" && (
-          <div className="lg:hidden mb-3">
-          <select aria-label="Chọn chức năng" className="lg:hidden w-full sm:w-auto border border-[#dce3ec] rounded-md px-3 py-2 text-sm bg-white" value={current.id} onChange={(e) => go(e.target.value)}>
-            {ADMIN_MENU.filter((g) => g.items.some((it) => menuAllowed(user, g.group, it.id))).map((g) => (
-              <optgroup key={g.group || "home"} label={g.group || "Chung"}>
-                {g.items.filter((it) => menuAllowed(user, g.group, it.id)).map((it) => <option key={it.id} value={it.id}>{it.label}</option>)}
-              </optgroup>
-            ))}
-          </select>
-          </div>
-        )}
 
         {tab === "records" && (
           <details className="text-right mb-3 text-sm">
@@ -1305,34 +1285,6 @@ function AdminPage({ section = "tong-quan", initialFilter = "", go }: { section?
   )
 }
 
-// ADMIN: Ô TÓM TẮT VIỆC CẦN LÀM
-function AdminSummary({ onPick, active, refreshKey }: { onPick: (status: string) => void; active: string; refreshKey: unknown }) {
-  const [all, setAll] = useState<BorrowRecord[]>([])
-  useEffect(() => { fetchRecords().then(setAll).catch(() => {}) }, [refreshKey])
-  const stalePending = all.filter((r) => isOverduePending(r)).length
-  const readyCount = all.filter((r) => r.status === "Sẵn sàng").length
-  const items: { key: string; label: string; value: number; cls: string; sub?: string }[] = [
-    { key: "Chờ duyệt", label: "Chờ duyệt", value: all.filter((r) => r.status === "Chờ duyệt" && !isOverduePending(r)).length, cls: "border-amber-200 bg-amber-50 text-amber-800", sub: stalePending > 0 ? `+${stalePending} quá ngày` : undefined },
-    { key: "overdue", label: "Quá hạn trả", value: all.filter(isOverdue).length, cls: "border-rose-200 bg-rose-50 text-rose-800" },
-    { key: "Mượn", label: "Đang mượn", value: all.filter((r) => r.status === "Mượn").length, cls: "border-blue-200 bg-blue-50 text-blue-800", sub: readyCount > 0 ? `+${readyCount} sẵn sàng nhận` : undefined },
-    { key: "all", label: "Tất cả phiếu", value: all.length, cls: "border-[#dce3ec] bg-white text-gray-700" },
-  ]
-  return (
-    <div className="grid grid-cols-2 md:grid-cols-4 gap-2 sm:gap-4 mb-4">
-      {items.map((it) => (
-        <button key={it.label} onClick={() => onPick(it.key)} aria-pressed={active === it.key}
-          className={`flex items-center gap-2 text-left border rounded-md px-3 py-2 sm:block sm:px-4 sm:py-3 transition-shadow hover:shadow-md ${it.cls} ${active === it.key ? "ring-2 ring-[#14264b]/40" : ""}`}>
-          <div className="text-xl sm:text-2xl font-bold tabular-nums">{it.value}</div>
-          <div className="min-w-0">
-            <div className="text-xs font-semibold">{it.label}</div>
-            {it.sub && <div className="text-xs">{it.sub}</div>}
-          </div>
-        </button>
-      ))}
-    </div>
-  )
-}
-
 // PHIẾU CỦA TÔI (giáo viên)
 function normalizeMyStatus(raw?: string): string {
   const s = (raw || "").trim()
@@ -1388,7 +1340,7 @@ function MyRecordsPage({ setPage, onEdit, refreshKey, initialStatus = "" }: { re
 
   const list = records || []
   const overdue = list.filter(isOverdue)
-  const filteredList = statusFilter ? list.filter((r) => r.status === statusFilter) : list
+  const filteredList = list.filter((r) => matchesPersonalStatus(r, statusFilter))
 
   return (
     <main className="pt-20 lg:pt-8 pb-24 px-4 lg:px-8">
@@ -1411,7 +1363,9 @@ function MyRecordsPage({ setPage, onEdit, refreshKey, initialStatus = "" }: { re
               { key: "", label: "Tất cả", count: list.length },
               { key: "Chờ duyệt", label: "Chờ duyệt", count: list.filter((r) => r.status === "Chờ duyệt").length },
               { key: "Mượn", label: "Đang mượn", count: list.filter((r) => r.status === "Mượn").length },
+              { key: "due_soon", label: "Sắp đến hạn", count: list.filter((r) => matchesPersonalStatus(r, "due_soon")).length },
               { key: "Trả", label: "Đã trả", count: list.filter((r) => r.status === "Trả").length },
+              ...(statusFilter === "returned_month" ? [{ key: "returned_month", label: "Đã trả tháng này", count: filteredList.length }] : []),
             ].map((t) => {
               const active = statusFilter === t.key
               return (
@@ -1525,8 +1479,19 @@ export default function AppContent() {
   // Trang hiện tại lưu trên URL (#vat-li, #admin...) để tải lại trang không bị mất,
   // nút Back của trình duyệt hoạt động và có thể gửi link cho người khác.
   const [page, setPageState] = useState<Page>(readHash)
+  const currentPage = useRef(page)
   useEffect(() => {
-    const onHash = () => { setPageState(readHash()); window.scrollTo(0, 0) }
+    const onHash = () => {
+      const next = readHash()
+      const changedPage = currentPage.current.split("?")[0] !== next.split("?")[0]
+      currentPage.current = next
+      const update = () => { flushSync(() => setPageState(next)); window.scrollTo(0, 0) }
+      if (changedPage && document.startViewTransition && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        document.startViewTransition(update)
+      } else {
+        update()
+      }
+    }
     window.addEventListener("hashchange", onHash)
     return () => window.removeEventListener("hashchange", onHash)
   }, [])

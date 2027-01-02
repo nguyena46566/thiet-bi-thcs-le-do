@@ -147,7 +147,7 @@ export function LoginLogTab() {
           <input id="login-log-search" type="search" className="ui-field" placeholder="Tên, email hoặc IP" value={q} onChange={(e) => setQ(e.target.value)} /></div>
         <div><label className="block text-sm font-medium text-slate-700 mb-1" htmlFor="login-log-result">Kết quả</label>
           <select id="login-log-result" className="ui-field" value={result} onChange={(e) => setResult(e.target.value)}><option value="">Mọi kết quả</option>{["Thành công", "Sai mật khẩu", "Không có tài khoản", "Tạm khóa do sai nhiều lần", "Chờ duyệt", "Tài khoản bị khóa", "Tài khoản thử nghiệm đã tắt"].map((r) => <option key={r}>{r}</option>)}</select></div>
-        <button disabled={!list?.length} onClick={() => list && exportExcel("Nhat-ky-dang-nhap.xlsx", [{ name: "Đăng nhập", rows: list.map((x) => ({ "Thời gian": vnTime(x.at), "Người dùng": x.name || x.username || x.email || "", "Cách": x.method, "Kết quả": x.result, "IP": x.ip, "Thiết bị": x.ua || "" })) }])} className={btnGhost}>Xuất Excel</button>
+        <button disabled={!list?.length} onClick={() => list && exportExcel("Nhat-ky-dang-nhap.xlsx", [{ name: "Đăng nhập", rows: list.map((x) => ({ "Thời gian": vnTime(x.at), "Người dùng": x.name || x.username || x.email || "", "Cách": x.method, "Kết quả": x.result, "IP": x.ip, "Thiết bị": x.ua || "" })) }])} className={`${btnGhost} h-[46px]`}>Xuất Excel</button>
       </div>
       <div className={`${card} overflow-hidden`}>
         {!list ? <p className="p-6 text-sm text-gray-500">Đang tải…</p> : list.length === 0 ? <p className="p-6 text-sm text-gray-500">Không có</p> : (

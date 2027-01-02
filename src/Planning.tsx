@@ -529,9 +529,9 @@ export function DecisionsTab() {
                 <div className="space-y-2">
                   {(f.members || []).map((m, i) => (
                     <div key={i} className="grid grid-cols-12 gap-2 items-center">
-                      <input className={`${field} col-span-5 !py-2`} placeholder="Họ và tên" value={m.name} onChange={(e) => setM(i, { name: e.target.value })} />
+                      <input className={`${field} col-span-4 !py-2`} placeholder="Họ và tên" value={m.name} onChange={(e) => setM(i, { name: e.target.value })} />
                       <input className={`${field} col-span-4 !py-2`} placeholder="Chức vụ" value={m.position} onChange={(e) => setM(i, { position: e.target.value })} />
-                      <select className={`${field} col-span-2 !py-2 !px-2`} value={m.duty} onChange={(e) => setM(i, { duty: e.target.value })}>{["Tổ trưởng", "Chủ tịch", "Phó", "Thư ký", "Thành viên"].map((x) => <option key={x}>{x}</option>)}</select>
+                      <select className={`${field} col-span-3 !py-2 !px-2 whitespace-nowrap`} value={m.duty} onChange={(e) => setM(i, { duty: e.target.value })}>{["Tổ trưởng", "Chủ tịch", "Phó", "Thư ký", "Thành viên"].map((x) => <option key={x}>{x}</option>)}</select>
                       <button type="button" onClick={() => setF({ ...f, members: (f.members || []).filter((_, j) => j !== i) })} className="col-span-1 h-9 flex items-center justify-center rounded-md text-gray-500 hover:text-red-600 hover:bg-red-50" aria-label="Xóa thành viên">✕</button>
                     </div>
                   ))}

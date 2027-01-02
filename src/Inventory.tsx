@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { ConfirmDialog, type ConfirmDialogState } from "./ConfirmDialog"
 import { useDialogFocus } from "./useDialogFocus"
 import { EmptyState } from "./UiHelpers"
+import { StatCard } from "./Dashboard"
 import { showToast } from "./Toast"
 import { printHtml, esc, table } from "./printing"
 import {
@@ -33,8 +34,8 @@ const fmtTime = (iso: string) => new Date(iso).toLocaleString("vi-VN", { dateSty
 function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
   const dialogRef = useDialogFocus<HTMLDivElement>(true, onClose)
   return (
-    <div className="fixed inset-0 z-[60] bg-black/40 flex items-start sm:items-center justify-center p-3 overflow-y-auto" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
-      <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} className={`ui-card bg-white rounded-2xl border border-slate-200 shadow-2xl w-full ${wide ? "max-w-3xl" : "max-w-lg"} my-8`}>
+    <div className="fixed inset-0 z-[60] bg-black/40 flex items-start justify-center p-3 sm:py-6 overflow-y-auto" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
+      <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} className={`ui-card bg-white rounded-2xl border border-slate-200 shadow-2xl w-full ${wide ? "max-w-3xl" : "max-w-lg"} my-auto max-h-[90vh] overflow-y-auto`}>
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
           <h2 className="font-semibold text-lg text-[#14264b]">{title}</h2>
           <button onClick={onClose} className="p-1 rounded-lg hover:bg-gray-100 text-gray-500" aria-label="Đóng">✕</button>
@@ -680,14 +681,12 @@ export function InventoryTab({ subjects }: { subjects: Subject[] }) {
   return (
     <div>
       <ConfirmDialog state={dlg} onClose={() => setDlg(null)} />
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-5">
-        {[
-          ["Loại thiết bị", String(shown.length), "bg-white border-[#e5e2da]"],
-          ["Còn tốt", String(sum("qtyGood")), "bg-green-50 border-green-200 text-green-800"],
-          ["Hỏng / đang sửa", `${sum("qtyBroken")} / ${sum("qtyRepair")}`, "bg-amber-50 border-amber-200 text-amber-800"],
-          ["Mất", String(sum("qtyLost")), "bg-rose-50 border-rose-200 text-rose-800"],
-          ["Giá trị tài sản", money(value), "bg-blue-50 border-blue-200 text-blue-800"],
-        ].map(([l, v, c]) => <div key={l} className={`border rounded-xl px-3.5 py-3 min-w-0 ${l === "Giá trị tài sản" ? "col-span-2 lg:col-span-1" : ""} ${c}`}><div className="text-xs font-semibold mb-1">{l}</div><div className="text-lg sm:text-xl font-bold break-words tabular-nums">{v}</div></div>)}
+      <div className="grid ui-stat-grid-five gap-3 mb-5">
+        <StatCard label="Loại thiết bị" value={shown.length} />
+        <StatCard label="Còn tốt" value={sum("qtyGood")} tone="ok" />
+        <StatCard label="Hỏng / đang sửa" value={`${sum("qtyBroken")} / ${sum("qtyRepair")}`} tone="warn" />
+        <StatCard label="Mất" value={sum("qtyLost")} tone="danger" />
+        <StatCard label="Giá trị tài sản" value={money(value)} />
       </div>
       {noPrice > 0 && <p className="text-xs text-gray-500 mb-3">{noPrice} thiết bị chưa có đơn giá, nên giá trị tài sản và tiền bồi thường chưa đầy đủ. Bấm “Sửa” từng dòng, hoặc <button onClick={priceTemplate} className="font-semibold text-[#14264b] hover:underline">tải danh sách (Excel)</button>{canEditPrices && <>, điền cột đơn giá rồi <button onClick={() => priceFile.current?.click()} className="font-semibold text-[#14264b] hover:underline">nhập lại</button></>}.{priceMsg && <span className="block mt-1 text-emerald-700" role="status">{priceMsg}</span>}</p>}
       {noPrice === 0 && priceMsg && <p className="text-xs text-emerald-700 mb-3" role="status">{priceMsg}</p>}
