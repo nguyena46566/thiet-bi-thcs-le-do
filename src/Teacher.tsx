@@ -889,9 +889,11 @@ export function BorrowPage({ go, preset, onDone }: { go: (p: string) => void; pr
                 <div className="space-y-3">
                   <div className="grid sm:grid-cols-2 gap-3">
                     <div><label className={label} htmlFor="b-date">Từ ngày</label><input id="b-date" type="date" min={minDate} className={field} value={date} onChange={(e) => setDate(e.target.value)} /></div>
-                    <div><label className={label} htmlFor="b-to">Đến ngày</label><input id="b-to" type="date" min={date && date >= minDate ? date : minDate} className={field} value={longTo} onChange={(e) => setLongTo(e.target.value)} />
-                      <div className="flex flex-wrap gap-1.5 mt-1.5">{([["week", "Hết tuần"], ["month", "Hết tháng"], ["term", "Hết học kỳ"]] as const).map(([k, l]) => <button key={k} type="button" onClick={() => preset2(k)} className="px-2 py-1 rounded-md bg-gray-100 text-xs font-medium hover:bg-gray-200">{l}</button>)}</div>
-                    </div>
+                    <div><label className={label} htmlFor="b-to">Đến ngày</label><input id="b-to" type="date" min={date && date >= minDate ? date : minDate} className={field} value={longTo} onChange={(e) => setLongTo(e.target.value)} /></div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs text-[#555b66]">Chọn nhanh:</span>
+                    {([["week", "Hết tuần"], ["month", "Hết tháng"], ["term", "Hết học kỳ"]] as const).map(([k, l]) => <button key={k} type="button" onClick={() => preset2(k)} className="px-3 py-1 rounded-md border border-[#e5e2da] bg-[#faf9f5] text-xs font-medium text-[#181a1f] hover:bg-[#efede6]">{l}</button>)}
                   </div>
                   <div className="grid sm:grid-cols-2 gap-3">
                     <div><label className={label} htmlFor="b-subject">Môn</label><select id="b-subject" aria-invalid={errField === "subject" ? "true" : undefined} className={`${field} ${errField === "subject" ? "border-red-400" : ""}`} value={subjectId} onChange={(e) => { subjectTouchedRef.current = true; setSubjectId(e.target.value); if (errField === "subject") setErrField("") }}><option value="">Chọn môn…</option>{SUBJECTS.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></div>
