@@ -786,11 +786,11 @@ export function InventoryTab({ subjects }: { subjects: Subject[] }) {
           ))}
         </div>
         <div className="px-4 sm:px-5 py-4 border-b border-slate-200 flex flex-wrap items-center gap-3">
-          <input type="search" aria-label="Tìm thiết bị" placeholder="Tìm mã, tên, chủ đề (không cần dấu)…" className={`${fieldBase} w-full sm:w-60`} value={q} onChange={(e) => setQ(e.target.value)} />
-          <select aria-label="Lọc theo môn" className={fieldBase} value={subject} onChange={(e) => { const v = e.target.value; setSubject(v); if (v === "dung-chung" && catFilter === "teaching") setCatFilter("all") }}>
+          <input type="search" aria-label="Tìm thiết bị" placeholder="Tìm mã, tên, chủ đề (không cần dấu)…" className={`${fieldBase} !w-auto flex-1 min-w-[260px]`} value={q} onChange={(e) => setQ(e.target.value)} />
+          <select aria-label="Lọc theo môn" className={`${fieldBase} !w-auto sm:min-w-[190px]`} value={subject} onChange={(e) => { const v = e.target.value; setSubject(v); if (v === "dung-chung" && catFilter === "teaching") setCatFilter("all") }}>
             <option value="">Tất cả môn</option>{subjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
-          <label className="flex items-center gap-1.5 text-sm text-gray-600"><input type="checkbox" checked={onlyIssue} onChange={(e) => setOnlyIssue(e.target.checked)} />Chỉ thiết bị có hỏng/mất/đang sửa</label>
+          <label className="flex items-center gap-1.5 text-sm text-gray-600 whitespace-nowrap"><input type="checkbox" checked={onlyIssue} onChange={(e) => setOnlyIssue(e.target.checked)} />Chỉ thiết bị có hỏng/mất/đang sửa</label>
           <div className="flex flex-wrap items-center gap-2 ml-auto">
             <div className="flex rounded-lg bg-gray-100 p-0.5" role="group" aria-label="Kiểu xem">
               {([["list", "Danh sách"], ["tree", "Thư mục"]] as const).map(([k, l]) => <button key={k} onClick={() => setView(k)} aria-pressed={view === k} className={`px-3 py-1.5 rounded-md text-sm font-medium ${view === k ? "bg-white shadow-sm text-[#14264b]" : "text-gray-600"}`}>{l}</button>)}

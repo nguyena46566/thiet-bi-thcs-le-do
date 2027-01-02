@@ -272,21 +272,19 @@ export default function ChatWidget({
 
   return (
     <>
-      <button
-        ref={toggleRef}
-        data-print-hide="1"
-        onClick={() => setOpen((o) => !o)}
-        aria-label={open ? "Đóng trợ lý thiết bị" : "Mở trợ lý thiết bị"}
-        aria-expanded={open}
-        className="fixed top-1.5 right-[6.75rem] z-[45] flex h-11 w-11 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white text-sm font-semibold text-[#14264b] hover:bg-slate-100 lg:top-auto lg:bottom-3 lg:left-3 lg:right-auto lg:w-[16.5rem] lg:border-white/15 lg:bg-[#1a3160] lg:text-white lg:hover:bg-[#23407a]"
-      >
-        {open ? (
-          <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
-        ) : (
+      {!open && (
+        <button
+          ref={toggleRef}
+          data-print-hide="1"
+          onClick={() => setOpen(true)}
+          aria-label="Mở trợ lý thiết bị"
+          aria-expanded={false}
+          className="fixed top-1.5 right-[6.75rem] z-[45] flex h-11 w-11 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white text-sm font-semibold text-[#14264b] hover:bg-slate-100 lg:top-auto lg:bottom-3 lg:left-3 lg:right-auto lg:w-[16.5rem] lg:border-white/15 lg:bg-[#1a3160] lg:text-white lg:hover:bg-[#23407a]"
+        >
           <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 10h8M8 14h5m-9 6l2.5-3H18a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v14z" /></svg>
-        )}
-        <span className="hidden lg:inline">{open ? "Đóng trợ lý" : "Trợ lý thiết bị"}</span>
-      </button>
+          <span className="hidden lg:inline">Trợ lý thiết bị</span>
+        </button>
+      )}
 
       {open && (
         <div
