@@ -20,13 +20,13 @@ import { exportExcel, formulaCell, numCell, colLetter, type ExcelSheet, type Exc
 export { exportExcel } from "./excel"
 
 const money = (n: number) => `${(n || 0).toLocaleString("vi-VN")} đ`
-const fieldBase = "border border-[#e5e2da] rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#14264b]/50 focus:border-[#14264b] bg-white"
+const fieldBase = "ui-field min-h-11"
 const field = `w-full ${fieldBase}`
 const label = "block text-xs font-semibold text-gray-600 mb-1"
-const btnPrimary = "px-4 py-2 rounded-lg bg-[#14264b] hover:bg-[#1d3566] text-white text-sm font-semibold disabled:opacity-50"
-const btnGhost = "px-4 py-2 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-semibold disabled:opacity-50"
-const card = "bg-white rounded-lg shadow-sm border border-gray-100"
-const th = "relative px-4 py-3 text-left text-sm font-semibold text-gray-600 bg-[#faf9f5] whitespace-nowrap"
+const btnPrimary = "ui-btn-primary"
+const btnGhost = "ui-btn-secondary"
+const card = "ui-card"
+const th = "relative px-4 py-3 text-left text-sm font-semibold text-slate-600 bg-slate-50 whitespace-nowrap"
 const todayIso = () => new Date().toLocaleDateString("sv-SE")
 const isoToVn = (d: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d); return m ? `${m[3]}/${m[2]}/${m[1]}` : "" }
 const fmtTime = (iso?: string) => (iso ? new Date(iso).toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" }) : "")
@@ -992,17 +992,17 @@ export function ReportsTab() {
         )
       ) : (
         <>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 min-[480px]:grid-cols-2 lg:grid-cols-4 gap-3">
             {[
               ["Phiếu mượn", r.summary.records, `${r.summary.teachers} giáo viên`],
               ["Trả trễ", r.summary.lateReturns, `đang quá hạn: ${r.summary.overdueNow}`],
               ["Hỏng / mất khi trả", `${r.summary.damaged} / ${r.summary.lost}`, `bồi thường ${money(r.summary.compensation)}`],
               ["Chi phí", money(r.summary.purchaseTotal + r.summary.maintenanceCost), `mua mới ${money(r.summary.purchaseTotal)} · bảo trì ${money(r.summary.maintenanceCost)}`],
             ].map(([l, v, sub]) => (
-              <div key={String(l)} className="bg-white border border-[#e5e2da] rounded-lg px-4 py-3.5">
-                <div className="text-xs font-medium text-[#555b66]">{l}</div>
-                <div className="text-2xl font-bold text-[#181a1f] tabular-nums tracking-tight truncate mt-0.5">{v}</div>
-                <div className="text-xs text-[#555b66] truncate mt-0.5 tabular-nums" title={String(sub)}>{sub}</div>
+              <div key={String(l)} className="ui-card min-w-0 px-4 py-4">
+                <div className="text-sm font-medium text-slate-600">{l}</div>
+                <div className="text-xl xl:text-2xl font-bold text-[#14264b] tabular-nums tracking-tight mt-1 break-words">{v}</div>
+                <div className="text-sm text-slate-600 mt-1.5 tabular-nums break-words">{sub}</div>
               </div>
             ))}
           </div>
@@ -1044,7 +1044,19 @@ export function ReportsTab() {
           </div>
           <div className={`${card} overflow-hidden`}>
             <div className="px-5 py-4 border-b border-gray-100"><h2 className="font-bold text-gray-900">Hiệu quả sử dụng thiết bị theo tổ chuyên môn</h2></div>
-            <div className="relative overflow-x-auto"><table className="w-full text-sm">
+            <div className="space-y-3 p-4 md:hidden">
+              {(r.byGroup || []).map((g: Report) => (
+                <article key={g.group} className="rounded-xl border border-slate-200 p-4">
+                  <h3 className="font-semibold text-[#14264b]">{g.group}</h3>
+                  <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+                    {([["Lượt mượn", g.records], ["Giáo viên", g.teachers], ["Thực hành", g.practice], ["Biểu diễn", g.demo], ["Trả trễ", g.late], ["Hỏng / mất", `${g.damaged} / ${g.lost}`]] as const).map(([name, value]) => (
+                      <div key={name}><dt className="text-slate-600">{name}</dt><dd className="font-semibold tabular-nums">{value}</dd></div>
+                    ))}
+                  </dl>
+                </article>
+              ))}
+            </div>
+            <div className="relative hidden md:block overflow-x-auto"><table className="w-full text-sm">
               <thead><tr className="bg-gray-50">{["Tổ chuyên môn", "Lượt mượn", "Số GV", "Thực hành", "Biểu diễn", "Trả trễ", "Hỏng / Mất"].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
               <tbody className="divide-y divide-gray-50">{(r.byGroup || []).map((g: Report) => (
                 <tr key={g.group}>
@@ -1361,7 +1373,7 @@ export function EquipmentPage({ id, asset, lot, isAdmin, loggedIn, login, onBorr
           ))}
         </div>
         <div className="text-xs font-semibold text-gray-600 mb-2">Còn trống 7 ngày tới</div>
-        <div className="grid grid-cols-7 gap-1 mb-4">{d.days.map((x) => (
+        <div className="grid grid-cols-4 sm:grid-cols-7 gap-2 mb-4">{d.days.map((x) => (
           <div key={x.date} className={`rounded-lg py-1.5 text-center ${x.available ? "bg-green-50 text-green-800" : "bg-rose-50 text-rose-700"}`}><div className="text-xs">{x.date.slice(0, 5)}</div><div className="font-bold">{x.available}</div></div>
         ))}</div>
         <button className={`${btnPrimary} w-full`} onClick={() => onBorrow({ subjectId: e.subjectId, subjectName: d.subjectName, teacherName: "", className: "", equipment: `${e.name} (x1)`, items: [{ equipmentId: e.id, quantity: 1 }], borrowDate: "", returnDate: "", period: "", periodPPCT: "", notes: "", missing: [] })}>
@@ -1375,8 +1387,8 @@ export function EquipmentPage({ id, asset, lot, isAdmin, loggedIn, login, onBorr
         {error && <div role="alert" className="bg-red-50 border border-red-200 text-red-700 rounded-lg px-4 py-3 text-sm mb-3">{error}</div>}
         {rep.open ? (
           <div className="space-y-2">
-            <div className="grid grid-cols-3 gap-2"><div><label htmlFor="iss-q" className="block text-xs font-semibold text-gray-600 mb-1">Số lượng hỏng</label><input id="iss-q" disabled={!!asset} type="number" min={1} max={e.qtyGood} className="w-full border border-[#e5e2da] rounded-lg px-4 py-3 text-sm" value={rep.quantity} onChange={(x) => setRep({ ...rep, quantity: Math.max(1, Math.floor(Number(x.target.value) || 1)) })} /></div>
-              <div className="col-span-2"><label htmlFor="iss-n" className="block text-xs font-semibold text-gray-600 mb-1">Tình trạng hỏng *</label><input id="iss-n" className="w-full border border-[#e5e2da] rounded-lg px-4 py-3 text-sm" placeholder="VD: vỡ ống, gãy chân đế" value={rep.note} onChange={(x) => setRep({ ...rep, note: x.target.value })} /></div></div>
+            <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-3"><div><label htmlFor="iss-q" className="block text-sm font-semibold text-gray-600 mb-1">Số lượng hỏng</label><input id="iss-q" disabled={!!asset} type="number" min={1} max={e.qtyGood} className={field} value={rep.quantity} onChange={(x) => setRep({ ...rep, quantity: Math.max(1, Math.floor(Number(x.target.value) || 1)) })} /></div>
+              <div><label htmlFor="iss-n" className="block text-sm font-semibold text-gray-600 mb-1">Tình trạng hỏng *</label><input id="iss-n" className={field} placeholder="VD: vỡ ống, gãy chân đế" value={rep.note} onChange={(x) => setRep({ ...rep, note: x.target.value })} /></div></div>
             <div className="flex gap-2 justify-end"><button onClick={() => setRep({ ...rep, open: false })} className={btnGhost}>Hủy</button><button disabled={!rep.note.trim()} onClick={sendIssue} className={btnPrimary}>Gửi báo hỏng</button></div>
           </div>
         ) : <button onClick={() => setRep({ ...rep, open: true })} disabled={e.qtyGood < 1} className={btnGhost}>Báo thiết bị hỏng</button>}

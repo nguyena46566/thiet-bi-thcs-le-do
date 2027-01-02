@@ -6,22 +6,22 @@ import { fetchStaffOverview, fetchAdminOverview, fetchLoginLog, fetchUsers, fetc
 import { DashboardGrid, StatCard, Panel, PendingSummary, MiniBars } from "@/Dashboard"
 import { useAuth } from "./AuthContext"
 
-const btnPrimary = "px-4 py-2.5 rounded-md bg-[#14264b] hover:bg-[#1d3566] text-white text-sm font-medium"
-const btnGhost = "px-4 py-2.5 rounded-md border border-[#d6d2c8] bg-white hover:bg-[#faf9f5] text-[#181a1f] text-sm font-medium"
+const btnPrimary = "ui-btn-primary text-sm"
+const btnGhost = "ui-btn-secondary text-sm"
 const vnTime = (s: string | null | undefined) => (s ? new Date(s).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric" }) : "")
 const vnDay = (iso: string) => { const [y, m, d] = (iso || "").split("-"); return d ? `${d}/${m}/${y}` : iso }
 
 const Shell = ({ kicker, title, wide = false, children }: { kicker: string; title: string; wide?: boolean; children: ReactNode }) => (
   <main className="pt-18 lg:pt-7 pb-20 px-4 lg:px-8"><div className={wide ? "max-w-[1440px] mx-auto" : "max-w-[1380px] mx-auto"}>
-    <div className="mb-6 pb-4 border-b border-[#e5e2da] flex flex-wrap items-baseline gap-x-3 gap-y-1">
-      <h1 className="text-[26px] font-bold text-[#181a1f] tracking-tight">{title}</h1>
-      <span className="text-xs text-[#555b66]">{kicker}</span>
+    <div className="mb-6 pb-4 border-b border-[#dce3ec] flex flex-col gap-1">
+      <h1 className="ui-title text-2xl lg:text-[30px]">{title}</h1>
+      <span className="text-sm text-[#526177]">{kicker}</span>
     </div>
     {children}
   </div></main>
 )
 const Row = ({ main, sub, children }: { main: ReactNode; sub?: ReactNode; children?: ReactNode }) => (
-  <li className="py-3.5 flex flex-wrap items-center justify-between gap-3 text-sm"><div className="min-w-0"><div className="font-medium text-[#181a1f]">{main}</div>{sub && <div className="text-xs text-[#555b66]">{sub}</div>}</div>{children && <div className="flex flex-wrap gap-2">{children}</div>}</li>
+  <li className="py-3.5 flex flex-wrap items-center justify-between gap-3 text-sm"><div className="min-w-0"><div className="font-medium text-[#182438]">{main}</div>{sub && <div className="text-xs text-[#526177]">{sub}</div>}</div>{children && <div className="flex flex-wrap gap-2">{children}</div>}</li>
 )
 const Err = ({ msg }: { msg: string }) => (msg ? <div role="alert" className="mb-4 rounded-md bg-rose-50 border border-rose-200 text-rose-700 px-4 py-2.5 text-sm">{msg}</div> : null)
 const slotOf = (r: StaffRecord) => (r.periods?.length ? r.periods.join(", ") : r.period || "")
@@ -79,7 +79,7 @@ export function EquipmentStaffPage({ go }: { go: (p: string) => void }) {
       )}
       {d && (
         <div className="space-y-6">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 lg:gap-4">
             <StatCard label="Phiếu quá hạn" value={d.overdue.length} tone={d.overdue.length > 0 ? "danger" : "ok"} icon={<svg aria-hidden="true" className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="12" cy="12" r="9" /><path strokeLinecap="round" d="M12 7v5l3 2" /></svg>} onClick={() => go("admin/muon-tra?filter=overdue")} />
             <StatCard label="Phiếu chờ duyệt" value={pendingValid} tone={pendingValid > 0 ? "warn" : "ok"} sub={pendingStale > 0 ? `+${pendingStale} quá ngày` : undefined} icon={<svg aria-hidden="true" className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path strokeLinecap="round" strokeLinejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" /></svg>} onClick={() => go("admin/muon-tra?filter=Chờ duyệt")} />
             <StatCard label="Chuẩn bị và giao" value={preparationCount} tone={preparationCount > 0 ? "neutral" : "ok"} sub={readyToHandover.length > 0 ? `${readyToHandover.length} sẵn sàng giao` : undefined} icon={<svg aria-hidden="true" className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path strokeLinecap="round" strokeLinejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" /></svg>} onClick={() => go("admin/muon-tra?filter=prepare_queue")} />
@@ -95,7 +95,7 @@ export function EquipmentStaffPage({ go }: { go: (p: string) => void }) {
           {(d.pending.length > 0 || d.overdue.length > 0) && (
             <div className="grid gap-4">
             {d.pending.length > 0 && <Panel title="Phiếu mượn chờ duyệt" count={pendingValid} onMore={() => go("admin/muon-tra?filter=Chờ duyệt")} emptyText="Không có phiếu chờ duyệt">
-                <ul className="divide-y divide-[#ece9e1] -my-2">
+                <ul className="divide-y divide-[#e2e8f0] -my-2">
                   {d.pending.slice(0, 5).map((r) => {
                     const fullRec = recs.find((x) => x.id === r.id)
                     const ownerId = r.userId || fullRec?.userId
@@ -122,7 +122,7 @@ export function EquipmentStaffPage({ go }: { go: (p: string) => void }) {
                 </ul>
             </Panel>}
             {d.overdue.length > 0 && <Panel title="Quá hạn trả" count={d.overdue.length} onMore={() => go("admin/muon-tra?filter=overdue")} emptyText="Không có phiếu quá hạn">
-                <ul className="divide-y divide-[#ece9e1] -my-2">
+                <ul className="divide-y divide-[#e2e8f0] -my-2">
                   {d.overdue.slice(0, 5).map((r) => (
                     <Row key={r.id} main={`${r.teacherName} · lớp ${r.className}`} sub={`${r.equipment} · hạn ${r.returnDate}`}>
                       <button onClick={() => go("admin/muon-tra?filter=overdue")} className={btnGhost}>Mở nhận trả</button>
@@ -136,7 +136,7 @@ export function EquipmentStaffPage({ go }: { go: (p: string) => void }) {
           {(toPrepare.length > 0 || readyToHandover.length > 0 || extPending.length > 0) && (
             <div className="grid gap-4">
               {preparationCount > 0 && <Panel title="Chuẩn bị và giao" count={preparationCount} onMore={() => go("admin/muon-tra?filter=prepare_queue")} emptyText="Không có phiếu cần chuẩn bị">
-                <ul className="divide-y divide-[#ece9e1] -my-2">
+                <ul className="divide-y divide-[#e2e8f0] -my-2">
                   {[...toPrepare.slice(0, 3), ...readyToHandover.slice(0, 3)].map((r) => (
                     <Row key={r.id} main={`${r.teacherName} · lớp ${r.className}`} sub={`${r.equipment} · ${r.borrowDate} · ${r.status === "Đã duyệt" ? "Đã duyệt – chờ chuẩn bị" : "Sẵn sàng bàn giao"}`}>
                       {r.status === "Đã duyệt"
@@ -147,7 +147,7 @@ export function EquipmentStaffPage({ go }: { go: (p: string) => void }) {
                 </ul>
               </Panel>}
               {extPending.length > 0 && <Panel title="Yêu cầu gia hạn chờ duyệt" count={extPending.length} onMore={() => go("admin/muon-tra?filter=ext_pending")} emptyText="Không có yêu cầu gia hạn">
-                <ul className="divide-y divide-[#ece9e1] -my-2">
+                <ul className="divide-y divide-[#e2e8f0] -my-2">
                   {extPending.slice(0, 5).map((r) => (
                     <Row key={r.id} main={`${r.teacherName} · ${r.equipment}`} sub={`Xin gia hạn đến ${r.extensionRequest?.newReturnDate} · ${r.extensionRequest?.reason}`}>
                       <button onClick={() => setDlg({ title: "Từ chối gia hạn", inputLabel: "Lý do từ chối", required: true, onConfirm: async (n) => { await decideExtension(r.id, false, n); load() } })} className={btnGhost}>Từ chối</button>
@@ -162,7 +162,7 @@ export function EquipmentStaffPage({ go }: { go: (p: string) => void }) {
           {d.issues.length > 0 && (
             <DashboardGrid>
               <Panel title="Giáo viên báo hỏng thiết bị" count={d.issues.length} onMore={() => go("admin/bao-tri")} className="md:col-span-2 xl:col-span-12">
-                <ul className="divide-y divide-[#ece9e1] -my-2">
+                <ul className="divide-y divide-[#e2e8f0] -my-2">
                   {d.issues.slice(0, 5).map((i) => (
                     <Row key={i.id} main={`${i.name} × ${i.quantity}`} sub={`${i.reporterName} · ${vnTime(i.createdAt)} · ${i.note}`}>
                       <button onClick={() => setDlg({ title: "Không xác nhận báo hỏng", inputLabel: "Lý do không xác nhận", required: true, onConfirm: async (n) => { await resolveIssue(i.id, false, n); load() } })} className={btnGhost}>Không xác nhận</button>
@@ -192,8 +192,8 @@ export function EquipmentStaffPage({ go }: { go: (p: string) => void }) {
               <StatCard label="Thiết bị đang sửa" value={d.maintenanceRunning} tone={d.maintenanceRunning > 0 ? "neutral" : "ok"} sub={d.issues.length > 0 ? `+${d.issues.length} báo hỏng mới` : undefined} icon={<svg aria-hidden="true" className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path strokeLinecap="round" strokeLinejoin="round" d="M14.7 6.3a4 4 0 00-5.4 5.4l-5.6 5.6a1.5 1.5 0 102.1 2.1l5.6-5.6a4 4 0 005.4-5.4l-2.1 2.1-2.1-2.1 2.1-2.1z" /></svg>} onClick={() => go("admin/bao-tri?filter=running")} />
             </div>
           </section>
-          <details className="rounded-lg border border-[#e5e2da] bg-white overflow-hidden">
-            <summary className="px-5 py-3.5 min-h-[2.75rem] flex items-center justify-between font-semibold cursor-pointer text-[#14264b] hover:bg-[#faf9f5] select-none">Chi tiết kho và thống kê mượn</summary>
+          <details className="rounded-lg border border-[#dce3ec] bg-white overflow-hidden">
+            <summary className="px-5 py-3.5 min-h-[2.75rem] flex items-center justify-between font-semibold cursor-pointer text-[#14264b] hover:bg-[#f5f7fa] select-none">Chi tiết kho và thống kê mượn</summary>
             <div className="px-5 pb-5 pt-2 grid gap-4">
             <Panel title="Kho thiết bị" onMore={() => go("admin/danh-muc")}>
               <ul className="text-sm space-y-2">
@@ -370,7 +370,7 @@ export function SysadminPage({ go }: { go: (p: string) => void }) {
             </Panel>
           </DashboardGrid>
 
-          <details className="rounded-xl border border-[#e5e2da] bg-white p-4">
+          <details className="rounded-xl border border-[#dce3ec] bg-white p-4">
             <summary className="font-semibold cursor-pointer text-[#14264b]">Thống kê đăng nhập và phân bổ vai trò</summary>
           <DashboardGrid>
             <Panel title="Đăng nhập 7 ngày" count={login7Total} onMore={() => go("admin/nhat-ky-dang-nhap")} className="md:col-span-2 xl:col-span-8">

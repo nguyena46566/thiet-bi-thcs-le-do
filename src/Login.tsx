@@ -4,7 +4,7 @@ import { fetchAuthOptions, loginPassword, registerAccount, type AuthOptions } fr
 import { useAuth } from "./AuthContext"
 
 const card = "bg-white rounded-lg border border-[#e5e2da]"
-const field = "w-full min-h-11 border border-[#778398] rounded-md px-3.5 py-2.5 text-base focus:outline-none focus:border-[#14264b] focus:ring-2 focus:ring-[#14264b] bg-white"
+const field = "ui-field text-base focus:outline-none focus:ring-2 focus:ring-[#0f766e]/40"
 const label = "block text-sm font-medium text-[#303b4e] mb-1.5"
 const btnPrimary = "px-4 py-2.5 min-h-11 rounded-md bg-[#14264b] hover:bg-[#1d3566] text-white text-base font-medium disabled:bg-[#536480] disabled:cursor-not-allowed"
 const btnGhost = "px-3.5 py-2.5 min-h-11 rounded-md border border-[#778398] bg-white hover:bg-[#faf9f5] text-[#181a1f] text-base font-medium disabled:opacity-50"
@@ -34,8 +34,8 @@ export function LoginPage({ go }: { go: (p: string) => void }) {
     catch (e) { setError(e instanceof Error ? e.message : "Lỗi") } finally { setBusy(false) }
   }
   return (
-    <main className="min-h-screen flex items-center justify-center bg-[#f7f6f2] px-4 py-6 sm:px-6 sm:py-10">
-      <div className={`w-full overflow-hidden rounded-2xl border border-[#e5e2da] bg-white shadow-md shadow-[#14264b]/5 ${tab === "login" ? "max-w-[34rem] lg:grid lg:max-w-4xl lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]" : "max-w-3xl"}`}>
+    <main className="min-h-screen flex items-center justify-center bg-[#f5f7fa] px-4 py-6 sm:px-6 sm:py-10">
+      <div className={`w-full overflow-hidden rounded-2xl border border-[#dce3ec] bg-white shadow-md shadow-[#14264b]/5 ${tab === "login" ? "max-w-[34rem] lg:grid lg:max-w-4xl lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]" : "max-w-3xl"}`}>
         <header className={`flex items-center gap-4 bg-[#14264b] px-5 py-5 text-white sm:px-8 ${tab === "login" ? "lg:flex-col lg:items-start lg:justify-center lg:gap-5 lg:p-10" : ""}`}>
           <img src={logoImg} alt="" className="size-12 shrink-0 rounded-lg bg-white object-contain lg:size-16" />
           <div>
@@ -43,7 +43,7 @@ export function LoginPage({ go }: { go: (p: string) => void }) {
             <p className="mt-1 text-sm text-[#d4dce9]">Quản lý thiết bị dạy học</p>
           </div>
         </header>
-        <section className="min-w-0 border-t-2 border-[#d99b26] p-5 sm:px-8 sm:py-7">
+        <section className="min-w-0 border-t-2 border-[#0f766e] p-5 sm:px-8 sm:py-7 lg:border-t-0">
           <h1 className="mb-5 text-xl font-bold text-[#14264b] sm:text-2xl">{tab === "login" ? "Đăng nhập" : "Đăng ký tài khoản"}</h1>
           {tab === "register" && <p className="mb-5 text-center text-sm sm:text-base text-[#303b4e]">Tài khoản mới cần được quản trị viên duyệt trước khi đăng nhập.</p>}
           <Err msg={error} /><Ok msg={ok} />

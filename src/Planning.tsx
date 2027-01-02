@@ -12,12 +12,12 @@ import {
 import { SUBJECTS } from "./subjects"
 import { printHtml, preparePrintWindow, esc, para, table, dots } from "./printing"
 
-const card = "bg-white rounded-lg shadow-sm border border-gray-100"
-const field = "w-full border border-[#e5e2da] rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#14264b]/50 focus:border-[#14264b] bg-white"
-const label = "block text-xs font-semibold text-gray-600 mb-1"
-const btnPrimary = "px-4 py-2 rounded-lg bg-[#14264b] hover:bg-[#1d3566] text-white text-sm font-semibold disabled:opacity-50"
-const btnGhost = "px-4 py-2 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-semibold disabled:opacity-50"
-const th = "relative px-4 py-3 text-left text-sm font-semibold text-gray-600 bg-[#faf9f5] whitespace-nowrap"
+const card = "ui-card min-w-0 bg-white rounded-xl border border-slate-200 shadow-sm"
+const field = "ui-field w-full min-w-0 border border-slate-300 rounded-lg px-3.5 py-2.5 text-[15px] text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-700/30 focus:border-teal-700 bg-white disabled:bg-slate-50 disabled:text-slate-500"
+const label = "block text-sm font-semibold text-slate-700 mb-1.5"
+const btnPrimary = "ui-btn-primary inline-flex items-center justify-center min-h-10 px-4 py-2 rounded-lg bg-[#14264b] hover:bg-[#1d3566] text-white text-sm font-semibold disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+const btnGhost = "ui-btn-secondary inline-flex items-center justify-center min-h-10 px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+const th = "relative px-4 py-3 text-left text-sm font-semibold text-slate-600 bg-slate-50 whitespace-nowrap"
 const todayIso = () => new Date().toLocaleDateString("sv-SE")
 const isoToVn = (d: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || ""); return m ? `${m[3]}/${m[2]}/${m[1]}` : "" }
 const Err = ({ msg }: { msg: string }) => (msg ? <div role="alert" className="bg-red-50 border border-red-200 text-red-700 rounded-lg px-4 py-3 text-sm mb-3">{msg}</div> : null)
@@ -321,7 +321,7 @@ export function PlansTab() {
             type="button"
             aria-expanded={openParts.p1}
             onClick={() => setOpenParts((s) => ({ ...s, p1: !s.p1 }))}
-            className="w-full px-5 py-4 flex items-center justify-between gap-3 text-left bg-[#faf9f5] hover:bg-[#f4f1e8] transition-colors"
+            className="w-full px-5 py-4 flex items-center justify-between gap-3 text-left bg-slate-50 hover:bg-slate-100 transition-colors"
           >
             <div>
               <span className="font-bold text-gray-900">1. Thông tin chung &amp; Đặc điểm tình hình</span>
@@ -332,12 +332,12 @@ export function PlansTab() {
           {openParts.p1 && (
             <div className="p-5 space-y-3 border-t border-gray-100">
               <div className="grid sm:grid-cols-3 gap-3">
-                <div className="sm:col-span-2"><label className={label}>Tên kế hoạch</label><input disabled={!editable} className={field} value={cur.title} onChange={(e) => setCur({ ...cur, title: e.target.value })} /></div>
-                <div><label className={label}>Số kế hoạch</label><input disabled={!editable} className={field} value={cur.number} placeholder="VD: 15/KH-THCSLĐ" onChange={(e) => setCur({ ...cur, number: e.target.value })} /></div>
+                <div className="sm:col-span-2"><label className={label} htmlFor="plan-title">Tên kế hoạch</label><input id="plan-title" disabled={!editable} className={field} value={cur.title} onChange={(e) => setCur({ ...cur, title: e.target.value })} /></div>
+                <div><label className={label} htmlFor="plan-number">Số kế hoạch</label><input id="plan-number" disabled={!editable} className={field} value={cur.number} placeholder="VD: 15/KH-THCSLĐ" onChange={(e) => setCur({ ...cur, number: e.target.value })} /></div>
               </div>
               {editable && <button type="button" onClick={async () => { const s = await autoSituation(); setCur({ ...cur, sections: { ...cur.sections, ...Object.fromEntries(Object.entries(s).filter(([k]) => !cur.sections[k])) } }) }} className="text-sm font-semibold text-[#14264b] hover:underline">Điền gợi ý phần tình hình từ số liệu trên web</button>}
               {p1Sections.map(([k, l, ph]) => (
-                <div key={k}><label className={label}>{l}</label><textarea disabled={!editable} rows={k === "canCu" ? 3 : 2} className={field} placeholder={ph} value={cur.sections[k] || ""} onChange={(e) => setCur({ ...cur, sections: { ...cur.sections, [k]: e.target.value } })} /></div>
+                <div key={k}><label className={label} htmlFor={`plan-section-${k}`}>{l}</label><textarea id={`plan-section-${k}`} disabled={!editable} rows={k === "canCu" ? 3 : 2} className={field} placeholder={ph} value={cur.sections[k] || ""} onChange={(e) => setCur({ ...cur, sections: { ...cur.sections, [k]: e.target.value } })} /></div>
               ))}
             </div>
           )}
@@ -348,7 +348,7 @@ export function PlansTab() {
             type="button"
             aria-expanded={openParts.p2}
             onClick={() => setOpenParts((s) => ({ ...s, p2: !s.p2 }))}
-            className="w-full px-5 py-4 flex items-center justify-between gap-3 text-left bg-[#faf9f5] hover:bg-[#f4f1e8] transition-colors"
+            className="w-full px-5 py-4 flex items-center justify-between gap-3 text-left bg-slate-50 hover:bg-slate-100 transition-colors"
           >
             <div>
               <span className="font-bold text-gray-900">2. Mục tiêu, Yêu cầu &amp; Nội dung thực hiện</span>
@@ -359,7 +359,7 @@ export function PlansTab() {
           {openParts.p2 && (
             <div className="p-5 space-y-3 border-t border-gray-100">
               {p2Sections.map(([k, l, ph]) => (
-                <div key={k}><label className={label}>{l}</label><textarea disabled={!editable} rows={k === "chiTieu" ? 3 : 2} className={field} placeholder={ph} value={cur.sections[k] || ""} onChange={(e) => setCur({ ...cur, sections: { ...cur.sections, [k]: e.target.value } })} /></div>
+                <div key={k}><label className={label} htmlFor={`plan-section-${k}`}>{l}</label><textarea id={`plan-section-${k}`} disabled={!editable} rows={k === "chiTieu" ? 3 : 2} className={field} placeholder={ph} value={cur.sections[k] || ""} onChange={(e) => setCur({ ...cur, sections: { ...cur.sections, [k]: e.target.value } })} /></div>
               ))}
             </div>
           )}
@@ -370,7 +370,7 @@ export function PlansTab() {
             type="button"
             aria-expanded={openParts.p3}
             onClick={() => setOpenParts((s) => ({ ...s, p3: !s.p3 }))}
-            className="w-full px-5 py-4 flex items-center justify-between gap-3 text-left bg-[#faf9f5] hover:bg-[#f4f1e8] transition-colors"
+            className="w-full px-5 py-4 flex items-center justify-between gap-3 text-left bg-slate-50 hover:bg-slate-100 transition-colors"
           >
             <div>
               <span className="font-bold text-gray-900">3. Lịch công tác</span>
@@ -380,7 +380,21 @@ export function PlansTab() {
           </button>
           {openParts.p3 && (
             <div className="border-t border-gray-100">
-              <div className="overflow-x-auto"><table className="w-full text-sm">
+              <div className="md:hidden p-4 space-y-3">
+                {cur.tasks.map((t, i) => (
+                  <div key={t.id} className="rounded-xl border border-slate-200 p-3 space-y-3">
+                    <label className="flex items-center gap-2 text-sm font-semibold text-slate-700"><input type="checkbox" className="accent-teal-700" checked={t.done} disabled={cur.status !== "Đã duyệt"} onChange={(e) => setTask(i, { done: e.target.checked })} />Đã xong</label>
+                    <div><label className={label} htmlFor={`task-name-${t.id}`}>Nội dung</label>{editable ? <input id={`task-name-${t.id}`} className={field} value={t.name} onChange={(e) => setTask(i, { name: e.target.value })} /> : <p>{t.name}</p>}</div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div><label className={label} htmlFor={`task-start-${t.id}`}>Bắt đầu</label>{editable ? <input id={`task-start-${t.id}`} type="date" className={field} value={t.start} onChange={(e) => setTask(i, { start: e.target.value })} /> : <p>{isoToVn(t.start)}</p>}</div>
+                      <div><label className={label} htmlFor={`task-end-${t.id}`}>Kết thúc</label>{editable ? <input id={`task-end-${t.id}`} type="date" className={field} value={t.end} onChange={(e) => setTask(i, { end: e.target.value })} /> : <p>{isoToVn(t.end)}</p>}</div>
+                    </div>
+                    <div><label className={label} htmlFor={`task-owner-${t.id}`}>Người thực hiện</label>{editable ? <input id={`task-owner-${t.id}`} className={field} value={t.owner} onChange={(e) => setTask(i, { owner: e.target.value })} /> : <p>{t.owner}</p>}</div>
+                    {editable && <button type="button" onClick={() => setCur({ ...cur, tasks: cur.tasks.filter((_, j) => j !== i) })} className="min-h-10 px-3 text-sm font-semibold text-red-700 hover:bg-red-50 rounded-lg">Xóa việc</button>}
+                  </div>
+                ))}
+              </div>
+              <div className="hidden md:block overflow-x-auto"><table className="w-full text-sm">
                 <thead><tr className="bg-gray-50">{["Xong", "Nội dung", "Bắt đầu", "Kết thúc", "Người thực hiện", ""].map((h) => <th key={h} className={th}>{h || <span className="sr-only">Thao tác</span>}</th>)}</tr></thead>
                 <tbody className="divide-y divide-gray-50">{cur.tasks.map((t, i) => (
                   <tr key={t.id}>

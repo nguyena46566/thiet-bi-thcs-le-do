@@ -21,11 +21,11 @@ import { exportExcel, formulaCell, numCell, colLetter, readExcelTable, type Exce
 export type Subject = { id: string; name: string; color: string }
 
 const money = (n: number) => `${(n || 0).toLocaleString("vi-VN")} đ`
-const fieldBase = "border border-[#e5e2da] rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#14264b]/50 focus:border-[#14264b] bg-white"
+const fieldBase = "ui-field min-w-0 border border-slate-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#14264b]/15 focus:border-[#14264b] bg-white"
 const field = `w-full ${fieldBase}`
-const label = "block text-xs font-semibold text-gray-600 mb-1"
-const btnPrimary = "px-4 py-2 rounded-lg bg-[#14264b] hover:bg-[#1d3566] text-white text-sm font-semibold disabled:opacity-50"
-const btnGhost = "px-4 py-2 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-semibold"
+const label = "block text-sm font-semibold text-slate-700 mb-1.5"
+const btnPrimary = "ui-btn-primary px-4 py-2.5 rounded-lg bg-[#14264b] hover:bg-[#1d3566] text-white text-sm font-semibold disabled:opacity-50"
+const btnGhost = "ui-btn-secondary px-4 py-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold"
 const todayIso = () => new Date().toLocaleDateString("sv-SE")
 const isoToVn = (d: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d); return m ? `${m[3]}/${m[2]}/${m[1]}` : "" }
 const fmtTime = (iso: string) => new Date(iso).toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" })
@@ -34,9 +34,9 @@ function Modal({ title, onClose, children, wide }: { title: string; onClose: () 
   const dialogRef = useDialogFocus<HTMLDivElement>(true, onClose)
   return (
     <div className="fixed inset-0 z-[60] bg-black/40 flex items-start sm:items-center justify-center p-3 overflow-y-auto" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
-      <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} className={`bg-white rounded-lg shadow-2xl w-full ${wide ? "max-w-3xl" : "max-w-lg"} my-8`}>
+      <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} className={`ui-card bg-white rounded-2xl border border-slate-200 shadow-2xl w-full ${wide ? "max-w-3xl" : "max-w-lg"} my-8`}>
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
-          <h2 className="font-bold text-gray-900">{title}</h2>
+          <h2 className="font-semibold text-lg text-[#14264b]">{title}</h2>
           <button onClick={onClose} className="p-1 rounded-lg hover:bg-gray-100 text-gray-500" aria-label="Đóng">✕</button>
         </div>
         <div className="p-5">{children}</div>
@@ -253,11 +253,8 @@ export function ReturnDialog({ record, subjects, onClose, onDone }: { record: Bo
       </div>
 
       <div className="text-xs font-semibold text-gray-600 mb-2">Thiết bị hỏng / mất khi trả (để 0 nếu đầy đủ, nguyên vẹn)</div>
-      <div className="border border-gray-100 rounded-md overflow-hidden mb-3">
-        <table className="w-full text-sm">
-          <thead className="bg-gray-50 text-xs text-gray-500"><tr><th className="text-left px-3 py-2">Thiết bị</th><th className="px-4 py-3 w-20">Mượn</th><th className="px-4 py-3 w-24">Hỏng</th><th className="px-4 py-3 w-24">Mất</th><th className="px-4 py-3 w-24">Đã dùng hết</th><th className="w-8" /></tr></thead>
-          <tbody className="divide-y divide-gray-50">
-            {rows.length === 0 && <tr><td colSpan={5} className="px-3 py-3 text-gray-500 text-center text-xs">Phiếu nhập tay không có mã thiết bị. Nếu có hỏng/mất, thêm thiết bị ở ô bên dưới.</td></tr>}
+      <div className="space-y-3 mb-4">
+            {rows.length === 0 && <p className="rounded-lg bg-slate-50 p-3 text-sm text-slate-600">Phiếu nhập tay không có mã thiết bị. Nếu có hỏng/mất, thêm thiết bị ở ô bên dưới.</p>}
             {rows.map((r, i) => {
               const eqAssets = byId.get(r.equipmentId)?.assets || []
               const eqAcc = byId.get(r.equipmentId)?.accessories || []
@@ -270,9 +267,15 @@ export function ReturnDialog({ record, subjects, onClose, onDone }: { record: Bo
                 return { ...x, assetIds: [...x.assetIds, aid] }
               }))
               return (
-              <tr key={r.equipmentId}>
-                <td className="px-3 py-2">
-                  <div>{byId.get(r.equipmentId)?.name || r.equipmentId}</div>
+              <article key={r.equipmentId} className="rounded-xl border border-slate-200 bg-slate-50/60 p-3 sm:p-4">
+                <div className="flex items-start justify-between gap-3 mb-3">
+                  <div className="min-w-0">
+                    <h3 className="font-semibold text-slate-900 break-words">{byId.get(r.equipmentId)?.name || r.equipmentId}</h3>
+                    <p className="text-xs text-slate-600">{r.borrowed === undefined ? "Thiết bị bổ sung" : `Đã mượn ${r.borrowed}`}</p>
+                  </div>
+                  {r.borrowed === undefined && <button type="button" onClick={() => setRows(rows.filter((_, j) => j !== i))} className="text-sm font-semibold text-red-700 hover:underline" aria-label="Bỏ dòng">Bỏ</button>}
+                </div>
+                <div>
                   {eqAssets.length > 0 && (
                     <div className="flex flex-wrap gap-1.5 mt-1.5">
                       {eqAssets.map((a) => {
@@ -307,19 +310,17 @@ export function ReturnDialog({ record, subjects, onClose, onDone }: { record: Bo
                       })}
                     </div>
                   )}
-                </td>
-                <td className="px-4 py-3 text-center text-gray-500">{r.borrowed ?? "–"}</td>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mt-3">
                 {(["damaged", "lost"] as const).map((k) => (
-                  <td key={k} className="px-3 py-2"><input type="number" min={0} max={r.borrowed ?? 999} aria-label={k === "damaged" ? "Số hỏng" : "Số mất"} className={field} value={r[k]}
-                    onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, [k]: Math.max(0, Math.floor(Number(e.target.value) || 0)) } : x)))} /></td>
+                  <label key={k} className="min-w-0 text-xs font-semibold text-slate-700">{k === "damaged" ? "Số hỏng" : "Số mất"}<input type="number" min={0} max={r.borrowed ?? 999} aria-label={k === "damaged" ? "Số hỏng" : "Số mất"} className={`${field} mt-1`} value={r[k]}
+                    onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, [k]: Math.max(0, Math.floor(Number(e.target.value) || 0)) } : x)))} /></label>
                 ))}
-                <td className="px-3 py-2">{isConsumable(r.equipmentId) ? <input type="number" min={0} max={r.borrowed ?? 999} aria-label="Số đã dùng hết" className={field} value={r.consumed} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, consumed: Math.max(0, Math.floor(Number(e.target.value) || 0)) } : x)))} /> : <span className="text-xs text-gray-300">—</span>}</td>
-                <td>{r.borrowed === undefined && <button onClick={() => setRows(rows.filter((_, j) => j !== i))} className="text-gray-500 hover:text-red-600 px-2" aria-label="Bỏ dòng">✕</button>}</td>
-              </tr>
+                {isConsumable(r.equipmentId) && <label className="min-w-0 text-xs font-semibold text-slate-700">Đã dùng hết<input type="number" min={0} max={r.borrowed ?? 999} aria-label="Số đã dùng hết" className={`${field} mt-1`} value={r.consumed} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, consumed: Math.max(0, Math.floor(Number(e.target.value) || 0)) } : x)))} /></label>}
+                </div>
+              </article>
               )
             })}
-          </tbody>
-        </table>
       </div>
       {subjectEq.length > 0 && (
         <select className={`${field} mb-3`} value="" aria-label="Thêm thiết bị hỏng hoặc mất" onChange={(e) => e.target.value && setRows([...rows, { equipmentId: e.target.value, damaged: 0, lost: 0, consumed: 0, handedIds: [], assetIds: [], missingAcc: {} }])}>
@@ -357,7 +358,7 @@ function EquipmentForm({ initial, subjects, onClose, onSaved }: { initial: Parti
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
   const num = (k: keyof Equipment) => (
-    <input type="number" min={0} className={field} value={Number(f[k] ?? 0)} onChange={(e) => setF({ ...f, [k]: Math.max(0, Math.floor(Number(e.target.value) || 0)) })} />
+    <input id={`eq-${k}`} type="number" min={0} className={field} value={Number(f[k] ?? 0)} onChange={(e) => setF({ ...f, [k]: Math.max(0, Math.floor(Number(e.target.value) || 0)) })} />
   )
   const save = async () => {
     setBusy(true); setError("")
@@ -373,13 +374,13 @@ function EquipmentForm({ initial, subjects, onClose, onSaved }: { initial: Parti
   return (
     <Modal title={initial.id ? "Sửa thiết bị" : "Thêm thiết bị"} onClose={onClose} wide>
       <ErrorBox msg={error} />
-      <div className="flex flex-wrap gap-1.5 p-1 bg-[#faf9f5] border border-[#e5e2da] rounded-lg mb-4" role="tablist" aria-label="Nhóm thông tin thiết bị">
+      <div className="flex flex-wrap gap-1.5 p-1 bg-[#faf9f5] border border-[#e5e2da] rounded-lg mb-4" role="group" aria-label="Nhóm thông tin thiết bị">
         {([
           ["basic", "1. Cơ bản"],
           ["stock", "2. Kho & Hóa chất"],
           ["media", accCount > 0 ? `3. Phụ kiện & Ảnh (${accCount})` : "3. Phụ kiện & Ảnh"],
         ] as const).map(([k, text]) => (
-          <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
+          <button key={k} type="button" aria-pressed={tab === k} onClick={() => setTab(k)}
             className={`flex-1 min-w-[140px] px-3 py-2 rounded-md text-sm font-medium transition ${tab === k ? "bg-[#14264b] text-white shadow-sm" : "text-[#555b66] hover:bg-[#efede6] hover:text-[#181a1f]"}`}>
             {text}
           </button>
@@ -388,17 +389,17 @@ function EquipmentForm({ initial, subjects, onClose, onSaved }: { initial: Parti
 
       {tab === "basic" && (
         <div className="space-y-3">
-          <div><label className={label}>Tên thiết bị *</label><input className={field} value={f.name || ""} onChange={(e) => setF({ ...f, name: e.target.value })} /></div>
+          <div><label className={label} htmlFor="field-1">Tên thiết bị *</label><input id="field-1" className={field} value={f.name || ""} onChange={(e) => setF({ ...f, name: e.target.value })} /></div>
           <div className="grid sm:grid-cols-2 gap-3">
-            <div><label className={label}>Loại</label><select className={field} value={f.kind || "Thiết bị"} onChange={(e) => setF({ ...f, kind: e.target.value as Equipment["kind"] })}>
+            <div><label className={label} htmlFor="field-2">Loại</label><select id="field-2" className={field} value={f.kind || "Thiết bị"} onChange={(e) => setF({ ...f, kind: e.target.value as Equipment["kind"] })}>
               <option>Thiết bị</option><option>Hóa chất</option><option>Vật tư tiêu hao</option></select></div>
             <label className="flex items-center gap-2 text-sm sm:pt-5"><input type="checkbox" checked={!!f.highValue} onChange={(e) => setF({ ...f, highValue: e.target.checked })} />Giá trị cao (mượn nhiều ngày cần duyệt đặc biệt)</label>
           </div>
           <div className="grid sm:grid-cols-2 gap-3">
-            <div><label className={label}>Môn học *</label>
-              <select className={field} value={f.subjectId} onChange={(e) => setF({ ...f, subjectId: e.target.value })}>{subjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
+            <div><label className={label} htmlFor="field-3">Môn học *</label>
+              <select id="field-3" className={field} value={f.subjectId} onChange={(e) => setF({ ...f, subjectId: e.target.value })}>{subjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
             </div>
-            <div><label className={label}>Đơn giá (đồng)</label>{num("unitPrice")}</div>
+            <div><label className={label} htmlFor="eq-unitPrice">Đơn giá (đồng)</label>{num("unitPrice")}</div>
           </div>
           <div>
             <span className={label}>Khối lớp sử dụng</span>
@@ -406,9 +407,9 @@ function EquipmentForm({ initial, subjects, onClose, onSaved }: { initial: Parti
               <label key={g} className="flex items-center gap-1.5 text-sm"><input type="checkbox" checked={(f.grades || []).includes(g)} onChange={(e) => setF({ ...f, grades: e.target.checked ? [...(f.grades || []), g].sort() : (f.grades || []).filter((x) => x !== g) })} />Lớp {g}</label>
             ))}</div>
           </div>
-          <div><label className={label}>Chủ đề / bài theo chương trình (dùng cho thư mục)</label><input className={field} value={f.topic || ""} onChange={(e) => setF({ ...f, topic: e.target.value })} placeholder="VD: Áp suất chất lỏng; Hình học trực quan" /></div>
-          <div><label className={label}>Từ khóa (giúp trợ lý AI tìm, cách nhau bằng dấu phẩy)</label><input className={field} value={kw} onChange={(e) => setKw(e.target.value)} /></div>
-          <div><label className={label}>Ghi chú</label><input className={field} value={f.note || ""} onChange={(e) => setF({ ...f, note: e.target.value })} /></div>
+          <div><label className={label} htmlFor="field-4">Chủ đề / bài theo chương trình (dùng cho thư mục)</label><input id="field-4" className={field} value={f.topic || ""} onChange={(e) => setF({ ...f, topic: e.target.value })} placeholder="VD: Áp suất chất lỏng; Hình học trực quan" /></div>
+          <div><label className={label} htmlFor="field-5">Từ khóa (giúp trợ lý AI tìm, cách nhau bằng dấu phẩy)</label><input id="field-5" className={field} value={kw} onChange={(e) => setKw(e.target.value)} /></div>
+          <div><label className={label} htmlFor="field-6">Ghi chú</label><input id="field-6" className={field} value={f.note || ""} onChange={(e) => setF({ ...f, note: e.target.value })} /></div>
         </div>
       )}
 
@@ -416,26 +417,26 @@ function EquipmentForm({ initial, subjects, onClose, onSaved }: { initial: Parti
         <div className="space-y-4">
           <div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div><label className={label}>Tốt</label>{num("qtyGood")}</div>
-              <div><label className={label}>Hỏng</label>{num("qtyBroken")}</div>
-              <div><label className={label}>Đang sửa</label>{num("qtyRepair")}</div>
-              <div><label className={label}>Mất</label>{num("qtyLost")}</div>
+              <div><label className={label} htmlFor="eq-qtyGood">Tốt</label>{num("qtyGood")}</div>
+              <div><label className={label} htmlFor="eq-qtyBroken">Hỏng</label>{num("qtyBroken")}</div>
+              <div><label className={label} htmlFor="eq-qtyRepair">Đang sửa</label>{num("qtyRepair")}</div>
+              <div><label className={label} htmlFor="eq-qtyLost">Mất</label>{num("qtyLost")}</div>
             </div>
             {initial.id && <p className="text-xs text-gray-500 mt-1.5">Số lượng sửa ở đây là điều chỉnh trực tiếp. Mua thêm nên dùng “Nhập kho” để lưu chứng từ.</p>}
           </div>
-          <div><label className={label}>Vị trí cất</label><input className={field} value={f.location || ""} onChange={(e) => setF({ ...f, location: e.target.value })} placeholder="VD: Phòng thiết bị – Tủ Lí 2" /></div>
+          <div><label className={label} htmlFor="field-7">Vị trí cất</label><input id="field-7" className={field} value={f.location || ""} onChange={(e) => setF({ ...f, location: e.target.value })} placeholder="VD: Phòng thiết bị – Tủ Lí 2" /></div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div><label className={label}>Đơn vị tính</label><input className={field} value={f.unit ?? ""} onChange={(e) => setF({ ...f, unit: e.target.value })} placeholder="Cái, Bộ…" /></div>
-            <div><label className={label}>Nước sản xuất</label><input className={field} value={f.origin ?? ""} onChange={(e) => setF({ ...f, origin: e.target.value })} /></div>
-            <div><label className={label}>Năm sử dụng</label><input type="number" min={1990} max={2100} className={field} value={f.yearInUse ?? ""} onChange={(e) => setF({ ...f, yearInUse: e.target.value ? Number(e.target.value) : null })} /></div>
-            <div><label className={label}>Nguồn kinh phí</label><select className={field} value={f.fundSource || "Ngân sách"} onChange={(e) => setF({ ...f, fundSource: e.target.value })}>{["Ngân sách", "Xã hội hóa", "Tài trợ", "Khác"].map((x) => <option key={x}>{x}</option>)}</select></div>
+            <div><label className={label} htmlFor="field-8">Đơn vị tính</label><input id="field-8" className={field} value={f.unit ?? ""} onChange={(e) => setF({ ...f, unit: e.target.value })} placeholder="Cái, Bộ…" /></div>
+            <div><label className={label} htmlFor="field-9">Nước sản xuất</label><input id="field-9" className={field} value={f.origin ?? ""} onChange={(e) => setF({ ...f, origin: e.target.value })} /></div>
+            <div><label className={label} htmlFor="field-10">Năm sử dụng</label><input id="field-10" type="number" min={1990} max={2100} className={field} value={f.yearInUse ?? ""} onChange={(e) => setF({ ...f, yearInUse: e.target.value ? Number(e.target.value) : null })} /></div>
+            <div><label className={label} htmlFor="field-11">Nguồn kinh phí</label><select id="field-11" className={field} value={f.fundSource || "Ngân sách"} onChange={(e) => setF({ ...f, fundSource: e.target.value })}>{["Ngân sách", "Xã hội hóa", "Tài trợ", "Khác"].map((x) => <option key={x}>{x}</option>)}</select></div>
           </div>
           {(f.kind === "Hóa chất" || f.kind === "Vật tư tiêu hao") ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-amber-50/50 border border-amber-100 rounded-md p-3">
-              {f.kind === "Hóa chất" && <div><label className={label}>Hạn sử dụng</label><input type="date" className={field} value={(() => { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(f.expiry || ""); return m ? `${m[3]}-${m[2]}-${m[1]}` : "" })()} onChange={(e) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(e.target.value); setF({ ...f, expiry: m ? `${m[3]}/${m[2]}/${m[1]}` : "" }) }} /></div>}
-              {f.kind === "Hóa chất" && <div><label className={label}>Nồng độ</label><input className={field} value={f.concentration || ""} onChange={(e) => setF({ ...f, concentration: e.target.value })} placeholder="VD: 1M, 10%" /></div>}
-              {f.kind === "Hóa chất" && <div><label className={label}>Cảnh báo an toàn</label><input className={field} value={f.hazard || ""} onChange={(e) => setF({ ...f, hazard: e.target.value })} placeholder="Độc, dễ cháy, ăn mòn…" /></div>}
-              <div><label className={label}>Tồn tối thiểu</label><input type="number" min={0} className={field} value={f.minStock ?? 0} onChange={(e) => setF({ ...f, minStock: Math.max(0, Math.floor(Number(e.target.value) || 0)) })} /></div>
+              {f.kind === "Hóa chất" && <div><label className={label} htmlFor="field-12">Hạn sử dụng</label><input id="field-12" type="date" className={field} value={(() => { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(f.expiry || ""); return m ? `${m[3]}-${m[2]}-${m[1]}` : "" })()} onChange={(e) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(e.target.value); setF({ ...f, expiry: m ? `${m[3]}/${m[2]}/${m[1]}` : "" }) }} /></div>}
+              {f.kind === "Hóa chất" && <div><label className={label} htmlFor="field-13">Nồng độ</label><input id="field-13" className={field} value={f.concentration || ""} onChange={(e) => setF({ ...f, concentration: e.target.value })} placeholder="VD: 1M, 10%" /></div>}
+              {f.kind === "Hóa chất" && <div><label className={label} htmlFor="field-14">Cảnh báo an toàn</label><input id="field-14" className={field} value={f.hazard || ""} onChange={(e) => setF({ ...f, hazard: e.target.value })} placeholder="Độc, dễ cháy, ăn mòn…" /></div>}
+              <div><label className={label} htmlFor="field-15">Tồn tối thiểu</label><input id="field-15" type="number" min={0} className={field} value={f.minStock ?? 0} onChange={(e) => setF({ ...f, minStock: Math.max(0, Math.floor(Number(e.target.value) || 0)) })} /></div>
             </div>
           ) : (
             <p className="text-xs text-gray-500 bg-gray-50 border border-gray-200 rounded-md px-3 py-2">
@@ -679,14 +680,14 @@ export function InventoryTab({ subjects }: { subjects: Subject[] }) {
   return (
     <div>
       <ConfirmDialog state={dlg} onClose={() => setDlg(null)} />
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-6">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-5">
         {[
           ["Loại thiết bị", String(shown.length), "bg-white border-[#e5e2da]"],
           ["Còn tốt", String(sum("qtyGood")), "bg-green-50 border-green-200 text-green-800"],
           ["Hỏng / đang sửa", `${sum("qtyBroken")} / ${sum("qtyRepair")}`, "bg-amber-50 border-amber-200 text-amber-800"],
           ["Mất", String(sum("qtyLost")), "bg-rose-50 border-rose-200 text-rose-800"],
           ["Giá trị tài sản", money(value), "bg-blue-50 border-blue-200 text-blue-800"],
-        ].map(([l, v, c]) => <div key={l} className={`border rounded-md px-4 py-3 ${c}`}><div className="text-xl font-bold truncate">{v}</div><div className="text-xs">{l}</div></div>)}
+        ].map(([l, v, c]) => <div key={l} className={`border rounded-xl px-3.5 py-3 min-w-0 ${l === "Giá trị tài sản" ? "col-span-2 lg:col-span-1" : ""} ${c}`}><div className="text-xs font-semibold mb-1">{l}</div><div className="text-lg sm:text-xl font-bold break-words tabular-nums">{v}</div></div>)}
       </div>
       {noPrice > 0 && <p className="text-xs text-gray-500 mb-3">{noPrice} thiết bị chưa có đơn giá, nên giá trị tài sản và tiền bồi thường chưa đầy đủ. Bấm “Sửa” từng dòng, hoặc <button onClick={priceTemplate} className="font-semibold text-[#14264b] hover:underline">tải danh sách (Excel)</button>{canEditPrices && <>, điền cột đơn giá rồi <button onClick={() => priceFile.current?.click()} className="font-semibold text-[#14264b] hover:underline">nhập lại</button></>}.{priceMsg && <span className="block mt-1 text-emerald-700" role="status">{priceMsg}</span>}</p>}
       {noPrice === 0 && priceMsg && <p className="text-xs text-emerald-700 mb-3" role="status">{priceMsg}</p>}
@@ -772,7 +773,7 @@ export function InventoryTab({ subjects }: { subjects: Subject[] }) {
       })()}
       <input ref={priceFile} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) importPriceFile(f); e.target.value = "" }} />
       <ErrorBox msg={error} />
-      <div className="bg-white rounded-lg border border-[#e5e2da]">
+      <div className="ui-card bg-white rounded-xl border border-slate-200 shadow-sm">
         <div className="px-5 py-3 bg-[#faf9f5] border-b border-[#e5e2da] rounded-t-lg flex flex-wrap items-center gap-2" role="tablist" aria-label="Phân nhóm thiết bị">
           {([
             ["all", "Tất cả thiết bị", (list || []).length],
@@ -785,7 +786,7 @@ export function InventoryTab({ subjects }: { subjects: Subject[] }) {
             </button>
           ))}
         </div>
-        <div className="px-5 py-4 border-b border-[#e5e2da] flex flex-wrap items-center gap-3">
+        <div className="px-4 sm:px-5 py-4 border-b border-slate-200 flex flex-wrap items-center gap-3">
           <input type="search" aria-label="Tìm thiết bị" placeholder="Tìm mã, tên, chủ đề (không cần dấu)…" className={`${fieldBase} w-full sm:w-60`} value={q} onChange={(e) => setQ(e.target.value)} />
           <select aria-label="Lọc theo môn" className={fieldBase} value={subject} onChange={(e) => { const v = e.target.value; setSubject(v); if (v === "dung-chung" && catFilter === "teaching") setCatFilter("all") }}>
             <option value="">Tất cả môn</option>{subjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
@@ -852,7 +853,38 @@ export function InventoryTab({ subjects }: { subjects: Subject[] }) {
         ) : view === "tree" ? (
           <TreeView items={shown} subjects={subjects} onHistory={setHistoryId} onEdit={setEditing} />
         ) : (
-          <div className="relative overflow-x-auto">
+          <div>
+            <div className="md:hidden divide-y divide-slate-100">
+              {pageItems.map((e) => {
+                const subjectName = subjects.find((s) => s.id === e.subjectId)?.name
+                return (
+                  <article key={e.id} className="p-4 space-y-3">
+                    <div className="flex items-start gap-3">
+                      <EqImg name={e.name} imageUrl={e.imageUrl} size={44} />
+                      <div className="min-w-0 flex-1">
+                        <h3 className="font-semibold text-slate-900 break-words">{e.name}</h3>
+                        <p className="text-xs text-slate-600 break-words">{e.id} · {subjectName}</p>
+                        {e.kind && e.kind !== "Thiết bị" && <span className="text-xs text-amber-800">{e.kind}</span>}
+                        {e.expired && <span className="ml-2 text-xs text-red-700">Hết hạn</span>}
+                        {e.highValue && <span className="ml-2 text-xs text-violet-700">Giá trị cao</span>}
+                      </div>
+                    </div>
+                    <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-sm text-slate-700">
+                      <div><dt className="text-xs text-slate-500">Còn tốt</dt><dd className="font-semibold text-emerald-700">{e.qtyGood} {e.unit}</dd></div>
+                      <div><dt className="text-xs text-slate-500">Hỏng / đang sửa / mất</dt><dd>{e.qtyBroken} / {e.qtyRepair} / {e.qtyLost}{e.qtyLostPending ? ` (+${e.qtyLostPending} chờ xác nhận)` : ""}</dd></div>
+                      <div><dt className="text-xs text-slate-500">Đơn giá</dt><dd>{e.unitPrice ? money(e.unitPrice) : "Chưa có"}</dd></div>
+                      <div><dt className="text-xs text-slate-500">Vị trí</dt><dd className="break-words">{e.location || "Chưa ghi"}</dd></div>
+                    </dl>
+                    <div className="flex flex-wrap gap-2">
+                      <button type="button" onClick={() => setHistoryId(e.id)} className={btnGhost}>Lịch sử</button>
+                      <button type="button" onClick={() => setEditing(e)} className={btnGhost}>Sửa</button>
+                      <button type="button" onClick={() => remove(e)} className="px-3 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 rounded-lg">Xóa</button>
+                    </div>
+                  </article>
+                )
+              })}
+            </div>
+            <div className="relative overflow-x-auto hidden md:block">
             <table className="w-full text-sm">
               <thead><tr className="bg-gray-50 border-b border-gray-100">
                 {["Mã", "Thiết bị", "Môn", "ĐVT", "Tốt", "Hỏng", "Đang sửa", "Mất", "Đơn giá", "Vị trí", ""].map((h, idx) => (
@@ -897,8 +929,9 @@ export function InventoryTab({ subjects }: { subjects: Subject[] }) {
                 {shown.length === 0 && <tr><td colSpan={11} className="px-3 py-8 text-center text-gray-500">Không có thiết bị phù hợp</td></tr>}
               </tbody>
             </table>
+            </div>
             {pages > 1 && (
-              <div className="px-5 py-3 border-t border-gray-100 flex items-center justify-between text-sm">
+              <div className="px-4 sm:px-5 py-3 border-t border-gray-100 flex flex-wrap items-center justify-between gap-2 text-sm">
                 <span className="text-gray-500">{(pageNo - 1) * PAGE + 1}–{Math.min(pageNo * PAGE, shown.length)} / {shown.length} thiết bị</span>
                 <div className="flex gap-1">
                   <button disabled={pageNo === 1} onClick={() => setPageNo(pageNo - 1)} className="px-3 py-1 rounded-lg bg-gray-100 disabled:opacity-40">‹ Trước</button>

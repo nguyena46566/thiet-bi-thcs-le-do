@@ -15,22 +15,22 @@ import { ChangePassword } from "./Roles"
 import { exportExcel } from "./Operations"
 import { preparePrintWindow, openPrintHtml, esc } from "./printing"
 
-const card = "bg-white rounded-lg border border-[#e5e2da]"
-const field = "w-full border border-[#e5e2da] rounded-md px-3.5 py-2.5 text-[15px] focus:outline-none focus:ring-2 focus:ring-[#14264b]/50 focus:border-[#14264b] bg-white"
-const label = "block text-sm font-semibold text-gray-700 mb-1.5"
-const btnPrimary = "px-4 py-2.5 rounded-md bg-[#14264b] hover:bg-[#1d3566] text-white text-sm font-semibold disabled:opacity-50"
-const btnGhost = "px-4 py-2.5 rounded-md bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-semibold disabled:opacity-50"
-const th = "relative px-4 py-3 text-left text-sm font-semibold text-gray-600 bg-[#faf9f5] whitespace-nowrap"
+const card = "ui-card min-w-0 bg-white rounded-xl border border-slate-200 shadow-sm"
+const field = "ui-field w-full min-w-0 border border-slate-300 rounded-lg px-3.5 py-2.5 text-[15px] text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-700/30 focus:border-teal-700 bg-white disabled:bg-slate-50 disabled:text-slate-500"
+const label = "block text-sm font-semibold text-slate-700 mb-1.5"
+const btnPrimary = "ui-btn-primary inline-flex items-center justify-center min-h-10 px-4 py-2 rounded-lg bg-[#14264b] hover:bg-[#1d3566] text-white text-sm font-semibold disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+const btnGhost = "ui-btn-secondary inline-flex items-center justify-center min-h-10 px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+const th = "relative px-4 py-3 text-left text-sm font-semibold text-slate-600 bg-slate-50 whitespace-nowrap"
 const vnTime = (iso?: string | null) => (iso ? new Date(iso).toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" }) : "")
 const Err = ({ msg }: { msg: string }) => (msg ? <div role="alert" className="bg-red-50 border border-red-200 text-red-700 rounded-md px-4 py-3 text-sm mb-3">{msg}</div> : null)
 const Ok = ({ msg }: { msg: string }) => (msg ? <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-md px-4 py-3 text-sm mb-3">{msg}</div> : null)
-const Main = ({ children, narrow }: { children: React.ReactNode; narrow?: boolean }) => <main className="pt-20 lg:pt-8 pb-24 px-4 lg:px-8"><div className={narrow ? "max-w-2xl mx-auto" : "max-w-6xl mx-auto"}>{children}</div></main>
-const Head = ({ kicker, title }: { kicker: string; title: string }) => <div className="mb-6 bg-white rounded-lg border border-[#e5e2da] px-5 sm:px-6 py-4 sm:py-5"><div className="text-xs font-semibold text-[#14264b]/80 mb-1">{kicker}</div><h1 className="text-2xl sm:text-[28px] font-bold text-[#181a1f] tracking-tight">{title}</h1></div>
+const Main = ({ children, narrow }: { children: React.ReactNode; narrow?: boolean }) => <main className="ui-page pt-20 lg:pt-8 pb-24 px-4 lg:px-8"><div className={narrow ? "max-w-2xl mx-auto" : "max-w-6xl mx-auto"}>{children}</div></main>
+const Head = ({ kicker, title }: { kicker: string; title: string }) => <div className="mb-6"><div className="text-sm font-semibold text-teal-700 mb-1">{kicker}</div><h1 className="ui-title text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">{title}</h1></div>
 const useMeta = () => { const [m, setM] = useState<PrivacyMeta | null>(null); useEffect(() => { fetchPrivacyMeta().then(setM).catch(() => {}) }, []); return m }
 
 // THÔNG BÁO XỬ LÝ DỮ LIỆU CÁ NHÂN
 function NoticeBody({ retention }: { retention: number }) {
-  const S = ({ t, children }: { t: string; children: React.ReactNode }) => <section className="mb-5"><h2 className="font-semibold text-gray-900 mb-1.5">{t}</h2><div className="text-[15px] text-gray-700 space-y-1.5">{children}</div></section>
+  const S = ({ t, children }: { t: string; children: React.ReactNode }) => <section className="mb-5 border-t border-slate-200 pt-4 first:border-0 first:pt-0"><h2 className="font-semibold text-slate-900 mb-1.5">{t}</h2><div className="text-[15px] text-gray-700 space-y-1.5">{children}</div></section>
   return (
     <>
       <S t="1. Đơn vị xử lý dữ liệu">
@@ -225,9 +225,11 @@ export function ProfilePage({ go }: { go: (p: string) => void }) {
           <section className={`${card} p-6 lg:col-span-2`}>
             <h2 className="font-semibold text-gray-900 mb-1">Yêu cầu về dữ liệu cá nhân</h2>
             <p className="text-sm text-gray-500 mb-3">Gửi tới quản trị hệ thống. Dữ liệu nhà trường phải lưu theo quy định (sổ mượn trả, biên bản tài sản) có thể không xóa được; khi đó bạn sẽ nhận được giải thích.</p>
-            <div className="grid sm:grid-cols-4 gap-2">
-              <select aria-label="Loại yêu cầu" className={field} value={rq.type} onChange={(e) => setRq({ ...rq, type: e.target.value })}>{meta?.requestTypes.map((t) => <option key={t}>{t}</option>)}</select>
-              <input aria-label="Nội dung yêu cầu" className={`${field} sm:col-span-2`} placeholder="Nội dung (VD: sửa họ tên thành…)" value={rq.content} onChange={(e) => setRq({ ...rq, content: e.target.value })} />
+            <div className="space-y-3">
+              <div><label className={label} htmlFor="privacy-request-type">Loại yêu cầu</label>
+                <select id="privacy-request-type" className={field} value={rq.type} onChange={(e) => setRq({ ...rq, type: e.target.value })}>{meta?.requestTypes.map((t) => <option key={t}>{t}</option>)}</select></div>
+              <div><label className={label} htmlFor="privacy-request-content">Nội dung yêu cầu</label>
+                <textarea id="privacy-request-content" rows={3} className={field} placeholder="VD: sửa họ tên thành…" value={rq.content} onChange={(e) => setRq({ ...rq, content: e.target.value })} /></div>
               <button onClick={() => act(async () => { await sendDataRequest(rq.type, rq.content); setRq({ ...rq, content: "" }) }, "Đã gửi yêu cầu")} className={btnPrimary}>Gửi yêu cầu</button>
             </div>
             {p.requests.length > 0 && <ul className="mt-4 divide-y divide-gray-100 text-sm">{p.requests.map((r) => <li key={r.id} className="py-2"><strong>{r.type}</strong> · {vnTime(r.createdAt)} · <span className="font-semibold">{r.status}</span>{r.content ? ` – ${r.content}` : ""}{r.response && <div className="text-gray-600">Phản hồi: {r.response}</div>}</li>)}</ul>}

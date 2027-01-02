@@ -9,16 +9,16 @@ const TONE_CLS: Record<StatTone, string> = {
   ok: "text-emerald-700",
 }
 
-const TONE_ACCENT: Record<StatTone, string> = {
-  neutral: "border-l-4 border-l-[#14264b]",
-  warn: "border-l-4 border-l-amber-500",
-  danger: "border-l-4 border-l-red-600",
-  ok: "border-l-4 border-l-emerald-600",
+const TONE_SURFACE: Record<StatTone, string> = {
+  neutral: "bg-[#eaf0f8] text-[#25416c]",
+  warn: "bg-amber-50 text-amber-700",
+  danger: "bg-rose-50 text-rose-700",
+  ok: "bg-emerald-50 text-emerald-700",
 }
 
 export function DashboardGrid({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
-    <div className={`max-w-[1440px] mx-auto grid grid-cols-1 md:grid-cols-2 xl:grid-cols-12 gap-5 ${className}`}>
+    <div className={`max-w-[1440px] mx-auto grid grid-cols-1 md:grid-cols-2 xl:grid-cols-12 gap-4 lg:gap-5 ${className}`}>
       {children}
     </div>
   )
@@ -45,27 +45,25 @@ export function StatCard({
 }) {
   const isLoading = loading || value === undefined || value === null
   const interactive = Boolean(href || onClick)
-  const cardClass = `h-full flex flex-col justify-between w-full text-left bg-white rounded-lg border border-[#e5e2da] ${TONE_ACCENT[tone]} p-5 shadow-sm shadow-[#14264b]/5 print:shadow-none`
+  const cardClass = "ui-card h-full flex flex-col justify-between w-full text-left p-4 sm:p-5"
   const cls = interactive
-    ? `${cardClass} group hover:border-[#14264b]/45 hover:bg-[#faf9f5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#14264b] motion-safe:transition-colors`
+    ? `${cardClass} group hover:border-[#a8c4c0] hover:bg-[#fcfefd] focus-visible:outline-2 focus-visible:outline-offset-2`
     : cardClass
   const inner = (
-    <div className="flex items-start justify-between gap-3 w-full">
+    <div className="flex items-start justify-between gap-2 w-full">
       <div className="min-w-0 flex-1">
-        <div className="text-sm font-medium text-[#555b66]">{label}</div>
+        <div className="text-sm font-medium text-[#526177] leading-snug">{label}</div>
         {isLoading ? (
           <div className="mt-2 h-8 w-16 rounded bg-slate-200 animate-pulse" aria-label="Đang tải" />
         ) : (
-          <div className={`mt-1.5 text-3xl font-bold tracking-tight tabular-nums ${TONE_CLS[tone]}`}>{value}</div>
+          <div className={`mt-2 text-3xl font-bold tracking-tight tabular-nums ${TONE_CLS[tone]}`}>{value}</div>
         )}
-        {sub && !isLoading && <div className="mt-1.5 text-sm text-[#555b66] leading-snug">{sub}</div>}
+        {sub && !isLoading && <div className="mt-2 text-sm text-[#526177] leading-snug">{sub}</div>}
       </div>
       {(icon || interactive) && (
-        <div className="shrink-0 flex flex-col items-end gap-1.5 pt-0.5 text-slate-400 group-hover:text-[#14264b]">
-          {icon}
-          {interactive && (
-            <span aria-hidden="true" className="text-sm leading-none opacity-60 group-hover:opacity-100 group-hover:translate-x-0.5 motion-safe:transition-all">→</span>
-          )}
+        <div className="shrink-0 flex flex-col items-end gap-2">
+          {icon && <span className={`inline-flex size-9 items-center justify-center rounded-lg ${TONE_SURFACE[tone]}`}>{icon}</span>}
+          {interactive && <span aria-hidden="true" className="text-sm text-[#0f766e] group-hover:translate-x-0.5 motion-safe:transition-transform">→</span>}
         </div>
       )}
     </div>
@@ -106,12 +104,12 @@ export function Panel({
 }) {
   const hasChildren = Array.isArray(children) ? children.length > 0 : Boolean(children)
   return (
-    <section className={`bg-white rounded-lg border border-[#e5e2da] shadow-sm shadow-[#14264b]/5 print:shadow-none overflow-hidden flex flex-col ${className}`}>
-      <div className="px-5 py-3.5 bg-[#faf9f5] border-b border-[#e5e2da] flex items-center justify-between gap-2">
+    <section className={`ui-card print:shadow-none overflow-hidden flex flex-col ${className}`}>
+      <div className="px-4 sm:px-5 py-3.5 border-b border-[#dce3ec] flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0">
-          <h2 className="font-semibold text-[#181a1f] text-base truncate">{title}</h2>
+          <h2 className="font-semibold text-[#182438] text-base">{title}</h2>
           {typeof count === "number" && (
-            <span className="px-2 py-0.5 rounded border border-[#e5e2da] bg-white text-xs font-semibold tabular-nums text-[#555b66]">{count}</span>
+            <span className="px-2 py-0.5 rounded border border-[#dce3ec] bg-[#f5f7fa] text-xs font-semibold tabular-nums text-[#526177]">{count}</span>
           )}
         </div>
         {(href || onMore) && (
@@ -126,8 +124,8 @@ export function Panel({
           )
         )}
       </div>
-      <div className="p-5 flex-1">
-        {hasChildren ? children : <p className="text-sm text-[#555b66]">{emptyText}</p>}
+      <div className="p-4 sm:p-5 flex-1">
+        {hasChildren ? children : <p className="text-sm text-[#526177]">{emptyText}</p>}
       </div>
     </section>
   )

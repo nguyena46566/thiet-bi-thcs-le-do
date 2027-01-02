@@ -4,6 +4,7 @@ import { useAuth } from "@/AuthContext"
 import { ConfirmDialog, type ConfirmDialogState } from "./ConfirmDialog"
 import { ToastHost, showToast } from "./Toast"
 import { EmptyState } from "./UiHelpers"
+import { useDialogFocus } from "./useDialogFocus"
 import { InventoryTab, PurchasesTab, PointsTab, BorrowDetails, ReturnDialog, HandoverDialog, MyPointsCard } from "./Inventory"
 import { AuditTab, MaintenanceTab, ReportsTab, YearEndReportTab, EquipmentPage, Dashboard, DisposalTab, BooksTab, LossTab, isOverduePending, isDueToday } from "./Operations"
 import { ChemicalsTab, PlansTab, DecisionsTab } from "./Planning"
@@ -14,7 +15,7 @@ import { Avatar } from "@/Avatar"
 import { SUBJECTS, badgeColor } from "./subjects"
 import { NAV_ICON } from "./navIcons"
 import { NotificationBell } from "./NotificationBell"
-import { ChevronDown, PanelLeftClose, Search as SearchIcon, SlidersHorizontal, MoreHorizontal } from "lucide-react"
+import { ChevronDown, PanelLeftClose, Search as SearchIcon, SlidersHorizontal, MoreHorizontal, X } from "lucide-react"
 import { TeacherHome, cancelNotificationWarning, TeacherRecordActions, BorrowPage, SubjectsPage, InfoPage } from "./Teacher"
 import { PointsRulesText } from "./Inventory"
 import ChatWidget from "@/ChatWidget"
@@ -86,6 +87,21 @@ const notifyNotifsChanged = () => window.dispatchEvent(new Event("notifs-changed
 function Sidebar({ page, setPage, collapsed, onToggleCollapse }: { page: Page; setPage: (p: Page) => void; collapsed: boolean; onToggleCollapse: () => void }) {
   const { user, login, logout } = useAuth()
   const [open, setOpen] = useState(false)
+  const [desktop, setDesktop] = useState(() => window.matchMedia("(min-width: 1024px)").matches)
+  useEffect(() => {
+    const media = window.matchMedia("(min-width: 1024px)")
+    const update = () => { setDesktop(media.matches); if (media.matches) setOpen(false) }
+    media.addEventListener("change", update)
+    return () => media.removeEventListener("change", update)
+  }, [])
+  const desktopExpanded = desktop && !collapsed
+  const menuDialogRef = useDialogFocus<HTMLDivElement>(open, () => setOpen(false))
+  useEffect(() => {
+    if (!open) return
+    const previous = document.body.style.overflow
+    document.body.style.overflow = "hidden"
+    return () => { document.body.style.overflow = previous }
+  }, [open])
   const [unreadCount, setUnreadCount] = useState(0)
   const inAdmin = page.startsWith("admin")
   const adminSection = inAdmin ? page.split("?")[0].split("/")[1] || "tong-quan" : ""
@@ -106,14 +122,14 @@ function Sidebar({ page, setPage, collapsed, onToggleCollapse }: { page: Page; s
     const Icon = NAV_ICON[key]
     return (
       <button key={key} onClick={onClick} aria-current={active ? "page" : undefined} hidden={hidden}
-        className={`relative w-full flex items-center gap-3 px-3.5 py-2.5 rounded-md text-[15px] text-left motion-safe:transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#f2c45a] ${active ? "bg-[#284879] text-white font-semibold before:pointer-events-none before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-[#d99b26]" : "text-[#d4dce9] hover:bg-white/8 hover:text-white"}`}>
-        {Icon && <Icon aria-hidden="true" className={`w-[18px] h-[18px] flex-shrink-0 ${active ? "text-[#f2c45a]" : "text-[#8ea1c4]"}`} strokeWidth={1.8} />}
+        className={`relative w-full flex items-center gap-3 px-3.5 py-2.5 rounded-md text-[15px] text-left motion-safe:transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#0f766e] ${active ? "bg-[#e6f3f0] text-[#0f655e] font-semibold before:pointer-events-none before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-[#0f766e]" : "text-[#475569] hover:bg-[#f0f4f8] hover:text-[#14264b]"}`}>
+        {Icon && <Icon aria-hidden="true" className={`w-[18px] h-[18px] flex-shrink-0 ${active ? "text-[#0f766e]" : "text-[#64748b]"}`} strokeWidth={1.8} />}
         <span className="flex-1 min-w-0 break-words">{label}</span>
         {extra}
       </button>
     )
   }
-  const groupTitle = (t: string) => <div className="px-3.5 pt-4 pb-1 text-xs font-semibold uppercase tracking-wider text-[#afc0de]">{t}</div>
+  const groupTitle = (t: string) => <div className="px-3.5 pt-4 pb-1 text-xs font-semibold uppercase tracking-wider text-[#64748b]">{t}</div>
   const [advancedOpen, setAdvancedOpen] = useState(false)
   const [personalOpen, setPersonalOpen] = useState(false)
   const [menuQ, setMenuQ] = useState("")
@@ -152,23 +168,28 @@ function Sidebar({ page, setPage, collapsed, onToggleCollapse }: { page: Page; s
   )
 
   const content = (
-    <div className="flex flex-col h-full bg-[#14264b] text-[#f3f1ea]">
-      <div className="flex items-center border-b border-white/10 pr-2">
-        <button onClick={() => go("home")} className="flex-1 min-w-0 flex items-center gap-2.5 pl-4 pr-14 py-3 text-left hover:bg-white/5" aria-label="Trường THCS Lê Độ – Trang chủ">
+    <div className="flex flex-col h-full bg-white text-[#14264b]">
+      <div className="flex items-center border-b border-[#dce3ec] pr-2">
+        <button onClick={() => go("home")} className="flex-1 min-w-0 flex items-center gap-2.5 pl-4 py-3 text-left hover:bg-[#f3f6f9]" aria-label="Trường THCS Lê Độ – Trang chủ">
           <img src={logoImg} alt="" className="h-9 w-9 shrink-0 rounded-md object-cover bg-white" />
           <span className="leading-tight min-w-0">
-            <span className="block text-sm font-bold text-white truncate">THCS Lê Độ</span>
-            <span className="block text-xs text-[#a8b8d4] truncate">Thiết bị dạy học</span>
+            <span className="block text-sm font-bold text-[#14264b] truncate">THCS Lê Độ</span>
+            <span className="block text-xs text-[#64748b] truncate">Thiết bị dạy học</span>
           </span>
         </button>
+        {desktopExpanded && <NotificationBell go={setPage} inline />}
         <button
           type="button"
           onClick={onToggleCollapse}
           aria-label="Thu gọn thanh bên"
           title="Thu gọn thanh bên"
-          className="hidden lg:flex w-9 h-9 shrink-0 items-center justify-center rounded-md text-[#d4dce9] hover:text-white hover:bg-white/10"
+          className="hidden lg:flex w-9 h-9 shrink-0 items-center justify-center rounded-md text-[#475569] hover:text-[#14264b] hover:bg-[#edf2f7]"
         >
           <PanelLeftClose aria-hidden="true" className="w-5 h-5" />
+        </button>
+        <button data-dialog-autofocus type="button" onClick={() => setOpen(false)} aria-label="Đóng menu"
+          className="lg:hidden w-10 h-10 shrink-0 flex items-center justify-center rounded-md text-[#475569] hover:bg-[#edf2f7]">
+          <X aria-hidden="true" className="size-5" />
         </button>
       </div>
       <nav className="flex-1 overflow-y-auto px-2.5 pb-4 sidebar-scroll" aria-label="Điều hướng chính">
@@ -177,8 +198,8 @@ function Sidebar({ page, setPage, collapsed, onToggleCollapse }: { page: Page; s
             {user && (
               <label key={user.id} className="relative block mt-3 mx-0.5">
                 <span className="sr-only">Tìm chức năng</span>
-                <SearchIcon aria-hidden="true" className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#8ea1c4]" />
-                <input type="search" name="menu-search" autoComplete="off" data-lpignore="true" data-1p-ignore spellCheck={false} aria-label="Tìm chức năng" value={menuQ} onChange={(e) => setMenuQ(e.target.value)} placeholder="Tìm chức năng…" className="w-full rounded-md border border-white/15 bg-white/8 placeholder-[#8ea1c4] text-white text-xs pl-8 pr-2 py-1.5 focus:bg-white/12 focus:border-[#d99b26] focus:outline-none" />
+                <SearchIcon aria-hidden="true" className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#64748b]" />
+                <input type="search" name="menu-search" autoComplete="off" data-lpignore="true" data-1p-ignore spellCheck={false} aria-label="Tìm chức năng" value={menuQ} onChange={(e) => setMenuQ(e.target.value)} placeholder="Tìm chức năng…" className="w-full rounded-md border border-[#dce3ec] bg-[#f5f7fa] placeholder-[#64748b] text-[#14264b] text-xs pl-8 pr-2 py-1.5 focus:bg-white focus:border-[#0f766e] focus:outline-none" />
               </label>
             )}
 
@@ -186,7 +207,7 @@ function Sidebar({ page, setPage, collapsed, onToggleCollapse }: { page: Page; s
               <>
                 {groupTitle("Kết quả tìm kiếm")}
                 {matches.map(adminItem)}
-                {!matches.length && <p className="px-3 py-2 text-sm text-[#d4dce9]">Chưa tìm thấy chức năng.</p>}
+                {!matches.length && <p className="px-3 py-2 text-sm text-[#475569]">Chưa tìm thấy chức năng.</p>}
               </>
             ) : (
               <>
@@ -200,9 +221,9 @@ function Sidebar({ page, setPage, collapsed, onToggleCollapse }: { page: Page; s
                   {primary.map(adminItem)}
                 </div>
                 {advanced.length > 0 && (
-                  <div className="mt-4 border-t border-white/15 pt-2">
+                  <div className="mt-4 border-t border-[#dce3ec] pt-2">
                     <button onClick={() => setAdvancedOpen(!advancedOpen)} aria-expanded={advancedOpen}
-                      className="w-full flex items-center justify-between px-3 py-2 font-medium text-[#d4dce9] hover:text-white">
+                      className="w-full flex items-center justify-between px-3 py-2 font-medium text-[#475569] hover:text-[#14264b]">
                       Chức năng nâng cao
                       <ChevronDown aria-hidden="true" className={`size-4 ${advancedOpen ? "" : "-rotate-90"}`} />
                     </button>
@@ -219,7 +240,7 @@ function Sidebar({ page, setPage, collapsed, onToggleCollapse }: { page: Page; s
 
             {(!user?.isSysadmin || (user.roles || []).some((r) => r !== "sysadmin")) && (
                 <div>
-                  <button onClick={() => setPersonalOpen(!personalOpen)} aria-expanded={personalOpen} className="w-full flex items-center justify-between px-3 pt-4 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#8ea1c4] hover:text-white">
+                  <button onClick={() => setPersonalOpen(!personalOpen)} aria-expanded={personalOpen} className="w-full flex items-center justify-between px-3 pt-4 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#64748b] hover:text-[#14264b]">
                     <span>Cá nhân</span><ChevronDown aria-hidden="true" className={`w-3.5 h-3.5 transition-transform ${personalOpen ? "" : "-rotate-90"}`} />
                   </button>
                   {item("home", "Lịch mượn của tôi", page === "home", () => go("home"), "", null, !personalOpen)}
@@ -247,21 +268,21 @@ function Sidebar({ page, setPage, collapsed, onToggleCollapse }: { page: Page; s
           </>
         )}
       </nav>
-      <div className="p-3 border-t border-white/10">
+      <div className="p-3 border-t border-[#dce3ec]">
         {user ? (() => {
           const roleLabel = user.isSysadmin ? "Quản trị hệ thống" : user.isPrincipal ? "Ban giám hiệu" : user.isEquipment ? "Nhân viên thiết bị" : user.isHead ? "Tổ trưởng" : "Giáo viên"
           return (
           <div className="flex items-center gap-2 px-1 py-1">
             <Avatar user={user} size={30} />
             <button onClick={() => go("ho-so")} title={`${user.name} · ${roleLabel}${user.test ? " · thử nghiệm" : ""}`} className="flex-1 min-w-0 text-left">
-              <span className="block text-xs font-semibold text-white truncate">{user.name}</span>
-              <span className="block text-[11px] text-[#a8b8d4] truncate">{roleLabel} · Hồ sơ</span>
+              <span className="block text-sm font-semibold text-[#14264b] leading-snug break-words">{user.name}</span>
+              <span className="block text-[11px] text-[#64748b] truncate">{roleLabel} · Hồ sơ</span>
             </button>
             <button
               onClick={() => { setMenuQ(""); logout() }}
               aria-label="Đăng xuất"
               title="Đăng xuất"
-              className="w-8 h-8 flex items-center justify-center rounded-md border border-white/15 text-[#d4dce9] hover:text-white hover:bg-white/10 shrink-0"
+              className="w-8 h-8 flex items-center justify-center rounded-md border border-[#dce3ec] text-[#475569] hover:text-[#14264b] hover:bg-[#edf2f7] shrink-0"
             >
               <svg aria-hidden="true" className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
@@ -272,7 +293,7 @@ function Sidebar({ page, setPage, collapsed, onToggleCollapse }: { page: Page; s
           </div>
           )
         })() : (
-          <button onClick={login} className="w-full px-4 py-3 rounded-md bg-[#d99b26] text-[#14264b] font-semibold text-sm hover:bg-[#e3a935]">Đăng nhập</button>
+          <button onClick={login} className="w-full px-4 py-3 rounded-md bg-[#14264b] text-white font-semibold text-sm hover:bg-[#1d3566]">Đăng nhập</button>
         )}
       </div>
     </div>
@@ -280,12 +301,12 @@ function Sidebar({ page, setPage, collapsed, onToggleCollapse }: { page: Page; s
 
   return (
     <>
-      <aside aria-label="Menu chính" className={`${collapsed ? "hidden" : "hidden lg:block"} fixed inset-y-0 left-0 w-72 bg-[#14264b] z-40 pb-16`}>{content}</aside>
-      <header className={`${collapsed ? "flex" : "lg:hidden flex"} fixed top-0 inset-x-0 z-40 h-14 bg-[#14264b] text-white items-center px-3 gap-2`}>
+      <aside aria-label="Menu chính" className={`${collapsed ? "hidden" : "hidden lg:block"} fixed inset-y-0 left-0 w-72 bg-white border-r border-[#dce3ec] z-40`}>{content}</aside>
+      <header className={`${collapsed ? "flex" : "lg:hidden flex"} fixed top-0 inset-x-0 z-40 h-14 bg-white border-b border-[#dce3ec] text-[#14264b] items-center px-3 gap-2`}>
         {collapsed && (
           <button
             onClick={onToggleCollapse}
-            className="hidden lg:flex w-10 h-10 items-center justify-center rounded-md text-white/90 hover:bg-white/10 shrink-0"
+            className="hidden lg:flex w-10 h-10 items-center justify-center rounded-md text-[#475569] hover:bg-[#e8eef4] shrink-0"
             aria-label="Mở thanh bên"
             title="Mở thanh bên"
             aria-expanded={false}
@@ -293,14 +314,14 @@ function Sidebar({ page, setPage, collapsed, onToggleCollapse }: { page: Page; s
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" /></svg>
           </button>
         )}
-        <button onClick={() => go("home")} className="flex items-center gap-2 flex-1 min-w-0 mr-24" aria-label="THCS Lê Độ – Trang chủ">
+        <button onClick={() => go("home")} className="flex items-center gap-2 flex-1 min-w-0 mr-12 lg:mr-0" aria-label="THCS Lê Độ – Trang chủ">
           <img src={logoImg} alt="" className="h-8 w-8 rounded-md object-cover bg-white" />
           <span className="font-bold text-sm truncate">THCS Lê Độ<span className="hidden sm:inline"> · Thiết bị</span></span>
         </button>
-        {user?.isAdmin && unreadCount > 0 && <span className="absolute right-2 top-0 text-xs font-semibold rounded px-1 bg-rose-600 text-white pointer-events-none">{badge}</span>}
+        {!desktopExpanded && <NotificationBell go={setPage} inline />}
         <button
           onClick={() => setOpen(true)}
-          className="lg:hidden min-w-11 flex items-center justify-center rounded-md text-white/80 hover:bg-white/10"
+          className="lg:hidden min-w-11 flex items-center justify-center rounded-md text-[#475569] hover:bg-[#e8eef4]"
           aria-label="Mở menu"
           title="Mở menu"
           aria-expanded={open}
@@ -311,7 +332,7 @@ function Sidebar({ page, setPage, collapsed, onToggleCollapse }: { page: Page; s
       {open && (
         <div className="lg:hidden fixed inset-0 z-50">
           <div className="absolute inset-0 bg-slate-900/45" onClick={() => setOpen(false)} />
-          <div className="absolute inset-y-0 left-0 w-72 max-w-[90vw] bg-[#14264b] shadow-lg">{content}</div>
+          <div ref={menuDialogRef} role="dialog" aria-modal="true" aria-label="Menu chính" className="absolute inset-y-0 left-0 w-72 max-w-[90vw] bg-white shadow-lg">{content}</div>
         </div>
       )}
     </>
@@ -321,12 +342,12 @@ function Sidebar({ page, setPage, collapsed, onToggleCollapse }: { page: Page; s
 /** Tiêu đề trang thống nhất: không dùng kicker phía trên h1 */
 function PageHeader({ kicker, title, right, back }: { kicker?: React.ReactNode; title: string; right?: React.ReactNode; back?: { label: string; onClick: () => void } }) {
   return (
-    <div className="mb-7 pb-5 border-b border-[#e5e2da]">
-      {back && <button onClick={back.onClick} className="text-sm font-medium text-[#555b66] hover:text-[#14264b] mb-2 inline-flex items-center gap-1">‹ {back.label}</button>}
+    <div className="mb-6 pb-4 border-b border-[#dce3ec]">
+      {back && <button onClick={back.onClick} className="text-sm font-medium text-[#526177] hover:text-[#14264b] mb-2 inline-flex items-center gap-1">‹ {back.label}</button>}
       <div className="flex flex-wrap items-baseline justify-between gap-4">
         <div className="min-w-0 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h1 className="text-[26px] font-bold text-[#181a1f] tracking-tight">{title}</h1>
-          {kicker && <span className="text-sm text-[#555b66]">{kicker}</span>}
+          <h1 className="ui-title text-2xl lg:text-[30px]">{title}</h1>
+          {kicker && <span className="text-sm text-[#526177]">{kicker}</span>}
         </div>
         {right}
       </div>
@@ -449,7 +470,7 @@ function WeekGrid({ records }: { records: BorrowRecord[] }) {
   const isToday = (d: Date) => d.getTime() === todayStart().getTime()
 
   return (
-    <section className="bg-white rounded-lg border border-[#e5e2da] mb-6" aria-labelledby="week-title">
+    <section className="bg-white rounded-lg border border-[#dce3ec] mb-6" aria-labelledby="week-title">
       <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-b border-gray-100">
         <div>
           <h2 id="week-title" className="font-semibold text-gray-900">Lịch sử dụng {offset === 0 ? "tuần này" : offset === 1 ? "tuần sau" : offset === -1 ? "tuần trước" : "tuần " + fmt(days[0])}</h2>
@@ -476,13 +497,13 @@ function WeekGrid({ records }: { records: BorrowRecord[] }) {
           </tr></thead>
           <tbody>
             <tr>
-              <th colSpan={days.length + 1} className="text-left text-xs font-bold uppercase tracking-wide text-[#14264b] bg-[#f7f6f2] px-2.5 py-1.5 rounded-md">Sáng:</th>
+              <th colSpan={days.length + 1} className="text-left text-xs font-bold uppercase tracking-wide text-[#14264b] bg-[#f1f5f9] px-2.5 py-1.5 rounded-md">Sáng:</th>
             </tr>
             {rows.map((slot) => (
               <>
                 {slot === "C1" && (
                   <tr key="pm-hdr">
-                    <th colSpan={days.length + 1} className="text-left text-xs font-bold uppercase tracking-wide text-[#14264b] bg-[#f7f6f2] px-2.5 py-1.5 rounded-md pt-2">Chiều:</th>
+                    <th colSpan={days.length + 1} className="text-left text-xs font-bold uppercase tracking-wide text-[#14264b] bg-[#f1f5f9] px-2.5 py-1.5 rounded-md pt-2">Chiều:</th>
                   </tr>
                 )}
                 <tr key={slot}>
@@ -505,7 +526,7 @@ function WeekGrid({ records }: { records: BorrowRecord[] }) {
                           className={`w-full h-11 rounded-lg text-xs font-medium truncate px-2 bg-[#14264b]/10 text-[#14264b] border border-dashed border-[#14264b]/30 hover:bg-[#14264b]/15 ${picked?.key === key ? "ring-2 ring-offset-1 ring-[#F5B841]" : ""}`}>
                           đang giữ
                         </button>
-                      ) : <div className={`h-11 rounded-lg ${isToday(d) ? "bg-[#14264b]/[.06]" : "bg-[#efede6]"}`} />}
+                      ) : <div className={`h-11 rounded-lg ${isToday(d) ? "bg-[#14264b]/[.06]" : "bg-[#e8eef4]"}`} />}
                     </td>
                   )
                 })}
@@ -514,9 +535,9 @@ function WeekGrid({ records }: { records: BorrowRecord[] }) {
             ))}
           </tbody>
         </table>
-        {!hasAfternoon && <button type="button" onClick={() => setShowPM(!showPM)} className="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[#e5e2da] bg-[#faf9f5] hover:bg-[#efede6] text-xs font-semibold text-[#14264b]">{showPM ? "Ẩn buổi chiều ▴" : "Hiện buổi chiều ▾"}</button>}
+        {!hasAfternoon && <button type="button" onClick={() => setShowPM(!showPM)} className="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[#dce3ec] bg-[#f5f7fa] hover:bg-[#e8eef4] text-xs font-semibold text-[#14264b]">{showPM ? "Ẩn buổi chiều ▴" : "Hiện buổi chiều ▾"}</button>}
         {picked && (
-          <div className="mt-4 rounded-md border border-[#e5e2da] divide-y divide-gray-100">
+          <div className="mt-4 rounded-md border border-[#dce3ec] divide-y divide-gray-100">
             {picked.list.map((r) => (
               <div key={r.id} className="px-4 py-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
                 <span className="font-semibold text-gray-900">{r.className} · {r.teacherName}</span>
@@ -560,7 +581,7 @@ function SubjectPage({ subjectId, setPage, refreshKey = 0, onBorrow }: {
 
 
         {records.length > 0 && (
-          <section className="bg-white rounded-lg border border-[#e5e2da] overflow-hidden">
+          <section className="bg-white rounded-lg border border-[#dce3ec] overflow-hidden">
             <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between"><h2 className="font-semibold text-gray-900">Lịch sử mượn – trả</h2><span className="text-sm text-gray-500">{records.length} phiếu</span></div>
             <ul className="divide-y divide-gray-100">{records.slice(0, shown).map((r) => (
               <li key={r.id} className="px-6 py-3 flex flex-wrap items-center gap-x-4 gap-y-1">
@@ -582,7 +603,7 @@ function SubjectPage({ subjectId, setPage, refreshKey = 0, onBorrow }: {
 // ADMIN PAGE
 // Nhóm hiển thị độc lập với quyền truy cập từng chức năng.
 const ADMIN_MENU: { group: string; items: { id: string; label: string; tab: string }[] }[] = [
-  { group: "Công việc hôm nay", items: [
+  { group: "Vận hành thiết bị", items: [
     { id: "tong-quan", label: "Tổng quan kho", tab: "dashboard" },
     { id: "muon-tra", label: "Mượn – trả thiết bị", tab: "records" },
     { id: "thong-bao", label: "Thông báo", tab: "notifications" },
@@ -807,7 +828,7 @@ function AdminPage({ section = "tong-quan", initialFilter = "", go }: { section?
     setRecDlg({ kind: "delete", id, title: "Xác nhận xóa phiếu mượn", msg: "Phiếu mượn này sẽ bị xóa vĩnh viễn khỏi danh sách." })
   }
 
-  const selectCls = "border border-[#e5e2da] rounded-md px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#14264b]/50 bg-white text-gray-700"
+  const selectCls = "ui-field text-sm"
 
   return (
     <main className="pt-20 lg:pt-10 pb-24 px-4 lg:px-10">
@@ -817,11 +838,19 @@ function AdminPage({ section = "tong-quan", initialFilter = "", go }: { section?
         <DemoBanner go={go} />
         <div className="mb-5 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
           <div>
-            <nav aria-label="Vị trí" className="flex flex-wrap items-center gap-1.5 text-sm text-gray-500 mb-1"><span>Trung tâm điều hành</span><ChevronDown aria-hidden="true" className="w-3.5 h-3.5 -rotate-90" /><span className="font-medium text-gray-600">{ADMIN_MENU.find((g) => g.items.includes(current))?.group || "Tổng quan"}</span></nav>
-            <h1 className="text-[28px] sm:text-3xl font-bold text-[#181a1f] tracking-tight">{current.label}</h1>
+            <nav aria-label="Vị trí" className="flex flex-wrap items-center gap-1.5 text-sm text-[#526177] mb-2">
+              {menuAllowed(user, "", "tong-quan")
+                ? <a href="#admin/tong-quan" className="hover:text-[#0f766e] hover:underline">Quản lý thiết bị</a>
+                : <span>Quản lý thiết bị</span>}
+              <ChevronDown aria-hidden="true" className="size-3.5 -rotate-90" />
+              <span>{currentGroup}</span>
+              <ChevronDown aria-hidden="true" className="size-3.5 -rotate-90" />
+              <span aria-current="page" className="font-medium text-[#182438]">{current.label}</span>
+            </nav>
+            <h1 className="ui-title text-2xl sm:text-[30px]">{current.label}</h1>
           </div>
           {tab !== "records" && (
-          <select aria-label="Chọn chức năng" className="lg:hidden w-full sm:w-auto border border-[#e5e2da] rounded-md px-4 py-3 text-sm bg-white" value={current.id} onChange={(e) => go(e.target.value)}>
+          <select aria-label="Chọn chức năng" className="ui-field lg:hidden w-full sm:w-auto text-sm" value={current.id} onChange={(e) => go(e.target.value)}>
             {ADMIN_MENU.filter((g) => g.items.some((it) => menuAllowed(user, g.group, it.id))).map((g) => (
               <optgroup key={g.group || "home"} label={g.group || "Chung"}>
                 {g.items.filter((it) => menuAllowed(user, g.group, it.id)).map((it) => <option key={it.id} value={it.id}>{it.label}</option>)}
@@ -871,17 +900,17 @@ function AdminPage({ section = "tong-quan", initialFilter = "", go }: { section?
           }
           const subLabel = subFilterLabels[filterStatus]
           return (
-          <div className="mb-3 rounded-lg border border-[#e5e2da] bg-white p-3 sm:p-4 space-y-3">
+          <div className="ui-card mb-4 p-3 sm:p-5 space-y-3">
             <div className="flex flex-wrap items-center gap-2">
               <div role="search" aria-label="Tìm phiếu mượn" className="relative min-w-0 flex-1 basis-full sm:basis-64">
                 <SearchIcon aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-500" />
                 <input type="search" aria-label="Tìm theo tên giáo viên, tên thiết bị hoặc mã phiếu"
                   placeholder="Tên, thiết bị, mã phiếu"
-                  className="min-h-12 w-full rounded-md border border-[#d2cec4] bg-white py-2 pl-10 pr-3 text-base text-gray-900 placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-[#14264b]/60"
+                  className="ui-field pl-10 text-base"
                   value={search} onChange={(e) => setSearch(e.target.value)} />
               </div>
               <button type="button" aria-expanded={filtersOpen} aria-controls="loan-filters" onClick={() => setFiltersOpen(!filtersOpen)}
-                className="sm:hidden inline-flex min-h-11 items-center gap-2 rounded-md border border-[#d2cec4] px-3 text-sm font-semibold text-[#14264b]">
+                className="sm:hidden inline-flex min-h-11 items-center gap-2 rounded-md border border-[#cbd5e1] px-3 text-sm font-semibold text-[#14264b]">
                 <SlidersHorizontal aria-hidden="true" className="h-4 w-4" /> Môn học{filterSubject ? " (1)" : ""}
               </button>
               <div id="loan-filters" className={`${filtersOpen ? "flex" : "hidden"} w-full flex-col gap-2 sm:flex sm:w-auto sm:flex-row sm:flex-wrap`}>
@@ -900,7 +929,7 @@ function AdminPage({ section = "tong-quan", initialFilter = "", go }: { section?
                   return (
                     <button key={t.key} type="button" role="tab" aria-selected={active}
                       onClick={() => selectStatusFilter(t.key)}
-                      className={`min-h-10 px-3 py-1.5 rounded-md text-xs sm:text-sm font-semibold transition-colors ${active ? "bg-[#14264b] text-white shadow-sm" : "bg-[#f7f6f2] text-gray-700 hover:bg-[#efede6] border border-[#e5e2da]"}`}>
+                      className={`min-h-10 px-3 py-1.5 rounded-md text-xs sm:text-sm font-semibold transition-colors ${active ? "bg-[#14264b] text-white shadow-sm" : "bg-[#f1f5f9] text-gray-700 hover:bg-[#e8eef4] border border-[#dce3ec]"}`}>
                       {t.label}
                     </button>
                   )
@@ -927,7 +956,7 @@ function AdminPage({ section = "tong-quan", initialFilter = "", go }: { section?
         {tab === "records" && <AdminSummary onPick={(st) => { setFilterSubject(""); setSearch(""); selectStatusFilter(st) }} active={filterStatus} refreshKey={records} />}
         {tab === "records" && (
           <div className="lg:hidden mb-3">
-          <select aria-label="Chọn chức năng" className="lg:hidden w-full sm:w-auto border border-[#e5e2da] rounded-md px-3 py-2 text-sm bg-white" value={current.id} onChange={(e) => go(e.target.value)}>
+          <select aria-label="Chọn chức năng" className="lg:hidden w-full sm:w-auto border border-[#dce3ec] rounded-md px-3 py-2 text-sm bg-white" value={current.id} onChange={(e) => go(e.target.value)}>
             {ADMIN_MENU.filter((g) => g.items.some((it) => menuAllowed(user, g.group, it.id))).map((g) => (
               <optgroup key={g.group || "home"} label={g.group || "Chung"}>
                 {g.items.filter((it) => menuAllowed(user, g.group, it.id)).map((it) => <option key={it.id} value={it.id}>{it.label}</option>)}
@@ -1029,7 +1058,7 @@ function AdminPage({ section = "tong-quan", initialFilter = "", go }: { section?
                           { label: "Ngày", cls: "w-[10%]" },
                           { label: "Trạng thái", cls: "w-[14%]" },
                           { label: "Thao tác", cls: "w-[18%]" },
-                        ].map((h) => <th key={h.label} className={`sticky top-0 z-10 px-2.5 py-2.5 text-left text-sm font-semibold text-gray-600 bg-[#faf9f5] whitespace-nowrap ${h.cls}`}>{h.label}</th>)}
+                        ].map((h) => <th key={h.label} className={`sticky top-0 z-10 px-2.5 py-2.5 text-left text-sm font-semibold text-gray-600 bg-[#f5f7fa] whitespace-nowrap ${h.cls}`}>{h.label}</th>)}
                       </tr></thead>
                       <tbody className="divide-y divide-gray-50">
                         {shownRecords.map((r, idx) => {
@@ -1097,7 +1126,7 @@ function AdminPage({ section = "tong-quan", initialFilter = "", go }: { section?
                             )}
                           </div>
                         )}
-                        <div className={`rounded-md border border-[#e5e2da] p-3 space-y-1.5 ${isOverdue(r) ? "bg-rose-50/50" : "bg-white"}`}>
+                        <div className={`rounded-md border border-[#dce3ec] p-3 space-y-1.5 ${isOverdue(r) ? "bg-rose-50/50" : "bg-white"}`}>
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0"><div className="font-bold text-gray-900 text-base">{r.teacherName}</div>{r.code && <div className="text-xs text-gray-600">Phiếu {r.code}</div>}</div>
                           <StatusBadge r={r} small />
@@ -1112,7 +1141,7 @@ function AdminPage({ section = "tong-quan", initialFilter = "", go }: { section?
                   </div>
                   {records.length > recordLimit && (
                     <div className="p-3 border-t border-gray-100 text-center">
-                      <button onClick={() => setRecordLimit((n) => n + 20)} className="px-4 py-2 rounded-md border border-[#e5e2da] bg-white hover:bg-gray-50 text-xs font-semibold text-[#14264b]">
+                      <button onClick={() => setRecordLimit((n) => n + 20)} className="px-4 py-2 rounded-md border border-[#dce3ec] bg-white hover:bg-gray-50 text-xs font-semibold text-[#14264b]">
                         Xem thêm {Math.min(20, records.length - recordLimit)} phiếu (còn {records.length - recordLimit})
                       </button>
                     </div>
@@ -1203,12 +1232,12 @@ function AdminPage({ section = "tong-quan", initialFilter = "", go }: { section?
             {recDlg.label && (
               <div>
                 <label htmlFor="rec-dlg-note" className="block text-xs font-medium text-gray-700 mb-1">{recDlg.label}</label>
-                <input id="rec-dlg-note" className="w-full border border-[#e5e2da] rounded-md px-4 py-3 text-sm" value={recNote} onChange={(e) => setRecNote(e.target.value)} />
+                <input id="rec-dlg-note" className="w-full border border-[#dce3ec] rounded-md px-4 py-3 text-sm" value={recNote} onChange={(e) => setRecNote(e.target.value)} />
               </div>
             )}
             {recErr && <div className="text-xs text-rose-600 font-medium">{recErr}</div>}
             <div className="flex justify-end gap-2 pt-1">
-              <button type="button" disabled={recBusy} onClick={() => setRecDlg(null)} className="px-3.5 py-2 rounded-md border border-[#e5e2da] text-sm font-medium hover:bg-gray-50">{recDlg.kind === "error" || recDlg.kind === "info" ? "Đóng" : "Hủy"}</button>
+              <button type="button" disabled={recBusy} onClick={() => setRecDlg(null)} className="px-3.5 py-2 rounded-md border border-[#dce3ec] text-sm font-medium hover:bg-gray-50">{recDlg.kind === "error" || recDlg.kind === "info" ? "Đóng" : "Hủy"}</button>
               {recDlg.kind !== "error" && recDlg.kind !== "info" && (
                 <button
                   type="button"
@@ -1243,11 +1272,11 @@ function AdminPage({ section = "tong-quan", initialFilter = "", go }: { section?
             <p className="text-xs text-gray-600">Các phiếu quá ngày đang hiển thị sẽ chuyển sang trạng thái Từ chối.</p>
             <div>
               <label htmlFor="reject-stale-reason" className="block text-xs font-medium text-gray-700 mb-1">Lý do từ chối</label>
-              <input id="reject-stale-reason" className="w-full border border-[#e5e2da] rounded-md px-4 py-3 text-sm" value={rejectStaleReason} onChange={(e) => setRejectStaleReason(e.target.value)} />
+              <input id="reject-stale-reason" className="w-full border border-[#dce3ec] rounded-md px-4 py-3 text-sm" value={rejectStaleReason} onChange={(e) => setRejectStaleReason(e.target.value)} />
             </div>
             {rejectStaleErr && <div className="text-xs text-rose-600 font-medium">{rejectStaleErr}</div>}
             <div className="flex justify-end gap-2 pt-2">
-              <button type="button" disabled={rejectStaleBusy} onClick={() => setRejectStaleIds(null)} className="px-3.5 py-2 rounded-md border border-[#e5e2da] text-sm font-medium hover:bg-gray-50">Hủy</button>
+              <button type="button" disabled={rejectStaleBusy} onClick={() => setRejectStaleIds(null)} className="px-3.5 py-2 rounded-md border border-[#dce3ec] text-sm font-medium hover:bg-gray-50">Hủy</button>
               <button
                 type="button"
                 disabled={rejectStaleBusy}
@@ -1286,7 +1315,7 @@ function AdminSummary({ onPick, active, refreshKey }: { onPick: (status: string)
     { key: "Chờ duyệt", label: "Chờ duyệt", value: all.filter((r) => r.status === "Chờ duyệt" && !isOverduePending(r)).length, cls: "border-amber-200 bg-amber-50 text-amber-800", sub: stalePending > 0 ? `+${stalePending} quá ngày` : undefined },
     { key: "overdue", label: "Quá hạn trả", value: all.filter(isOverdue).length, cls: "border-rose-200 bg-rose-50 text-rose-800" },
     { key: "Mượn", label: "Đang mượn", value: all.filter((r) => r.status === "Mượn").length, cls: "border-blue-200 bg-blue-50 text-blue-800", sub: readyCount > 0 ? `+${readyCount} sẵn sàng nhận` : undefined },
-    { key: "all", label: "Tất cả phiếu", value: all.length, cls: "border-[#e5e2da] bg-white text-gray-700" },
+    { key: "all", label: "Tất cả phiếu", value: all.length, cls: "border-[#dce3ec] bg-white text-gray-700" },
   ]
   return (
     <div className="grid grid-cols-2 md:grid-cols-4 gap-2 sm:gap-4 mb-4">
@@ -1365,8 +1394,8 @@ function MyRecordsPage({ setPage, onEdit, refreshKey, initialStatus = "" }: { re
     <main className="pt-20 lg:pt-8 pb-24 px-4 lg:px-8">
       <ConfirmDialog state={cancelDlg} onClose={() => setCancelDlg(null)} />
       <div className="max-w-5xl mx-auto">
-        <div className="mb-6 bg-white rounded-lg border border-[#e5e2da] px-5 sm:px-6 py-4 sm:py-5">
-          <h1 className="text-2xl sm:text-[28px] font-bold text-[#181a1f] tracking-tight">Phiếu của tôi</h1>
+        <div className="ui-card mb-6 px-5 sm:px-6 py-4 sm:py-5">
+          <h1 className="ui-title text-2xl sm:text-[28px]">Phiếu của tôi</h1>
           <p className="text-gray-500 text-sm mt-1">Theo dõi các yêu cầu mượn thiết bị bạn đã gửi.</p>
         </div>
         <MyPointsCard />
@@ -1388,7 +1417,7 @@ function MyRecordsPage({ setPage, onEdit, refreshKey, initialStatus = "" }: { re
               return (
                 <button key={t.key || "all"} type="button" role="tab" aria-selected={active}
                   onClick={() => pickStatus(t.key)}
-                  className={`min-h-10 px-3 py-1.5 rounded-md text-xs sm:text-sm font-semibold transition-colors ${active ? "bg-[#14264b] text-white shadow-sm" : "bg-white text-gray-700 hover:bg-[#efede6] border border-[#e5e2da]"}`}>
+                  className={`min-h-10 px-3 py-1.5 rounded-md text-xs sm:text-sm font-semibold transition-colors ${active ? "bg-[#14264b] text-white shadow-sm" : "bg-white text-gray-700 hover:bg-[#e8eef4] border border-[#dce3ec]"}`}>
                   {t.label} <span className={`ml-1 tabular-nums ${active ? "text-white/80" : "text-gray-500"}`}>({t.count})</span>
                 </button>
               )
@@ -1404,7 +1433,7 @@ function MyRecordsPage({ setPage, onEdit, refreshKey, initialStatus = "" }: { re
         ) : filteredList.length === 0 ? (
           <div className="bg-white rounded-lg border border-gray-100 px-6 py-10 text-center">
             <p className="text-sm text-gray-600">Không có phiếu nào ở trạng thái “{STATUS_LABEL[statusFilter] || statusFilter}”.</p>
-            <button type="button" onClick={() => pickStatus("")} className="mt-3 px-4 py-2 rounded-md border border-[#e5e2da] text-sm font-semibold text-[#14264b] hover:bg-gray-50">
+            <button type="button" onClick={() => pickStatus("")} className="mt-3 px-4 py-2 rounded-md border border-[#dce3ec] text-sm font-semibold text-[#14264b] hover:bg-gray-50">
               Xem tất cả phiếu
             </button>
           </div>
@@ -1413,7 +1442,7 @@ function MyRecordsPage({ setPage, onEdit, refreshKey, initialStatus = "" }: { re
             {filteredList.map((r) => {
               const sub = SUBJECTS.find((s) => s.id === r.subjectId)
               return (
-                <div key={r.id} className={`bg-white rounded-lg border p-4 sm:p-5 ${isOverdue(r) ? "border-rose-200" : "border-gray-100"}`}>
+                <div key={r.id} className={`ui-card border p-4 sm:p-5 ${isOverdue(r) ? "border-rose-200" : "border-[#dce3ec]"}`}>
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 mb-1">
@@ -1525,9 +1554,8 @@ export default function AppContent() {
   const canBorrowPersonally = user.roles?.length ? user.roles.some((role) => role !== "sysadmin") : !user.isSysadmin
 
   return (
-    <div className={`min-h-screen bg-[#f7f6f2] font-sans workspace ${sidebarCollapsed ? "pt-14" : "lg:pl-72"}`}>
+    <div className={`min-h-screen bg-[#f5f7fa] font-sans workspace ${sidebarCollapsed ? "pt-14" : "lg:pl-72"}`}>
       <Sidebar page={page} setPage={setPage} collapsed={sidebarCollapsed} onToggleCollapse={toggleSidebar} />
-      <NotificationBell go={setPage} collapsed={sidebarCollapsed} />
       {offline && (
         <div role="alert" className={`fixed top-14 inset-x-0 z-30 bg-amber-50 border-b border-amber-200 text-amber-900 text-sm px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 ${sidebarCollapsed ? "" : "lg:top-0 lg:left-72"}`}>
           <span>Chưa kết nối được máy chủ (có thể đang khởi động hoặc cơ sở dữ liệu đang tạm dừng).</span>

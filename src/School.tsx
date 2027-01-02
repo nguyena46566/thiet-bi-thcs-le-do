@@ -13,12 +13,12 @@ import {
 import type { Subject } from "./Inventory"
 
 const money = (n: number) => `${(n || 0).toLocaleString("vi-VN")} đ`
-const th = "text-left text-xs font-semibold text-gray-500 uppercase tracking-wider px-2 py-2.5"
-const field = "w-full border border-[#e5e2da] rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#14264b]/50 focus:border-[#14264b] bg-white"
-const label = "block text-xs font-semibold text-gray-600 mb-1"
-const btnPrimary = "px-4 py-2 rounded-lg bg-[#14264b] hover:bg-[#1d3566] text-white text-sm font-semibold disabled:opacity-50"
-const btnGhost = "px-4 py-2 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-semibold disabled:opacity-50"
-const card = "bg-white rounded-lg shadow-sm border border-gray-100"
+const th = "relative px-4 py-3 text-left text-sm font-semibold text-slate-600 bg-slate-50 whitespace-nowrap"
+const field = "ui-field w-full min-w-0 border border-slate-300 rounded-lg px-3.5 py-2.5 text-[15px] text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-700/30 focus:border-teal-700 bg-white disabled:bg-slate-50 disabled:text-slate-500"
+const label = "block text-sm font-semibold text-slate-700 mb-1.5"
+const btnPrimary = "ui-btn-primary inline-flex items-center justify-center min-h-10 px-4 py-2 rounded-lg bg-[#14264b] hover:bg-[#1d3566] text-white text-sm font-semibold disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+const btnGhost = "ui-btn-secondary inline-flex items-center justify-center min-h-10 px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+const card = "ui-card min-w-0 bg-white rounded-xl border border-slate-200 shadow-sm"
 const fmt = (iso?: string) => (iso ? new Date(iso).toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" }) : "")
 const Err = ({ msg }: { msg: string }) => (msg ? <div role="alert" className="bg-red-50 border border-red-200 text-red-700 rounded-lg px-4 py-3 text-sm mb-3">{msg}</div> : null)
 
@@ -72,8 +72,8 @@ export function RoomsTab({ subjects }: { subjects: Subject[] }) {
           <div><label className={label} htmlFor="rm-name">Tên phòng *</label><input id="rm-name" className={field} value={f.name || ""} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="VD: Phòng thực hành Vật lí" /></div>
           <div><label className={label} htmlFor="rm-kind">Loại</label><select id="rm-kind" className={field} value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}>{["Phòng học bộ môn", "Phòng thí nghiệm", "Phòng Tin học", "Phòng đa chức năng", "Nhà đa năng / sân tập", "Khác"].map((k) => <option key={k}>{k}</option>)}</select></div>
           <div><span className={label}>Dùng cho môn</span>
-            <div className="grid grid-cols-2 gap-1.5">{subjects.map((s) => (
-              <label key={s.id} className="flex items-center gap-1.5 text-sm"><input type="checkbox" checked={(f.subjectIds || []).includes(s.id)} onChange={(e) => setF({ ...f, subjectIds: e.target.checked ? [...(f.subjectIds || []), s.id] : (f.subjectIds || []).filter((x) => x !== s.id) })} />{s.name}</label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">{subjects.map((s) => (
+              <label key={s.id} className="flex items-start gap-2 rounded-lg border border-slate-200 px-3 py-2.5 text-sm text-slate-700 cursor-pointer"><input className="mt-0.5 accent-teal-700" type="checkbox" checked={(f.subjectIds || []).includes(s.id)} onChange={(e) => setF({ ...f, subjectIds: e.target.checked ? [...(f.subjectIds || []), s.id] : (f.subjectIds || []).filter((x) => x !== s.id) })} />{s.name}</label>
             ))}</div>
           </div>
           <div><label className={label} htmlFor="rm-note">Ghi chú</label><input id="rm-note" className={field} value={f.note || ""} onChange={(e) => setF({ ...f, note: e.target.value })} placeholder="VD: Tầng 2 nhà B, 45 chỗ" /></div>
@@ -87,7 +87,7 @@ export function RoomsTab({ subjects }: { subjects: Subject[] }) {
         <div className="px-5 py-4 border-b border-gray-100"><h2 className="font-bold text-gray-900">Danh sách phòng ({list?.length ?? 0})</h2></div>
         {list === null ? <p className="p-6 text-sm text-gray-500">Đang tải…</p> : list.length === 0 ? <div className="p-8 text-center"><p className="text-sm text-gray-500 mb-3">Chưa có phòng nào</p><button onClick={quickCreate} className="px-4 py-2 rounded-lg bg-[#14264b] hover:bg-[#1d3566] text-white text-sm font-semibold">Tạo nhanh 5 phòng thường gặp</button></div> : (
           <ul className="divide-y divide-gray-50">{list.map((r) => (
-            <li key={r.id} className="px-5 py-3 flex flex-wrap items-center justify-between gap-2">
+            <li key={r.id} className="px-4 sm:px-5 py-4 flex flex-wrap items-start justify-between gap-3 [&>div:first-child]:min-w-0">
               <div><div className="font-medium text-gray-900">{r.name} <span className="text-xs text-gray-500 font-normal">· {r.kind}</span>{r.subjectIds.length > 1 && <span className="ml-1.5 px-1.5 py-0.5 rounded text-xs font-bold bg-violet-100 text-violet-700" title="Thông tư 23/2024/TT-BGDĐT cho phép ghép phòng học bộ môn có chức năng tương đồng, phải bảo đảm đủ thiết bị và thời gian dạy học">Phòng ghép {r.subjectIds.length} môn</span>}</div>
                 <div className="text-xs text-gray-500">{r.subjectIds.map((id) => subjects.find((s) => s.id === id)?.name).filter(Boolean).join(", ") || "Mọi môn"}{r.note ? ` · ${r.note}` : ""}</div></div>
               <div className="flex gap-1"><button onClick={() => setF(r)} className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-gray-100 hover:bg-gray-200">Sửa</button><button onClick={() => remove(r)} className="px-2.5 py-1 rounded-lg text-xs font-semibold text-gray-500 hover:text-red-600 hover:bg-red-50">Xóa</button></div>
@@ -140,9 +140,9 @@ function ProposalForm({ subjects, initialItems, initialPurpose = "", onCancel, o
       <div><label className={label} htmlFor="pp-purpose">Mục đích</label><input id="pp-purpose" className={field} value={purpose} onChange={(e) => setPurpose(e.target.value)} placeholder="VD: Bổ sung thiết bị thực hành lớp 7" /></div>
       {items.map((it, i) => {
         const found = sellerSearch[i]?.query === it.name.trim() ? sellerSearch[i] : null
-        return <div key={i} className="space-y-2 border-b border-gray-100 pb-3 last:border-0">
-          <div className="grid grid-cols-2 sm:grid-cols-6 gap-2 items-end">
-            <div className="col-span-2"><label className={label}>Tên thiết bị *</label><input aria-label="Tên thiết bị" className={field} value={it.name} onChange={(e) => setItem(i, { name: e.target.value, equipmentId: null, sellerReference: undefined })} /></div>
+        return <div key={i} className="space-y-3 rounded-xl border border-slate-200 p-3 sm:p-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 items-start">
+            <div className="sm:col-span-2"><label className={label}>Tên thiết bị *</label><input aria-label="Tên thiết bị" className={field} value={it.name} onChange={(e) => setItem(i, { name: e.target.value, equipmentId: null, sellerReference: undefined })} /></div>
             <div><label className={label}>Môn</label><select aria-label="Môn" className={field} value={it.subjectId} onChange={(e) => setItem(i, { subjectId: e.target.value, equipmentId: null, sellerReference: undefined })}>{!scoped && <option value="">—</option>}{allowedSubjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></div>
             <div><label className={label}>Số lượng</label><input aria-label="Số lượng" type="number" min={1} className={field} value={it.quantity} onChange={(e) => setItem(i, { quantity: Math.max(1, Math.floor(Number(e.target.value) || 1)) })} /></div>
             <div><label className={label}>Đơn giá dự kiến</label><input aria-label="Đơn giá dự kiến" type="number" min={0} className={field} value={it.estPrice} onChange={(e) => setItem(i, { estPrice: Math.max(0, Math.floor(Number(e.target.value) || 0)), sellerReference: undefined })} /></div>
@@ -156,7 +156,7 @@ function ProposalForm({ subjects, initialItems, initialPurpose = "", onCancel, o
           {sellerErrors[i] && <p role="alert" className="text-sm text-rose-700">{sellerErrors[i]}</p>}
           {found && <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
             {found.offers.map((offer, n) => <article key={`${offer.url}-${n}`} className="rounded-lg border border-[#e5e2da] p-3 bg-[#fcfbf8]">
-              <p className="font-semibold text-sm text-gray-900 line-clamp-2">{offer.title}</p>
+              <p className="font-semibold text-sm text-gray-900 break-words">{offer.title}</p>
               <p className="mt-1 text-xs text-gray-600">{offer.seller}{offer.rating ? ` · ★ ${offer.rating}${offer.reviews ? ` (${offer.reviews})` : ""}` : ""}</p>
               <p className="mt-2 text-lg font-bold tabular-nums text-[#14264b]">{money(offer.price)}</p>
               <div className="mt-2 flex flex-wrap gap-3 text-sm">
@@ -310,7 +310,7 @@ export function ProposalsTab({ subjects = [], onCreatePurchase, onOpenPurchase }
         const netItems = shortage.items.filter((x) => (x.netShortage ?? x.needed) > 0)
         return (
         <section className={`${card} overflow-hidden`}>
-          <div className="px-5 py-3.5 bg-[#faf9f5] border-b border-[#e5e2da] flex flex-wrap items-center justify-between gap-3">
+          <div className="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-base font-semibold text-[#181a1f]">Đề xuất bổ sung thiết bị thiếu (bàn ghế, CSVC dùng chung &amp; thiết bị dạy học)</h2>
               <p className="text-sm text-[#555b66] mt-0.5">

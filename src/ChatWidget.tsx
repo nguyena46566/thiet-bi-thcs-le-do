@@ -278,14 +278,14 @@ export default function ChatWidget({
         onClick={() => setOpen((o) => !o)}
         aria-label={open ? "Đóng trợ lý thiết bị" : "Mở trợ lý thiết bị"}
         aria-expanded={open}
-        className={`fixed top-1.5 right-[6.75rem] z-[45] flex h-11 w-11 items-center justify-center gap-2 rounded-md bg-[#14264b] text-sm font-medium text-white hover:bg-[#263f70] ${collapsed ? "" : "lg:top-auto lg:bottom-3 lg:left-3 lg:right-auto lg:w-[16.5rem] lg:border lg:border-white/20 lg:bg-white/10 lg:hover:bg-white/20"}`}
+        className="fixed top-1.5 right-[6.75rem] z-[45] flex h-11 w-11 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white text-sm font-semibold text-[#14264b] hover:bg-slate-100 lg:top-auto lg:bottom-5 lg:right-5 lg:w-auto lg:px-4 lg:border-[#14264b] lg:bg-[#14264b] lg:text-white lg:shadow-lg lg:hover:bg-[#263f70]"
       >
         {open ? (
           <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
         ) : (
           <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 10h8M8 14h5m-9 6l2.5-3H18a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v14z" /></svg>
         )}
-        {!collapsed && <span className="hidden lg:inline">{open ? "Đóng" : "Trợ lý thiết bị"}</span>}
+        <span className="hidden lg:inline">{open ? "Đóng trợ lý" : "Trợ lý thiết bị"}</span>
       </button>
 
       {open && (
@@ -294,7 +294,7 @@ export default function ChatWidget({
           data-print-hide="1"
           aria-label="Trợ lý thiết bị"
           onKeyDown={(e) => { if (e.key === "Escape") { if (confirmState) closeConfirm(); else close() } }}
-          className={`fixed bottom-16 left-3 right-3 z-50 flex h-[min(34rem,calc(100dvh-6rem))] flex-col overflow-hidden rounded-lg border border-slate-300 bg-white shadow-lg sm:left-auto sm:right-5 sm:w-[24rem] ${collapsed ? "lg:top-16 lg:bottom-auto lg:right-5 lg:left-auto" : "lg:left-3 lg:right-auto"}`}
+          className="fixed bottom-3 left-3 right-3 z-50 flex h-[min(34rem,calc(100dvh-6rem))] flex-col overflow-hidden rounded-2xl border border-slate-300 bg-white shadow-xl sm:bottom-3 sm:left-auto sm:right-5 sm:w-[24rem] lg:bottom-20"
         >
           <div className="flex shrink-0 items-center gap-1 border-b border-slate-200 bg-slate-50 px-3 py-2">
             <div className="min-w-0 flex-1">

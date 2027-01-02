@@ -3,6 +3,7 @@
 // - Người dùng khác (giáo viên, tổ trưởng, thủ thư, quản trị): thông báo về phiếu, báo hỏng của chính mình,
 //   tính từ dữ liệu của họ; "đã đọc" lưu trên máy (localStorage) theo từng tài khoản.
 import { useCallback, useEffect, useRef, useState } from "react"
+import { createPortal } from "react-dom"
 import { Bell, X } from "lucide-react"
 import { fetchNotifications, NOTIFICATION_CATEGORIES, type NotificationCategory, markNotificationRead, markAllNotificationsRead, fetchMyRecords, fetchMyIssues, type Notification, type BorrowRecord } from "@/api"
 import { useAuth } from "./AuthContext"
@@ -77,7 +78,7 @@ function ownFeed(records: BorrowRecord[], issues: { id: string; name: string; st
   return out.map((x) => ({ ...x, category: x.id.startsWith("iss-") ? "incident" as const : "borrow" as const, read: new Date(x.at).getTime() <= seen })).sort((a, b) => b.at.localeCompare(a.at))
 }
 
-export function NotificationBell({ go, collapsed = false }: { go: (p: string) => void; collapsed?: boolean }) {
+export function NotificationBell({ go, inline = false }: { go: (p: string) => void; inline?: boolean; collapsed?: boolean }) {
   const { user } = useAuth()
   const [open, setOpen] = useState(false)
   const [items, setItems] = useState<Item[] | null>(null)
@@ -143,15 +144,15 @@ export function NotificationBell({ go, collapsed = false }: { go: (p: string) =>
   return (
     <>
       <button onClick={() => setOpen(true)} aria-label={label} title={label} aria-haspopup="dialog"
-        className={`fixed z-[45] top-1.5 right-[3.75rem] w-11 h-11 rounded-full flex items-center justify-center text-white hover:bg-white/10 ${collapsed ? "" : "lg:top-3 lg:left-[12.75rem] lg:right-auto lg:w-9 lg:h-9 lg:bg-white/10 lg:hover:bg-white/20"}`}>
+        className={`relative flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-[#14264b] hover:bg-slate-100 ${inline ? "" : "fixed z-[45] top-1.5 right-[3.75rem]"}`}>
         <Bell aria-hidden="true" className="w-5 h-5" strokeWidth={1.9} />
         {unread > 0 && <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-xs font-bold leading-[18px] text-center">{unread > 99 ? "99+" : unread}</span>}
       </button>
-      {open && (
+      {open && createPortal(
         <div className="fixed inset-0 z-[70]">
           <div className="absolute inset-0 bg-slate-900/25" onClick={() => setOpen(false)} aria-hidden="true" />
           <div ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Thông báo"
-            className="absolute inset-y-0 right-0 w-full sm:w-[400px] bg-white shadow-2xl flex flex-col outline-none notif-panel">
+            className="absolute inset-y-0 right-0 w-full sm:w-[420px] bg-white shadow-2xl flex flex-col outline-none notif-panel">
             <div className="px-5 pt-5 pb-3 border-b border-gray-100 flex items-center justify-between gap-2" style={{ paddingTop: "max(1.25rem, env(safe-area-inset-top))" }}>
               <div><h2 className="text-lg font-bold text-gray-900">Thông báo</h2><p className="text-xs text-gray-500">{unread > 0 ? `${unread} chưa đọc` : "Đã đọc hết"}</p></div>
               <div className="flex items-center gap-1">
@@ -160,8 +161,8 @@ export function NotificationBell({ go, collapsed = false }: { go: (p: string) =>
               </div>
             </div>
             <div className="px-5 py-3 border-b border-gray-100">
-              <label className="text-xs text-gray-600">Chức năng
-                <select value={category} onChange={e => setCategory(e.target.value as NotificationCategory | "all")} className="ml-2 rounded border border-gray-300 px-2 py-1 text-sm text-gray-800">
+              <label className="flex flex-col gap-1 text-sm font-medium text-gray-600">Chức năng
+                <select value={category} onChange={e => setCategory(e.target.value as NotificationCategory | "all")} className="ui-field text-sm text-gray-800">
                   <option value="all">Tất cả</option>
                   {Object.entries(NOTIFICATION_CATEGORIES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
                 </select>
@@ -189,7 +190,7 @@ export function NotificationBell({ go, collapsed = false }: { go: (p: string) =>
             </div>
             {(user.isEquipment || user.isPrincipal) && <div className="px-5 py-3 border-t border-gray-100"><button onClick={() => { setOpen(false); go("admin/thong-bao") }} className="text-sm font-semibold text-[#14264b] hover:underline">Xem tất cả thông báo</button></div>}
           </div>
-        </div>
+        </div>, document.body
       )}
     </>
   )

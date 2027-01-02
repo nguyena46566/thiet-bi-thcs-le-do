@@ -8,10 +8,10 @@ import {
 } from "@/api"
 import { exportExcel, formulaCell, numCell, type ExcelValue } from "./excel"
 
-const card = "bg-white rounded-lg shadow-sm border border-gray-100"
-const btnPrimary = "px-4 py-2 rounded-lg bg-[#14264b] hover:bg-[#1d3566] text-white text-sm font-semibold disabled:opacity-50"
-const btnGhost = "px-4 py-2 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-semibold disabled:opacity-50"
-const th = "relative px-4 py-3 text-left text-sm font-semibold text-gray-600 bg-[#faf9f5] whitespace-nowrap"
+const card = "ui-card"
+const btnPrimary = "ui-btn-primary"
+const btnGhost = "ui-btn-secondary"
+const th = "relative px-4 py-3 text-left text-sm font-semibold text-slate-600 bg-slate-50 whitespace-nowrap"
 const vnTime = (iso?: string | null) => (iso ? new Date(iso).toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" }) : "")
 const kb = (n: number) => (n > 1048576 ? `${(n / 1048576).toFixed(1).replace(".", ",")} MB` : `${Math.ceil(n / 1024).toLocaleString("vi-VN")} KB`)
 const Err = ({ msg }: { msg: string }) => (msg ? <div role="alert" className="bg-red-50 border border-red-200 text-red-700 rounded-lg px-4 py-3 text-sm mb-3">{msg}</div> : null)
@@ -45,9 +45,9 @@ export function SystemTab() {
   return (
     <div className="space-y-6">
       <Err msg={error} /><Ok msg={ok} />
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+      <div className="grid grid-cols-1 min-[480px]:grid-cols-2 xl:grid-cols-4 gap-3">
         {([["Lưu trữ", s.storage], ["Sao lưu gần nhất", s.lastBackup ? vnTime(s.lastBackup.at) : "Chưa có"], ["Đăng nhập 24 giờ", `${s.logins24h.ok} thành công · ${s.logins24h.failed} lỗi`], ["Máy chủ đã chạy", `${s.uptimeMinutes} phút · Node ${s.node}`]] as const).map(([l, v]) => (
-          <div key={l} className={`${card} px-4 py-3`}><div className="text-xs text-gray-500">{l}</div><div className="font-semibold text-gray-900">{v}</div></div>
+          <div key={l} className={`${card} px-4 py-4`}><div className="text-sm text-slate-600">{l}</div><div className="mt-1 font-semibold text-[#14264b] break-words">{v}</div></div>
         ))}
       </div>
       <DemoPanel onChange={load} />
@@ -142,15 +142,23 @@ export function LoginLogTab() {
   return (
     <div className="space-y-6">
       <Err msg={error} />
-      <div className={`${card} p-4 flex flex-wrap gap-2 items-center`}>
-        <input type="search" className="border border-[#e5e2da] rounded-lg px-4 py-3 text-sm" placeholder="Tìm tên, email, IP…" value={q} onChange={(e) => setQ(e.target.value)} />
-        <select aria-label="Kết quả" className="border border-[#e5e2da] rounded-lg px-2 py-2 text-sm" value={result} onChange={(e) => setResult(e.target.value)}><option value="">Mọi kết quả</option>{["Thành công", "Sai mật khẩu", "Không có tài khoản", "Tạm khóa do sai nhiều lần", "Chờ duyệt", "Tài khoản bị khóa", "Tài khoản thử nghiệm đã tắt"].map((r) => <option key={r}>{r}</option>)}</select>
-        <button disabled={!list?.length} onClick={() => list && exportExcel("Nhat-ky-dang-nhap.xlsx", [{ name: "Đăng nhập", rows: list.map((x) => ({ "Thời gian": vnTime(x.at), "Người dùng": x.name || x.username || x.email || "", "Cách": x.method, "Kết quả": x.result, "IP": x.ip, "Thiết bị": x.ua || "" })) }])} className={`${btnGhost} ml-auto`}>Xuất Excel</button>
+      <div className={`${card} p-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,15rem)_auto] sm:items-end`}>
+        <div><label className="block text-sm font-medium text-slate-700 mb-1" htmlFor="login-log-search">Tìm nhật ký</label>
+          <input id="login-log-search" type="search" className="ui-field" placeholder="Tên, email hoặc IP" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+        <div><label className="block text-sm font-medium text-slate-700 mb-1" htmlFor="login-log-result">Kết quả</label>
+          <select id="login-log-result" className="ui-field" value={result} onChange={(e) => setResult(e.target.value)}><option value="">Mọi kết quả</option>{["Thành công", "Sai mật khẩu", "Không có tài khoản", "Tạm khóa do sai nhiều lần", "Chờ duyệt", "Tài khoản bị khóa", "Tài khoản thử nghiệm đã tắt"].map((r) => <option key={r}>{r}</option>)}</select></div>
+        <button disabled={!list?.length} onClick={() => list && exportExcel("Nhat-ky-dang-nhap.xlsx", [{ name: "Đăng nhập", rows: list.map((x) => ({ "Thời gian": vnTime(x.at), "Người dùng": x.name || x.username || x.email || "", "Cách": x.method, "Kết quả": x.result, "IP": x.ip, "Thiết bị": x.ua || "" })) }])} className={btnGhost}>Xuất Excel</button>
       </div>
       <div className={`${card} overflow-hidden`}>
         {!list ? <p className="p-6 text-sm text-gray-500">Đang tải…</p> : list.length === 0 ? <p className="p-6 text-sm text-gray-500">Không có</p> : (
-          <div className="overflow-x-auto max-h-[36rem]"><table className="w-full text-sm"><thead className="sticky top-0"><tr className="bg-gray-50">{["Thời gian", "Người dùng", "Cách", "Kết quả", "IP"].map((h) => <th key={h} className={th}>{h || <span className="sr-only">Thao tác</span>}</th>)}</tr></thead>
-            <tbody className="divide-y divide-gray-50">{list.map((x) => <tr key={x.id} className={x.result !== "Thành công" ? "bg-red-50/40" : ""}><td className="px-3 py-1.5 text-xs whitespace-nowrap">{vnTime(x.at)}</td><td className="px-3 py-1.5">{x.name || x.username || x.email}</td><td className="px-3 py-1.5 text-xs">{x.method}</td><td className={`px-3 py-1.5 text-xs font-semibold ${x.result === "Thành công" ? "text-green-700" : "text-red-700"}`}>{x.result}</td><td className="px-3 py-1.5 text-xs font-mono">{x.ip}</td></tr>)}</tbody></table></div>
+          <><div className="space-y-3 p-4 md:hidden">{list.map((x) => (
+            <article key={x.id} className="rounded-xl border border-slate-200 p-4 text-sm">
+              <div className="flex flex-wrap items-start justify-between gap-2"><h3 className="font-semibold text-[#14264b]">{x.name || x.username || x.email || "Không rõ"}</h3>
+                <span className={x.result === "Thành công" ? "text-green-700" : "text-red-700"}>{x.result}</span></div>
+              <dl className="mt-2 grid grid-cols-2 gap-2 text-slate-600"><div><dt>Thời gian</dt><dd>{vnTime(x.at)}</dd></div><div><dt>Cách</dt><dd>{x.method}</dd></div><div><dt>IP</dt><dd className="font-mono">{x.ip}</dd></div></dl>
+            </article>
+          ))}</div><div className="hidden md:block overflow-x-auto max-h-[36rem]"><table className="w-full text-sm"><thead className="sticky top-0"><tr className="bg-gray-50">{["Thời gian", "Người dùng", "Cách", "Kết quả", "IP"].map((h) => <th key={h} className={th}>{h || <span className="sr-only">Thao tác</span>}</th>)}</tr></thead>
+            <tbody className="divide-y divide-gray-50">{list.map((x) => <tr key={x.id} className={x.result !== "Thành công" ? "bg-red-50/40" : ""}><td className="px-3 py-1.5 text-xs whitespace-nowrap">{vnTime(x.at)}</td><td className="px-3 py-1.5">{x.name || x.username || x.email}</td><td className="px-3 py-1.5 text-xs">{x.method}</td><td className={`px-3 py-1.5 text-xs font-semibold ${x.result === "Thành công" ? "text-green-700" : "text-red-700"}`}>{x.result}</td><td className="px-3 py-1.5 text-xs font-mono">{x.ip}</td></tr>)}</tbody></table></div></>
         )}
       </div>
       <p className="text-xs text-gray-500">Nhật ký đăng nhập lưu 180 ngày rồi tự xóa. Nhiều lần “Sai mật khẩu” liên tiếp từ cùng một IP là dấu hiệu dò mật khẩu: khóa tài khoản liên quan và yêu cầu đổi mật khẩu.</p>

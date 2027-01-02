@@ -12,21 +12,21 @@ import { useAuth } from "./AuthContext"
 import { printDoc, exportExcel } from "./Operations"
 import { DashboardGrid, StatCard, Panel } from "@/Dashboard"
 
-const card = "bg-white rounded-lg border border-[#e5e2da]"
-const field = "w-full border border-[#d6d2c8] rounded-md px-4 py-3 text-sm focus:outline-none focus:border-[#14264b] focus:ring-1 focus:ring-[#14264b] bg-white"
-const label = "block text-sm font-medium text-[#555b66] mb-1.5"
-const btnPrimary = "px-4 py-2 rounded-md bg-[#14264b] hover:bg-[#1d3566] text-white text-sm font-medium disabled:opacity-50"
-const btnGhost = "px-3.5 py-2 rounded-md border border-[#d6d2c8] bg-white hover:bg-[#faf9f5] text-[#181a1f] text-sm font-medium disabled:opacity-50"
-const th = "relative px-4 py-3 text-left text-sm font-semibold text-[#555b66] bg-[#faf9f5] whitespace-nowrap"
+const card = "ui-card min-w-0 bg-white rounded-xl border border-slate-200 shadow-sm"
+const field = "ui-field w-full min-w-0 border border-slate-300 rounded-lg px-3.5 py-2.5 text-[15px] text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-700/30 focus:border-teal-700 bg-white disabled:bg-slate-50 disabled:text-slate-500"
+const label = "block text-sm font-semibold text-slate-700 mb-1.5"
+const btnPrimary = "ui-btn-primary inline-flex items-center justify-center min-h-10 px-4 py-2 rounded-lg bg-[#14264b] hover:bg-[#1d3566] text-white text-sm font-semibold disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+const btnGhost = "ui-btn-secondary inline-flex items-center justify-center min-h-10 px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+const th = "relative px-4 py-3 text-left text-sm font-semibold text-slate-600 bg-slate-50 whitespace-nowrap"
 const Err = ({ msg }: { msg: string }) => (msg ? <div role="alert" className="bg-rose-50 border border-rose-200 text-rose-700 rounded-md px-4 py-2.5 text-sm mb-3">{msg}</div> : null)
 const Ok = ({ msg }: { msg: string }) => (msg ? <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-md px-4 py-2.5 text-sm mb-3">{msg}</div> : null)
 const vnTime = (iso?: string) => (iso ? new Date(iso).toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" }) : "")
 const ROLE_CLS: Record<string, string> = { librarian: "bg-cyan-50 text-cyan-800 border border-cyan-200", sysadmin: "bg-violet-50 text-violet-800 border border-violet-200", equipment: "bg-blue-50 text-blue-800 border border-blue-200", principal: "bg-amber-50 text-amber-800 border border-amber-200", head: "bg-emerald-50 text-emerald-800 border border-emerald-200", teacher: "bg-[#faf9f5] text-[#555b66] border border-[#e5e2da]" }
 const Head = ({ kicker, title, right }: { kicker: string; title: string; right?: React.ReactNode }) => (
-  <div className="mb-6 pb-4 border-b border-[#e5e2da] flex flex-wrap items-baseline justify-between gap-3">
-    <div className="min-w-0 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-      <h1 className="text-[26px] font-bold text-[#181a1f] tracking-tight">{title}</h1>
-      <span className="text-xs text-[#555b66]">{kicker}</span>
+  <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+    <div className="min-w-0">
+      <p className="text-sm font-semibold text-teal-700 mb-1">{kicker}</p>
+      <h1 className="ui-title text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight break-words">{title}</h1>
     </div>
     {right}
   </div>
@@ -143,8 +143,8 @@ export function PrincipalPage({ go }: { go: (p: string) => void }) {
             <div className="xl:col-span-3"><StatCard label="Phiếu chờ duyệt" value={d.stats.pending} tone={d.stats.pending > 0 ? "warn" : "ok"} onClick={() => go("admin/muon-tra?filter=Chờ duyệt")} /></div>
           </DashboardGrid>
 
-          <section aria-label="Cần phê duyệt" className="bg-white rounded-lg border border-[#e5e2da] shadow-sm shadow-[#14264b]/5 overflow-hidden">
-            <div className="px-5 py-3.5 bg-[#faf9f5] border-b border-[#e5e2da] flex flex-wrap items-center justify-between gap-2">
+          <section aria-label="Cần phê duyệt" className={`${card} overflow-hidden`}>
+            <div className="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
                 <h2 className="text-base font-semibold text-[#181a1f]">Cần phê duyệt</h2>
                 <span className={`px-2 py-0.5 rounded text-xs font-bold tabular-nums ${total > 0 ? "bg-[#14264b] text-white" : "border border-[#e5e2da] bg-white text-[#555b66]"}`}>{total}</span>
@@ -156,7 +156,13 @@ export function PrincipalPage({ go }: { go: (p: string) => void }) {
               )}
             </div>
             <div className="px-5 pt-3.5 pb-3 border-b border-[#e5e2da]/70">
-              <div role="tablist" aria-label="Lọc mục cần phê duyệt" className="flex flex-wrap gap-1.5">
+              <div className="sm:hidden">
+                <label className={label} htmlFor="approval-group">Nhóm cần phê duyệt</label>
+                <select id="approval-group" className={field} value={approvalTab} onChange={(e) => setApprovalTab(e.target.value as keyof PrincipalApprovalCounts)}>
+                  {approvalTabs.map((g) => <option key={g.key} value={g.key}>{g.label} ({g.count})</option>)}
+                </select>
+              </div>
+              <div role="tablist" aria-label="Lọc mục cần phê duyệt" className="hidden sm:flex flex-wrap gap-1.5">
                 {approvalTabs.map((g) => {
                   const active = approvalTab === g.key
                   return (
@@ -793,7 +799,7 @@ export function UsersTab() {
   const others = d.users.filter((u) => u.status !== "pending" && (!q || fold(`${u.name} ${u.email || ""} ${u.username || ""} ${u.position || ""}`).includes(fold(q))))
   const roleBoxes = (val: string[], set: (r: string[]) => void, idp: string) => (
     <div className="flex flex-wrap gap-1.5">{Object.entries(d.roles).map(([k, l]) => (
-      <label key={k} className={`flex items-center gap-1 text-xs px-2 py-1 rounded-lg border ${val.includes(k) ? "border-[#14264b] bg-[#14264b]/5" : "border-[#e5e2da]"}`}><input type="checkbox" aria-label={`${l} ${idp}`} checked={val.includes(k)} onChange={(e) => set(e.target.checked ? [...val, k] : val.filter((x) => x !== k))} />{l}</label>
+      <label key={k} className={`flex items-center gap-2 text-sm min-h-10 px-3 py-2 rounded-lg border cursor-pointer ${val.includes(k) ? "border-[#14264b] bg-[#14264b]/5" : "border-[#e5e2da]"}`}><input type="checkbox" aria-label={`${l} ${idp}`} checked={val.includes(k)} onChange={(e) => set(e.target.checked ? [...val, k] : val.filter((x) => x !== k))} />{l}</label>
     ))}</div>
   )
   const groupSel = (val: string, set: (g: string) => void) => <select aria-label="Tổ chuyên môn" className="border border-[#e5e2da] rounded-lg px-3.5 py-2.5 text-xs" value={val} onChange={(e) => set(e.target.value)}><option value="">— Tổ —</option>{val && !d.groups.includes(val) && <option value={val}>{val} (đã gán)</option>}{d.groups.map((g) => <option key={g}>{g}</option>)}</select>
@@ -807,7 +813,7 @@ export function UsersTab() {
     <div className="flex flex-wrap gap-1">{subjectOpts.map((s) => {
       const checked = val.includes(s.id)
       return (
-        <label key={s.id} className={`inline-flex items-center gap-1 text-xs px-2 py-1 rounded border cursor-pointer ${checked ? "border-[#14264b] bg-[#14264b] text-white" : "border-[#e5e2da] bg-white text-gray-700"}`}>
+        <label key={s.id} className={`inline-flex items-center gap-2 text-sm min-h-10 px-3 py-2 rounded-lg border cursor-pointer focus-within:ring-2 focus-within:ring-teal-700 ${checked ? "border-[#14264b] bg-[#14264b] text-white" : "border-[#e5e2da] bg-white text-gray-700"}`}>
           <input type="checkbox" className="sr-only" aria-label={`Môn ${s.name} ${idp}`} checked={checked} onChange={(e) => set(e.target.checked ? [...val, s.id] : val.filter((x) => x !== s.id))} />
           {s.name}
         </label>
@@ -882,7 +888,7 @@ export function UsersTab() {
       <section className={`${card} overflow-hidden`}>
         <div className="px-5 py-3.5 border-b border-gray-100 flex flex-wrap gap-2 items-center justify-between">
           <h2 className="font-semibold text-gray-900">{assignOnly ? `Phân công chức vụ & môn phụ trách (${others.length})` : `Người dùng (${others.length})`}</h2>
-          <div className="flex gap-2"><input type="search" name="user-search" autoComplete="off" data-lpignore="true" data-1p-ignore aria-label="Tìm người dùng" className="border border-[#e5e2da] rounded-lg px-3 py-1.5 text-sm" placeholder="Tìm tên, email…" value={q} onChange={(e) => { setQ(e.target.value); setLimit(20) }} />
+          <div className="flex flex-wrap gap-2 w-full sm:w-auto"><input type="search" name="user-search" autoComplete="off" data-lpignore="true" data-1p-ignore aria-label="Tìm người dùng" className={`${field} sm:w-60`} placeholder="Tìm tên, email…" value={q} onChange={(e) => { setQ(e.target.value); setLimit(20) }} />
             {!assignOnly && <button onClick={() => { setNu({ name: "", username: "", email: "", password: randomPassword(), roles: ["teacher"], group: "", position: "", subjects: [], test: false }); setNuUserEdited(false); setNuTried(false); setNuErr(""); setCreated(null) }} className={btnPrimary}>+ Tạo tài khoản</button>}</div>
         </div>
         {nu && (() => {

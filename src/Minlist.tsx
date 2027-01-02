@@ -8,12 +8,12 @@ import { fetchMinlist, saveMinSettings, linkMinItem, deleteMinItem, importMinlis
 import { printDoc } from "./Operations"
 import { exportExcel, formulaCell, numCell, colLetter, readExcelTable, type ExcelValue } from "./excel"
 
-const card = "bg-white rounded-lg shadow-sm border border-gray-100"
-const field = "w-full border border-[#e5e2da] rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#14264b]/50 focus:border-[#14264b] bg-white"
-const label = "block text-xs font-semibold text-gray-600 mb-1"
-const btnPrimary = "px-4 py-2 rounded-lg bg-[#14264b] hover:bg-[#1d3566] text-white text-sm font-semibold disabled:opacity-50"
-const btnGhost = "px-4 py-2 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-semibold disabled:opacity-50"
-const th = "relative px-4 py-3 text-left text-sm font-semibold text-gray-600 bg-[#faf9f5] whitespace-nowrap"
+const card = "ui-card min-w-0 bg-white rounded-xl border border-slate-200 shadow-sm"
+const field = "ui-field w-full min-w-0 border border-slate-300 rounded-lg px-3.5 py-2.5 text-[15px] text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-700/30 focus:border-teal-700 bg-white disabled:bg-slate-50 disabled:text-slate-500"
+const label = "block text-sm font-semibold text-slate-700 mb-1.5"
+const btnPrimary = "ui-btn-primary inline-flex items-center justify-center min-h-10 px-4 py-2 rounded-lg bg-[#14264b] hover:bg-[#1d3566] text-white text-sm font-semibold disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+const btnGhost = "ui-btn-secondary inline-flex items-center justify-center min-h-10 px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+const th = "relative px-4 py-3 text-left text-sm font-semibold text-slate-600 bg-slate-50 whitespace-nowrap"
 const normText = (i: MinItem) => i.norm || `${String(i.normQty).padStart(2, "0")}${i.normPer === "trường" ? "" : "/" + i.normPer}`
 const target = (i: MinItem) => [i.forTeacher && "GV", i.forStudent && "HS"].filter(Boolean).join(", ")
 
@@ -334,9 +334,15 @@ export function MinlistTab({ subjects: siteSubjects }: { subjects: { id: string;
         </div>
       )}
 
-      <div className="flex flex-wrap gap-2">
+      <div className="sm:hidden">
+        <label className={label} htmlFor="minlist-subject">Chọn môn hoặc nhóm thiết bị</label>
+        <select id="minlist-subject" className={field} value={mon} onChange={(e) => setMon(e.target.value)}>
+          {d.subjects.map((m) => <option key={m} value={m}>{m}{summary[m] ? ` (${summary[m].ok}/${summary[m].total})` : ""}</option>)}
+        </select>
+      </div>
+      <div className="hidden sm:flex flex-wrap gap-2" aria-label="Chọn môn hoặc nhóm thiết bị">
         {d.subjects.map((m) => (
-          <button key={m} onClick={() => setMon(m)} aria-pressed={mon === m} className={`px-3 py-1.5 rounded-lg text-sm font-medium ${mon === m ? "bg-[#14264b] text-white" : summary[m] ? "bg-gray-100 text-gray-800 hover:bg-gray-200" : "bg-white border border-dashed border-gray-300 text-gray-500"}`}>
+          <button key={m} onClick={() => setMon(m)} aria-pressed={mon === m} className={`min-h-10 px-3 py-2 rounded-lg text-sm font-medium ${mon === m ? "bg-[#14264b] text-white" : summary[m] ? "bg-gray-100 text-gray-800 hover:bg-gray-200" : "bg-white border border-dashed border-gray-300 text-gray-500"}`}>
             {m}{summary[m] ? ` (${summary[m].ok}/${summary[m].total})` : ""}
           </button>
         ))}
@@ -345,7 +351,7 @@ export function MinlistTab({ subjects: siteSubjects }: { subjects: { id: string;
       <div className={`${card} overflow-hidden`}>
         <div className="px-5 py-4 border-b border-gray-100 flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-bold text-gray-900">{mon === "Thiết bị dùng chung" ? mon : `Môn ${mon}`}{st.teachers[mon] ? ` · ${st.teachers[mon]} giáo viên` : ""} <span className="text-sm font-normal text-gray-500">· {items.length} dòng</span></h2>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <button onClick={() => bulk("none")} className={btnGhost} title="Các dòng chưa liên kết thiết bị được ghi là trường chưa có">Trường chưa có (cả môn)</button>
             <button onClick={() => bulk("na")} className={btnGhost} title="Môn, mô-đun nhà trường không dạy">Không áp dụng (cả môn)</button>
             <button onClick={autoLink} className={btnGhost} title="Ghép thiết bị trong kho với các dòng danh mục theo tên">Gợi ý liên kết tự động</button>
@@ -361,7 +367,40 @@ export function MinlistTab({ subjects: siteSubjects }: { subjects: { id: string;
         </div>
         {d.amended?.includes(mon) && <div className="px-5 py-2.5 bg-amber-50 border-b border-amber-100 text-xs text-amber-900">Một số mục của {mon === "Thiết bị dùng chung" ? "phần này" : "môn này"} đã được <strong>Thông tư 26/2023/TT-BGDĐT</strong> (hiệu lực 12/02/2024) sửa đổi, bổ sung. Danh mục trên chép theo bản gốc năm 2021, cần đối chiếu các mục được sửa.</div>}
         {items.length === 0 ? <p className="p-8 text-center text-sm text-gray-500">Chưa có danh mục môn này. Tải file mẫu, chép bảng của môn từ Thông tư 38/2021 rồi bấm “Nhập từ Excel”.</p> : (
-          <div className="overflow-x-auto"><table className="w-full text-sm">
+          <>
+          <ul className="md:hidden divide-y divide-slate-200">
+            {items.map((i) => (
+              <li key={i.id} className="p-4 space-y-2">
+                {i.group && <p className="text-xs font-semibold text-teal-700">{i.group}</p>}
+                <div className="flex items-start justify-between gap-2">
+                  <h3 className="min-w-0 font-semibold text-slate-900 break-words">{i.stt}. {i.name}</h3>
+                  <GenericStatusBadge status={i.status} label={`${i.status}${i.status === "Thiếu" ? ` ${i.missing}` : ""}`} />
+                </div>
+                {i.topic && <p className="text-sm text-slate-600">{i.topic}</p>}
+                <dl className="grid grid-cols-2 gap-2 text-sm">
+                  <div><dt className="text-slate-500">Cần có</dt><dd className="font-semibold">{i.required} {i.unit}</dd></div>
+                  <div><dt className="text-slate-500">Đang có</dt><dd className="font-semibold">{i.have} {i.unit}</dd></div>
+                </dl>
+                <details className="text-sm text-slate-600">
+                  <summary className="cursor-pointer font-semibold text-slate-700 py-1">Thông tin chi tiết</summary>
+                  <p>Đối tượng: {target(i) || "—"}</p><p>Định mức: {normText(i) || "—"}</p>
+                  {i.grades.length > 0 && <p>Lớp: {i.grades.join(", ")}</p>}
+                  {i.note && <p>Ghi chú: {i.note}</p>}
+                  {i.amendedBy && <p>Sửa đổi theo TT 26/2023</p>}
+                  {i.linkedEquipmentIds.map((id) => <p key={id}>Liên kết: {inv.find((e) => e.id === id)?.name || id}</p>)}
+                </details>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" onClick={() => setLinking(i)} className={btnGhost}>Liên kết thiết bị</button>
+                  <button type="button" className={btnGhost} aria-label={`Thao tác khác cho ${i.name}`} aria-haspopup="menu" aria-expanded={rowMenu?.item.id === i.id} onClick={(e) => {
+                    const rect = e.currentTarget.getBoundingClientRect()
+                    const openUp = window.innerHeight - rect.bottom < 160
+                    setRowMenu({ item: i, top: openUp ? rect.top - 4 : rect.bottom + 4, right: Math.max(8, window.innerWidth - rect.right), openUp })
+                  }}>Thao tác khác</button>
+                </div>
+              </li>
+            ))}
+          </ul>
+          <div className="hidden md:block overflow-x-auto"><table className="w-full text-sm">
             <thead><tr className="bg-gray-50">{["STT", "Chủ đề", "Tên thiết bị", "Đối tượng", "ĐVT", "Định mức", "Cần có", "Đang có", "Trạng thái", ""].map((h) => <th key={h} className={th}>{h || <span className="sr-only">Thao tác</span>}</th>)}</tr></thead>
             <tbody className="divide-y divide-gray-50">{items.map((i, k) => (
               <Fragment key={i.id}>
@@ -408,6 +447,7 @@ export function MinlistTab({ subjects: siteSubjects }: { subjects: { id: string;
               </Fragment>
             ))}</tbody>
           </table></div>
+          </>
         )}
       </div>
       {rowMenu && (
