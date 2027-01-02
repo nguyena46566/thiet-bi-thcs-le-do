@@ -490,7 +490,7 @@ export function MaintenanceTab({ subjects, runningOnly = false }: { subjects: Su
   const requested = (list || []).filter((m) => m.status === "Đề nghị bảo trì")
   const runningAll = (list || []).filter((m) => m.status === "Đang thực hiện")
   const finishedAll = (list || []).filter((m) => m.status === "Hoàn thành")
-  const sourceInventory = inventory.filter((e) => e.id === f.equipmentId || (f.source === "broken" ? e.qtyBroken > 0 : e.qtyGood > 0))
+  const sourceInventory = f.kind === "Bảo dưỡng" ? inventory : inventory.filter((e) => e.id === f.equipmentId || (f.source === "broken" ? e.qtyBroken > 0 : e.qtyGood > 0))
   const fq = fold(eqQ.trim())
   const filteredInventory = fq ? sourceInventory.filter((e) => e.id === f.equipmentId || fold(`${e.name} ${e.id} ${e.location || ""}`).includes(fq)) : sourceInventory
   const lq = fold(listQ.trim())
@@ -570,29 +570,7 @@ export function MaintenanceTab({ subjects, runningOnly = false }: { subjects: Su
         <h2 className="font-bold text-gray-900 mb-1">Gửi bảo trì / bảo dưỡng</h2>
         <p className="text-xs text-gray-500 mb-4">Thiết bị gửi đi chuyển sang trạng thái “đang sửa”, không cho mượn được cho đến khi hoàn thành.</p>
         <Err msg={error} />
-        {broken.length > 0 && (
-          <div className="bg-amber-50 border border-amber-200 rounded-lg px-4 py-3 mb-4 space-y-2">
-            <p className="text-xs font-medium text-amber-800">Đang có {broken.reduce((s, e) => s + e.qtyBroken, 0)} thiết bị hỏng chờ xử lý ({broken.length} loại) — bấm để chọn nhanh:</p>
-            <div className="flex flex-wrap gap-1.5">
-              {broken.map((e) => {
-                const selected = f.equipmentId === e.id
-                return (
-                  <button
-                    key={e.id}
-                    type="button"
-                    onClick={() => {
-                      setEqQ("")
-                      setF((cur) => ({ ...cur, kind: "Sửa chữa", source: "broken", equipmentId: e.id, quantity: e.qtyBroken, assetIds: [] }))
-                    }}
-                    className={`px-2.5 py-1 rounded-md text-xs font-medium border transition-colors ${selected ? "bg-amber-700 text-white border-amber-700" : "bg-white text-amber-900 border-amber-300 hover:bg-amber-100"}`}
-                  >
-                    {e.name} ({e.qtyBroken})
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-        )}
+        {broken.length > 0 && <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-4 py-3 mb-4">Đang có {broken.reduce((s, e) => s + e.qtyBroken, 0)} thiết bị hỏng chờ xử lý ({broken.length} loại).</p>}
         <div className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <div><label className={label} htmlFor="m-kind">Loại công việc</label><select id="m-kind" className={field} value={f.kind} onChange={(e) => setF({ ...f, quantity: 1, kind: e.target.value, source: e.target.value === "Bảo dưỡng" ? "good" : "broken" })}><option>Sửa chữa</option><option>Bảo dưỡng</option></select></div>
