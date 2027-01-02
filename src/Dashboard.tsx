@@ -1,10 +1,11 @@
 import type { ReactNode } from "react"
+import { ArrowUpRight } from "lucide-react"
 
 export type StatTone = "neutral" | "warn" | "danger" | "ok"
 
 const TONE_CLS: Record<StatTone, string> = {
   neutral: "text-[#14264b]",
-  warn: "text-amber-600",
+  warn: "text-amber-800",
   danger: "text-red-600",
   ok: "text-emerald-700",
 }
@@ -33,6 +34,7 @@ export function StatCard({
   href,
   sub,
   onClick,
+  pressed,
 }: {
   label: string
   value?: string | number | null
@@ -42,10 +44,11 @@ export function StatCard({
   href?: string
   sub?: string
   onClick?: () => void
+  pressed?: boolean
 }) {
   const isLoading = loading || value === undefined || value === null
   const interactive = Boolean(href || onClick)
-  const longValue = typeof value === "string" && value.length > 12
+  const longValue = typeof value === "string" && value.length > 9
   const displayValue = typeof value === "string" ? value.replace(/ (đ|₫)$/, "\u00a0$1") : value
   const cardClass = "ui-card ui-stat-card h-full flex flex-col w-full text-left"
   const cls = interactive
@@ -65,7 +68,7 @@ export function StatCard({
         )}
         {sub && !isLoading && <div className="mt-2 text-sm text-[#526177] leading-snug">{sub}</div>}
       </div>
-      {interactive && <span aria-hidden="true" className="self-end text-sm text-[#0f766e] group-hover:translate-x-0.5 motion-safe:transition-transform">→</span>}
+      {interactive && <ArrowUpRight aria-hidden="true" size={17} className="ui-stat-link" />}
     </div>
   )
   if (href && !onClick) {
@@ -79,7 +82,7 @@ export function StatCard({
     return <div className={cls}>{inner}</div>
   }
   return (
-    <button type="button" onClick={onClick} className={cls}>
+    <button type="button" aria-pressed={pressed} onClick={onClick} className={cls}>
       {inner}
     </button>
   )

@@ -36,13 +36,13 @@ import {
   markNotificationRead,
   markAllNotificationsRead,
   type Equipment,
+  type AvailableItem,
   type BorrowRecord,
   type BorrowDraft,
   type RecordStatus,
   type Notification,
   type Proposal,
   type LossReport,
-  sendRemindersNow,
   fetchAvailable,
   fold,
   fetchDemoActive,
@@ -442,7 +442,7 @@ const WEEKDAYS = ["Chủ nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ N
 const recSlots = (r: BorrowRecord) => (r.periods?.length ? r.periods : /^Tiết (\d)$/.test(r.period || "") ? [`S${r.period!.slice(-1)}`] : [])
 
 /** Lịch sử dụng trong tuần dạng thời khóa biểu: Thứ 2–6 × tiết */
-function WeekGrid({ records }: { records: BorrowRecord[] }) {
+function WeekGrid({ records, loading = false, error = false, onRetry }: { records: BorrowRecord[]; loading?: boolean; error?: boolean; onRetry?: () => void }) {
   const [offset, setOffset] = useState(0)
   const [picked, setPicked] = useState<{ key: string; list: BorrowRecord[] } | null>(null)
   const monday = todayStart(); monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7) + offset * 7)
@@ -472,6 +472,9 @@ function WeekGrid({ records }: { records: BorrowRecord[] }) {
   const at = (d: Date, slot: string) => gridActive.filter((r) => kind(r, d, slot) === "use")
   const held = (d: Date, slot: string) => gridActive.filter((r) => kind(r, d, slot) === "hold")
   const hasAfternoon = days.some((d) => [1, 2, 3, 4, 5].some((n) => at(d, `C${n}`).length || held(d, `C${n}`).length))
+  const hasMorning = days.some((d) => [1, 2, 3, 4, 5].some((n) => at(d, `S${n}`).length || held(d, `S${n}`).length))
+  const hasBookings = hasMorning || hasAfternoon || longTerm.length > 0
+  const changeWeek = (next: number) => { setOffset(next); setPicked(null) }
   const [showPM, setShowPM] = useState(false)
   const rows = [1, 2, 3, 4, 5].map((n) => `S${n}`).concat(showPM || hasAfternoon ? [1, 2, 3, 4, 5].map((n) => `C${n}`) : [])
   const fmt = (d: Date) => `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`
@@ -482,15 +485,21 @@ function WeekGrid({ records }: { records: BorrowRecord[] }) {
       <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-b border-gray-100">
         <div>
           <h2 id="week-title" className="font-semibold text-gray-900">Lịch sử dụng {offset === 0 ? "tuần này" : offset === 1 ? "tuần sau" : offset === -1 ? "tuần trước" : "tuần " + fmt(days[0])}</h2>
-          <p className="text-sm text-gray-500">Tuần {fmt(days[0])}–{fmt(days[5])}. Chọn ô có lớp để xem thiết bị.</p>
+          <p className="text-sm text-gray-500">Tuần {fmt(days[0])}–{fmt(days[5])}{hasBookings && !loading && !error ? ". Chọn ô có lớp để xem thiết bị." : ""}</p>
         </div>
         <div className="flex items-center gap-2">
           <span className="hidden sm:flex items-center gap-3 text-xs text-gray-500 mr-2"><span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded bg-[#14264b]" />Đã có lớp</span><span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded bg-amber-300" />Chờ duyệt</span><span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded bg-[#14264b]/15 border border-[#14264b]/30" />Đang giữ (mượn nhiều ngày)</span></span>
-          <button onClick={() => setOffset(offset - 1)} className="w-9 h-9 rounded-lg bg-gray-100 hover:bg-gray-200" aria-label="Tuần trước">‹</button>
-          {offset !== 0 && <button onClick={() => setOffset(0)} className="px-3 h-9 rounded-lg bg-gray-100 hover:bg-gray-200 text-sm">Tuần này</button>}
-          <button onClick={() => setOffset(offset + 1)} className="w-9 h-9 rounded-lg bg-gray-100 hover:bg-gray-200" aria-label="Tuần sau">›</button>
+          <button onClick={() => changeWeek(offset - 1)} className="w-9 h-9 rounded-lg bg-gray-100 hover:bg-gray-200" aria-label="Tuần trước">‹</button>
+          {offset !== 0 && <button onClick={() => changeWeek(0)} className="px-3 h-9 rounded-lg bg-gray-100 hover:bg-gray-200 text-sm">Tuần này</button>}
+          <button onClick={() => changeWeek(offset + 1)} className="w-9 h-9 rounded-lg bg-gray-100 hover:bg-gray-200" aria-label="Tuần sau">›</button>
         </div>
       </div>
+      {loading || error || !hasBookings ? (
+        <div className="px-6 py-5 text-sm text-slate-600" role={error ? "alert" : "status"}>
+          {loading ? "Đang tải lịch sử dụng…" : error ? "Không tải được lịch sử dụng." : "Chưa có lịch mượn trong tuần đang xem."}
+          {error && onRetry && <button type="button" className="ml-3 font-semibold text-teal-800 underline" onClick={onRetry}>Tải lại lịch</button>}
+        </div>
+      ) : <>
       {longTerm.length > 0 && (
         <div className="px-6 py-2.5 bg-indigo-50/70 border-b border-indigo-100 text-xs text-indigo-950">
           <strong>Mượn dài hạn:</strong>{" "}
@@ -557,6 +566,7 @@ function WeekGrid({ records }: { records: BorrowRecord[] }) {
           </div>
         )}
       </div>
+      </>}
     </section>
   )
 }
@@ -569,23 +579,63 @@ function SubjectPage({ subjectId, setPage, refreshKey = 0, onBorrow }: {
 }) {
   const subject = SUBJECTS.find((s) => s.id === subjectId)!
   const [records, setRecords] = useState<BorrowRecord[]>([])
-  const [eqCount, setEqCount] = useState<number | null>(null)
+  const [scheduleStatus, setScheduleStatus] = useState<"loading" | "ready" | "error">("loading")
+  const [equipment, setEquipment] = useState<AvailableItem[] | null>(null)
+  const [equipmentError, setEquipmentError] = useState(false)
+  const [equipmentQuery, setEquipmentQuery] = useState("")
+  const [showAllEquipment, setShowAllEquipment] = useState(false)
   const [shown, setShown] = useState(8)
   const { user } = useAuth()
 
-  const loadData = useCallback(() => { fetchRecords({ subjectId }).then(setRecords).catch(console.error) }, [subjectId])
+  const loadData = useCallback(() => {
+    setScheduleStatus("loading")
+    fetchRecords({ subjectId }).then((items) => {
+      setRecords(items)
+      setScheduleStatus("ready")
+    }).catch(() => setScheduleStatus("error"))
+  }, [subjectId])
   useEffect(() => { loadData() }, [loadData, refreshKey])
-  useEffect(() => { if (user) fetchAvailable(subjectId, "", "").then((l) => setEqCount(l.length)).catch(() => {}) }, [subjectId, user])
+  const loadEquipment = useCallback(() => {
+    setEquipmentError(false)
+    fetchAvailable(subjectId, "", "").then(setEquipment).catch(() => setEquipmentError(true))
+  }, [subjectId])
+  useEffect(() => { if (user) loadEquipment() }, [user, loadEquipment, refreshKey])
+  const query = fold(equipmentQuery.trim())
+  const matches = (equipment ?? []).filter((item) => fold(`${item.name} ${item.id} ${item.location}`).includes(query))
+  const visibleEquipment = showAllEquipment ? matches : matches.slice(0, 6)
 
   return (
     <main className="pt-20 lg:pt-8 pb-24 px-4 lg:px-8">
       <div className="max-w-[1440px] mx-auto">
         <PageHeader back={{ label: "Thiết bị theo môn", onClick: () => setPage("mon-hoc") }}
-          kicker={<span className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: subject.color }} />{subject.group}{eqCount !== null ? ` · ${eqCount} loại thiết bị` : ""}</span>}
+          kicker={<span className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: subject.color }} />{subject.group}</span>}
           title={subject.name}
           right={<button onClick={() => onBorrow(subjectId)} className="px-5 py-3 rounded-md bg-[#14264b] hover:bg-[#1d3566] text-white font-semibold text-[15px]">+ Đăng ký mượn</button>} />
 
-        <WeekGrid records={records} />
+        <section className="ui-card mb-6 px-5 py-4" aria-labelledby="subject-equipment-title">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 id="subject-equipment-title" className="font-semibold text-slate-900">Danh sách thiết bị{equipment ? ` (${equipment.length})` : ""}</h2>
+            {!!equipment?.length && <input type="search" aria-label="Tìm thiết bị trong danh sách" className="ui-field w-full sm:!w-72" placeholder="Tìm tên, mã hoặc vị trí…" value={equipmentQuery} onChange={(e) => { setEquipmentQuery(e.target.value); setShowAllEquipment(false) }} />}
+          </div>
+          {!user ? <p className="mt-3 text-sm text-slate-600">Đăng nhập để xem danh sách thiết bị.</p>
+            : equipmentError ? <p className="mt-3 text-sm text-rose-700" role="alert">Không tải được danh sách thiết bị. <button type="button" className="underline" onClick={loadEquipment}>Thử lại</button></p>
+            : !equipment ? <p className="mt-3 text-sm text-slate-600" role="status">Đang tải thiết bị…</p>
+            : !matches.length ? <p className="mt-3 text-sm text-slate-600">{query ? "Không tìm thấy thiết bị phù hợp." : "Chưa có thiết bị trong danh sách."}</p>
+            : <>
+              <ul className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                {visibleEquipment.map((item) => <li key={item.id} className="flex min-w-0 items-start justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5">
+                  <div className="min-w-0"><p className="break-words text-sm font-medium text-slate-900">{item.name}</p>{item.location && <p className="mt-0.5 text-xs text-slate-600">{item.location}</p>}</div>
+                  <span className={`shrink-0 rounded-md px-2 py-1 text-xs font-medium ${item.available > 0 ? "bg-teal-50 text-teal-800" : "bg-slate-200 text-slate-700"}`}>{item.available > 0 ? `${item.available} ${item.unit || "đơn vị"} trống` : "Không còn trống"}</span>
+                </li>)}
+              </ul>
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+                <span>Số lượng trống tính theo hôm nay.</span>
+                {matches.length > 6 && <button type="button" className="min-h-11 px-2 text-sm font-semibold text-teal-800 hover:underline" aria-expanded={showAllEquipment} onClick={() => setShowAllEquipment(!showAllEquipment)}>{showAllEquipment ? "Thu gọn danh sách" : `Xem tất cả ${matches.length} thiết bị`}</button>}
+              </div>
+            </>}
+        </section>
+
+        <WeekGrid records={records} loading={scheduleStatus === "loading"} error={scheduleStatus === "error"} onRetry={loadData} />
 
 
         {records.length > 0 && (
@@ -630,7 +680,6 @@ const ADMIN_MENU: { group: string; items: { id: string; label: string; tab: stri
   ] },
   { group: "Kế hoạch và báo cáo", items: [
     { id: "de-xuat", label: "Đề xuất mua sắm", tab: "proposals" },
-    { id: "toi-thieu", label: "Danh mục tối thiểu (TT 38)", tab: "minlist" },
     { id: "ke-hoach", label: "Kế hoạch năm học", tab: "plans" },
     { id: "quyet-dinh", label: "Quyết định thành lập", tab: "decisions" },
     { id: "thi-dua", label: "Điểm thi đua", tab: "points" },
@@ -664,7 +713,7 @@ function DemoBanner({ go }: { go: (section: string) => void }) {
 /** Các mục quản trị chỉ quản trị hệ thống dùng */
 const SYSTEM_ITEMS = ["nguoi-dung", "du-lieu-ca-nhan", "nhat-ky-dang-nhap", "he-thong"]
 /** Ban giám hiệu: xem và ra quyết định (duyệt mất, mua sắm, thanh lý, kế hoạch, điểm thi đua), xem báo cáo */
-const PRINCIPAL_ITEMS = ["tong-quan", "muon-tra", "kiem-ke", "xac-nhan-mat", "de-xuat", "ghi-giam", "ke-hoach", "thi-dua", "toi-thieu", "bao-cao", "so-sach", "thong-bao", "nguoi-dung"]
+const PRINCIPAL_ITEMS = ["tong-quan", "muon-tra", "kiem-ke", "xac-nhan-mat", "de-xuat", "ghi-giam", "ke-hoach", "thi-dua", "bao-cao", "so-sach", "thong-bao", "nguoi-dung"]
 function menuAllowed(user: ReturnType<typeof useAuth>["user"], _group: string, id: string) {
   if (!user) return false
   if (id === "cuoi-nam" && (user.isEquipment || user.isPrincipal || user.isSysadmin)) return true
@@ -825,6 +874,8 @@ function AdminPage({ section = "tong-quan", initialFilter = "", go }: { section?
         go("muon-tra?filter=prepare_queue")
         showToast("Đã chuyển sang danh sách chuẩn bị và bàn giao")
       } else {
+        if (!result.notificationFailed && newStatus === "Sẵn sàng") showToast("Thiết bị đã sẵn sàng bàn giao")
+        if (!result.notificationFailed && newStatus === "Mượn") showToast("Đã bàn giao thiết bị")
         loadData()
       }
       loadNotifs()
@@ -854,17 +905,16 @@ function AdminPage({ section = "tong-quan", initialFilter = "", go }: { section?
         {tab === "dashboard" && <Dashboard go={go} onOpenRecords={(st) => { const next = st || "all"; setFilterStatus(next); setFilterSubject(""); setSearch(""); go(next === "all" ? "muon-tra" : `muon-tra?filter=${next}`) }} />}
         {tab === "disposals" && <DisposalTab subjects={SUBJECTS} lossReport={draftDisposalLoss} onClearLossReport={() => setDraftDisposalLoss(null)} focusDisposalId={focusDisposalId} onClearFocus={() => setFocusDisposalId(null)} />}
         {tab === "books" && <BooksTab subjects={SUBJECTS} />}
-        {tab === "loss" && <LossTab onRequestDisposal={(r) => { setFocusDisposalId(null); setDraftDisposalLoss(r); go("ghi-giam") }} onOpenDisposal={(id) => { setDraftDisposalLoss(null); setFocusDisposalId(id); go("ghi-giam") }} />}
+        {tab === "loss" && <LossTab initialFilter={initialFilter} onRequestDisposal={(r) => { setFocusDisposalId(null); setDraftDisposalLoss(r); go("ghi-giam") }} onOpenDisposal={(id) => { setDraftDisposalLoss(null); setFocusDisposalId(id); go("ghi-giam") }} />}
         {tab === "rooms" && <RoomsTab subjects={SUBJECTS} />}
-        {tab === "minlist" && <MinlistTab subjects={SUBJECTS} />}
         {tab === "chemicals" && <ChemicalsTab expiryOnly={initialFilter === "expiry"} />}
         {tab === "plans" && <PlansTab />}
         {tab === "decisions" && <DecisionsTab />}
         {tab === "csdl" && <CsdlExportTab subjects={SUBJECTS} />}
-        {tab === "loginlog" && (user?.isSysadmin ? <LoginLogTab /> : <p className="text-sm text-gray-500">Chỉ quản trị hệ thống.</p>)}
-        {tab === "system" && (user?.isSysadmin ? <SystemTab /> : <p className="text-sm text-gray-500">Chỉ quản trị hệ thống.</p>)}
+        {tab === "loginlog" && (user?.isSysadmin ? <LoginLogTab key={initialFilter} initialFilter={initialFilter} /> : <p className="text-sm text-gray-500">Chỉ quản trị hệ thống.</p>)}
+        {tab === "system" && (user?.isSysadmin ? <SystemTab initialFilter={initialFilter} /> : <p className="text-sm text-gray-500">Chỉ quản trị hệ thống.</p>)}
         {tab === "datareq" && (user?.isSysadmin ? <DataRequestsTab /> : <p className="text-sm text-gray-500">Chỉ quản trị hệ thống.</p>)}
-        {tab === "users" && ((user?.isSysadmin || user?.isPrincipal) ? <UsersTab /> : <p className="text-sm text-gray-500">Chỉ quản trị hệ thống hoặc Ban giám hiệu quản lý phân công người dùng.</p>)}
+        {tab === "users" && ((user?.isSysadmin || user?.isPrincipal) ? <UsersTab initialFilter={initialFilter} onClearFilter={() => go("nguoi-dung")} /> : <p className="text-sm text-gray-500">Chỉ quản trị hệ thống hoặc Ban giám hiệu quản lý phân công người dùng.</p>)}
         {tab === "proposals" && <ProposalsTab subjects={SUBJECTS} onCreatePurchase={(p) => { setFocusPurchaseId(null); setDraftPurchaseProposal(p); go("ghi-tang") }} onOpenPurchase={(id) => { setDraftPurchaseProposal(null); setFocusPurchaseId(id); go("ghi-tang") }} />}
         {tab === "records" && (() => {
           const hasActiveFilter = Boolean(search.trim() || filterSubject || filterStatus !== "all")
@@ -874,7 +924,6 @@ function AdminPage({ section = "tong-quan", initialFilter = "", go }: { section?
             { key: "Chờ duyệt", label: "Chờ duyệt", matches: ["Chờ duyệt", "stale_pending"] },
             { key: "prepare_queue", label: "Chuẩn bị & Giao", matches: ["prepare_queue", "Đã duyệt", "Sẵn sàng"] },
             { key: "Mượn", label: "Đang mượn", matches: ["Mượn"] },
-            { key: "overdue", label: "Quá hạn", matches: ["overdue"] },
             { key: "need_return", label: "Cần trả / Quá hạn", matches: ["need_return", "overdue", "due_today", "return_queue"] },
           ]
           const extPillActive = filterStatus === "ext_early" || filterStatus === "ext_pending" || filterStatus === "early_return"
@@ -929,11 +978,9 @@ function AdminPage({ section = "tong-quan", initialFilter = "", go }: { section?
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 {subLabel && (
-                  <button type="button" onClick={() => selectStatusFilter("all")} title="Bỏ lọc chi tiết"
-                    className="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-2.5 py-1 text-xs font-medium text-amber-900 hover:bg-amber-100">
-                    <span>Đang lọc: {subLabel}</span>
-                    <span aria-hidden="true">×</span>
-                  </button>
+                  <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-900">
+                    Đang lọc: {subLabel}
+                  </span>
                 )}
                 <button type="button" aria-pressed={extPillActive}
                   onClick={() => selectStatusFilter(extPillActive ? "all" : "ext_early")}
@@ -945,16 +992,6 @@ function AdminPage({ section = "tong-quan", initialFilter = "", go }: { section?
           </div>
           )
         })()}
-
-        {tab === "records" && (
-          <details className="text-right mb-3 text-sm">
-            <summary className="cursor-pointer text-gray-600">Nhắc trả qua email</summary>
-            <button onClick={async () => {
-              try { const r = await sendRemindersNow(); setRecDlg({ kind: "info", title: "Kết quả gửi email nhắc hạn", msg: `Đã kiểm tra: ${r.due} phiếu sắp đến hạn, ${r.overdue} phiếu quá hạn. Đã gửi ${r.sent} email nhắc.${r.sent < r.due + r.overdue ? "\nMột số phiếu không gửi được (chưa cấu hình email hoặc phiếu cũ không có email giáo viên)." : ""}` }) }
-              catch (e) { setRecDlg({ kind: "error", title: "Lỗi gửi email nhắc hạn", msg: e instanceof Error ? e.message : "Lỗi" }) }
-            }} className="text-xs font-semibold text-[#14264b] hover:underline">Gửi email nhắc hạn trả ngay</button>
-          </details>
-        )}
 
         {tab === "records" && (
           <div className="bg-white rounded-lg shadow-sm border border-gray-100 overflow-hidden">
@@ -972,7 +1009,6 @@ function AdminPage({ section = "tong-quan", initialFilter = "", go }: { section?
               <div className="text-center py-16 text-gray-500">
                 <svg aria-hidden="true" className="w-10 h-10 mx-auto mb-3 text-gray-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
                 <p className="text-sm">{search.trim() || filterSubject || filterStatus !== "all" ? "Không tìm thấy phiếu phù hợp." : "Chưa có phiếu trong danh sách này."}</p>
-                {(search || filterSubject || filterStatus !== "all") && <button type="button" onClick={() => { setSearch(""); setFilterSubject(""); selectStatusFilter("all") }} className="mt-2 min-h-11 text-sm font-semibold text-[#14264b] underline">Xóa bộ lọc</button>}
               </div>
             ) : (() => {
               const btn = "min-h-11 px-3 py-2 rounded-lg text-xs font-semibold whitespace-nowrap"
@@ -996,7 +1032,7 @@ function AdminPage({ section = "tong-quan", initialFilter = "", go }: { section?
                   r.status === "Mượn" && user?.isEquipment && r.extensionRequest?.status === "Chờ duyệt" && r.userId !== user?.id && (
                     <button key="ext" onClick={async () => { try { await decideExtension(r.id, true); showToast("Đã duyệt gia hạn"); loadData() } catch (e) { setRecDlg({ kind: "error", title: "Không duyệt được gia hạn", msg: e instanceof Error ? e.message : "Lỗi" }) } }} className={`${btn} bg-indigo-700 hover:bg-indigo-800 text-white`}>Duyệt gia hạn</button>
                   ),
-                  r.status === "Mượn" && user?.isEquipment && <button key="return" onClick={() => setReturning(r)} className={`${btn} bg-[#14264b] hover:bg-[#1d3566] text-white`}>Đã trả</button>,
+                  r.status === "Mượn" && user?.isEquipment && <button key="return" onClick={() => setReturning(r)} className={`${btn} bg-[#14264b] hover:bg-[#1d3566] text-white`}>Nhận trả</button>,
                 ].filter(Boolean)
                 const secondary = (canDelete(r) || (r.status === "Trả" && user?.isEquipment)) && (
                   <details className="group">
@@ -1137,18 +1173,18 @@ function AdminPage({ section = "tong-quan", initialFilter = "", go }: { section?
         {tab === "points" && <PointsTab />}
         {tab === "audit" && <AuditTab subjects={SUBJECTS} />}
         {tab === "maintenance" && <MaintenanceTab subjects={SUBJECTS} runningOnly={initialFilter === "running"} />}
-        {tab === "reports" && <ReportsTab />}
+        {tab === "reports" && <ReportsTab key={initialFilter} initialFilter={initialFilter} />}
         {tab === "year-end" && <YearEndReportTab />}
         {details && <BorrowDetails record={details} onClose={() => setDetails(null)} />}
         {returning && <ReturnDialog record={returning} subjects={SUBJECTS} onClose={() => setReturning(null)} onDone={(failed) => { setReturning(null); showToast(failed ? "Đã nhận trả thiết bị, nhưng chưa gửi được đầy đủ thông báo." : "Đã xác nhận trả thiết bị"); loadData(); loadNotifs() }} />}
-        {handover && <HandoverDialog record={handover.record} inventory={handover.inventory} subjects={SUBJECTS} onClose={() => setHandover(null)} onDone={() => { setHandover(null); showToast("Đã duyệt và giao thiết bị"); loadData(); loadNotifs() }} />}
+        {handover && <HandoverDialog record={handover.record} inventory={handover.inventory} subjects={SUBJECTS} onClose={() => setHandover(null)} onDone={() => { setHandover(null); showToast("Đã bàn giao thiết bị"); loadData(); loadNotifs() }} />}
 
         {tab === "notifications" && (() => {
           const filteredNotifs = notifs.filter(n => notifCategory === "all" || n.category === notifCategory)
           return (
           <div className="bg-white rounded-lg shadow-sm border border-gray-100 overflow-hidden">
             <div className="p-4 border-b border-gray-100 flex items-center justify-between">
-              <h2 className="font-bold text-gray-900">Thông báo ({filteredNotifs.length})</h2>
+              <p className="text-sm text-gray-600">{filteredNotifs.length} thông báo</p>
               {unreadCount > 0 && <button onClick={async () => { try { await markAllNotificationsRead(); loadNotifs() } catch { showToast("Không thể đánh dấu đã đọc. Vui lòng thử lại.") } }} className="text-xs text-blue-600 hover:text-blue-800 font-medium">Đọc hết</button>}
             </div>
             <div className="px-4 py-3 border-b border-gray-100">
@@ -1467,7 +1503,6 @@ function readHash(): Page {
 const RoomsTab = lazy(() => import("./School").then(m => ({ default: m.RoomsTab })))
 const ProposalsTab = lazy(() => import("./School").then(m => ({ default: m.ProposalsTab })))
 const MyProposals = lazy(() => import("./School").then(m => ({ default: m.MyProposals })))
-const MinlistTab = lazy(() => import("./Minlist").then(m => ({ default: m.MinlistTab })))
 const SystemTab = lazy(() => import("./Ops").then(m => ({ default: m.SystemTab })))
 const LoginLogTab = lazy(() => import("./Ops").then(m => ({ default: m.LoginLogTab })))
 const CsdlExportTab = lazy(() => import("./Ops").then(m => ({ default: m.CsdlExportTab })))

@@ -34,25 +34,7 @@ export function RoomsTab({ subjects }: { subjects: Subject[] }) {
     try { if (f.id) await updateRoom(f.id, f); else await createRoom(f); setF({ name: "", kind: "Phòng học bộ môn", subjectIds: [], note: "" }); load() }
     catch (e) { setError(e instanceof Error ? e.message : "Lỗi") }
   }
-  // Tạo nhanh các phòng thường gặp của trường THCS (sửa tên, môn sau nếu cần)
-  const COMMON = [
-    { name: "Phòng học bộ môn KHTN", kind: "Phòng học bộ môn", subjectIds: ["vat-li", "hoa-hoc", "sinh-hoc"], note: "Phòng ghép 3 phân môn" },
-    { name: "Phòng học bộ môn Công nghệ", kind: "Phòng học bộ môn", subjectIds: ["cong-nghe"], note: "" },
-    { name: "Phòng Tin học", kind: "Phòng học bộ môn", subjectIds: ["tin-hoc"], note: "" },
-    { name: "Phòng học bộ môn Ngoại ngữ", kind: "Phòng học bộ môn", subjectIds: ["tieng-anh"], note: "" },
-    { name: "Phòng đa năng", kind: "Phòng học bộ môn", subjectIds: [], note: "Dùng chung" },
-  ]
   const [dlg, setDlg] = useState<ConfirmDialogState | null>(null)
-  const quickCreate = () => {
-    const have = new Set((list || []).map((r) => r.name.toLowerCase()))
-    const todo = COMMON.filter((r) => !have.has(r.name.toLowerCase()))
-    if (!todo.length) { setError("Đã có đủ các phòng thường gặp"); return }
-    setDlg({
-      title: `Tạo ${todo.length} phòng?`,
-      message: todo.map((r) => r.name).join(", "),
-      onConfirm: async () => { for (const r of todo) await createRoom(r); load() },
-    })
-  }
   const remove = (r: Room) => {
     setDlg({
       title: `Xóa “${r.name}”?`,
@@ -85,7 +67,7 @@ export function RoomsTab({ subjects }: { subjects: Subject[] }) {
       </div>
       <div className={`lg:col-span-3 ${card} overflow-hidden`}>
         <div className="px-5 py-4 border-b border-gray-100"><h2 className="font-bold text-gray-900">Danh sách phòng ({list?.length ?? 0})</h2></div>
-        {list === null ? <p className="p-6 text-sm text-gray-500">Đang tải…</p> : list.length === 0 ? <div className="p-8 text-center"><p className="text-sm text-gray-500 mb-3">Chưa có phòng nào</p><button onClick={quickCreate} className="px-4 py-2 rounded-lg bg-[#14264b] hover:bg-[#1d3566] text-white text-sm font-semibold">Tạo nhanh 5 phòng thường gặp</button></div> : (
+        {list === null ? <p className="p-6 text-sm text-gray-500">Đang tải…</p> : list.length === 0 ? <p className="p-8 text-center text-sm text-gray-600">Chưa có phòng nào. Dùng biểu mẫu để thêm phòng đang sử dụng tại trường.</p> : (
           <ul className="divide-y divide-gray-50">{list.map((r) => (
             <li key={r.id} className="px-4 sm:px-5 py-4 flex flex-wrap items-start justify-between gap-3 [&>div:first-child]:min-w-0">
               <div><div className="font-medium text-gray-900">{r.name} <span className="text-xs text-gray-500 font-normal">· {r.kind}</span>{r.subjectIds.length > 1 && <span className="ml-1.5 px-1.5 py-0.5 rounded text-xs font-bold bg-violet-100 text-violet-700" title="Thông tư 23/2024/TT-BGDĐT cho phép ghép phòng học bộ môn có chức năng tương đồng, phải bảo đảm đủ thiết bị và thời gian dạy học">Phòng ghép {r.subjectIds.length} môn</span>}</div>
@@ -479,7 +461,7 @@ export function ProposalsTab({ subjects = [], onCreatePurchase, onOpenPurchase }
       )}
       {!d.canDecide && <p className="text-xs text-gray-500">Duyệt hoặc không duyệt do Ban giám hiệu thực hiện. Sau khi mua về, đánh dấu “Đã mua” và lập phiếu Ghi tăng.</p>}
       <div className={`${card} overflow-hidden`}>
-        {shown.length === 0 ? <EmptyState title="Chưa có đề xuất nào" hint="Các đề xuất mua sắm thiết bị sẽ hiển thị tại đây." action={!d.canDecide ? <button onClick={() => { setDraftItems(undefined); setDraftPurpose(""); setCreateOpen(true) }} className={btnPrimary}>+ Lập đề xuất</button> : undefined} /> : (
+      {shown.length === 0 ? <EmptyState title="Chưa có đề xuất nào" /> : (
           <ul className="divide-y divide-gray-50">{shown.map((p) => (
             <li key={p.id} className="px-5 py-4">
               <div className="flex flex-wrap items-start justify-between gap-2">

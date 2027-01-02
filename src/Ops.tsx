@@ -22,7 +22,8 @@ const TABLE_NAMES: Record<string, string> = {
 }
 
 // TRẠNG THÁI HỆ THỐNG, SAO LƯU, KHÔI PHỤC
-export function SystemTab() {
+export function SystemTab({ initialFilter = "" }: { initialFilter?: string }) {
+  const backupHeading = useRef<HTMLHeadingElement>(null)
   const [s, setS] = useState<SystemStatus | null>(null)
   const [cfg, setCfg] = useState<SystemConfig | null>(null)
   const [classesText, setClassesText] = useState("")
@@ -39,6 +40,12 @@ export function SystemTab() {
     fetchSystemConfig().then((c) => { setCfg(c); setClassesText(c.classes.join(", ")); setGroupsText(c.groups.join("\n")) }).catch(() => {})
   }, [])
   useEffect(() => { load() }, [load])
+  const statusReady = !!s
+  useEffect(() => {
+    if (initialFilter !== "backup" || !statusReady) return
+    backupHeading.current?.focus({ preventScroll: true })
+    backupHeading.current?.scrollIntoView({ block: "start" })
+  }, [initialFilter, statusReady])
   if (!s) return <p className="text-sm text-gray-500">{error || "Đang tải…"}</p>
   const act = async (fn: () => Promise<string>) => { setBusy(true); setError(""); setOk(""); try { setOk(await fn()); load() } catch (e) { setError(e instanceof Error ? e.message : "Lỗi") } finally { setBusy(false) } }
   const passed = s.checks.filter((c) => c.ok).length
@@ -107,7 +114,7 @@ export function SystemTab() {
       </div>
       <div className="grid lg:grid-cols-2 gap-4 items-start">
         <div className={`${card} p-5`}>
-          <h2 className="font-bold text-gray-900 mb-1">Sao lưu</h2>
+          <h2 ref={backupHeading} tabIndex={-1} className="scroll-mt-24 font-bold text-gray-900 mb-1">Sao lưu</h2>
           <p className="text-sm text-gray-600 mb-3">{s.backupEncrypted ? "Bản sao lưu được nén và mã hóa bằng BACKUP_KEY." : "Chưa đặt BACKUP_KEY: bản tải về chỉ nén, KHÔNG mã hóa (có mật khẩu đã mã hóa và họ tên người dùng) – cất giữ cẩn thận, không gửi qua mạng xã hội."} Sao lưu tự động hằng đêm do GitHub Actions thực hiện (tệp <code>.github/workflows/sao-luu.yml</code>), giữ 30 ngày.</p>
           <button disabled={busy} onClick={() => act(async () => `Đã tải ${await downloadBackup()}`)} className={btnPrimary}>Tải bản sao lưu ngay</button>
           {backups.length > 0 && <ul className="mt-4 divide-y divide-gray-100 text-sm max-h-60 overflow-y-auto">{backups.map((b) => <li key={b.id} className="py-1.5 flex justify-between gap-2"><span>{vnTime(b.at)} · {b.kind} · {b.by}</span><span className="text-xs text-gray-500">{kb(b.size)}{b.encrypted ? " · mã hóa" : ""}</span></li>)}</ul>}
@@ -134,11 +141,29 @@ export function SystemTab() {
 }
 
 // NHẬT KÝ ĐĂNG NHẬP
-export function LoginLogTab() {
+export function LoginLogTab({ initialFilter = "" }: { initialFilter?: string }) {
   const [list, setList] = useState<LoginEntry[] | null>(null)
-  const [q, setQ] = useState(""), [result, setResult] = useState("")
+  const preset = initialFilter === "failed24h" ? initialFilter : ""
+  const [q, setQ] = useState(""), [result, setResult] = useState(preset)
   const [error, setError] = useState("")
-  useEffect(() => { const t = setTimeout(() => fetchLoginLog(q, result).then(setList).catch((e) => setError(e.message)), 250); return () => clearTimeout(t) }, [q, result])
+  useEffect(() => { setResult(preset) }, [preset])
+  useEffect(() => {
+    let cancelled = false
+    setList(null)
+    setError("")
+    const timer = setTimeout(async () => {
+      try {
+        const rows = await fetchLoginLog(q, result)
+        if (!cancelled) setList(rows)
+      } catch (e) {
+        if (!cancelled) setError(e instanceof Error ? e.message : "Không tải được nhật ký")
+      }
+    }, 250)
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
+  }, [q, result])
   return (
     <div className="space-y-6">
       <Err msg={error} />
@@ -146,11 +171,16 @@ export function LoginLogTab() {
         <div><label className="block text-sm font-medium text-slate-700 mb-1" htmlFor="login-log-search">Tìm nhật ký</label>
           <input id="login-log-search" type="search" className="ui-field" placeholder="Tên, email hoặc IP" value={q} onChange={(e) => setQ(e.target.value)} /></div>
         <div><label className="block text-sm font-medium text-slate-700 mb-1" htmlFor="login-log-result">Kết quả</label>
-          <select id="login-log-result" className="ui-field" value={result} onChange={(e) => setResult(e.target.value)}><option value="">Mọi kết quả</option>{["Thành công", "Sai mật khẩu", "Không có tài khoản", "Tạm khóa do sai nhiều lần", "Chờ duyệt", "Tài khoản bị khóa", "Tài khoản thử nghiệm đã tắt"].map((r) => <option key={r}>{r}</option>)}</select></div>
+          <select id="login-log-result" className="ui-field" value={result} onChange={(e) => setResult(e.target.value)}>
+            <option value="">Mọi kết quả</option>
+            <option value="failed24h">Đăng nhập lỗi (24 giờ)</option>
+            {["Thành công", "Sai mật khẩu", "Không có tài khoản", "Tạm khóa do sai nhiều lần", "Chờ duyệt", "Tài khoản bị khóa", "Tài khoản thử nghiệm đã tắt"].map((r) => <option key={r}>{r}</option>)}
+          </select></div>
         <button disabled={!list?.length} onClick={() => list && exportExcel("Nhat-ky-dang-nhap.xlsx", [{ name: "Đăng nhập", rows: list.map((x) => ({ "Thời gian": vnTime(x.at), "Người dùng": x.name || x.username || x.email || "", "Cách": x.method, "Kết quả": x.result, "IP": x.ip, "Thiết bị": x.ua || "" })) }])} className={`${btnGhost} h-[46px]`}>Xuất Excel</button>
       </div>
       <div className={`${card} overflow-hidden`}>
-        {!list ? <p className="p-6 text-sm text-gray-500">Đang tải…</p> : list.length === 0 ? <p className="p-6 text-sm text-gray-500">Không có</p> : (
+        {list?.length === 500 && <p role="status" className="p-3 text-sm text-slate-600">Danh sách và tệp Excel giới hạn ở 500 lượt gần nhất theo bộ lọc.</p>}
+        {!list ? (!error && <p className="p-6 text-sm text-gray-500">Đang tải…</p>) : list.length === 0 ? <p className="p-6 text-sm text-gray-500">Không có lượt đăng nhập phù hợp.</p> : (
           <><div className="space-y-3 p-4 md:hidden">{list.map((x) => (
             <article key={x.id} className="rounded-xl border border-slate-200 p-4 text-sm">
               <div className="flex flex-wrap items-start justify-between gap-2"><h3 className="font-semibold text-[#14264b]">{x.name || x.username || x.email || "Không rõ"}</h3>

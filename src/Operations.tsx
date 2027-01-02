@@ -1,11 +1,17 @@
 // Kiểm kê, bảo trì, báo cáo tổng hợp, nhãn QR và trang chi tiết thiết bị
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { ConfirmDialog, type ConfirmDialogState } from "./ConfirmDialog"
+import { useDialogFocus } from "./useDialogFocus"
 import { EmptyState, LoadingSkeleton } from "./UiHelpers"
 import { showToast } from "./Toast"
 import { useAuth } from "./AuthContext"
 import { EqImg } from "@/EqImage"
 import { StatCard } from "./Dashboard"
+import {
+  CalendarClock, ClipboardCheck, ClipboardList, Clock3, FileClock, FlaskConical,
+  HandCoins, PackageMinus, PackagePlus, PackageSearch, PackageX,
+  Scale, Truck, Wrench,
+} from "lucide-react"
 import { EquipmentPicker } from "./EquipmentPicker"
 import {
   fetchAudits, startAudit, fetchAudit, saveAudit, finishAudit, resubmitAudit, cancelAudit,
@@ -42,7 +48,8 @@ export function AuditTab({ subjects }: { subjects: Subject[] }) {
   const [subjectId, setSubjectId] = useState("")
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
-  const [auditFilter, setAuditFilter] = useState<"all" | "uncounted" | "diff" | "ok">("all")
+  const [auditFilter, setAuditFilter] = useState<"all" | "uncounted" | "diff" | "ok" | "counted" | "missing" | "surplus">("all")
+  useEffect(() => { setAuditFilter("all") }, [current?.id])
   const [scan, setScan] = useState("")
   const [scanMsg, setScanMsg] = useState("")
 
@@ -183,12 +190,17 @@ export function AuditTab({ subjects }: { subjects: Subject[] }) {
       ok: current.items.filter((i) => i.countGood !== null && rowDiff(i) === 0).length,
     }
     const items = current.items.filter((i) => {
+      if (auditFilter === "counted") return i.countGood !== null
+      if (auditFilter === "missing") return i.countGood !== null && (rowDiff(i) ?? 0) < 0
+      if (auditFilter === "surplus") return i.countGood !== null && (rowDiff(i) ?? 0) > 0
       if (auditFilter === "uncounted") return i.countGood === null
       if (auditFilter === "diff") { const d = rowDiff(i); return i.countGood !== null && d !== null && d !== 0 }
       if (auditFilter === "ok") return i.countGood !== null && rowDiff(i) === 0
       return true
     })
     const counted = current.items.filter((i) => i.countGood !== null).length
+    const missing = current.items.reduce((sum, item) => sum + Math.max(0, -(rowDiff(item) ?? 0)), 0)
+    const surplus = current.items.reduce((sum, item) => sum + Math.max(0, rowDiff(item) ?? 0), 0)
     return (
       <div>
         <Err msg={error} />
@@ -245,12 +257,17 @@ export function AuditTab({ subjects }: { subjects: Subject[] }) {
         )}
         {done && current.summary && (
           <div className="grid ui-stat-grid gap-4 mb-6">
-            {[["Đã kiểm", current.summary.counted], ["Có chênh lệch", current.summary.discrepancies], ["Thiếu (chuyển sang mất)", current.summary.missing], ["Thừa (cộng vào tốt)", current.summary.surplus]].map(([l, v]) => (
-              <StatCard key={String(l)} label={String(l)} value={v} />
-            ))}
+            <StatCard label="Đã kiểm" value={counted} icon={<ClipboardCheck size={20} />}
+              pressed={auditFilter === "counted"} onClick={() => setAuditFilter("counted")} />
+            <StatCard label="Có chênh lệch" value={counts.diff} icon={<Scale size={20} />}
+              tone={counts.diff ? "warn" : "neutral"} pressed={auditFilter === "diff"} onClick={() => setAuditFilter("diff")} />
+            <StatCard label="Thiếu khi kiểm kê" value={missing} icon={<PackageMinus size={20} />}
+              tone={missing ? "danger" : "neutral"} pressed={auditFilter === "missing"} onClick={() => setAuditFilter("missing")} />
+            <StatCard label="Thừa khi kiểm kê" value={surplus} icon={<PackagePlus size={20} />}
+              pressed={auditFilter === "surplus"} onClick={() => setAuditFilter("surplus")} />
           </div>
         )}
-        {!done && <p className="text-xs text-gray-500 mb-3">“Phải có” = tốt theo sổ − đang cho mượn + hỏng theo sổ. Nhập số đếm thực tế; ô “Hỏng” để trống nghĩa là giữ như sổ. Thiếu sẽ ghi vào “mất”, thừa cộng vào “tốt”.</p>}
+        {!done && <p className="text-xs text-gray-500 mb-3">“Phải có” = tốt theo sổ − đang cho mượn + hỏng theo sổ. Nhập số đếm thực tế; ô “Hỏng” để trống nghĩa là giữ như sổ. Thiếu sẽ lập báo mất chờ xác nhận, thừa cộng vào số tốt.</p>}
         <div role="tablist" aria-label="Lọc danh sách kiểm kê" className="flex flex-wrap gap-2 mb-3">
           {([
             ["all", `Tất cả (${counts.all})`],
@@ -357,7 +374,7 @@ export function AuditTab({ subjects }: { subjects: Subject[] }) {
       </div>
       <div className={`${card} overflow-hidden`}>
         <div className="px-5 py-4 border-b border-gray-100"><h2 className="font-bold text-gray-900">Các đợt kiểm kê</h2></div>
-        {list === null ? <LoadingSkeleton /> : list.length === 0 ? <EmptyState title="Chưa có đợt kiểm kê nào" hint="Chọn phạm vi phía trên rồi bấm Bắt đầu kiểm kê để đối chiếu số lượng thiết bị thực tế." action={<button onClick={() => { const el = document.getElementById("au-sub"); el?.scrollIntoView({ behavior: "smooth", block: "center" }); el?.focus() }} className={btnPrimary}>Bắt đầu kiểm kê</button>} /> : (
+        {list === null ? <LoadingSkeleton /> : list.length === 0 ? <EmptyState title="Chưa có đợt kiểm kê nào" hint="Chọn phạm vi phía trên để bắt đầu kiểm kê." /> : (
           <ul className="divide-y divide-gray-50">
             {list.map((a) => (
               <li key={a.id} className="px-5 py-3 flex flex-wrap items-center justify-between gap-2">
@@ -697,23 +714,25 @@ function presets(schoolYear?: string) {
   ]
 }
 
-export function ReportsTab() {
+export function ReportsTab({ initialFilter = "" }: { initialFilter?: string }) {
   const [schoolYear, setSchoolYear] = useState<string>()
   const ps = useMemo(() => presets(schoolYear), [schoolYear])
-  const [from, setFrom] = useState(ps[3].from)
-  const [to, setTo] = useState(ps[3].to)
+  const initialPeriod = initialFilter === "month" ? ps[0] : ps[3]
+  const [from, setFrom] = useState(initialPeriod.from)
+  const [to, setTo] = useState(initialPeriod.to)
   useEffect(() => {
     let active = true
     fetchSchoolConfig().then((cfg) => {
       if (!active) return
       setSchoolYear(cfg.schoolYear)
+      if (initialFilter === "month") return
       const defaultYear = presets()[3]
       const configuredYear = presets(cfg.schoolYear)[3]
       setFrom((old) => old === defaultYear.from ? configuredYear.from : old)
       setTo((old) => old === defaultYear.to ? configuredYear.to : old)
     }).catch(() => {})
     return () => { active = false }
-  }, [])
+  }, [initialFilter])
   const [r, setR] = useState<Report | null>(null)
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
@@ -995,14 +1014,15 @@ export function ReportsTab() {
       ) : (
         <>
           <div className="grid ui-stat-grid gap-3">
-            {[
-              ["Phiếu mượn", r.summary.records, `${r.summary.teachers} giáo viên`],
-              ["Trả trễ", r.summary.lateReturns, `đang quá hạn: ${r.summary.overdueNow}`],
-              ["Hỏng / mất khi trả", `${r.summary.damaged} / ${r.summary.lost}`, `bồi thường ${money(r.summary.compensation)}`],
-              ["Chi phí", money(r.summary.purchaseTotal + r.summary.maintenanceCost), `mua mới ${money(r.summary.purchaseTotal)} · bảo trì ${money(r.summary.maintenanceCost)}`],
-            ].map(([l, v, sub]) => (
-              <StatCard key={String(l)} label={String(l)} value={v} sub={String(sub)} />
-            ))}
+            <StatCard label="Tổng số phiếu" value={r.summary.records} icon={<ClipboardList size={20} />}
+              sub={`${r.summary.borrowing + r.summary.returned} lượt đã giao · ${r.summary.teachers} giáo viên`} />
+            <StatCard label="Trả trễ" value={r.summary.lateReturns} sub={`Đang quá hạn: ${r.summary.overdueNow}`}
+              tone={r.summary.lateReturns ? "warn" : "neutral"} icon={<Clock3 size={20} />} />
+            <StatCard label="Hỏng / mất khi trả" value={`${r.summary.damaged} / ${r.summary.lost}`}
+              sub={`Bồi thường ${money(r.summary.compensation)}`} icon={<PackageX size={20} />}
+              tone={r.summary.damaged || r.summary.lost ? "danger" : "neutral"} />
+            <StatCard label="Chi phí" value={money(r.summary.purchaseTotal + r.summary.maintenanceCost)}
+              sub={`Mua mới ${money(r.summary.purchaseTotal)} · Bảo trì ${money(r.summary.maintenanceCost)}`} icon={<HandCoins size={20} />} />
           </div>
           {qs && (
             <section aria-label="Chất lượng sử dụng thiết bị" className={`${card} px-5 py-4 flex flex-wrap items-center justify-between gap-4`}>
@@ -1439,6 +1459,7 @@ export const isDueToday = (r: BorrowRecord, date = new Date()) => {
 }
 
 export function Dashboard({ go, onOpenRecords }: { go: (section: string) => void; onOpenRecords?: (status: string) => void }) {
+  const { user } = useAuth()
   const [rep, setRep] = useState<Report | null>(null)
   const [records, setRecords] = useState<BorrowRecord[]>([])
   const [inv, setInv] = useState<Equipment[]>([])
@@ -1459,8 +1480,8 @@ export function Dashboard({ go, onOpenRecords }: { go: (section: string) => void
       fetchInventory().then(setInv),
       fetchNotifications({ limit: 8 }).then(setNotifs),
       fetchMaintenance().then((l) => setRunning(l.filter((m) => m.status === "Đang thực hiện").length)),
-      fetchAlerts().then((a) => setChemAlerts(a.expired.length + a.expiringSoon.length + a.lowStock.length)),
-      fetchLossReports().then((r) => setLossPending(r.reports.filter((x) => x.status === "Chờ xác nhận").reduce((a, x) => a + x.quantity, 0))),
+      fetchAlerts().then((a) => setChemAlerts(new Set([...a.expired, ...a.expiringSoon].map((e) => e.id)).size)),
+      fetchLossReports().then((r) => setLossPending(r.reports.filter((x) => x.status === "Chờ xác nhận").length)),
     ]).catch(() => setError(true)).finally(() => setLoading(false))
   }, [])
   useEffect(() => { load() }, [load])
@@ -1474,17 +1495,10 @@ export function Dashboard({ go, onOpenRecords }: { go: (section: string) => void
   const dueToday = records.filter((r) => isDueToday(r))
   const todayOut = records.filter((r) => r.status === "Mượn" && parseVnDate(r.borrowDate)?.getTime() === t0.getTime())
   const broken = inv.reduce((s, e) => s + e.qtyBroken, 0)
-  const value = inv.reduce((s, e) => s + (e.qtyGood + e.qtyBroken + e.qtyRepair) * (e.unitPrice || 0), 0)
-  const kpis: [string, string | number, string, string, string?, string?, string?][] = [
-    ["Phiếu quá hạn", overdue.length, "bg-rose-50 border-rose-200 text-rose-800", "muon-tra", undefined, undefined, "overdue"],
-    ["Chờ duyệt", pending.length, "bg-amber-50 border-amber-200 text-amber-800", "muon-tra", undefined, pendingExpired.length > 0 ? `+${pendingExpired.length} quá ngày` : undefined, "Chờ duyệt"],
-    ["Cần chuẩn bị", approved.length, "bg-indigo-50 border-indigo-200 text-indigo-800", "muon-tra", undefined, undefined, "Đã duyệt"],
-    ["Sẵn sàng bàn giao", ready.length, "bg-teal-50 border-teal-200 text-teal-800", "muon-tra", undefined, undefined, "Sẵn sàng"],
-    ["Cần nhận trả hôm nay", dueToday.length, "bg-emerald-50 border-emerald-200 text-emerald-800", "muon-tra", undefined, undefined, "due_today"],
-    ["Cảnh báo hóa chất, vật tư", chemAlerts, "bg-yellow-50 border-yellow-200 text-yellow-900", "hoa-chat?filter=expiry"],
-    ["Thiết bị đang sửa", running, "bg-violet-50 border-violet-200 text-violet-800", "bao-tri?filter=running", broken > 0 ? `${broken} hỏng chờ sửa` : undefined, broken > 0 ? `${broken} hỏng chờ sửa` : undefined],
-    ["Báo mất chờ xác nhận", lossPending, "bg-red-50 border-red-200 text-red-800", "xac-nhan-mat", money(value)],
-  ]
+  const openRecords = (filter: string) => {
+    if (onOpenRecords) onOpenRecords(filter)
+    else go(`muon-tra?filter=${encodeURIComponent(filter)}`)
+  }
   const months = rep?.byMonth || []
   const maxM = Math.max(1, ...months.map((m: Report) => m.count))
   const task = (r: BorrowRecord, extra: string) => (
@@ -1501,19 +1515,32 @@ export function Dashboard({ go, onOpenRecords }: { go: (section: string) => void
           <button onClick={load} className="px-3 py-1 rounded-lg bg-white border border-red-200 font-semibold hover:bg-red-100">Thử lại</button>
         </div>
       )}
-      <div className="grid grid-cols-2 md:grid-cols-4 2xl:grid-cols-8 gap-3">
-        {kpis.map(([l, v, c, s, tip, sub, statusFilter]) => (
-          <button key={l} onClick={() => (statusFilter && onOpenRecords ? onOpenRecords(statusFilter) : go(s))} className={`text-left border rounded-md px-4 py-3 hover:shadow-md transition-shadow ${c}`}>
-            {loading ? <div className="h-7 w-14 rounded-lg bg-black/10 animate-pulse my-0.5" aria-label="Đang tải" /> : <div className="text-lg sm:text-2xl font-bold truncate" title={tip || String(v)}>{v}</div>}<div className="text-xs font-medium">{l}</div>{!loading && sub && <div className="text-xs opacity-80">{sub}</div>}
-          </button>
-        ))}
+      <div className="grid ui-stat-grid auto-rows-fr gap-4">
+        <StatCard loading={loading} label="Phiếu quá hạn" value={overdue.length} icon={<Clock3 size={20} />}
+          tone={overdue.length ? "danger" : "neutral"} onClick={() => openRecords("overdue")} />
+        <StatCard loading={loading} label="Chờ duyệt" value={pendingAll.length} icon={<FileClock size={20} />}
+          sub={pendingExpired.length ? `${pendingExpired.length} phiếu quá ngày` : undefined}
+          tone={pendingAll.length ? "warn" : "neutral"} onClick={() => openRecords("Chờ duyệt")} />
+        <StatCard loading={loading} label="Cần chuẩn bị" value={approved.length} icon={<ClipboardList size={20} />}
+          onClick={() => openRecords("Đã duyệt")} />
+        <StatCard loading={loading} label="Sẵn sàng bàn giao" value={ready.length} icon={<Truck size={20} />}
+          tone={ready.length ? "ok" : "neutral"} onClick={() => openRecords("Sẵn sàng")} />
+        <StatCard loading={loading} label="Cần nhận trả hôm nay" value={dueToday.length} icon={<CalendarClock size={20} />}
+          onClick={() => openRecords("due_today")} />
+        <StatCard loading={loading} label="Hóa chất hết hạn / sắp hết hạn" value={chemAlerts} icon={<FlaskConical size={20} />}
+          tone={chemAlerts ? "warn" : "neutral"} onClick={user?.isEquipment ? () => go("hoa-chat?filter=expiry") : undefined} />
+        <StatCard loading={loading} label="Phiếu bảo trì đang xử lý" value={running} icon={<Wrench size={20} />}
+          sub={broken ? `${broken} thiết bị hỏng chờ sửa` : undefined}
+          onClick={user?.isEquipment ? () => go("bao-tri?filter=running") : undefined} />
+        <StatCard loading={loading} label="Báo mất chờ xác nhận" value={lossPending} icon={<PackageSearch size={20} />}
+          tone={lossPending ? "warn" : "neutral"} onClick={() => go("xac-nhan-mat?filter=pending")} />
       </div>
-      <div className="grid lg:grid-cols-3 gap-4">
+      <div className="grid items-start lg:grid-cols-3 gap-4">
         <div className={`${card} p-5 min-w-0 lg:col-span-2`}>
-          <div className="flex items-center justify-between mb-3"><h2 className="font-bold text-gray-900">Việc cần làm</h2><button onClick={() => go("muon-tra")} className="text-xs font-semibold text-[#14264b] hover:underline">Mở Mượn – trả</button></div>
+          <h2 className="mb-3 font-bold text-gray-900">Phiếu mượn cần xử lý</h2>
           {loading ? (
             <div className="space-y-2.5 py-2">{[1, 2, 3].map((i) => <div key={i} className="h-5 rounded bg-gray-100 animate-pulse" />)}</div>
-          ) : pending.length + pendingExpired.length + approved.length + ready.length + overdue.length + todayOut.length === 0 ? <p className="text-sm text-gray-500 py-6 text-center">Không có việc tồn đọng</p> : (
+          ) : pending.length + pendingExpired.length + approved.length + ready.length + overdue.length + todayOut.length === 0 ? <p className="text-sm text-gray-500 py-6 text-center">Không có phiếu mượn cần xử lý.</p> : (
             <div className="grid md:grid-cols-2 gap-4">
               <div><button type="button" onClick={() => go("muon-tra?filter=Chờ duyệt")} className="block text-left text-sm font-semibold text-amber-800 mb-1 hover:underline">Chờ duyệt ({pending.length})</button><ul className="divide-y divide-gray-50">{pending.slice(0, 5).map((r) => task(r, `mượn ${r.borrowDate}`))}</ul>
                 {approved.length > 0 && <><button type="button" onClick={() => go("muon-tra?filter=Đã duyệt")} className="block text-left text-sm font-semibold text-indigo-800 mt-3 mb-1 hover:underline">Cần chuẩn bị ({approved.length})</button><ul className="divide-y divide-gray-50">{approved.slice(0, 4).map((r) => task(r, `mượn ${r.borrowDate}`))}</ul></>}
@@ -1576,7 +1603,9 @@ export function DisposalTab({ subjects, lossReport, onClearLossReport, focusDisp
   const [ok, setOk] = useState("")
   const [busy, setBusy] = useState(false)
   const [caps, setCaps] = useState<Capabilities | null>(null)
-  useEffect(() => { fetchCapabilities().then(setCaps).catch(() => {}) }, [])
+  useEffect(() => {
+    fetchCapabilities().then(setCaps).catch(() => setError("Không tải được quyền ghi giảm. Vui lòng tải lại trang."))
+  }, [])
   // Đã có Ban giám hiệu: nhân viên chỉ lập đề nghị; Ban giám hiệu duyệt (kèm số quyết định) thì mới trừ kho
   const proposeOnly = !!caps?.principalConfigured && !caps.canDecide
   const load = useCallback(() => { fetchInventory().then(setInventory).catch(() => {}); fetchDisposals().then(setList).catch((e) => setError(e.message)) }, [])
@@ -1699,11 +1728,11 @@ export function DisposalTab({ subjects, lossReport, onClearLossReport, focusDisp
               <div className="min-w-0"><label className={label} htmlFor="d-qty">Số lượng {eq && `(tối đa ${max})`}</label><input id="d-qty" disabled={Boolean(lossReport)} type="number" min={1} className={field} value={f.quantity} onChange={(e) => setF({ ...f, quantity: Math.max(1, Math.floor(Number(e.target.value) || 1)) })} /></div>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
-              <div><label className={label} htmlFor="d-no">Số quyết định / biên bản</label><input id="d-no" className={field} value={f.decisionNo} onChange={(e) => setF({ ...f, decisionNo: e.target.value })} placeholder="VD: 12/QĐ-THCSLĐ" /></div>
-              <div><label className={label} htmlFor="d-note">Ghi chú</label><input id="d-note" className={field} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></div>
+              {caps && !proposeOnly && <div><label className={label} htmlFor="d-no">Số quyết định / biên bản</label><input id="d-no" className={field} value={f.decisionNo} onChange={(e) => setF({ ...f, decisionNo: e.target.value })} placeholder="VD: 12/QĐ-THCSLĐ" /></div>}
+              <div className={proposeOnly ? "sm:col-span-2" : undefined}><label className={label} htmlFor="d-note">Ghi chú</label><input id="d-note" className={field} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></div>
             </div>
           </div>
-          <div className="flex justify-end mt-5"><button onClick={save} disabled={busy || !f.equipmentId || f.quantity > max || (caps?.viewOnlyAdmin ?? false)} className={btnPrimary}>{proposeOnly ? "Gửi đề nghị" : "Ghi giảm"}</button></div>
+          <div className="flex justify-end mt-5"><button onClick={save} disabled={busy || !caps || !f.equipmentId || f.quantity > max || caps.viewOnlyAdmin} className={btnPrimary}>{proposeOnly ? "Gửi đề nghị" : "Ghi giảm"}</button></div>
         </div>
       ) : (
         <div className={`${card} overflow-hidden`}>
@@ -1727,7 +1756,10 @@ export function DisposalTab({ subjects, lossReport, onClearLossReport, focusDisp
           {filteredList === null ? <p className="p-6 text-sm text-gray-500">Đang tải…</p> : filteredList.length === 0 ? <p className="p-8 text-center text-sm text-gray-500">{lq ? "Không có chứng từ ghi giảm khớp bộ lọc" : "Chưa có chứng từ ghi giảm"}</p> : (
             <div className="relative overflow-x-auto"><table className="w-full text-sm">
               <thead><tr className="bg-gray-50">{["Ngày", "Thiết bị", "SL", "Lý do · Trạng thái", "Số QĐ · Giá trị", ""].map((h) => <th key={h} className={`${th} ${["SL", "Số QĐ · Giá trị"].includes(h) ? "text-right tabular-nums" : ""}`}>{h || <span className="sr-only">Thao tác</span>}</th>)}</tr></thead>
-              <tbody className="divide-y divide-gray-50">{filteredList.map((d) => <tr key={d.id} className={highlightId === d.id ? "bg-amber-50/70" : undefined}><td className="px-4 py-3 text-xs whitespace-nowrap tabular-nums">{d.date}</td><td className="px-4 py-3 min-w-[200px]">{d.name}{d.lossReportId && <span className="inline-block ml-1.5 px-1.5 py-0.5 text-[11px] font-medium rounded bg-rose-50 text-rose-700 border border-rose-200">Từ báo mất</span>}{d.note && <div className="text-xs text-gray-500">{d.note}</div>}</td><td className="px-4 py-3 text-right tabular-nums font-semibold">{d.quantity}</td><td className="px-4 py-3"><div>{d.reason}</div><div className="text-xs mt-1">{d.status === "Chờ duyệt" ? (caps?.canDecide ? <span className="flex flex-wrap gap-1"><button onClick={() => setDlg({ title: "Duyệt đề nghị ghi giảm", inputLabel: "Số quyết định ghi giảm của Hiệu trưởng", required: true, onConfirm: async (no) => { await decideDisposal(d.id, true, no, ""); load() } })} className="px-2 py-1 rounded-md bg-[#14264b] text-white font-semibold">Duyệt</button><button onClick={() => setDlg({ title: "Không duyệt đề nghị ghi giảm", inputLabel: "Lý do không duyệt", required: true, onConfirm: async (n) => { await decideDisposal(d.id, false, "", n); load() } })} className="px-2 py-1 rounded-md bg-gray-100 font-semibold">Từ chối</button></span> : <span className="text-amber-700 font-semibold">Chờ Ban giám hiệu duyệt</span>) : d.status === "Từ chối" ? <span className="text-red-700 font-semibold" title={d.decisionNote}>Không duyệt</span> : <span className="text-green-700 font-semibold">Đã ghi giảm</span>}</div></td><td className="px-4 py-3 text-right tabular-nums text-xs"><div>{d.decisionNo || <span className="text-gray-400">—</span>}</div><div className="font-semibold text-gray-800 mt-0.5">{money(d.value)}</div></td><td className="px-4 py-3 whitespace-nowrap"><button disabled={d.status === "Chờ duyệt" || d.status === "Từ chối"} onClick={() => printDisposalMinutes(d, inventory.find((e) => e.id === d.equipmentId))} className="text-xs font-semibold text-[#14264b] hover:underline disabled:opacity-40">In biên bản</button></td></tr>)}</tbody>
+              <tbody className="divide-y divide-gray-50">{filteredList.map((d) => <tr key={d.id} className={highlightId === d.id ? "bg-amber-50/70" : undefined}><td className="px-4 py-3 text-xs whitespace-nowrap tabular-nums">{d.date}</td><td className="px-4 py-3 min-w-[200px]">{d.name}{d.lossReportId && <span className="inline-block ml-1.5 px-1.5 py-0.5 text-[11px] font-medium rounded bg-rose-50 text-rose-700 border border-rose-200">Từ báo mất</span>}{d.note && <div className="text-xs text-gray-500">{d.note}</div>}</td><td className="px-4 py-3 text-right tabular-nums font-semibold">{d.quantity}</td><td className="px-4 py-3"><div>{d.reason}</div><div className="text-xs mt-1">{d.status === "Chờ duyệt" ? (caps?.canDecide ? <span className="flex flex-wrap gap-1"><button onClick={() => setDlg({ title: "Duyệt đề nghị ghi giảm", inputLabel: "Số quyết định ghi giảm của Hiệu trưởng", required: true, onConfirm: async (no) => { await decideDisposal(d.id, true, no, ""); load() } })} className="px-2 py-1 rounded-md bg-[#14264b] text-white font-semibold">Duyệt</button><button onClick={() => setDlg({ title: "Không duyệt đề nghị ghi giảm", inputLabel: "Lý do không duyệt", required: true, onConfirm: async (n) => { await decideDisposal(d.id, false, "", n); load() } })} className="px-2 py-1 rounded-md bg-gray-100 font-semibold">Từ chối</button></span> : <span className="text-amber-700 font-semibold">Chờ Ban giám hiệu duyệt</span>) : d.status === "Từ chối" ? <div>
+                  <span className="font-semibold text-red-700">Không duyệt</span>
+                  {d.decisionNote && <p className="mt-1 break-words text-slate-600">{d.decisionNote}</p>}
+                </div> : <span className="text-green-700 font-semibold">Đã ghi giảm</span>}</div></td><td className="px-4 py-3 text-right tabular-nums text-xs"><div>{d.decisionNo || <span className="text-gray-400">—</span>}</div><div className="font-semibold text-gray-800 mt-0.5">{money(d.value)}</div></td><td className="px-4 py-3 whitespace-nowrap"><button disabled={d.status === "Chờ duyệt" || d.status === "Từ chối"} onClick={() => printDisposalMinutes(d, inventory.find((e) => e.id === d.equipmentId))} className="text-xs font-semibold text-[#14264b] hover:underline disabled:opacity-40">In biên bản</button></td></tr>)}</tbody>
             </table></div>
           )}
         </div>
@@ -2002,10 +2034,13 @@ export function BooksTab({ subjects }: { subjects: Subject[] }) {
 }
 
 // XÁC NHẬN THIẾT BỊ BỊ MẤT (Ban giám hiệu)
-export function LossTab({ onRequestDisposal, onOpenDisposal }: { onRequestDisposal?: (r: LossReport) => void; onOpenDisposal?: (disposalId: string) => void }) {
+export function LossTab({ initialFilter = "", onRequestDisposal, onOpenDisposal }: { initialFilter?: string; onRequestDisposal?: (r: LossReport) => void; onOpenDisposal?: (disposalId: string) => void }) {
   const { user } = useAuth()
   const [d, setD] = useState<{ reports: LossReport[]; canConfirm: boolean; principalConfigured: boolean } | null>(null)
-  const [stageFilter, setStageFilter] = useState("all")
+  const [stageFilter, setStageFilter] = useState(initialFilter === "pending" ? "Đang tìm kiếm" : "all")
+  useEffect(() => {
+    setStageFilter(initialFilter === "pending" ? "Đang tìm kiếm" : "all")
+  }, [initialFilter])
   const [traceId, setTraceId] = useState<string | null>(null)
   const [verifying, setVerifying] = useState<LossReport | null>(null)
   const [vf, setVf] = useState({ searchScope: "", involved: "", findings: "" })
@@ -2015,6 +2050,9 @@ export function LossTab({ onRequestDisposal, onOpenDisposal }: { onRequestDispos
   useEffect(() => { load() }, [load])
   const [lDlg, setLDlg] = useState<ConfirmDialogState | null>(null)
   const [foundDlg, setFoundDlg] = useState<{ r: LossReport; good: number; broken: number; note: string; err: string } | null>(null)
+  const foundDialogRef = useDialogFocus<HTMLDivElement>(!!foundDlg, () => {
+    if (foundDlg && busy !== foundDlg.r.id) setFoundDlg(null)
+  })
   const act = (r: LossReport, ok: boolean) => {
     if (!ok) {
       setFoundDlg({ r, good: r.quantity, broken: 0, note: "", err: "" })
@@ -2053,30 +2091,23 @@ export function LossTab({ onRequestDisposal, onOpenDisposal }: { onRequestDispos
   const pending = d.reports.filter((r) => r.status === "Chờ xác nhận")
   const allDone = d.reports.filter((r) => r.status !== "Chờ xác nhận")
   const done = stageFilter === "all" ? allDone : allDone.filter((r) => (r.stage || r.status) === stageFilter)
-  const confirmedPendingDisposal = d.reports.filter((r) => r.status === "Đã xác nhận mất" && r.disposalStatus !== "Đã duyệt").length
-  const disposedCount = d.reports.filter((r) => r.status === "Đã xác nhận mất" && r.disposalStatus === "Đã duyệt").length
-  const waitingDispCount = d.reports.filter((r) => r.stage === "Chờ duyệt ghi giảm").length
-  const foundCount = d.reports.filter((r) => r.status === "Không mất (đã tìm thấy)").length
+  const countStage = (stage: string) => allDone.filter((r) => (r.stage || r.status) === stage).length
   const showPending = stageFilter === "all" || stageFilter === "Đang tìm kiếm"
   const src = (r: LossReport) => (r.source === "audit" ? `Kiểm kê: ${r.auditTitle || ""}` : `Phiếu mượn của ${r.teacherName || ""}`)
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap gap-2">
-        {([
-          ["all", `Tất cả (${d.reports.length})`],
-          ["Đang tìm kiếm", `Đang tìm kiếm (${pending.length})`],
-          ["Đã xác nhận mất", `Đã xác nhận mất (${Math.max(0, confirmedPendingDisposal - waitingDispCount)})`],
-          ["Chờ duyệt ghi giảm", `Chờ duyệt ghi giảm (${waitingDispCount})`],
-          ["Đã ghi giảm", `Đã ghi giảm (${disposedCount})`],
-          ["Đã tìm thấy", `Đã tìm thấy (${foundCount})`],
-        ] as const).map(([key, labelText]) => (
-          <button key={key} type="button" onClick={() => setStageFilter(key)} className={`px-3 py-1.5 rounded-full text-xs font-semibold border ${stageFilter === key ? "bg-[#14264b] text-white border-[#14264b]" : "bg-white text-gray-700 border-[#e5e2da] hover:bg-gray-50"}`}>{labelText}</button>
-        ))}
-      </div>
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <StatCard label="Đang tìm kiếm" value={pending.length} tone="warn" />
-        <StatCard label="Đã xác nhận mất (chưa ghi giảm)" value={confirmedPendingDisposal} tone="danger" />
-        <StatCard label="Đã ghi giảm" value={disposedCount} tone="ok" />
+      <div role="group" aria-label="Lọc báo mất theo trạng thái" className="flex flex-wrap gap-2">
+        {["all", "Đang tìm kiếm", "Đã xác nhận mất", "Chờ duyệt ghi giảm", "Đã ghi giảm", "Đã tìm thấy"].map((key) => {
+          const count = key === "all" ? d.reports.length : key === "Đang tìm kiếm" ? pending.length : countStage(key)
+          const active = stageFilter === key
+          return (
+            <button key={key} type="button" aria-pressed={active} aria-label={`${key === "all" ? "Tất cả" : key} (${count})`} onClick={() => setStageFilter(key)}
+              className={`inline-flex items-center gap-2 min-h-11 px-3 py-2 rounded-lg text-sm font-semibold border ${active ? "bg-[#14264b] text-white border-[#14264b]" : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"}`}>
+              {key === "all" ? "Tất cả" : key}
+              <span className={`px-1.5 rounded text-xs tabular-nums ${active ? "bg-white/15" : "bg-slate-100"}`}>{count}</span>
+            </button>
+          )
+        })}
       </div>
       {d.principalConfigured && !d.canConfirm && <p className="text-sm text-gray-500">Việc xác nhận mất do Ban giám hiệu thực hiện; nhân viên thiết bị ghi xác minh và in biên bản.</p>}
       <Err msg={error} />
@@ -2086,8 +2117,8 @@ export function LossTab({ onRequestDisposal, onOpenDisposal }: { onRequestDispos
         const valid = Number.isInteger(good) && Number.isInteger(broken) && good >= 0 && broken >= 0 && good + broken === r.quantity
         const isBusy = busy === r.id
         return (
-          <div role="dialog" aria-modal="true" aria-labelledby="found-dlg-title" className="fixed inset-0 z-[60] bg-black/40 flex items-center justify-center p-4" onKeyDown={(e) => { if (e.key === "Escape" && !isBusy) setFoundDlg(null) }} onClick={(e) => { if (e.target === e.currentTarget && !isBusy) setFoundDlg(null) }}>
-            <div className="bg-white rounded-lg shadow-xl max-w-md w-full p-5 space-y-3">
+          <div className="fixed inset-0 z-[60] bg-black/40 flex items-center justify-center p-4" onClick={(e) => { if (e.target === e.currentTarget && !isBusy) setFoundDlg(null) }}>
+            <div ref={foundDialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="found-dlg-title" className="bg-white rounded-lg shadow-xl max-w-md w-full p-5 space-y-3">
               <h3 id="found-dlg-title" className="text-base font-bold text-gray-900">Kiểm tra chất lượng thiết bị tìm thấy</h3>
               <p className="text-sm text-gray-600">{r.name} · tổng <strong>{r.quantity}</strong> đơn vị cần phân loại trước khi nhập lại kho.</p>
               <div className="grid grid-cols-2 gap-3">

@@ -157,6 +157,7 @@ export default function ChatWidget({
   const endRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const toggleRef = useRef<HTMLButtonElement>(null)
+  const restoreToggleFocus = useRef(false)
   const newChatRef = useRef<HTMLButtonElement>(null)
   const confirmedResetRef = useRef(false)
 
@@ -166,6 +167,12 @@ export default function ChatWidget({
   }, [userKey])
   useEffect(() => { endRef.current?.scrollIntoView({ block: "end" }) }, [messages, loading, error, open])
   useEffect(() => { if (open && user) inputRef.current?.focus() }, [open, user])
+  useEffect(() => {
+    if (!open && restoreToggleFocus.current) {
+      restoreToggleFocus.current = false
+      toggleRef.current?.focus()
+    }
+  }, [open])
   useEffect(() => { saveMessages(userKey, messages) }, [userKey, messages])
   useEffect(() => {
     const onOpen = (e: Event) => {
@@ -219,7 +226,11 @@ export default function ChatWidget({
     }
   }
 
-  const close = () => { setConfirmState(null); setOpen(false); toggleRef.current?.focus() }
+  const close = () => {
+    restoreToggleFocus.current = true
+    setConfirmState(null)
+    setOpen(false)
+  }
 
   const busy = loading || messages.some(m => m.draftState === "sending")
   const busyRef = useRef(busy)
@@ -278,11 +289,11 @@ export default function ChatWidget({
           data-print-hide="1"
           onClick={() => setOpen(true)}
           aria-label="Mở trợ lý thiết bị"
+          title="Trợ lý thiết bị"
           aria-expanded={false}
-          className="fixed top-1.5 right-[6.75rem] z-[45] flex h-11 w-11 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white text-sm font-semibold text-[#14264b] hover:bg-slate-100 lg:top-auto lg:bottom-3 lg:left-3 lg:right-auto lg:w-[16.5rem] lg:border-white/15 lg:bg-[#1a3160] lg:text-white lg:hover:bg-[#23407a]"
+          className="fixed top-1.5 right-[6.75rem] z-[45] flex h-11 w-11 items-center justify-center rounded-full border border-slate-200 bg-white text-[#14264b] hover:bg-slate-100 lg:top-auto lg:bottom-3 lg:right-3 lg:bg-[#1a3160] lg:text-white lg:hover:bg-[#23407a]"
         >
           <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 10h8M8 14h5m-9 6l2.5-3H18a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v14z" /></svg>
-          <span className="hidden lg:inline">Trợ lý thiết bị</span>
         </button>
       )}
 
@@ -292,12 +303,12 @@ export default function ChatWidget({
           data-print-hide="1"
           aria-label="Trợ lý thiết bị"
           onKeyDown={(e) => { if (e.key === "Escape") { if (confirmState) closeConfirm(); else close() } }}
-          className="fixed bottom-3 left-3 right-3 z-50 flex h-[min(34rem,calc(100dvh-6rem))] flex-col overflow-hidden rounded-2xl border border-slate-300 bg-white shadow-xl sm:bottom-3 sm:left-auto sm:right-5 sm:w-[24rem] lg:bottom-20"
+          className="assistant-panel fixed bottom-3 left-3 right-3 z-50 flex h-[min(39rem,calc(100dvh-6rem))] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl sm:left-auto sm:w-[24rem]"
         >
-          <div className="flex shrink-0 items-center gap-1 border-b border-slate-200 bg-slate-50 px-3 py-2">
+          <div className="assistant-header flex shrink-0 items-center gap-2 px-3 py-3">
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold text-slate-900">Trợ lý thiết bị dạy học</p>
-              <p className="text-xs text-slate-500">Tra cứu và soạn phiếu mượn</p>
+              <p className="text-base font-bold text-white">Trợ lý thiết bị</p>
+              <p className="text-xs text-slate-200">THCS Lê Độ</p>
             </div>
             {user && (
               <button
@@ -313,7 +324,7 @@ export default function ChatWidget({
                 Chat mới
               </button>
             )}
-            <button type="button" onClick={close} aria-label="Đóng khung chat" className="grid h-10 w-10 shrink-0 place-items-center rounded text-slate-500 hover:bg-slate-200 hover:text-slate-900">
+            <button type="button" onClick={close} aria-label="Đóng khung chat" title="Đóng khung chat" className="grid size-11 shrink-0 place-items-center rounded-xl text-white hover:bg-white/15">
               <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
             </button>
           </div>
@@ -328,14 +339,15 @@ export default function ChatWidget({
             </div>
           ) : (
             <>
-              <div className="flex-1 space-y-3 overflow-y-auto px-3 py-3" role="log" aria-live="polite" aria-label="Cuộc trò chuyện">
+              <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain bg-[#f6f8fb] p-4" role="log" aria-live="polite" aria-label="Cuộc trò chuyện">
                 {messages.length === 0 && (
                   <div>
-                    <p className="mb-2 text-xs text-slate-500">Câu hỏi mẫu:</p>
+                    <p className="text-lg font-bold text-[#14264b]">Thầy cô cần hỗ trợ gì?</p>
+                    <p className="mb-4 mt-1 text-sm text-slate-600">Hỏi về thiết bị trong kho hoặc nhờ soạn phiếu mượn.</p>
                     <div className="flex flex-col gap-1.5">
                       {SUGGESTIONS.map((s) => (
-                        <button key={s} onClick={() => submit(s)} className="rounded-md border border-slate-200 px-4 py-3 text-left text-sm text-slate-700 hover:border-[#14264b] hover:text-[#14264b] hover:bg-slate-50">
-                          {s}
+                        <button key={s} onClick={() => submit(s)} className="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left text-sm text-slate-700 hover:border-teal-700 hover:bg-teal-50">
+                          <span>{s}</span><span aria-hidden="true" className="text-teal-700">↗</span>
                         </button>
                       ))}
                     </div>
@@ -377,7 +389,7 @@ export default function ChatWidget({
 
               <form
                 onSubmit={(e) => { e.preventDefault(); submit(input) }}
-                className="border-t border-slate-200 bg-white p-3"
+                className="shrink-0 border-t border-slate-200 bg-white p-3"
               >
                 <p className="text-xs text-slate-500 mb-1.5">Không nhập thông tin cá nhân của học sinh. <a href="#bao-mat" className="underline">Quy định dữ liệu</a></p>
                 <div className="flex items-end gap-2">
@@ -390,7 +402,7 @@ export default function ChatWidget({
                     onKeyDown={(e) => {
                       if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); submit(input) }
                     }}
-                    placeholder="Nhập môn, khối và bài dạy hoặc hỏi tồn kho, nội quy…"
+                    placeholder="Nhập câu hỏi của bạn…"
                     aria-label="Tin nhắn"
                     className="min-h-[2.5rem] min-w-0 flex-1 resize-none rounded-md border border-slate-300 px-4 py-3 text-sm focus:border-[#14264b] focus:outline-none"
                   />

@@ -100,14 +100,24 @@ aside :focus-visible { outline-color: #d99b26 !important; }
   background: #fff;
 }
 .ui-stat-value { font-size: clamp(1.5rem, 2vw, 1.875rem); line-height: 1.2; overflow-wrap: anywhere; }
-.ui-stat-value-long { font-size: clamp(1rem, 10cqi, 1.5rem); letter-spacing: -.025em; overflow-wrap: normal; }
+.ui-stat-value-long { font-size: clamp(1rem, 10cqi, 1.375rem); letter-spacing: -.025em; overflow-wrap: anywhere; }
 .ui-page-heading { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px; }
 .ui-page-eyebrow { display: flex; align-items: center; gap: 8px; color: #0f766e; font-size: .75rem; font-weight: 700; letter-spacing: .045em; margin-bottom: 5px; }
 .ui-page-eyebrow::before { content: ""; width: 18px; height: 3px; border-radius: 3px; background: #0f766e; }
 .ui-stat-icon { width: 36px; height: 36px; border-radius: 11px; }
 .ui-stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; align-items: stretch; }
 .ui-stat-grid-five { grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)) !important; align-items: stretch; width: 100%; }
-.ui-stat-card > div > span:last-child { position: absolute; right: 16px; bottom: 15px; }
+.inventory-summary { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+@media (min-width: 768px) {
+  .inventory-summary { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+}
+@media (min-width: 1200px) {
+  .inventory-summary { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; }
+  .workspace[data-sidebar-collapsed="false"]:has(> [role="dialog"][aria-label="Trợ lý thiết bị"]) .inventory-summary {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+}
+.ui-stat-link { position: absolute; right: 14px; bottom: 14px; color: #397775; }
 @media (min-width: 1200px) {
   .ui-stat-grid { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
 }
@@ -126,19 +136,59 @@ aside :focus-visible { outline-color: #d99b26 !important; }
 .workspace :is(.text-\[10px\], .text-\[11px\], .text-\[12px\]) { font-size: .75rem; line-height: 1.4; }
 .workspace :is(.text-\[13px\], .text-\[14px\]) { font-size: .875rem; line-height: 1.45; }
 .workspace :is(.ui-card, .ui-section) { min-width: 0; }
-@media (min-width: 1280px) {
-  .workspace:has(> [role="dialog"][aria-label="Trợ lý thiết bị"]) { padding-right: 24rem; }
-  .workspace > [role="dialog"][aria-label="Trợ lý thiết bị"] {
-    top: 1rem; bottom: 1rem; right: 1rem; left: auto;
-    width: 22rem; height: auto; overflow: hidden;
+.inventory-tabs {
+  display: flex; flex-wrap: wrap; gap: .35rem;
+  padding: .8rem 1rem; border-bottom: 1px solid var(--line);
+  background: #f8fafc; border-radius: 12px 12px 0 0;
+}
+.inventory-tab {
+  display: inline-flex; align-items: center; gap: .5rem; min-height: 40px;
+  padding: .45rem .8rem; border: 1px solid transparent; border-radius: 8px;
+  font-size: .875rem; font-weight: 600; color: var(--muted);
+}
+.inventory-tab:hover { background: #eaf0f5; color: var(--ink); }
+.inventory-tab[aria-selected="true"] { background: #e5f3ef; color: #115e59; border-color: #b9ded5; }
+.inventory-tab-count { font-size: .75rem; font-variant-numeric: tabular-nums; background: #e2e8f0; border-radius: 6px; padding: .1rem .4rem; }
+.inventory-tab[aria-selected="true"] .inventory-tab-count { background: #c6e8df; color: #115e59; }
+.inventory-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem 1rem; padding: 1rem; border-bottom: 1px solid var(--line); }
+.inventory-filters { display: flex; flex: 1 1 34rem; flex-wrap: wrap; align-items: center; gap: .65rem; min-width: 0; }
+.inventory-search { position: relative; flex: 1 1 15rem; min-width: 0; }
+.inventory-search > svg { position: absolute; left: .85rem; top: 50%; transform: translateY(-50%); color: #64748b; pointer-events: none; }
+.inventory-search > input { padding-left: 2.6rem; }
+.inventory-filters > select { width: auto; min-width: 0; flex: 1 1 10rem; }
+.inventory-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-left: auto; }
+.assistant-header {
+  background: linear-gradient(115deg, #14264b, #173b53);
+  border-bottom: 2px solid #c4a56c;
+}
+.assistant-panel form textarea { border-radius: .75rem; background: #f8fafc; }
+.assistant-panel form button[type="submit"] { background: #115e59; border-radius: .75rem; width: 44px; height: 44px; }
+@media (prefers-reduced-motion: no-preference) {
+  .assistant-panel { animation: assistant-enter 160ms ease-out; }
+  @keyframes assistant-enter {
+    from { opacity: 0; transform: translateX(8px); }
+    to { opacity: 1; transform: translateX(0); }
   }
-  .workspace[data-sidebar-collapsed="true"] > [role="dialog"][aria-label="Trợ lý thiết bị"] { top: 4.5rem; }
+}
+@media (min-width: 1280px) {
+  .workspace { --assistant-rail: 23rem; }
+  .workspace:has(> .assistant-panel) { padding-right: var(--assistant-rail); }
+  .workspace > .assistant-panel {
+    top: 1rem; bottom: 1rem; right: .75rem; left: auto;
+    width: calc(var(--assistant-rail) - 1.5rem); height: auto; overflow: hidden;
+  }
+  .workspace[data-sidebar-collapsed="true"] > .assistant-panel { top: 4.5rem; }
   .workspace[data-sidebar-collapsed="false"]:has(> [role="dialog"][aria-label="Trợ lý thiết bị"]) .ui-stat-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
   }
 }
 .workspace button.ui-stat-card { transition: border-color 160ms ease, background-color 160ms ease, transform 160ms ease; }
-.workspace button.ui-stat-card > div > div:nth-child(2) { padding-right: 16px; }
+.workspace :is(button,a).ui-stat-card > div > div:nth-child(2) { padding-right: 18px; }
+.workspace .ui-stat-card[aria-pressed="true"] { border-color: #0f766e; background: #f0faf7; box-shadow: inset 0 0 0 1px #0f766e; }
+.workspace .ui-stat-card:focus-visible { outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) {
+  .workspace button.ui-stat-card { transition: none; }
+}
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .workspace button.ui-stat-card:hover { border-color: #75aaa5; transform: translateY(-2px); }
 }

@@ -1,6 +1,7 @@
 // Trang riêng của từng người quản lý: nhân viên thiết bị, quản trị hệ thống
 // (Ban giám hiệu và tổ trưởng có trang riêng ở Roles.tsx). Mỗi trang là "việc cần làm hôm nay" kèm lối tắt.
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react"
+import { ClockAlert, ClipboardCheck, PackageCheck, Undo2, FlaskConical, Wrench, Users, UserRoundPlus, ShieldAlert, DatabaseBackup } from "lucide-react"
 import { ConfirmDialog, type ConfirmDialogState } from "./ConfirmDialog"
 import { fetchStaffOverview, fetchAdminOverview, fetchLoginLog, fetchUsers, fetchBackups, downloadBackup, fetchRecords, fetchCapabilities, resolveIssue, updateRecordStatus, decideExtension, type StaffOverview, type AdminOverview, type StaffRecord, type LoginEntry, type AppUser, type BackupEntry, type BorrowRecord } from "@/api"
 import { DashboardGrid, StatCard, Panel, PendingSummary, MiniBars } from "@/Dashboard"
@@ -62,13 +63,12 @@ export function EquipmentStaffPage({ go }: { go: (p: string) => void }) {
 
   const pendingTotal = d ? (d.pendingTotal ?? d.pending.length) : 0
   const pendingStale = d?.pendingStale ?? 0
-  const pendingValid = Math.max(0, pendingTotal - pendingStale)
   const toPrepare = d?.toPrepare || []
   const readyToHandover = d?.readyToHandover || []
   const extPending = d?.extensionRequests || []
   const chemAlerts = d ? d.alerts.expired + d.alerts.expiringSoon : 0
   const preparationCount = toPrepare.length + readyToHandover.length
-  const todo = d ? pendingValid + d.overdue.length + preparationCount + d.dueToday.length + extPending.length + d.issues.length : 0
+  const todo = d ? pendingTotal + d.overdue.length + preparationCount + d.dueToday.length + extPending.length + d.issues.length : 0
   return (
     <Shell title="Công việc hôm nay" kicker={d ? (todo ? `${todo} việc mượn trả và báo hỏng` : "Đã xử lý hết phiếu trong ngày") : "Đang tải…"} wide>
       <Err msg={error} />
@@ -80,15 +80,15 @@ export function EquipmentStaffPage({ go }: { go: (p: string) => void }) {
       {d && (
         <div className="space-y-6">
           <div className="grid ui-stat-grid gap-3 lg:gap-4">
-            <StatCard label="Phiếu quá hạn" value={d.overdue.length} tone={d.overdue.length > 0 ? "danger" : "ok"} icon={<svg aria-hidden="true" className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="12" cy="12" r="9" /><path strokeLinecap="round" d="M12 7v5l3 2" /></svg>} onClick={() => go("admin/muon-tra?filter=overdue")} />
-            <StatCard label="Phiếu chờ duyệt" value={pendingValid} tone={pendingValid > 0 ? "warn" : "ok"} sub={pendingStale > 0 ? `+${pendingStale} quá ngày` : undefined} icon={<svg aria-hidden="true" className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path strokeLinecap="round" strokeLinejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" /></svg>} onClick={() => go("admin/muon-tra?filter=Chờ duyệt")} />
-            <StatCard label="Chuẩn bị và giao" value={preparationCount} tone={preparationCount > 0 ? "neutral" : "ok"} sub={readyToHandover.length > 0 ? `${readyToHandover.length} sẵn sàng giao` : undefined} icon={<svg aria-hidden="true" className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path strokeLinecap="round" strokeLinejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" /></svg>} onClick={() => go("admin/muon-tra?filter=prepare_queue")} />
-            <StatCard label="Cần nhận trả" value={d.dueToday.length} tone={d.dueToday.length > 0 ? "neutral" : "ok"} sub={(d.earlyReturns?.length || 0) > 0 ? `Trong đó ${d.earlyReturns?.length} trả sớm` : undefined} icon={<svg aria-hidden="true" className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path strokeLinecap="round" strokeLinejoin="round" d="M3 10h11a5 5 0 010 10H9m-6-10l4-4m-4 4l4 4" /></svg>} onClick={() => go("admin/muon-tra?filter=return_queue")} />
+            <StatCard label="Phiếu quá hạn" value={d.overdue.length} tone={d.overdue.length > 0 ? "danger" : "ok"} icon={<ClockAlert size={20} aria-hidden="true" />} onClick={() => go("admin/muon-tra?filter=overdue")} />
+            <StatCard label="Phiếu chờ duyệt" value={pendingTotal} tone={pendingTotal > 0 ? "warn" : "ok"} sub={pendingStale > 0 ? `Trong đó ${pendingStale} quá ngày` : undefined} icon={<ClipboardCheck size={20} aria-hidden="true" />} onClick={() => go("admin/muon-tra?filter=Chờ duyệt")} />
+            <StatCard label="Chuẩn bị và giao" value={preparationCount} tone={preparationCount > 0 ? "neutral" : "ok"} sub={readyToHandover.length > 0 ? `${readyToHandover.length} sẵn sàng giao` : undefined} icon={<PackageCheck size={20} aria-hidden="true" />} onClick={() => go("admin/muon-tra?filter=prepare_queue")} />
+            <StatCard label="Cần nhận trả" value={d.dueToday.length} tone={d.dueToday.length > 0 ? "neutral" : "ok"} sub={(d.earlyReturns?.length || 0) > 0 ? `Trong đó ${d.earlyReturns?.length} trả sớm` : undefined} icon={<Undo2 size={20} aria-hidden="true" />} onClick={() => go("admin/muon-tra?filter=return_queue")} />
           </div>
 
           {(d.pending.length > 0 || d.overdue.length > 0) && (
             <div className="grid gap-4">
-            {d.pending.length > 0 && <Panel title="Phiếu mượn chờ duyệt" count={pendingValid} onMore={() => go("admin/muon-tra?filter=Chờ duyệt")} emptyText="Không có phiếu chờ duyệt">
+            {d.pending.length > 0 && <Panel title="Phiếu mượn chờ duyệt" count={pendingTotal} onMore={() => go("admin/muon-tra?filter=Chờ duyệt")} emptyText="Không có phiếu chờ duyệt">
                 <ul className="divide-y divide-[#e2e8f0] -my-2">
                   {d.pending.slice(0, 5).map((r) => {
                     const fullRec = recs.find((x) => x.id === r.id)
@@ -173,7 +173,6 @@ export function EquipmentStaffPage({ go }: { go: (p: string) => void }) {
             title="Việc khác"
             items={[
               { label: "Đề nghị xuất hóa chất chờ duyệt", count: d.consumeRequestsWaiting || 0, onClick: () => go("admin/hoa-chat") },
-              { label: "Đến hạn trả hôm nay / báo trả sớm", count: d.dueToday.length, onClick: () => go("admin/muon-tra?filter=return_queue") },
               { label: "Đề xuất đã duyệt, chờ mua", count: d.toBuy.length, onClick: () => go("admin/de-xuat") },
               { label: "Báo mất chờ Ban giám hiệu xác nhận", count: d.lossesWaiting.length, onClick: () => go("admin/xac-nhan-mat") },
               { label: "Đề nghị thanh lý chờ Ban giám hiệu duyệt", count: d.disposalsWaiting.length, onClick: () => go("admin/ghi-giam") },
@@ -182,8 +181,8 @@ export function EquipmentStaffPage({ go }: { go: (p: string) => void }) {
           <section aria-label="Theo dõi kho" className="space-y-3">
             <h2 className="text-lg font-semibold text-[#14264b]">Theo dõi kho</h2>
             <div className="grid grid-cols-2 gap-3">
-              <StatCard label="Hóa chất sắp hết hạn" value={chemAlerts} tone={chemAlerts > 0 ? "warn" : "ok"} sub={d.alerts.expired > 0 ? `${d.alerts.expired} đã hết hạn` : undefined} icon={<svg aria-hidden="true" className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path strokeLinecap="round" strokeLinejoin="round" d="M9 3h6m-5 0v5.5l-4.5 8A2 2 0 007.2 19.5h9.6a2 2 0 001.7-3l-4.5-8V3" /></svg>} onClick={() => go("admin/hoa-chat?filter=expiry")} />
-              <StatCard label="Thiết bị đang sửa" value={d.maintenanceRunning} tone={d.maintenanceRunning > 0 ? "neutral" : "ok"} sub={d.issues.length > 0 ? `+${d.issues.length} báo hỏng mới` : undefined} icon={<svg aria-hidden="true" className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path strokeLinecap="round" strokeLinejoin="round" d="M14.7 6.3a4 4 0 00-5.4 5.4l-5.6 5.6a1.5 1.5 0 102.1 2.1l5.6-5.6a4 4 0 005.4-5.4l-2.1 2.1-2.1-2.1 2.1-2.1z" /></svg>} onClick={() => go("admin/bao-tri?filter=running")} />
+              <StatCard label="Hóa chất hết hoặc sắp hết hạn" value={chemAlerts} tone={chemAlerts > 0 ? "warn" : "ok"} sub={d.alerts.expired > 0 ? `${d.alerts.expired} đã hết hạn` : undefined} icon={<FlaskConical size={20} aria-hidden="true" />} onClick={() => go("admin/hoa-chat?filter=expiry")} />
+              <StatCard label="Thiết bị đang sửa" value={d.maintenanceRunning} tone={d.maintenanceRunning > 0 ? "neutral" : "ok"} sub={d.issues.length > 0 ? `+${d.issues.length} báo hỏng mới` : undefined} icon={<Wrench size={20} aria-hidden="true" />} onClick={() => go("admin/bao-tri?filter=running")} />
             </div>
           </section>
           <details className="rounded-lg border border-[#dce3ec] bg-white overflow-hidden">
@@ -318,16 +317,16 @@ export function SysadminPage({ go }: { go: (p: string) => void }) {
           {/* Hàng 1: 4 StatCard bấm được */}
           <DashboardGrid className="ui-stat-grid">
             <div>
-              <StatCard label="Người dùng hoạt động" value={d.users.active} tone="neutral" sub={`${d.users.locked} đã khóa`} onClick={() => go("admin/nguoi-dung")} />
+              <StatCard label="Người dùng hoạt động" value={d.users.active} tone="neutral" sub={`${d.users.locked} đã khóa`} icon={<Users size={20} aria-hidden="true" />} onClick={() => go("admin/nguoi-dung?filter=active")} />
             </div>
             <div>
-              <StatCard label="Chờ duyệt" value={d.pendingUsers.length} tone={d.pendingUsers.length > 0 ? "warn" : "ok"} sub="Tài khoản mới" onClick={() => go("admin/nguoi-dung")} />
+              <StatCard label="Chờ duyệt" value={d.pendingUsers.length} tone={d.pendingUsers.length > 0 ? "warn" : "ok"} sub="Tài khoản mới" icon={<UserRoundPlus size={20} aria-hidden="true" />} onClick={() => go("admin/nguoi-dung?filter=pending")} />
             </div>
             <div>
-              <StatCard label="Đăng nhập lỗi (24 giờ)" value={d.logins24h.failed} tone={d.logins24h.failed > 0 ? "danger" : "ok"} sub={`${d.logins24h.ok} thành công`} onClick={() => go("admin/nhat-ky-dang-nhap")} />
+              <StatCard label="Đăng nhập lỗi (24 giờ)" value={d.logins24h.failed} tone={d.logins24h.failed > 0 ? "danger" : "ok"} sub={`${d.logins24h.ok} thành công`} icon={<ShieldAlert size={20} aria-hidden="true" />} onClick={() => go("admin/nhat-ky-dang-nhap?filter=failed24h")} />
             </div>
             <div>
-              <StatCard label="Sao lưu gần nhất" value={formatBackupShort(d.lastBackup?.at)} tone={backupTone} sub={d.backupEncrypted ? "Đã mã hóa" : "Chưa mã hóa"} onClick={() => go("admin/he-thong")} />
+              <StatCard label="Sao lưu gần nhất" value={formatBackupShort(d.lastBackup?.at)} tone={backupTone} sub={d.backupEncrypted ? "Đã mã hóa" : "Chưa mã hóa"} icon={<DatabaseBackup size={20} aria-hidden="true" />} onClick={() => go("admin/he-thong?filter=backup")} />
             </div>
           </DashboardGrid>
 

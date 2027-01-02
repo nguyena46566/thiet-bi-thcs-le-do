@@ -129,7 +129,11 @@ export function registerOpsRoutes(app, { requireAuth, wrap, express }) {
   // Nhật ký đăng nhập
   app.get("/api/admin/login-log", requireAuth, requireSysadmin, wrap(async (req, res) => {
     const q = String(req.query.q || "").toLowerCase(), result = String(req.query.result || "");
-    res.json((await loginCol().all()).filter((x) => (!result || x.result === result) && (!q || `${x.name || ""} ${x.username || ""} ${x.email || ""} ${x.ip}`.toLowerCase().includes(q)))
+    const since = new Date(Date.now() - 86400000).toISOString();
+    const matchesResult = (x) => result === "failed24h"
+      ? x.at >= since && x.result !== "Thành công"
+      : !result || x.result === result;
+    res.json((await loginCol().all()).filter((x) => matchesResult(x) && (!q || `${x.name || ""} ${x.username || ""} ${x.email || ""} ${x.ip}`.toLowerCase().includes(q)))
       .sort((a, b) => b.at.localeCompare(a.at)).slice(0, 500));
   }));
   app.get("/api/me/logins", requireAuth, wrap(async (req, res) => {
@@ -152,10 +156,10 @@ export function registerOpsRoutes(app, { requireAuth, wrap, express }) {
 
   // Cấu hình hệ thống (năm học, lớp, tổ chuyên môn, thông báo/email/AI)
   const DEFAULT_CLASSES = [
-    "6/1", "6/2", "6/3", "6/4", "6/5",
-    "7/1", "7/2", "7/3", "7/4", "7/5",
-    "8/1", "8/2", "8/3", "8/4", "8/5",
-    "9/1", "9/2", "9/3", "9/4", "9/5",
+    "6A1", "6A2", "6A3", "6A4", "6A5",
+    "7A1", "7A2", "7A3", "7A4", "7A5",
+    "8A1", "8A2", "8A3", "8A4", "8A5",
+    "9A1", "9A2", "9A3", "9A4", "9A5",
   ];
   const loadSystemConfig = async () => {
     const saved = await getSystemConfig();

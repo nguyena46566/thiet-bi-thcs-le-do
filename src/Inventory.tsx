@@ -6,6 +6,7 @@ import { ConfirmDialog, type ConfirmDialogState } from "./ConfirmDialog"
 import { useDialogFocus } from "./useDialogFocus"
 import { EmptyState } from "./UiHelpers"
 import { StatCard } from "./Dashboard"
+import { Boxes, CheckCircle2, Wrench, CircleX, Wallet, Search } from "lucide-react"
 import { showToast } from "./Toast"
 import { printHtml, esc, table } from "./printing"
 import {
@@ -245,7 +246,7 @@ export function ReturnDialog({ record, subjects, onClose, onDone }: { record: Bo
   }
 
   return (
-    <Modal title="Xác nhận trả thiết bị" onClose={onClose} wide>
+    <Modal title="Nhận trả thiết bị" onClose={onClose} wide>
       <ErrorBox msg={error} />
       <div className="text-sm text-gray-700 mb-4 space-y-1">
         <div><strong>{record.teacherName}</strong> · lớp {record.className} · {subjects.find((s) => s.id === record.subjectId)?.name}</div>
@@ -324,10 +325,13 @@ export function ReturnDialog({ record, subjects, onClose, onDone }: { record: Bo
             })}
       </div>
       {subjectEq.length > 0 && (
-        <select className={`${field} mb-3`} value="" aria-label="Thêm thiết bị hỏng hoặc mất" onChange={(e) => e.target.value && setRows([...rows, { equipmentId: e.target.value, damaged: 0, lost: 0, consumed: 0, handedIds: [], assetIds: [], missingAcc: {} }])}>
-          <option value="">+ Thêm thiết bị hỏng/mất khác của môn này…</option>
-          {subjectEq.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
-        </select>
+        <details className="mb-3 rounded-lg border border-slate-200 px-3 py-2">
+          <summary className="cursor-pointer text-sm font-medium text-slate-700">Ghi nhận hỏng hoặc mất ngoài phiếu</summary>
+          <select className={`${field} mt-2`} value="" aria-label="Thêm thiết bị hỏng hoặc mất" onChange={(e) => e.target.value && setRows([...rows, { equipmentId: e.target.value, damaged: 0, lost: 0, consumed: 0, handedIds: [], assetIds: [], missingAcc: {} }])}>
+            <option value="">Chọn thiết bị cùng môn</option>
+            {subjectEq.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
+          </select>
+        </details>
       )}
       <label className={label} htmlFor="ret-note">Ghi chú tình trạng</label>
       <textarea id="ret-note" className={`${field} mb-4`} rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="VD: vỡ 1 vật kính, đã lập biên bản" />
@@ -343,7 +347,7 @@ export function ReturnDialog({ record, subjects, onClose, onDone }: { record: Bo
       )}
       <div className="flex justify-end gap-2">
         <button onClick={onClose} className={btnGhost}>Hủy</button>
-        <button onClick={save} disabled={busy} className={btnPrimary}>{busy ? "Đang lưu…" : "Xác nhận đã trả"}</button>
+        <button onClick={save} disabled={busy} className={btnPrimary}>{busy ? "Đang lưu…" : "Xác nhận đã nhận"}</button>
       </div>
     </Modal>
   )
@@ -504,7 +508,8 @@ export function InventoryTab({ subjects }: { subjects: Subject[] }) {
   const [q, setQ] = useState("")
   const [catFilter, setCatFilter] = useState<"all" | "teaching" | "shared">("all")
   const [subject, setSubject] = useState("")
-  const [onlyIssue, setOnlyIssue] = useState(false)
+  const [stockFilter, setStockFilter] = useState("all")
+  const toggleStock = (key: string) => setStockFilter(current => current === key ? "all" : key)
   const [editing, setEditing] = useState<Partial<Equipment> | null>(null)
   const [historyId, setHistoryId] = useState<string | null>(null)
   const [view, setView] = useState<"list" | "tree">("list")
@@ -528,7 +533,7 @@ export function InventoryTab({ subjects }: { subjects: Subject[] }) {
   const canEditPrices = caps !== null && !caps.viewOnlyAdmin
   const PAGE = 20
   const load = useCallback(() => { fetchInventory().then(setList).catch((e) => setError(e.message)) }, [])
-  useEffect(() => { setPageNo(1) }, [q, subject, catFilter, onlyIssue])
+  useEffect(() => { setPageNo(1) }, [q, subject, catFilter, stockFilter])
   useEffect(() => { load() }, [load])
   useEffect(() => { fetchCapabilities().then(setCaps).catch(() => {}) }, [])
   useEffect(() => {
@@ -547,11 +552,21 @@ export function InventoryTab({ subjects }: { subjects: Subject[] }) {
     }
   }, [actionsOpen])
 
-  const shown = (list || []).filter((e) =>
+  const matching = (list || []).filter((e) =>
     (catFilter === "all" || (catFilter === "shared" ? e.subjectId === "dung-chung" : e.subjectId !== "dung-chung")) &&
     (!subject || e.subjectId === subject) &&
-    (!onlyIssue || e.qtyBroken > 0 || e.qtyLost > 0 || e.qtyRepair > 0 || (e.qtyLostPending || 0) > 0) &&
     (!q || fold([e.name, e.location, e.id, e.topic, ...(e.assets || []).flatMap(a => [a.id, a.serialNo, a.location]), ...(e.lots || []).flatMap(l => [l.code, l.supplier || ""]), ...(e.keywords || [])].join(" ")).includes(fold(q))))
+  const shown = matching.filter(e => {
+    switch (stockFilter) {
+      case "good": return e.qtyGood > 0
+      case "repair": return e.qtyBroken > 0 || e.qtyRepair > 0
+      case "lost": return e.qtyLost > 0
+      case "pending": return (e.qtyLostPending || 0) > 0
+      case "issue": return e.qtyBroken + e.qtyRepair + e.qtyLost + (e.qtyLostPending || 0) > 0
+      case "unpriced": return !e.unitPrice
+      default: return true
+    }
+  })
   const pages = Math.max(1, Math.ceil(shown.length / PAGE))
   const pageItems = shown.slice((pageNo - 1) * PAGE, pageNo * PAGE)
   const exportList = () => {
@@ -611,9 +626,12 @@ export function InventoryTab({ subjects }: { subjects: Subject[] }) {
     }
     return exportExcel("Danh-muc-thiet-bi.xlsx", [{ name: "Danh mục thiết bị", rows, columns: head }])
   }
-  const sum = (k: "qtyGood" | "qtyBroken" | "qtyLost" | "qtyRepair") => shown.reduce((s, e) => s + e[k], 0)
-  const value = shown.reduce((s, e) => s + (e.qtyGood + e.qtyBroken + e.qtyRepair) * e.unitPrice, 0)
-  const noPrice = shown.filter((e) => !e.unitPrice).length
+  const sum = (k: "qtyGood" | "qtyBroken" | "qtyLost" | "qtyRepair") => matching.reduce((s, e) => s + e[k], 0)
+  const value = matching.reduce((s, e) => s + (e.qtyGood + e.qtyBroken + e.qtyRepair) * (e.unitPrice || 0), 0)
+  const noPrice = matching.filter((e) => !e.unitPrice).length
+  const lost = sum("qtyLost")
+  const broken = sum("qtyBroken")
+  const repair = sum("qtyRepair")
   // Nhập đơn giá hàng loạt: tải danh sách có sẵn mã, điền cột "Đơn giá (đ)", nhập lại; khớp theo mã (hoặc tên)
   const priceTemplate = () => exportExcel("Don-gia-thiet-bi-can-nhap.xlsx", [{
     name: "Đơn giá",
@@ -681,12 +699,18 @@ export function InventoryTab({ subjects }: { subjects: Subject[] }) {
   return (
     <div>
       <ConfirmDialog state={dlg} onClose={() => setDlg(null)} />
-      <div className="grid ui-stat-grid-five gap-3 mb-5">
-        <StatCard label="Loại thiết bị" value={shown.length} />
-        <StatCard label="Còn tốt" value={sum("qtyGood")} tone="ok" />
-        <StatCard label="Hỏng / đang sửa" value={`${sum("qtyBroken")} / ${sum("qtyRepair")}`} tone="warn" />
-        <StatCard label="Mất" value={sum("qtyLost")} tone="danger" />
-        <StatCard label="Giá trị tài sản" value={money(value)} />
+      <div className="grid ui-stat-grid-five inventory-summary gap-3 mb-5">
+        <StatCard label="Loại thiết bị" value={matching.length} icon={<Boxes size={20} />}
+          pressed={stockFilter === "all"} onClick={() => setStockFilter("all")} />
+        <StatCard label="Còn tốt" value={sum("qtyGood")} tone="ok" icon={<CheckCircle2 size={20} />}
+          pressed={stockFilter === "good"} onClick={() => toggleStock("good")} />
+        <StatCard label="Hỏng / đang sửa" value={`${broken} / ${repair}`} tone={broken + repair ? "warn" : "neutral"} icon={<Wrench size={20} />}
+          pressed={stockFilter === "repair"} onClick={() => toggleStock("repair")} />
+        <StatCard label="Đã xác nhận mất" value={lost} tone={lost ? "danger" : "neutral"} icon={<CircleX size={20} />}
+          pressed={stockFilter === "lost"} onClick={() => toggleStock("lost")} />
+        <StatCard label="Giá trị tài sản" value={!matching.length ? "—" : noPrice === matching.length ? "Chưa có giá" : money(value)} icon={<Wallet size={20} />}
+          sub={noPrice ? `${noPrice} loại thiếu giá` : undefined}
+          pressed={noPrice ? stockFilter === "unpriced" : undefined} onClick={noPrice ? () => toggleStock("unpriced") : undefined} />
       </div>
       {noPrice > 0 && <p className="text-xs text-gray-500 mb-3">{noPrice} thiết bị chưa có đơn giá, nên giá trị tài sản và tiền bồi thường chưa đầy đủ. Bấm “Sửa” từng dòng, hoặc <button onClick={priceTemplate} className="font-semibold text-[#14264b] hover:underline">tải danh sách (Excel)</button>{canEditPrices && <>, điền cột đơn giá rồi <button onClick={() => priceFile.current?.click()} className="font-semibold text-[#14264b] hover:underline">nhập lại</button></>}.{priceMsg && <span className="block mt-1 text-emerald-700" role="status">{priceMsg}</span>}</p>}
       {noPrice === 0 && priceMsg && <p className="text-xs text-emerald-700 mb-3" role="status">{priceMsg}</p>}
@@ -773,25 +797,42 @@ export function InventoryTab({ subjects }: { subjects: Subject[] }) {
       <input ref={priceFile} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) importPriceFile(f); e.target.value = "" }} />
       <ErrorBox msg={error} />
       <div className="ui-card bg-white rounded-xl border border-slate-200 shadow-sm">
-        <div className="px-5 py-3 bg-[#faf9f5] border-b border-[#e5e2da] rounded-t-lg flex flex-wrap items-center gap-2" role="tablist" aria-label="Phân nhóm thiết bị">
+        <div className="inventory-tabs" role="tablist" aria-label="Phân nhóm thiết bị">
           {([
             ["all", "Tất cả thiết bị", (list || []).length],
             ["teaching", "Thiết bị dạy học (12 môn)", (list || []).filter((e) => e.subjectId !== "dung-chung").length],
             ["shared", "Thiết bị dùng chung trong trường", (list || []).filter((e) => e.subjectId === "dung-chung").length],
           ] as const).map(([k, l, n]) => (
             <button key={k} type="button" role="tab" aria-selected={catFilter === k} onClick={() => { setCatFilter(k); if (k === "shared") setSubject("dung-chung"); else if (subject === "dung-chung") setSubject("") }}
-              className={`px-3.5 py-2 rounded-md text-sm font-medium ${catFilter === k ? "bg-[#14264b] text-white" : "text-[#555b66] hover:bg-[#efede6] hover:text-[#181a1f]"}`}>
-              {l} <span className="ml-1 opacity-80 tabular-nums">({n})</span>
+              className="inventory-tab">
+              {l} <span className="inventory-tab-count">{n}</span>
             </button>
           ))}
         </div>
-        <div className="px-4 sm:px-5 py-4 border-b border-slate-200 flex flex-wrap items-center gap-3">
-          <input type="search" aria-label="Tìm thiết bị" placeholder="Tìm mã, tên, chủ đề (không cần dấu)…" className={`${fieldBase} !w-auto flex-1 min-w-[260px]`} value={q} onChange={(e) => setQ(e.target.value)} />
-          <select aria-label="Lọc theo môn" className={`${fieldBase} !w-auto sm:min-w-[190px]`} value={subject} onChange={(e) => { const v = e.target.value; setSubject(v); if (v === "dung-chung" && catFilter === "teaching") setCatFilter("all") }}>
+        <div className="inventory-toolbar">
+          <div className="inventory-filters">
+          <div className="inventory-search">
+            <Search aria-hidden="true" size={18} />
+            <input type="search" aria-label="Tìm thiết bị" placeholder="Tìm mã, tên hoặc chủ đề…" className={`${fieldBase} w-full`} value={q} onChange={(e) => setQ(e.target.value)} />
+          </div>
+          <select aria-label="Lọc theo môn" className={fieldBase} value={subject} onChange={(e) => {
+            const next = e.target.value
+            setSubject(next)
+            if ((catFilter === "shared" && next !== "dung-chung") || (catFilter === "teaching" && next === "dung-chung")) setCatFilter("all")
+          }}>
             <option value="">Tất cả môn</option>{subjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
-          <label className="flex items-center gap-1.5 text-sm text-gray-600 whitespace-nowrap"><input type="checkbox" checked={onlyIssue} onChange={(e) => setOnlyIssue(e.target.checked)} />Chỉ thiết bị có hỏng/mất/đang sửa</label>
-          <div className="flex flex-wrap items-center gap-2 ml-auto">
+          <select className="ui-field text-sm" aria-label="Lọc tình trạng thiết bị" value={stockFilter} onChange={e => setStockFilter(e.target.value)}>
+            <option value="all">Tất cả tình trạng</option>
+            <option value="good">Còn tốt</option>
+            <option value="issue">Có hỏng, mất hoặc đang sửa</option>
+            <option value="repair">Hỏng hoặc đang sửa</option>
+            <option value="pending">Chờ xác nhận mất</option>
+            <option value="lost">Đã xác nhận mất</option>
+            <option value="unpriced">Thiếu đơn giá</option>
+          </select>
+          </div>
+          <div className="inventory-actions">
             <div className="flex rounded-lg bg-gray-100 p-0.5" role="group" aria-label="Kiểu xem">
               {([["list", "Danh sách"], ["tree", "Thư mục"]] as const).map(([k, l]) => <button key={k} onClick={() => setView(k)} aria-pressed={view === k} className={`px-3 py-1.5 rounded-md text-sm font-medium ${view === k ? "bg-white shadow-sm text-[#14264b]" : "text-gray-600"}`}>{l}</button>)}
             </div>
@@ -848,7 +889,7 @@ export function InventoryTab({ subjects }: { subjects: Subject[] }) {
           </div>
         </div>
         {list === null ? <p className="p-6 text-sm text-gray-500">Đang tải…</p> : shown.length === 0 ? (
-          <EmptyState title="Không tìm thấy thiết bị phù hợp" hint="Thử đổi từ khóa tìm kiếm hoặc xóa bộ lọc môn học." action={<button onClick={() => { setQ(""); setSubject(""); setOnlyIssue(false) }} className={btnGhost}>Xóa bộ lọc</button>} />
+          <EmptyState title="Không tìm thấy thiết bị phù hợp" action={<button onClick={() => { setQ(""); setSubject(""); setStockFilter("all"); setCatFilter("all") }} className={btnGhost}>Xóa bộ lọc</button>} />
         ) : view === "tree" ? (
           <TreeView items={shown} subjects={subjects} onHistory={setHistoryId} onEdit={setEditing} />
         ) : (

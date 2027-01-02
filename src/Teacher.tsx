@@ -3,9 +3,10 @@
 // chọn thiết bị bằng tìm kiếm / lọc môn với nút + −; mượn theo tiết hoặc dài hạn; nhân bản phiếu; hủy khi chưa duyệt
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { ConfirmDialog, type ConfirmDialogState } from "./ConfirmDialog"
-import { fetchSchoolConfig, fetchMyRecords, createRecord, updateRecord, deleteRecord, confirmReceipt, requestExtension, reportEarlyReturn, submitRecordFeedback, reportIssue, fetchAvailable, fetchRoomsAvailability, fetchLessons, cloneWeekRecords, fold, type IssueKind, type BorrowRecord, type AvailableItem, type Room, type BorrowItem, type BorrowDraft, type LessonPlan, type CloneWeekResult } from "@/api"
+import { fetchSchoolConfig, fetchMyRecords, createRecord, updateRecord, deleteRecord, confirmReceipt, requestExtension, reportEarlyReturn, submitRecordFeedback, reportIssue, fetchAvailable, fetchRoomsAvailability, fetchLessons, fold, type IssueKind, type BorrowRecord, type AvailableItem, type Room, type BorrowItem, type BorrowDraft, type LessonPlan } from "@/api"
 import { useAuth } from "./AuthContext"
 import { SUBJECTS, TEACHING_SUBJECTS, SHARED_SUBJECT } from "./subjects"
+import { BookOpen, ClipboardList, CalendarClock, CircleCheck, ChevronDown } from "lucide-react"
 import { DashboardGrid, StatCard } from "@/Dashboard"
 import { EqImg } from "@/EqImage"
 import { matchesPersonalStatus } from "./recordFilters"
@@ -259,72 +260,8 @@ export function TeacherHome({ go, onBorrow, onDraft, refreshKey = 0 }: { refresh
   const [day, setDay] = useState(initialDay)
   const [week, setWeek] = useState(() => mondayOf(initialDay()))
   const [msg, setMsg] = useState("")
-  const [cloneOpen, setCloneOpen] = useState(false)
-  const [cloneOffset, setCloneOffset] = useState(1)
-  const [cloneSkip, setCloneSkip] = useState<string[]>([])
-  const [cloneRes, setCloneRes] = useState<{ key: string; data: CloneWeekResult } | null>(null)
-  const [cloneBusy, setCloneBusy] = useState(false)
-  const [cloneErr, setCloneErr] = useState("")
-  const cloneReqId = useRef(0)
-  const cloneKeyOf = (fromW: Date, offsetWeeks: number, skipIds: string[]) =>
-    `${toVn(iso(fromW))}|${toVn(iso(addDays(fromW, offsetWeeks * 7)))}|${[...skipIds].sort().join(",")}`
-  const currentCloneKey = cloneKeyOf(week, cloneOffset, cloneSkip)
   const load = useCallback(() => { fetchMyRecords().then(setList).catch(() => setList([])) }, [])
   useEffect(() => { load() }, [load, refreshKey])
-  const previewClone = useCallback(async (fromW: Date, offsetWeeks: number, skipIds: string[]) => {
-    const reqId = ++cloneReqId.current
-    const key = cloneKeyOf(fromW, offsetWeeks, skipIds)
-    setCloneRes(null)
-    setCloneBusy(true); setCloneErr("")
-    try {
-      const res = await cloneWeekRecords({
-        fromWeekStart: toVn(iso(fromW)),
-        toWeekStart: toVn(iso(addDays(fromW, offsetWeeks * 7))),
-        dryRun: true,
-        skipIds,
-      })
-      if (cloneReqId.current === reqId) setCloneRes({ key, data: res })
-    } catch (e) {
-      if (cloneReqId.current === reqId) {
-        setCloneRes(null)
-        setCloneErr(e instanceof Error ? e.message : "Không kiểm tra được lịch tuần")
-      }
-    }
-    finally { if (cloneReqId.current === reqId) setCloneBusy(false) }
-  }, [])
-  useEffect(() => {
-    if (!cloneOpen) return
-    previewClone(week, cloneOffset, cloneSkip)
-  }, [cloneOpen, week, cloneOffset, cloneSkip, previewClone])
-  useEffect(() => {
-    if (!cloneOpen) return
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !cloneBusy) setCloneOpen(false) }
-    window.addEventListener("keydown", onKey)
-    return () => window.removeEventListener("keydown", onKey)
-  }, [cloneOpen, cloneBusy])
-  const validCloneData = cloneRes && cloneRes.key === currentCloneKey ? cloneRes.data : null
-  const confirmClone = async () => {
-    if (!validCloneData || cloneErr) return
-    setCloneBusy(true); setCloneErr("")
-    try {
-      const toW = addDays(week, cloneOffset * 7)
-      const res = await cloneWeekRecords({
-        fromWeekStart: toVn(iso(week)),
-        toWeekStart: toVn(iso(toW)),
-        dryRun: false,
-        skipIds: cloneSkip,
-      })
-      load()
-      if (res.ready.length > 0 && res.conflicts.length === 0) {
-        setCloneOpen(false)
-        setMsg(`Đã sao chép ${res.ready.length} phiếu sang tuần ${ddmm(toW)} – ${ddmm(addDays(toW, 5))}.`)
-      } else {
-        setCloneRes({ key: currentCloneKey, data: res })
-        if (res.ready.length > 0) setMsg(`Đã tạo ${res.ready.length} phiếu; còn ${res.conflicts.length} phiếu xung đột.`)
-      }
-    } catch (e) { setCloneErr(e instanceof Error ? e.message : "Không sao chép được lịch tuần") }
-    finally { setCloneBusy(false) }
-  }
   useEffect(() => {
     let cancelled = false
     setLessonsLoading(true)
@@ -415,10 +352,10 @@ export function TeacherHome({ go, onBorrow, onDraft, refreshKey = 0 }: { refresh
         {msg && <div role="status" className={`mb-4 rounded-md border px-4 py-3 text-sm ${msg === cancelNotificationWarning ? "bg-amber-50 border-amber-200 text-amber-900" : "bg-emerald-50 border-emerald-200 text-emerald-800"}`}>{msg}</div>}
 
         <DashboardGrid className="ui-stat-grid mb-4">
-          <StatCard label="Đang mượn" value={borrowingCount} tone="neutral" onClick={() => go("mine?status=Mượn")} />
-          <StatCard label="Chờ duyệt" value={pending} tone={pending > 0 ? "warn" : "ok"} onClick={() => go("mine?status=Chờ duyệt")} />
-          <StatCard label="Sắp đến hạn (3 ngày)" value={dueSoonCount} tone={dueSoonCount > 0 ? "warn" : "ok"} onClick={() => go("mine?status=due_soon")} />
-          <StatCard label="Đã trả tháng này" value={returnedMonthCount} tone="ok" onClick={() => go("mine?status=returned_month")} />
+          <StatCard icon={<BookOpen size={20} />} label="Đang mượn" value={borrowingCount} tone="neutral" onClick={() => go("mine?status=Mượn")} />
+          <StatCard icon={<ClipboardList size={20} />} label="Chờ duyệt" value={pending} tone={pending > 0 ? "warn" : "ok"} onClick={() => go("mine?status=Chờ duyệt")} />
+          <StatCard icon={<CalendarClock size={20} />} label="Sắp đến hạn (3 ngày)" value={dueSoonCount} tone={dueSoonCount > 0 ? "warn" : "ok"} onClick={() => go("mine?status=due_soon")} />
+          <StatCard icon={<CircleCheck size={20} />} label="Đã trả tháng này" value={returnedMonthCount} tone="ok" onClick={() => go("mine?status=returned_month")} />
         </DashboardGrid>
 
         <section className={`${card} p-4 mb-4`}>
@@ -426,7 +363,6 @@ export function TeacherHome({ go, onBorrow, onDraft, refreshKey = 0 }: { refresh
             <button onClick={() => setWeek(addDays(week, -7))} aria-label="Tuần trước" className="w-11 h-11 rounded-lg hover:bg-gray-100 text-lg">‹</button>
             <div className="max-sm:order-first max-sm:w-full max-sm:text-center text-sm font-semibold text-gray-700">Tuần {ddmm(days[0])} – {ddmm(days[5])}</div>
             <div className="flex items-center gap-1">
-              <button onClick={() => { setCloneOffset(1); setCloneSkip([]); setCloneRes(null); setCloneErr(""); setCloneOpen(true) }} className="px-3 py-2 rounded-lg text-xs font-semibold border border-[#e5e2da] text-[#14264b] hover:bg-gray-100">Sao chép tuần</button>
               <button onClick={() => { const d = initialDay(); setDay(d); setWeek(mondayOf(d)) }} className="px-3.5 py-2.5 rounded-lg text-xs font-semibold text-[#14264b] hover:bg-gray-100">Hôm nay</button>
               <button onClick={() => setWeek(addDays(week, 7))} aria-label="Tuần sau" className="w-11 h-11 rounded-lg hover:bg-gray-100 text-lg">›</button>
             </div>
@@ -621,88 +557,72 @@ export function TeacherHome({ go, onBorrow, onDraft, refreshKey = 0 }: { refresh
 
         <p className="text-sm text-[#555b66] mt-5"><button onClick={() => go("mine")} className="font-semibold hover:underline">Phiếu mượn và đề xuất</button> · <button onClick={() => go("thong-tin")} className="hover:underline">Nội quy và hướng dẫn</button></p>
         <ConfirmDialog state={dlg} onClose={() => setDlg(null)} />
-        {cloneOpen && (
-          <div className="fixed inset-0 z-[60] bg-black/40 flex items-center justify-center p-3" onMouseDown={(e) => { if (e.target === e.currentTarget && !cloneBusy) setCloneOpen(false) }}>
-            <div role="dialog" aria-modal="true" aria-label="Sao chép lịch tuần" className="bg-white rounded-lg shadow-2xl w-full max-w-2xl max-h-[88dvh] overflow-y-auto p-5 space-y-4">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="text-lg font-bold text-gray-900">Sao chép lịch tuần</h2>
-                <button type="button" disabled={cloneBusy} onClick={() => setCloneOpen(false)} className={btnGhost}>Đóng</button>
-              </div>
-              <div className="grid sm:grid-cols-2 gap-3 text-sm">
-                <div>
-                  <span className={label}>Tuần nguồn</span>
-                  <div className="border border-[#e5e2da] rounded-md px-3 py-2 bg-gray-50 font-medium">Tuần {ddmm(days[0])} – {ddmm(days[5])}</div>
-                </div>
-                <div>
-                  <label className={label} htmlFor="cw-target">Sao chép sang</label>
-                  <select id="cw-target" className={field} value={cloneOffset} disabled={cloneBusy} onChange={(e) => { setCloneOffset(Number(e.target.value)); setCloneSkip([]) }}>
-                    {[1, 2, 3, 4].map((w) => {
-                      const tw = addDays(week, w * 7)
-                      return <option key={w} value={w}>Sau {w} tuần ({ddmm(tw)} – {ddmm(addDays(tw, 5))})</option>
-                    })}
-                  </select>
-                </div>
-              </div>
-              {cloneErr && (
-                <div role="alert" className="rounded-lg bg-red-50 border border-red-200 text-red-700 px-4 py-3 text-sm flex flex-wrap items-center justify-between gap-2">
-                  <span>{cloneErr}</span>
-                  <button type="button" disabled={cloneBusy} onClick={() => previewClone(week, cloneOffset, cloneSkip)} className="px-2.5 py-1 rounded border border-red-300 bg-white text-xs font-semibold text-red-800 hover:bg-red-50">Thử lại</button>
-                </div>
-              )}
-              {cloneBusy && !validCloneData && <p className="text-sm text-gray-500">Đang kiểm tra lịch và tồn kho từng tiết…</p>}
-              {validCloneData && (
-                <div className="space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="text-sm font-semibold text-gray-900">Sẵn sàng tạo ({validCloneData.ready.length} phiếu)</h3>
-                    {cloneSkip.length > 0 && <button type="button" disabled={cloneBusy} onClick={() => setCloneSkip([])} className="text-xs font-semibold text-[#14264b] hover:underline">Khôi phục {cloneSkip.length} phiếu đã bỏ chọn</button>}
-                  </div>
-                  {validCloneData.ready.length === 0 ? (
-                    <p className="text-sm text-gray-500">Không có phiếu nào sẵn sàng tạo cho tuần đích.</p>
-                  ) : (
-                    <ul className="divide-y divide-gray-100 border border-[#e5e2da] rounded-md">
-                      {validCloneData.ready.map((r) => (
-                        <li key={r.sourceId} className="px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-sm">
-                          <div className="min-w-0">
-                            <div className="font-medium text-gray-900">{r.equipment}</div>
-                            <div className="text-xs text-gray-500">{r.borrowDate}{r.returnDate !== r.borrowDate ? ` → ${r.returnDate}` : ""} · {slotText(r.periods)} · lớp {r.className}{r.roomName ? ` · ${r.roomName}` : ""}</div>
-                          </div>
-                          {!r.id && <button type="button" disabled={cloneBusy} onClick={() => setCloneSkip((s) => [...s, r.sourceId])} className="text-xs font-semibold text-gray-600 hover:text-red-700 px-2.5 py-1 rounded border border-[#e5e2da]">Bỏ chọn</button>}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                  {validCloneData.conflicts.length > 0 && (
-                    <div className="space-y-1.5">
-                      <h3 className="text-sm font-semibold text-amber-900">Xung đột / không sao chép ({validCloneData.conflicts.length})</h3>
-                      <ul className="divide-y divide-amber-100 border border-amber-200 bg-amber-50/70 rounded-md">
-                        {validCloneData.conflicts.map((c, idx) => (
-                          <li key={`${c.sourceId}-${idx}`} className="px-3.5 py-2.5 text-xs text-amber-950 space-y-1">
-                            <div className="font-semibold">Ngày đích {c.date}: {c.reason}</div>
-                            {c.conflicts?.map((d, j) => (
-                              <div key={j} className="text-amber-800">• {[d.date, d.slot, d.reason].filter(Boolean).join(" · ")}</div>
-                            ))}
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-                </div>
-              )}
-              <div className="flex justify-end gap-2 pt-2 border-t border-gray-100">
-                <button type="button" disabled={cloneBusy} onClick={() => setCloneOpen(false)} className={btnGhost}>Hủy</button>
-                <button type="button" disabled={cloneBusy || !!cloneErr || !validCloneData || validCloneData.ready.length === 0 || validCloneData.ready.every((x) => !!x.id)} onClick={confirmClone} className={btnPrimary}>
-                  {cloneBusy ? "Đang xử lý…" : `Xác nhận sao chép (${validCloneData?.ready.filter((x) => !x.id).length || 0})`}
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
       </div>
     </main>
   )
 }
 
 // PHIẾU ĐĂNG KÝ MƯỢN (một trang, hỗ trợ tạo mới, nhân bản & chỉnh sửa phiếu chờ duyệt)
+function BorrowClassField({ value, classes, invalid, onChange }: {
+  value: string; classes: string[]; invalid: boolean; onChange: (value: string) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState("")
+  const [active, setActive] = useState(-1)
+  const optionsRef = useRef<HTMLUListElement>(null)
+  const results = classes.filter((name) => fold(name).includes(fold(query.trim())))
+  const choose = (name: string) => { onChange(name); close() }
+  const close = () => { setOpen(false); setActive(-1); setQuery("") }
+  const expanded = open && classes.length > 0
+
+  return (
+    <div className="relative min-w-0">
+      <label className={label} htmlFor="b-class">Lớp</label>
+      <div className="relative">
+        <input id="b-class" autoComplete="off" role="combobox" aria-required="true"
+          aria-invalid={invalid || undefined} aria-autocomplete="list" aria-expanded={expanded}
+          aria-controls={expanded ? "b-class-options" : undefined}
+          aria-activedescendant={expanded && results[active] ? `b-class-option-${active}` : undefined}
+          className={`${field} pr-9 ${invalid ? "border-red-400" : ""}`}
+          value={value} placeholder="Gõ hoặc chọn lớp"
+          onFocus={() => setOpen(true)} onClick={() => setOpen(true)} onBlur={close}
+          onChange={(event) => {
+            onChange(event.target.value)
+            setQuery(event.target.value)
+            setActive(-1)
+            setOpen(true)
+            if (optionsRef.current) optionsRef.current.scrollTop = 0
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Escape" && expanded) {
+              event.preventDefault()
+              close()
+            } else if ((event.key === "ArrowDown" || event.key === "ArrowUp") && results.length) {
+              event.preventDefault()
+              setOpen(true)
+              const down = event.key === "ArrowDown"
+              const next = active < 0 ? (down ? 0 : results.length - 1) : Math.max(0, Math.min(results.length - 1, active + (down ? 1 : -1)))
+              setActive(next)
+              optionsRef.current?.children[next]?.scrollIntoView({ block: "nearest" })
+            } else if (event.key === "Enter" && expanded && results[active]) {
+              event.preventDefault()
+              choose(results[active])
+            }
+          }} />
+        {classes.length > 0 && <ChevronDown aria-hidden="true" size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-500" />}
+      </div>
+      {expanded && <div className="absolute inset-x-0 z-30 mt-1 rounded-lg border border-slate-200 bg-white shadow-lg">
+        <ul ref={optionsRef} id="b-class-options" role="listbox" aria-label="Lớp gợi ý" className="max-h-44 overflow-y-auto overscroll-contain p-1">
+          {results.map((name, index) => <li id={`b-class-option-${index}`} key={name} role="option" aria-selected={name === value}
+            className={`cursor-pointer rounded-md px-3 py-2 text-sm ${active === index ? "bg-teal-50 text-teal-900" : "text-slate-800 hover:bg-slate-50"}`}
+            onMouseDown={(event) => event.preventDefault()} onClick={() => choose(name)}>{name}</li>)}
+        </ul>
+        {!results.length && <p className="px-3 pb-3 pt-1 text-xs text-slate-600" role="status">Không có lớp gợi ý. Bạn có thể giữ tên lớp đã nhập.</p>}
+      </div>}
+    </div>
+  )
+}
+
 export function BorrowPage({ go, preset, onDone }: { go: (p: string) => void; preset: { date?: string; clone?: BorrowRecord; edit?: BorrowRecord; subjectId?: string; draft?: BorrowDraft } | null; onDone: () => void }) {
   const { user, login } = useAuth()
   const [configuredClasses, setConfiguredClasses] = useState<string[]>([])
@@ -827,7 +747,7 @@ export function BorrowPage({ go, preset, onDone }: { go: (p: string) => void; pr
       <div className="w-14 h-14 rounded-full bg-emerald-100 text-emerald-700 text-2xl flex items-center justify-center mx-auto mb-3">✓</div>
       <h1 className="text-xl font-bold mb-1">Đã gửi phiếu {done.code || ""}</h1>
       <p className="text-sm text-gray-600 mb-5">{done.borrowDate}{done.borrowDate !== done.returnDate ? ` → ${done.returnDate}` : ""} · {slotText(done.periods)} · lớp {done.className}. Phòng thiết bị duyệt xong, thầy/cô sẽ nhận được thông báo.</p>
-      <div className="flex flex-wrap justify-center gap-2"><button onClick={onDone} className={btnPrimary}>Về lịch của tôi</button><button onClick={() => { setDone(null); setDate(iso(addDays(fromIso(date), 7))); if (longTo) setLongTo(iso(addDays(fromIso(longTo), 7))) }} className={btnGhost}>Nhân bản sang tuần sau</button></div>
+      <div className="flex flex-wrap justify-center gap-2"><button onClick={onDone} className={btnPrimary}>Về lịch của tôi</button></div>
     </div></main>
   )
 
@@ -866,6 +786,8 @@ export function BorrowPage({ go, preset, onDone }: { go: (p: string) => void; pr
       setDone(r)
     } catch (e) { setError(e instanceof Error ? e.message : "Có lỗi xảy ra") } finally { submittingRef.current = false; setBusy(false) }
   }
+  const classField = <BorrowClassField value={className} classes={configuredClasses} invalid={errField === "class"}
+    onChange={(value) => { setClassName(value); if (errField === "class") setErrField("") }} />
   const SlotBtn = ({ s }: { s: string }) => <button type="button" onClick={() => { toggleSlot(s); if (errField === "slots") setErrField("") }} aria-pressed={slots.includes(s)} className={`w-full h-11 rounded-lg text-sm font-semibold border ${slots.includes(s) ? "bg-[#14264b] text-white border-[#14264b]" : "bg-white border-[#e5e2da] hover:border-[#14264b]"}`}>{s.slice(1)}</button>
   const recent = mineAll.filter((r) => r.items?.length).slice(0, 8)
 
@@ -892,7 +814,7 @@ export function BorrowPage({ go, preset, onDone }: { go: (p: string) => void; pr
                   </div>
                   <div className="grid sm:grid-cols-2 gap-3">
                     <div><label className={label} htmlFor="b-subject">Môn</label><select id="b-subject" aria-invalid={errField === "subject" ? "true" : undefined} className={`${field} ${errField === "subject" ? "border-red-400" : ""}`} value={subjectId} onChange={(e) => { subjectTouchedRef.current = true; setSubjectId(e.target.value); if (errField === "subject") setErrField("") }}><option value="">Chọn môn…</option>{SUBJECTS.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></div>
-                    <div><label className={label} htmlFor="b-class">Lớp</label><input id="b-class" list="configured-classes" aria-invalid={errField === "class" ? "true" : undefined} className={`${field} ${errField === "class" ? "border-red-400" : ""}`} value={className} placeholder="VD: 8A1" onChange={(e) => { setClassName(e.target.value); if (errField === "class") setErrField("") }} /><datalist id="configured-classes">{configuredClasses.map((c) => <option key={c} value={c} />)}</datalist></div>
+                    {classField}
                   </div>
                 </div>
               ) : (
@@ -900,7 +822,7 @@ export function BorrowPage({ go, preset, onDone }: { go: (p: string) => void; pr
                   <div className="grid sm:grid-cols-3 gap-3">
                     <div><label className={label} htmlFor="b-date">Ngày dạy</label><input id="b-date" type="date" min={minDate} className={field} value={date} onChange={(e) => setDate(e.target.value)} /></div>
                     <div><label className={label} htmlFor="b-subject">Môn</label><select id="b-subject" aria-invalid={errField === "subject" ? "true" : undefined} className={`${field} ${errField === "subject" ? "border-red-400" : ""}`} value={subjectId} onChange={(e) => { subjectTouchedRef.current = true; setSubjectId(e.target.value); if (errField === "subject") setErrField("") }}><option value="">Chọn môn…</option>{SUBJECTS.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></div>
-                    <div><label className={label} htmlFor="b-class">Lớp</label><input id="b-class" list="configured-classes" aria-invalid={errField === "class" ? "true" : undefined} className={`${field} ${errField === "class" ? "border-red-400" : ""}`} value={className} placeholder="VD: 8A1" onChange={(e) => { setClassName(e.target.value); if (errField === "class") setErrField("") }} /><datalist id="configured-classes">{configuredClasses.map((c) => <option key={c} value={c} />)}</datalist></div>
+                    {classField}
                   </div>
                   <div>
                     <span className={label}>Tiết dạy</span>

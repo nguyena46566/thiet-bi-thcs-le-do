@@ -1,5 +1,5 @@
 // Đăng nhập, chờ duyệt, trang Ban giám hiệu, trang tổ trưởng, quản lý người dùng
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { ConfirmDialog, type ConfirmDialogState } from "./ConfirmDialog"
 import { GenericStatusBadge } from "./StatusBadge"
 import { Avatar } from "@/Avatar"
@@ -10,6 +10,7 @@ import {
 } from "@/api"
 import { useAuth } from "./AuthContext"
 import { printDoc, exportExcel } from "./Operations"
+import { CalendarDays, BookOpen, ClockAlert, ClipboardList, Users } from "lucide-react"
 import { DashboardGrid, StatCard, Panel } from "@/Dashboard"
 
 const card = "ui-card min-w-0 bg-white rounded-xl border border-slate-200 shadow-sm"
@@ -137,10 +138,10 @@ export function PrincipalPage({ go }: { go: (p: string) => void }) {
       {d && (
         <div className="space-y-6">
           <DashboardGrid className="ui-stat-grid">
-            <StatCard label="Lượt mượn tháng này" value={d.stats.monthRecords} tone="neutral" onClick={() => go("admin/bao-cao")} />
-            <StatCard label="Đang cho mượn" value={d.stats.borrowing} tone="neutral" onClick={() => go("admin/muon-tra?filter=Mượn")} />
-            <StatCard label="Quá hạn trả" value={d.stats.overdue} tone={d.stats.overdue > 0 ? "danger" : "ok"} onClick={() => go("admin/muon-tra?filter=overdue")} />
-            <StatCard label="Phiếu chờ duyệt" value={d.stats.pending} tone={d.stats.pending > 0 ? "warn" : "ok"} onClick={() => go("admin/muon-tra?filter=Chờ duyệt")} />
+            <StatCard icon={<CalendarDays size={20} />} label="Lượt mượn tháng này" value={d.stats.monthRecords} tone="neutral" onClick={() => go("admin/bao-cao?filter=month")} />
+            <StatCard icon={<BookOpen size={20} />} label="Đang cho mượn" value={d.stats.borrowing} tone="neutral" onClick={() => go("admin/muon-tra?filter=Mượn")} />
+            <StatCard icon={<ClockAlert size={20} />} label="Quá hạn trả" value={d.stats.overdue} tone={d.stats.overdue > 0 ? "danger" : "ok"} onClick={() => go("admin/muon-tra?filter=overdue")} />
+            <StatCard icon={<ClipboardList size={20} />} label="Phiếu chờ duyệt" value={d.stats.pending} tone={d.stats.pending > 0 ? "warn" : "ok"} onClick={() => go("admin/muon-tra?filter=Chờ duyệt")} />
           </DashboardGrid>
 
           <section aria-label="Cần phê duyệt" className={`${card} overflow-hidden`}>
@@ -480,8 +481,21 @@ export function HeadPage({ WeekGrid }: { WeekGrid: (p: { records: BorrowRecord[]
   const pending = recs.filter((r) => r.status === "Chờ duyệt")
   const todayIso = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" })
   const pendingOverdue = pending.filter((r) => r.borrowDate && r.borrowDate.split("/").reverse().join("-") < todayIso).length
-  const pendingOnTime = pending.length - pendingOverdue
-  const overdueCount = recs.filter((r) => r.status === "Mượn" && r.returnDate && r.returnDate.split("/").reverse().join("-") < todayIso).length
+  const overdue = recs.filter((r) => r.status === "Mượn" && r.returnDate && r.returnDate.split("/").reverse().join("-") < todayIso)
+  const loans = recs.filter((r) => r.status !== "Từ chối")
+  const [detail, setDetail] = useState<"loans" | "pending" | "overdue" | "teachers" | null>(null)
+  const detailOpener = useRef<HTMLElement | null>(null)
+  const selectedRecords = detail === "pending" ? pending : detail === "overdue" ? overdue : loans
+  const detailTitle = detail === "pending" ? "Phiếu đang chờ duyệt" : detail === "overdue" ? "Phiếu quá hạn trả" : "Phiếu mượn của tổ"
+  const openDetail = (key: NonNullable<typeof detail>) => {
+    detailOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    setDetail(key)
+    requestAnimationFrame(() => document.getElementById("head-detail-close")?.focus())
+  }
+  const closeDetail = () => {
+    setDetail(null)
+    detailOpener.current?.focus()
+  }
   return (
     <main className="pt-20 lg:pt-10 pb-24 px-4 lg:px-10"><div className="max-w-[1600px] mx-auto">
       <Head kicker={`Trang tổ trưởng · ${user?.name}`} title={d ? (d.group || "Chưa được gán tổ") : "Đang tải…"} right={d ? <div className="flex flex-wrap gap-2"><button onClick={exportHeadExcel} className={btnGhost}>Xuất Excel báo cáo tổ</button><button onClick={printBook} className={btnGhost}>In sổ mượn trả của tổ</button></div> : undefined} />
@@ -547,31 +561,51 @@ export function HeadPage({ WeekGrid }: { WeekGrid: (p: { records: BorrowRecord[]
           {tab === "overview" && (
             <div role="tabpanel" className="space-y-6">
               <DashboardGrid className="ui-stat-grid">
-                <StatCard label="Lượt mượn của tổ" value={recs.filter((r) => r.status !== "Từ chối").length} tone="neutral" onClick={() => document.getElementById("head-teachers")?.scrollIntoView({ behavior: "smooth" })} />
-                <StatCard label="Chờ duyệt" value={pendingOnTime} sub={pendingOverdue > 0 ? `+${pendingOverdue} quá ngày` : undefined} tone={pending.length > 0 ? "warn" : "ok"} onClick={() => document.getElementById("head-pending")?.scrollIntoView({ behavior: "smooth" })} />
-                <StatCard label="Quá hạn" value={overdueCount} tone={overdueCount > 0 ? "danger" : "ok"} onClick={() => document.getElementById("head-week")?.scrollIntoView({ behavior: "smooth" })} />
-                <StatCard label="Số GV đã mượn" value={byTeacher.length} tone="neutral" onClick={() => document.getElementById("head-teachers")?.scrollIntoView({ behavior: "smooth" })} />
+                <StatCard icon={<BookOpen size={20} />} label="Phiếu mượn của tổ" value={loans.length} onClick={() => openDetail("loans")} />
+                <StatCard icon={<ClipboardList size={20} />} label="Chờ duyệt" value={pending.length} sub={pendingOverdue > 0 ? `${pendingOverdue} phiếu đã quá ngày` : undefined} tone={pending.length > 0 ? "warn" : "ok"} onClick={() => openDetail("pending")} />
+                <StatCard icon={<ClockAlert size={20} />} label="Quá hạn trả" value={overdue.length} tone={overdue.length > 0 ? "danger" : "ok"} onClick={() => openDetail("overdue")} />
+                <StatCard icon={<Users size={20} />} label="Giáo viên có phiếu" value={byTeacher.length} onClick={() => openDetail("teachers")} />
               </DashboardGrid>
 
-              <div id="head-week"><WeekGrid records={recs} /></div>
-
-              <DashboardGrid>
-                <div id="head-teachers" className="xl:col-span-6">
-                  <Panel title="Sử dụng thiết bị theo giáo viên" count={byTeacher.length} emptyText="Chưa có lượt mượn">
-                    {byTeacher.length > 0 && (
-                      <table className="w-full text-sm"><thead><tr className="bg-gray-50">{["Giáo viên", "Lượt mượn", "Tiết thực hành"].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
-                        <tbody className="divide-y divide-gray-50">{byTeacher.slice(0, 5).map(([n, x]) => <tr key={n}><td className="px-3 py-2">{n}</td><td className="px-4 py-3 font-semibold">{x.n}</td><td className="px-3 py-2">{x.practice}</td></tr>)}</tbody></table>
-                    )}
-                  </Panel>
+              {detail && (
+                <div id="head-summary-detail" className="scroll-mt-20 rounded-xl">
+                  <div className="flex justify-end mb-2">
+                    <button id="head-detail-close" type="button" className={btnGhost} onClick={closeDetail}>Đóng danh sách</button>
+                  </div>
+                  {detail === "teachers" ? (
+                    <Panel title="Sử dụng thiết bị theo giáo viên" count={byTeacher.length} emptyText="Chưa có giáo viên đăng ký">
+                      {byTeacher.length > 0 && (
+                        <div className="max-h-80 overflow-auto">
+                          <table className="w-full text-sm">
+                            <thead><tr className="bg-gray-50">{["Giáo viên", "Số phiếu", "Tiết thực hành"].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
+                            <tbody className="divide-y divide-gray-50">{byTeacher.map(([n, x]) => <tr key={n}><td className="px-3 py-2">{n}</td><td className="px-4 py-3 font-semibold">{x.n}</td><td className="px-3 py-2">{x.practice}</td></tr>)}</tbody>
+                          </table>
+                        </div>
+                      )}
+                    </Panel>
+                  ) : (
+                    <Panel title={detailTitle} count={selectedRecords.length} emptyText="Không có phiếu phù hợp">
+                      {selectedRecords.length > 0 && (
+                        <ul className="max-h-80 overflow-auto divide-y divide-gray-100">
+                          {selectedRecords.map((r) => (
+                            <li key={r.id} className="flex flex-wrap justify-between gap-3 py-3 text-sm">
+                              <div>
+                                <p className="font-semibold">{r.teacherName} · {r.className} · {r.code || r.subjectName}</p>
+                                <p className="text-slate-600">{r.equipment}</p>
+                              </div>
+                              <div className="text-right">
+                                <p>{r.status === "Mượn" ? "Đang mượn" : r.status}</p>
+                                <p className="text-slate-600">{r.borrowDate} {r.period} · Hạn trả {r.returnDate}</p>
+                              </div>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </Panel>
+                  )}
                 </div>
-                <div id="head-pending" className="xl:col-span-6">
-                  <Panel title="Phiếu của tổ đang chờ duyệt" count={pending.length} emptyText="Không có">
-                    {pending.length > 0 && (
-                      <ul className="divide-y divide-gray-50 -my-2">{pending.slice(0, 5).map((r) => <li key={r.id} className="py-2 text-sm"><span className="font-medium">{r.teacherName}</span> · {r.className} · {r.borrowDate} {r.period}<div className="text-xs text-gray-500 truncate">{r.equipment}</div></li>)}</ul>
-                    )}
-                  </Panel>
-                </div>
-              </DashboardGrid>
+              )}
+              <WeekGrid records={recs} />
             </div>
           )}
 
@@ -776,7 +810,7 @@ export function HeadPage({ WeekGrid }: { WeekGrid: (p: { records: BorrowRecord[]
 }
 
 // QUẢN TRỊ HỆ THỐNG: NGƯỜI DÙNG VÀ PHÂN QUYỀN
-export function UsersTab() {
+export function UsersTab({ initialFilter = "", onClearFilter }: { initialFilter?: string; onClearFilter: () => void }) {
   const { user: me } = useAuth()
   const [uDlg, setUDlg] = useState<ConfirmDialogState | null>(null)
   const [d, setD] = useState<{ users: AppUser[]; roles: Record<string, string>; groups: string[]; positions?: string[]; subjects?: { id: string; name: string }[]; assignmentOnly?: boolean; logs: RoleLog[]; testAccounts: boolean } | null>(null)
@@ -796,7 +830,9 @@ export function UsersTab() {
   const positions = d.positions || []
   const subjectOpts = d.subjects || []
   const pending = assignOnly ? [] : d.users.filter((u) => u.status === "pending")
-  const others = d.users.filter((u) => u.status !== "pending" && (!q || fold(`${u.name} ${u.email || ""} ${u.username || ""} ${u.position || ""}`).includes(fold(q))))
+  const activeOnly = !assignOnly && initialFilter === "active"
+  const pendingOnly = !assignOnly && initialFilter === "pending"
+  const others = d.users.filter((u) => (activeOnly ? u.status === "active" : u.status !== "pending") && (!q || fold(`${u.name} ${u.email || ""} ${u.username || ""} ${u.position || ""}`).includes(fold(q))))
   const roleBoxes = (val: string[], set: (r: string[]) => void, idp: string) => (
     <div className="flex flex-wrap gap-1.5">{Object.entries(d.roles).map(([k, l]) => (
       <label key={k} className={`flex items-center gap-2 text-sm min-h-10 px-3 py-2 rounded-lg border cursor-pointer ${val.includes(k) ? "border-[#14264b] bg-[#14264b]/5" : "border-[#e5e2da]"}`}><input type="checkbox" aria-label={`${l} ${idp}`} checked={val.includes(k)} onChange={(e) => set(e.target.checked ? [...val, k] : val.filter((x) => x !== k))} />{l}</label>
@@ -868,7 +904,13 @@ export function UsersTab() {
     <div className="space-y-5">
       <Err msg={error} /><Ok msg={ok} />
       {d.testAccounts && !assignOnly && <div className="bg-amber-50 border border-amber-200 rounded-md px-4 py-3 text-sm text-amber-900">Đang bật <strong>tài khoản thử nghiệm</strong> (biến TEST_ACCOUNTS=1). Xóa biến này trên Render khi đưa vào sử dụng thật: các tài khoản thử nghiệm sẽ không đăng nhập được nữa.</div>}
-      {!assignOnly && <section className={`${card} overflow-hidden`}>
+      {(activeOnly || pendingOnly) && (
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <span className="font-semibold text-teal-800">{activeOnly ? "Tài khoản đang hoạt động" : "Tài khoản chờ duyệt"}</span>
+          <button type="button" className={btnGhost} onClick={onClearFilter}>Xem tất cả tài khoản</button>
+        </div>
+      )}
+      {!assignOnly && !activeOnly && <section className={`${card} overflow-hidden`}>
         <div className="px-5 py-3.5 border-b border-gray-100"><h2 className="font-semibold text-gray-900">Yêu cầu chờ duyệt ({pending.length})</h2></div>
         {pending.length === 0 ? <p className="px-5 py-6 text-sm text-gray-500">Không có yêu cầu</p> : (
           <ul className="divide-y divide-gray-50">{pending.map((u) => {
@@ -885,7 +927,7 @@ export function UsersTab() {
           })}</ul>
         )}
       </section>}
-      <section className={`${card} overflow-hidden`}>
+      {!pendingOnly && <section className={`${card} overflow-hidden`}>
         <div className="px-5 py-3.5 border-b border-gray-100 flex flex-wrap gap-2 items-center justify-between">
           <h2 className="font-semibold text-gray-900">{assignOnly ? `Phân công chức vụ & môn phụ trách (${others.length})` : `Người dùng (${others.length})`}</h2>
           <div className="flex flex-wrap gap-2 w-full sm:w-auto"><input type="search" name="user-search" autoComplete="off" data-lpignore="true" data-1p-ignore aria-label="Tìm người dùng" className={`${field} sm:w-60`} placeholder="Tìm tên, email…" value={q} onChange={(e) => { setQ(e.target.value); setLimit(20) }} />
@@ -1017,8 +1059,8 @@ export function UsersTab() {
             </button>
           </div>
         )}
-      </section>
-      {!assignOnly && <section className={`${card} overflow-hidden`}>
+      </section>}
+      {!assignOnly && !activeOnly && !pendingOnly && <section className={`${card} overflow-hidden`}>
         <div className="px-5 py-3.5 border-b border-gray-100"><h2 className="font-semibold text-gray-900">Nhật ký phân quyền</h2></div>
         {d.logs.length === 0 ? <p className="px-5 py-6 text-sm text-gray-500">Chưa có</p> : <ul className="divide-y divide-gray-50 max-h-72 overflow-y-auto">{d.logs.map((l) => <li key={l.id} className="px-5 py-2 text-sm"><span className="text-xs text-gray-500 mr-2">{vnTime(l.createdAt)}</span><strong>{l.by}</strong> · {l.action} · {l.targetName}{l.detail ? ` – ${l.detail}` : ""}</li>)}</ul>}
       </section>}
