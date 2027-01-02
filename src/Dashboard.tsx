@@ -45,6 +45,8 @@ export function StatCard({
 }) {
   const isLoading = loading || value === undefined || value === null
   const interactive = Boolean(href || onClick)
+  const longValue = typeof value === "string" && value.length > 12
+  const displayValue = typeof value === "string" ? value.replace(/ (đ|₫)$/, "\u00a0$1") : value
   const cardClass = "ui-card ui-stat-card h-full flex flex-col w-full text-left"
   const cls = interactive
     ? `${cardClass} group hover:border-[#a8c4c0] hover:bg-[#fcfefd] focus-visible:outline-2 focus-visible:outline-offset-2`
@@ -59,7 +61,7 @@ export function StatCard({
         {isLoading ? (
           <div className="mt-2 h-8 w-16 rounded bg-slate-200 animate-pulse" aria-label="Đang tải" />
         ) : (
-          <div className={`text-3xl font-bold tracking-tight tabular-nums break-words ${TONE_CLS[tone]}`}>{value}</div>
+          <div className={`ui-stat-value ${longValue ? "ui-stat-value-long" : ""} font-bold tracking-tight tabular-nums ${TONE_CLS[tone]}`}>{displayValue}</div>
         )}
         {sub && !isLoading && <div className="mt-2 text-sm text-[#526177] leading-snug">{sub}</div>}
       </div>

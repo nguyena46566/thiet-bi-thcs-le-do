@@ -98,6 +98,8 @@ aside :focus-visible { outline-color: #d99b26 !important; }
   box-shadow: none;
   background: #fff;
 }
+.ui-stat-value { font-size: clamp(1.5rem, 2vw, 1.875rem); line-height: 1.2; overflow-wrap: anywhere; }
+.ui-stat-value-long { font-size: clamp(1.125rem, 1.55vw, 1.5rem); letter-spacing: -.025em; }
 .ui-page-heading { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px; }
 .ui-page-eyebrow { display: flex; align-items: center; gap: 8px; color: #0f766e; font-size: .75rem; font-weight: 700; letter-spacing: .045em; margin-bottom: 5px; }
 .ui-page-eyebrow::before { content: ""; width: 18px; height: 3px; border-radius: 3px; background: #0f766e; }
@@ -111,6 +113,17 @@ aside :focus-visible { outline-color: #d99b26 !important; }
 @media (min-width: 1200px) {
   .ui-stat-grid { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
   .ui-stat-grid-five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+@media (min-width: 1024px) {
+  .workspace[data-sidebar-collapsed="false"] .ui-stat-grid-five {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .workspace[data-sidebar-collapsed="false"] .ui-stat-grid-five > * { grid-column: span 2; }
+  .workspace[data-sidebar-collapsed="false"] .ui-stat-grid-five > :nth-last-child(-n+2) { grid-column: span 3; }
+}
+@media (min-width: 1536px) {
+  .workspace[data-sidebar-collapsed="false"] .ui-stat-grid-five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .workspace[data-sidebar-collapsed="false"] .ui-stat-grid-five > * { grid-column: auto; }
 }
 }
 .workspace { background: var(--canvas); font-size: 1rem; line-height: 1.55; }
@@ -127,6 +140,36 @@ aside :focus-visible { outline-color: #d99b26 !important; }
 .workspace :is(.text-\[10px\], .text-\[11px\], .text-\[12px\]) { font-size: .75rem; line-height: 1.4; }
 .workspace :is(.text-\[13px\], .text-\[14px\]) { font-size: .875rem; line-height: 1.45; }
 .workspace :is(.ui-card, .ui-section) { min-width: 0; }
+@media (min-width: 1280px) {
+  .workspace:has(> [role="dialog"][aria-label="Trợ lý thiết bị"]) { padding-right: 24rem; }
+  .workspace > [role="dialog"][aria-label="Trợ lý thiết bị"] {
+    top: 1rem; bottom: 1rem; right: 1rem; left: auto;
+    width: 22rem; height: auto; overflow: hidden;
+  }
+  .workspace[data-sidebar-collapsed="true"] > [role="dialog"][aria-label="Trợ lý thiết bị"] { top: 4.5rem; }
+  .workspace[data-sidebar-collapsed="false"]:has(> [role="dialog"][aria-label="Trợ lý thiết bị"]) .ui-stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  .workspace[data-sidebar-collapsed="false"]:has(> [role="dialog"][aria-label="Trợ lý thiết bị"]) .ui-stat-grid-five {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .workspace[data-sidebar-collapsed="false"]:has(> [role="dialog"][aria-label="Trợ lý thiết bị"]) .ui-stat-grid-five > * { grid-column: span 2; }
+  .workspace[data-sidebar-collapsed="false"]:has(> [role="dialog"][aria-label="Trợ lý thiết bị"]) .ui-stat-grid-five > :nth-last-child(-n+2) { grid-column: span 3; }
+}
+@media (min-width: 1280px) and (max-width: 1599px) {
+  .workspace[data-sidebar-collapsed="true"]:has(> [role="dialog"][aria-label="Trợ lý thiết bị"]) .ui-stat-grid-five {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .workspace[data-sidebar-collapsed="true"]:has(> [role="dialog"][aria-label="Trợ lý thiết bị"]) .ui-stat-grid-five > * { grid-column: span 2; }
+  .workspace[data-sidebar-collapsed="true"]:has(> [role="dialog"][aria-label="Trợ lý thiết bị"]) .ui-stat-grid-five > :nth-last-child(-n+2) { grid-column: span 3; }
+}
+@media (min-width: 1280px) and (max-width: 1439px) {
+  .workspace[data-sidebar-collapsed="false"]:has(> [role="dialog"][aria-label="Trợ lý thiết bị"]) .ui-stat-grid-five {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .workspace[data-sidebar-collapsed="false"]:has(> [role="dialog"][aria-label="Trợ lý thiết bị"]) .ui-stat-grid-five > * { grid-column: span 2; }
+  .workspace[data-sidebar-collapsed="false"]:has(> [role="dialog"][aria-label="Trợ lý thiết bị"]) .ui-stat-grid-five > :last-child { grid-column: 2 / span 2; }
+}
 .workspace button.ui-stat-card { transition: border-color 160ms ease, background-color 160ms ease, transform 160ms ease; }
 .workspace button.ui-stat-card > div > div:nth-child(2) { padding-right: 16px; }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {

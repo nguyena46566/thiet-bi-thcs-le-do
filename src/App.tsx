@@ -1519,7 +1519,7 @@ export default function AppContent() {
   const canBorrowPersonally = user.roles?.length ? user.roles.some((role) => role !== "sysadmin") : !user.isSysadmin
 
   return (
-    <div className={`min-h-screen bg-[#f5f7fa] font-sans workspace ${sidebarCollapsed ? "pt-14" : "lg:pl-72"}`}>
+    <div data-sidebar-collapsed={sidebarCollapsed ? "true" : "false"} className={`min-h-screen bg-[#f5f7fa] font-sans workspace ${sidebarCollapsed ? "pt-14" : "lg:pl-72"}`}>
       <Sidebar page={page} setPage={setPage} collapsed={sidebarCollapsed} onToggleCollapse={toggleSidebar} />
       {offline && (
         <div role="alert" className={`fixed top-14 inset-x-0 z-30 bg-amber-50 border-b border-amber-200 text-amber-900 text-sm px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 ${sidebarCollapsed ? "" : "lg:top-0 lg:left-72"}`}>
