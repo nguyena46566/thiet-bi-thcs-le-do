@@ -105,25 +105,10 @@ aside :focus-visible { outline-color: #d99b26 !important; }
 .ui-page-eyebrow::before { content: ""; width: 18px; height: 3px; border-radius: 3px; background: #0f766e; }
 .ui-stat-icon { width: 36px; height: 36px; border-radius: 11px; }
 .ui-stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; align-items: stretch; }
-.ui-stat-grid-five { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
-@media (min-width: 768px) {
-  .ui-stat-grid-five { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
+.ui-stat-grid-five { grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)) !important; align-items: stretch; width: 100%; }
 .ui-stat-card > div > span:last-child { position: absolute; right: 16px; bottom: 15px; }
 @media (min-width: 1200px) {
   .ui-stat-grid { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
-  .ui-stat-grid-five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-}
-@media (min-width: 1024px) {
-  .workspace[data-sidebar-collapsed="false"] .ui-stat-grid-five {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-  .workspace[data-sidebar-collapsed="false"] .ui-stat-grid-five > * { grid-column: span 2; }
-  .workspace[data-sidebar-collapsed="false"] .ui-stat-grid-five > :nth-last-child(-n+2) { grid-column: span 3; }
-}
-@media (min-width: 1536px) {
-  .workspace[data-sidebar-collapsed="false"] .ui-stat-grid-five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-  .workspace[data-sidebar-collapsed="false"] .ui-stat-grid-five > * { grid-column: auto; }
 }
 }
 .workspace { background: var(--canvas); font-size: 1rem; line-height: 1.55; }
@@ -150,25 +135,6 @@ aside :focus-visible { outline-color: #d99b26 !important; }
   .workspace[data-sidebar-collapsed="false"]:has(> [role="dialog"][aria-label="Trợ lý thiết bị"]) .ui-stat-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
   }
-  .workspace[data-sidebar-collapsed="false"]:has(> [role="dialog"][aria-label="Trợ lý thiết bị"]) .ui-stat-grid-five {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-  .workspace[data-sidebar-collapsed="false"]:has(> [role="dialog"][aria-label="Trợ lý thiết bị"]) .ui-stat-grid-five > * { grid-column: span 2; }
-  .workspace[data-sidebar-collapsed="false"]:has(> [role="dialog"][aria-label="Trợ lý thiết bị"]) .ui-stat-grid-five > :nth-last-child(-n+2) { grid-column: span 3; }
-}
-@media (min-width: 1280px) and (max-width: 1599px) {
-  .workspace[data-sidebar-collapsed="true"]:has(> [role="dialog"][aria-label="Trợ lý thiết bị"]) .ui-stat-grid-five {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-  .workspace[data-sidebar-collapsed="true"]:has(> [role="dialog"][aria-label="Trợ lý thiết bị"]) .ui-stat-grid-five > * { grid-column: span 2; }
-  .workspace[data-sidebar-collapsed="true"]:has(> [role="dialog"][aria-label="Trợ lý thiết bị"]) .ui-stat-grid-five > :nth-last-child(-n+2) { grid-column: span 3; }
-}
-@media (min-width: 1280px) and (max-width: 1439px) {
-  .workspace[data-sidebar-collapsed="false"]:has(> [role="dialog"][aria-label="Trợ lý thiết bị"]) .ui-stat-grid-five {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-  .workspace[data-sidebar-collapsed="false"]:has(> [role="dialog"][aria-label="Trợ lý thiết bị"]) .ui-stat-grid-five > * { grid-column: span 2; }
-  .workspace[data-sidebar-collapsed="false"]:has(> [role="dialog"][aria-label="Trợ lý thiết bị"]) .ui-stat-grid-five > :last-child { grid-column: 2 / span 2; }
 }
 .workspace button.ui-stat-card { transition: border-color 160ms ease, background-color 160ms ease, transform 160ms ease; }
 .workspace button.ui-stat-card > div > div:nth-child(2) { padding-right: 16px; }
