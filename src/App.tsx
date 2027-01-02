@@ -475,9 +475,18 @@ function WeekGrid({ records }: { records: BorrowRecord[] }) {
             {days.map((d) => <th key={d.getTime()} className={`text-sm font-semibold pb-1.5 rounded-md ${isToday(d) ? "text-[#14264b] bg-[#14264b]/5" : "text-gray-700"}`}>{WEEKDAYS[d.getDay()]}{isToday(d) && <span className="ml-1 text-[10px] font-bold uppercase text-[#14264b]/80">· Hôm nay</span>}<span className="block text-xs font-normal text-gray-500">{fmt(d)}</span></th>)}
           </tr></thead>
           <tbody>
+            <tr>
+              <th colSpan={days.length + 1} className="text-left text-xs font-bold uppercase tracking-wide text-[#14264b] bg-[#f7f6f2] px-2.5 py-1.5 rounded-md">Sáng:</th>
+            </tr>
             {rows.map((slot) => (
-              <tr key={slot}>
-                <th className="text-left text-sm font-medium text-gray-600 pr-2 whitespace-nowrap">{slot[0] === "S" ? "" : "Chiều "}Tiết {slot.slice(1)}</th>
+              <>
+                {slot === "C1" && (
+                  <tr key="pm-hdr">
+                    <th colSpan={days.length + 1} className="text-left text-xs font-bold uppercase tracking-wide text-[#14264b] bg-[#f7f6f2] px-2.5 py-1.5 rounded-md pt-2">Chiều:</th>
+                  </tr>
+                )}
+                <tr key={slot}>
+                  <th className="text-left text-sm font-medium text-gray-600 pr-2 whitespace-nowrap">Tiết {slot.slice(1)}</th>
                 {days.map((d) => {
                   const list = at(d, slot)
                   const holding = list.length ? [] : held(d, slot)
@@ -500,7 +509,8 @@ function WeekGrid({ records }: { records: BorrowRecord[] }) {
                     </td>
                   )
                 })}
-              </tr>
+                </tr>
+              </>
             ))}
           </tbody>
         </table>
