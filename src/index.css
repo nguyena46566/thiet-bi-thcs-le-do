@@ -92,6 +92,7 @@ aside :focus-visible { outline-color: #d99b26 !important; }
 .ui-btn-primary:disabled, .ui-btn-secondary:disabled { opacity: .55; cursor: not-allowed; }
 .ui-stat-card {
   position: relative;
+  container-type: inline-size;
   min-height: 126px;
   padding: clamp(14px, 1.5vw, 22px);
   border-radius: 16px;
@@ -99,7 +100,7 @@ aside :focus-visible { outline-color: #d99b26 !important; }
   background: #fff;
 }
 .ui-stat-value { font-size: clamp(1.5rem, 2vw, 1.875rem); line-height: 1.2; overflow-wrap: anywhere; }
-.ui-stat-value-long { font-size: clamp(1.125rem, 1.55vw, 1.5rem); letter-spacing: -.025em; }
+.ui-stat-value-long { font-size: clamp(1rem, 10cqi, 1.5rem); letter-spacing: -.025em; overflow-wrap: normal; }
 .ui-page-heading { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px; }
 .ui-page-eyebrow { display: flex; align-items: center; gap: 8px; color: #0f766e; font-size: .75rem; font-weight: 700; letter-spacing: .045em; margin-bottom: 5px; }
 .ui-page-eyebrow::before { content: ""; width: 18px; height: 3px; border-radius: 3px; background: #0f766e; }
