@@ -417,13 +417,13 @@ function WeekGrid({ records }: { records: BorrowRecord[] }) {
   const [offset, setOffset] = useState(0)
   const [picked, setPicked] = useState<{ key: string; list: BorrowRecord[] } | null>(null)
   const monday = todayStart(); monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7) + offset * 7)
-  const days = [0, 1, 2, 3, 4].map((i) => { const d = new Date(monday); d.setDate(monday.getDate() + i); return d })
+  const days = [0, 1, 2, 3, 4, 5].map((i) => { const d = new Date(monday); d.setDate(monday.getDate() + i); return d })
   const active = records.filter((r) => r.status !== "Từ chối")
   const isLongTerm = (r: BorrowRecord) => Boolean(r.borrowDate && r.returnDate && r.borrowDate !== r.returnDate && recSlots(r).length >= 10)
   const longTerm = active.filter((r) => {
     if (!isLongTerm(r)) return false
     const bd = parseVN(r.borrowDate), rd = parseVN(r.returnDate)
-    return Boolean(bd && rd && rd >= days[0] && bd <= days[4])
+    return Boolean(bd && rd && rd >= days[0] && bd <= days[5])
   })
   const gridActive = active.filter((r) => !isLongTerm(r))
   const ORDER = ["S1", "S2", "S3", "S4", "S5", "C1", "C2", "C3", "C4", "C5"]
@@ -453,7 +453,7 @@ function WeekGrid({ records }: { records: BorrowRecord[] }) {
       <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-b border-gray-100">
         <div>
           <h2 id="week-title" className="font-semibold text-gray-900">Lịch sử dụng {offset === 0 ? "tuần này" : offset === 1 ? "tuần sau" : offset === -1 ? "tuần trước" : "tuần " + fmt(days[0])}</h2>
-          <p className="text-sm text-gray-500">Tuần {fmt(days[0])}–{fmt(days[4])}. Chọn ô có lớp để xem thiết bị.</p>
+          <p className="text-sm text-gray-500">Tuần {fmt(days[0])}–{fmt(days[5])}. Chọn ô có lớp để xem thiết bị.</p>
         </div>
         <div className="flex items-center gap-2">
           <span className="hidden sm:flex items-center gap-3 text-xs text-gray-500 mr-2"><span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded bg-[#14264b]" />Đã có lớp</span><span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded bg-amber-300" />Chờ duyệt</span><span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded bg-[#14264b]/15 border border-[#14264b]/30" />Đang giữ (mượn nhiều ngày)</span></span>
@@ -472,7 +472,7 @@ function WeekGrid({ records }: { records: BorrowRecord[] }) {
         <table className="w-full min-w-[34rem] border-separate border-spacing-1.5 table-fixed">
           <thead><tr>
             <th className="w-20" />
-            {days.map((d) => <th key={d.getTime()} className={`text-sm font-semibold pb-1 ${isToday(d) ? "text-[#14264b]" : "text-gray-700"}`}>{WEEKDAYS[d.getDay()]}<span className="block text-xs font-normal text-gray-500">{fmt(d)}</span></th>)}
+            {days.map((d) => <th key={d.getTime()} className={`text-sm font-semibold pb-1.5 rounded-md ${isToday(d) ? "text-[#14264b] bg-[#14264b]/5" : "text-gray-700"}`}>{WEEKDAYS[d.getDay()]}{isToday(d) && <span className="ml-1 text-[10px] font-bold uppercase text-[#14264b]/80">· Hôm nay</span>}<span className="block text-xs font-normal text-gray-500">{fmt(d)}</span></th>)}
           </tr></thead>
           <tbody>
             {rows.map((slot) => (
@@ -504,7 +504,7 @@ function WeekGrid({ records }: { records: BorrowRecord[] }) {
             ))}
           </tbody>
         </table>
-        {!hasAfternoon && <button onClick={() => setShowPM(!showPM)} className="mt-2 text-sm text-[#14264b] font-semibold hover:underline">{showPM ? "Ẩn buổi chiều" : "Hiện buổi chiều"}</button>}
+        {!hasAfternoon && <button type="button" onClick={() => setShowPM(!showPM)} className="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[#e5e2da] bg-[#faf9f5] hover:bg-[#efede6] text-xs font-semibold text-[#14264b]">{showPM ? "Ẩn buổi chiều ▴" : "Hiện buổi chiều ▾"}</button>}
         {picked && (
           <div className="mt-4 rounded-md border border-[#e5e2da] divide-y divide-gray-100">
             {picked.list.map((r) => (
